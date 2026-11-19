@@ -1,0 +1,176 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:profi_tj/core/demo/demo_store.dart';
+import 'package:profi_tj/core/di/injection.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/core/network/session_events.dart';
+import 'package:profi_tj/core/network/token_storage.dart';
+import 'package:profi_tj/features/auth/domain/auth_repository.dart';
+import 'package:profi_tj/features/auth/domain/entities.dart';
+import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:profi_tj/features/auth/presentation/cubit/otp_cubit.dart';
+import 'package:profi_tj/features/wallet/domain/entities.dart';
+import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/harness.dart';
+
+void main() {
+  setUp(() => setupDemoDependencies());
+  tearDown(tearDownDependencies);
+
+  group('AuthCubit bootstrap', () {
+    test('без токена — guest', () {
+      final auth = getIt<AuthCubit>();
+      expect(auth.state.status, AuthStatus.guest);
+      expect(auth.state.isGuest, isTrue);
+      expect(auth.state.role, UserRole.client);
+    });
+
+    test('восстанавливает demo-сессию из prefs', () async {
+      await loginDemo();
+      final prefs = getIt<SharedPreferences>();
+      expect(prefs.getString('auth_user_json'), isNotNull);
+
+      // Новый AuthCubit поверх того же хранилища — сессия восстановлена.
+      final restored = AuthCubit(
+        repository: getIt<AuthRepository>(),
+        tokenStorage: getIt<TokenStorage>(),
+        prefs: prefs,
+        events: getIt<SessionEvents>(),
+        demoStore: getIt<DemoStore>(),
+      );
+      addTearDown(restored.close);
+      await restored.bootstrap();
+      expect(restored.state.isAuthenticated, isTrue);
+      expect(restored.state.user!.phone, '+992901234567');
+    });
+
+    test('401 событие → принудительный logout', () async {
+      await loginDemo();
+      final auth = getIt<AuthCubit>();
+      expect(auth.state.isAuthenticated, isTrue);
+      getIt<SessionEvents>().emitUnauthorized();
+      await Future<void>.delayed(Duration.zero);
+      expect(auth.state.status, AuthStatus.guest);
+      expect(getIt<DemoStore>().currentUser, isNull);
+    });
+  });
+
+  group('OTP demo-флоу', () {
+    test('валидный +992 → шаг кода, resend 60с', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('+992 90 123 45 67');
+      await otp.sendCode();
+      expect(otp.state.step, OtpStep.code);
+      expect(otp.state.phone, '+992901234567');
+      expect(otp.state.resendSeconds, 60);
+      expect(otp.state.challenge!.channel, 'telegram');
+    });
+
+    test('невалидный телефон → ValidationFailure, шаг не меняется', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('+1 555 000');
+      await otp.sendCode();
+      expect(otp.state.step, OtpStep.phone);
+      expect(otp.state.error, isA<ValidationFailure>());
+    });
+
+    test('код 1111 → вход; неверный код → invalidCode', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('901234567');
+      await otp.sendCode();
+
+      await otp.verify('9999');
+      expect(otp.state.invalidCode, isTrue);
+      expect(otp.state.verified, isFalse);
+      expect(getIt<AuthCubit>().state.isAuthenticated, isFalse);
+
+      await otp.verify('1111');
+      expect(otp.state.verified, isTrue);
+      expect(getIt<AuthCubit>().state.isAuthenticated, isTrue);
+      expect(getIt<AuthCubit>().state.user!.id, getIt<DemoStore>().currentUser!.id);
+    });
+
+    test('resend заблокирован, пока таймер > 0', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('+992901234567');
+      await otp.sendCode();
+      final challenge = otp.state.challenge;
+      await otp.resend();
+      expect(identical(otp.state.challenge, challenge), isTrue);
+    });
+
+    test('editPhone возвращает к телефону, сбрасывает таймер и ошибку', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('+992901234567');
+      await otp.sendCode();
+      await otp.verify('9999');
+      expect(otp.state.invalidCode, isTrue);
+
+      otp.editPhone();
+      expect(otp.state.step, OtpStep.phone);
+      expect(otp.state.resendSeconds, 0);
+      expect(otp.state.invalidCode, isFalse);
+      expect(otp.state.phoneInput, '+992901234567');
+    });
+
+    test('codeChanged сбрасывает invalidCode при редактировании PIN', () async {
+      final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+      addTearDown(otp.close);
+      otp.phoneChanged('901234567');
+      await otp.sendCode();
+      await otp.verify('9999');
+      expect(otp.state.invalidCode, isTrue);
+
+      otp.codeChanged('1');
+      expect(otp.state.invalidCode, isFalse);
+    });
+  });
+
+  group('Переключение роли', () {
+    test('первая активация специалиста → бонусный флаг и роль specialist', () async {
+      await loginDemo();
+      final auth = getIt<AuthCubit>();
+      await auth.switchRole(UserRole.specialist);
+      expect(auth.state.role, UserRole.specialist);
+      expect(auth.state.specialistBonusGranted, isTrue);
+      expect(auth.state.user!.isSpecialistActivated, isTrue);
+    });
+
+    test('бонус 100 начисляется ровно один раз', () async {
+      await loginDemo();
+      final auth = getIt<AuthCubit>();
+      final walletRepo = getIt<WalletRepository>();
+      final before = await walletRepo.wallet();
+      expect(before.bonusBalance, 100);
+
+      await auth.switchRole(UserRole.specialist);
+      await auth.switchRole(UserRole.client);
+      await auth.switchRole(UserRole.specialist);
+
+      final after = await walletRepo.wallet();
+      expect(after.bonusBalance, 100);
+      expect(
+        after.transactions
+            .where((t) => t.type == TransactionType.welcomeBonus)
+            .length,
+        1,
+      );
+      // Флаг бонуса — транзиентный: только на первой активации.
+      expect(auth.state.specialistBonusGranted, isFalse);
+    });
+
+    test('logout очищает сессию и токен', () async {
+      await loginDemo();
+      final auth = getIt<AuthCubit>();
+      await auth.logout();
+      expect(auth.state.isGuest, isTrue);
+      expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
+    });
+  });
+}

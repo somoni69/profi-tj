@@ -1,0 +1,166 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  getCategories,
+  getCities,
+  getSpecialist,
+  getSpecialists,
+  submitLead,
+} from "@/lib/api";
+import { DEMO_SPECIALISTS } from "@/lib/demo-data";
+import type { MasterLead } from "@/lib/types";
+
+const LEAD: MasterLead = {
+  name: "Далер",
+  phone: "+992901234567",
+  city_slug: "dushanbe",
+  category_slug: "santekhniki",
+  experience_years: 5,
+};
+
+function jsonResponse(data: unknown, ok = true, status = 200) {
+  return { ok, status, json: async () => ({ data }) } as unknown as Response;
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
+  it("getSpecialists возвращает demo-анкеты с source=demo", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "santekhniki" });
+    expect(result.source).toBe("demo");
+    expect(result.data.length).toBeGreaterThan(0);
+    expect(result.data.map((specialist) => specialist.name)).toContain("Далер Рахимов");
+    // только мастера нужного города
+    for (const specialist of result.data) {
+      expect(specialist.city.slug).toBe("dushanbe");
+    }
+  });
+
+  it("demo-фильтр по корневой категории раскрывает подкатегории", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "remont-tehniki" });
+    expect(result.source).toBe("demo");
+    const names = result.data.map((specialist) => specialist.name);
+    expect(names).toContain("Рустам Аминов");
+    expect(names).toContain("Сергей Иванов");
+  });
+
+  it("demo-анкеты отсортированы по рейтингу и помечены как вымышленные (8–12 штук)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    expect(DEMO_SPECIALISTS.length).toBeGreaterThanOrEqual(8);
+    expect(DEMO_SPECIALISTS.length).toBeLessThanOrEqual(12);
+    const result = await getSpecialists();
+    const ratings = result.data.map((specialist) => Number(specialist.rating_avg));
+    expect([...ratings].sort((a, b) => b - a)).toEqual(ratings);
+  });
+
+  it("getCategories/getCities отдают каталог, идентичный сидеру", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    const categories = await getCategories();
+    expect(categories.source).toBe("demo");
+    expect(categories.data).toHaveLength(5);
+    expect(categories.data[0].slug).toBe("santekhniki-i-elektriki");
+    expect(categories.data[0].children[0].lead_price_tjs).toBe("5.00");
+    const cities = await getCities();
+    expect(cities.source).toBe("demo");
+    expect(cities.data).toHaveLength(6);
+    expect(cities.data[0].districts).toHaveLength(5);
+  });
+
+  it("getSpecialist находит demo-анкету по id и возвращает null для неизвестного", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    const found = await getSpecialist(DEMO_SPECIALISTS[0].id);
+    expect(found.source).toBe("demo");
+    expect(found.data?.name).toBe("Далер Рахимов");
+    expect(found.data?.reviews.length).toBeGreaterThan(0);
+    const missing = await getSpecialist("no-such-id");
+    expect(missing.data).toBeNull();
+  });
+
+  it("submitLead честно отвечает not_launched и не ходит в сеть", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("not_launched");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("api: fallback на demo при недоступном бэкенде", () => {
+  it("сетевая ошибка → demo-данные", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNREFUSED")));
+    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "klining" });
+    expect(result.source).toBe("demo");
+    expect(result.data.map((specialist) => specialist.name)).toContain("Манижа Саидова");
+  });
+
+  it("HTTP 500 от бэкенда → demo-данные", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(null, false, 500)));
+    const categories = await getCategories();
+    expect(categories.source).toBe("demo");
+    const cities = await getCities();
+    expect(cities.source).toBe("demo");
+  });
+
+  it("submitLead при ошибке сети возвращает error, а не фейковый успех", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("error");
+  });
+});
+
+describe("api: реальный бэкенд при заданном NEXT_PUBLIC_API_URL", () => {
+  it("getCategories возвращает данные API с source=api", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj/");
+    const apiTree = [{ id: "uuid-1", slug: "klining", children: [] }];
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(apiTree));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await getCategories();
+    expect(result.source).toBe("api");
+    expect(result.data).toEqual(apiTree);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.tj/api/v1/catalog/categories");
+  });
+
+  it("getSpecialists резолвит слаги в category_id/city_id через каталог API", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/catalog/categories")) {
+        return Promise.resolve(
+          jsonResponse([{ id: "cat-uuid", slug: "santekhniki", children: [] }]),
+        );
+      }
+      if (url.includes("/catalog/cities")) {
+        return Promise.resolve(jsonResponse([{ id: "city-uuid", slug: "dushanbe" }]));
+      }
+      return Promise.resolve(
+        jsonResponse({ data: [{ id: "s1", name: "API Мастер" }], meta: { total: 1 } }),
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "santekhniki" });
+    expect(result.source).toBe("api");
+    expect(result.data[0].name).toBe("API Мастер");
+    const specialistsUrl = fetchMock.mock.calls.at(-1)![0] as string;
+    expect(specialistsUrl).toContain("category_id=cat-uuid");
+    expect(specialistsUrl).toContain("city_id=city-uuid");
+  });
+
+  it("submitLead проксирует на POST /api/v1/leads и возвращает submitted", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "lead-1" }, true, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("submitted");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.example.tj/api/v1/leads");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual(LEAD);
+  });
+});

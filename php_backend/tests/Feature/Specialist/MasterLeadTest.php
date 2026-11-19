@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
+
+/*
+| POST /leads (public): предрегистрация мастера с лендинга, rate limit 5/сутки IP.
+*/
+
+function leadPayload(array $overrides = []): array
+{
+    return array_merge([
+        'name' => 'Усто Джамшед',
+        'phone' => '+992901234567',
+        'city_slug' => 'dushanbe',
+        'category_slug' => 'santekhniki',
+        'experience_years' => 8,
+        'comment' => 'Хочу зарегистрироваться на Profi TJ',
+    ], $overrides);
+}
+
+beforeEach(function () {
+    City::factory()->create(['slug' => 'dushanbe']);
+    Category::factory()->create(['slug' => 'santekhniki']);
+});
+
+it('creates a master lead with status new', function () {
+    $response = $this->postJson('/api/v1/leads', leadPayload());
+
+    $response->assertCreated()
+        ->assertJsonPath('data.status', 'new');
+
+    $id = $response->json('data.id');
+    expect($id)->toBeUuidV7();
+
+    $this->assertDatabaseHas('master_leads', [
+        'id' => $id,
+        'name' => 'Усто Джамшед',
+        'phone' => '+992901234567',
+        'city_slug' => 'dushanbe',
+        'category_slug' => 'santekhniki',
+        'status' => 'new',
+    ]);
+});
+
+it('validates phone format and known slugs', function () {
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '901234567']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['phone']);
+
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+991901234567']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['phone']);
+
+    $this->postJson('/api/v1/leads', leadPayload(['city_slug' => 'moscow']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['city_slug']);
+
+    $this->postJson('/api/v1/leads', leadPayload(['category_slug' => 'unknown']))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['category_slug']);
+
+    $this->postJson('/api/v1/leads', [])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['name', 'phone', 'city_slug', 'category_slug']);
+});
+
+it('rate limits leads to 5 per day per ip', function () {
+    for ($i = 0; $i < 5; $i++) {
+        $this->postJson('/api/v1/leads', leadPayload(['phone' => '+99290123456'.$i]))
+            ->assertCreated();
+    }
+
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234569']))
+        ->assertStatus(429);
+
+    expect(\App\Modules\Specialist\Models\MasterLead::query()->count())->toBe(5);
+});

@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+import '../cubit/bid_cubit.dart';
+
+/// Модалка отклика: цена лида, списание с бонусного баланса, 402 → пополнение.
+class BidSheet extends StatelessWidget {
+  const BidSheet({super.key, required this.order});
+
+  final Order order;
+
+  static Future<void> show(BuildContext context, Order order) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => BidSheet(order: order),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => BidCubit(getIt<OrdersRepository>(), order),
+      child: const _BidSheetView(),
+    );
+  }
+}
+
+class _BidSheetView extends StatelessWidget {
+  const _BidSheetView();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final cubit = context.read<BidCubit>();
+    return BlocConsumer<BidCubit, BidState>(
+      listener: (context, state) async {
+        if (state.sentBid != null) {
+          Navigator.of(context).pop();
+          showAppSnackBar(context, l10n.bidSent);
+        } else if (state.insufficientBalance) {
+          final topup = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(l10n.insufficientBalanceTitle),
+              content: Text(l10n.insufficientBalanceMessage),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(l10n.cancel),
+                ),
+                FilledButton(
+                  key: const Key('bid_topup_button'),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(l10n.topupAction),
+                ),
+              ],
+            ),
+          );
+          if (topup == true && context.mounted) {
+            Navigator.of(context).pop();
+            context.go('/wallet/topup');
+          }
+        } else if (state.error != null) {
+          showAppSnackBar(context, state.error!.localized(l10n));
+        }
+      },
+      builder: (context, state) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.bidTitle,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                key: const Key('bid_cost_notice'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(l10n.bidCostNotice(formatMoney(cubit.leadPrice))),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('bid_price_field'),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: l10n.bidPriceLabel),
+                onChanged: (value) => cubit.update(priceInput: value),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('bid_message_field'),
+                maxLines: 3,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: l10n.bidMessageLabel,
+                  hintText: l10n.bidMessageHint,
+                  alignLabelWithHint: true,
+                ),
+                onChanged: (value) => cubit.update(message: value),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const Key('bid_submit_button'),
+                  onPressed: state.submitting ? null : () => cubit.submit(),
+                  child: state.submitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.bidSubmit),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

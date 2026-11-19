@@ -1,0 +1,837 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppL10nRu extends AppL10n {
+  AppL10nRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appName => 'Profi TJ';
+
+  @override
+  String get demoMode => 'Демо-режим';
+
+  @override
+  String get demoModeNotice =>
+      'Данные демонстрационные. Сервис ещё не запущен.';
+
+  @override
+  String get retry => 'Повторить';
+
+  @override
+  String get errorTitle => 'Что-то пошло не так';
+
+  @override
+  String get emptyTitle => 'Пока пусто';
+
+  @override
+  String get cancel => 'Отмена';
+
+  @override
+  String get save => 'Сохранить';
+
+  @override
+  String get next => 'Далее';
+
+  @override
+  String get back => 'Назад';
+
+  @override
+  String get close => 'Закрыть';
+
+  @override
+  String get confirm => 'Подтвердить';
+
+  @override
+  String get delete => 'Удалить';
+
+  @override
+  String get add => 'Добавить';
+
+  @override
+  String get send => 'Отправить';
+
+  @override
+  String get loading => 'Загрузка…';
+
+  @override
+  String get loginRequiredTitle => 'Нужен вход';
+
+  @override
+  String get loginRequiredMessage =>
+      'Войдите по номеру телефона, чтобы продолжить.';
+
+  @override
+  String get loginAction => 'Войти';
+
+  @override
+  String get logout => 'Выйти';
+
+  @override
+  String get currencyTjs => 'сомони';
+
+  @override
+  String priceFrom(String amount) {
+    return 'от $amount с.';
+  }
+
+  @override
+  String amountTjs(String amount) {
+    return '$amount с.';
+  }
+
+  @override
+  String get onboardingTitle => 'Найдите проверенного усто рядом';
+
+  @override
+  String get onboardingSubtitle =>
+      'Сантехники, электрики, клининг, репетиторы — мастера с проверенным паспортом в вашем городе.';
+
+  @override
+  String get chooseLanguage => 'Выберите язык';
+
+  @override
+  String get languageRu => 'Русский';
+
+  @override
+  String get languageTg => 'Тоҷикӣ';
+
+  @override
+  String get continueGuest => 'Продолжить без входа';
+
+  @override
+  String get continueAction => 'Продолжить';
+
+  @override
+  String get authTitle => 'Вход по телефону';
+
+  @override
+  String get phoneLabel => 'Номер телефона';
+
+  @override
+  String get phoneHint => '+992 XX XXX XX XX';
+
+  @override
+  String get phoneInvalid => 'Введите номер в формате +992XXXXXXXXX';
+
+  @override
+  String get sendCode => 'Получить код';
+
+  @override
+  String get otpTitle => 'Введите код';
+
+  @override
+  String otpSentTo(String phone) {
+    return 'Код отправлен на $phone';
+  }
+
+  @override
+  String get otpDemoHint => 'Демо-режим: код 1111';
+
+  @override
+  String get otpInvalid => 'Неверный код';
+
+  @override
+  String get verifyCode => 'Подтвердить';
+
+  @override
+  String resendCode(int seconds) {
+    return 'Отправить код повторно через $seconds с';
+  }
+
+  @override
+  String get resendCodeNow => 'Отправить код повторно';
+
+  @override
+  String get authChannelTelegram => 'Код отправлен в Telegram';
+
+  @override
+  String get authChannelSms => 'Код отправлен по SMS';
+
+  @override
+  String get authHeroTagline =>
+      'Мастера с проверенным паспортом — рядом с вами';
+
+  @override
+  String get authPhoneSubtitle =>
+      'Введите номер — пришлём код подтверждения в Telegram или по SMS.';
+
+  @override
+  String get authBenefitNoPrepay => 'Без предоплаты';
+
+  @override
+  String get authBenefitFast => 'Отклик за минуты';
+
+  @override
+  String get changeNumber => 'Изменить номер';
+
+  @override
+  String get tabSearch => 'Поиск';
+
+  @override
+  String get tabMyOrders => 'Мои заказы';
+
+  @override
+  String get tabChats => 'Чаты';
+
+  @override
+  String get tabProfile => 'Профиль';
+
+  @override
+  String get tabFeed => 'Лента заказов';
+
+  @override
+  String get tabMyBids => 'Мои отклики';
+
+  @override
+  String get tabWallet => 'Кошелёк';
+
+  @override
+  String get tabSpecialistProfile => 'Анкета';
+
+  @override
+  String get categoriesTitle => 'Категории услуг';
+
+  @override
+  String get searchHint => 'Поиск услуг, например «починить кондиционер»';
+
+  @override
+  String get searchNothingFound => 'Ничего не найдено';
+
+  @override
+  String get createOrder => 'Создать заказ';
+
+  @override
+  String get createOrderHint => 'Опишите задачу — мастера откликнутся сами';
+
+  @override
+  String get specialistsTitle => 'Мастера';
+
+  @override
+  String get filterCity => 'Город';
+
+  @override
+  String get filterDistrict => 'Район';
+
+  @override
+  String get filterAll => 'Все';
+
+  @override
+  String get filtersTitle => 'Фильтры';
+
+  @override
+  String get applyFilters => 'Применить';
+
+  @override
+  String get noSpecialists => 'В этой категории пока нет мастеров';
+
+  @override
+  String get passportVerified => 'Паспорт проверен';
+
+  @override
+  String reviewsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count отзыва',
+      many: '$count отзывов',
+      few: '$count отзыва',
+      one: '$count отзыв',
+      zero: 'Нет отзывов',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String experienceYears(int years) {
+    return 'Опыт $years лет';
+  }
+
+  @override
+  String get aboutSpecialist => 'О мастере';
+
+  @override
+  String get servicesTitle => 'Услуги и цены';
+
+  @override
+  String get portfolioTitle => 'Портфолио';
+
+  @override
+  String get reviewsTitle => 'Отзывы';
+
+  @override
+  String get noReviews => 'Отзывов пока нет';
+
+  @override
+  String get writeMessage => 'Написать';
+
+  @override
+  String get callAction => 'Позвонить';
+
+  @override
+  String get callFailed => 'Не удалось открыть номер';
+
+  @override
+  String get reportAction => 'Пожаловаться';
+
+  @override
+  String get contactsRequireAuth =>
+      'Контакты доступны после входа и обмена контактами';
+
+  @override
+  String get availableNow => 'Принимает заказы';
+
+  @override
+  String get notAvailable => 'Не принимает заказы';
+
+  @override
+  String completedOrders(int count) {
+    return 'Выполнено заказов: $count';
+  }
+
+  @override
+  String get newOrderTitle => 'Новый заказ';
+
+  @override
+  String get stepCategory => 'Категория';
+
+  @override
+  String get stepDetails => 'Описание';
+
+  @override
+  String get stepPlaceTime => 'Место и время';
+
+  @override
+  String get orderTitleLabel => 'Заголовок';
+
+  @override
+  String get orderTitleHint => 'Например: установить кондиционер Gree 12';
+
+  @override
+  String get orderDescriptionLabel => 'Описание задачи';
+
+  @override
+  String get orderDescriptionHint => 'Что нужно сделать, детали, материалы…';
+
+  @override
+  String get addPhotos => 'Добавить фото (до 5)';
+
+  @override
+  String get photosLimit => 'Максимум 5 фото';
+
+  @override
+  String get photoCompressed => 'Фото сжимается до 300 КБ';
+
+  @override
+  String get addressLabel => 'Адрес';
+
+  @override
+  String get addressHint => 'Улица, дом, квартира';
+
+  @override
+  String get desiredDateLabel => 'Желаемая дата';
+
+  @override
+  String get pickDate => 'Выбрать дату';
+
+  @override
+  String get urgencyLabel => 'Срочность';
+
+  @override
+  String get urgencyUrgent => 'Срочно';
+
+  @override
+  String get urgencyToday => 'Сегодня';
+
+  @override
+  String get urgencyFlexible => 'Гибкие сроки';
+
+  @override
+  String get budgetLabel => 'Бюджет, сомони';
+
+  @override
+  String get budgetHint => 'Например 300 (необязательно)';
+
+  @override
+  String get publishOrder => 'Опубликовать заказ';
+
+  @override
+  String get draftSaved => 'Черновик сохранён';
+
+  @override
+  String get publishRequiresAuth => 'Для публикации нужен вход';
+
+  @override
+  String get orderPublished => 'Заказ опубликован! Мастера скоро откликнутся.';
+
+  @override
+  String get fillRequiredFields => 'Заполните обязательные поля';
+
+  @override
+  String get myOrdersTitle => 'Мои заказы';
+
+  @override
+  String get noOrders => 'У вас пока нет заказов';
+
+  @override
+  String get orderStatusPublished => 'Опубликован';
+
+  @override
+  String get orderStatusInProgress => 'В работе';
+
+  @override
+  String get orderStatusCompleted => 'Завершён';
+
+  @override
+  String get orderStatusCancelled => 'Отменён';
+
+  @override
+  String bidsCount(int count) {
+    return 'Откликов: $count';
+  }
+
+  @override
+  String get orderBidsTitle => 'Отклики мастеров';
+
+  @override
+  String get noBidsYet =>
+      'Откликов пока нет — мастера увидят ваш заказ в ленте';
+
+  @override
+  String get chooseSpecialist => 'Выбрать мастера';
+
+  @override
+  String get cancelOrder => 'Отменить заказ';
+
+  @override
+  String get cancelOrderConfirm =>
+      'Отменить заказ? Неотвеченные отклики будут возвращены мастерам.';
+
+  @override
+  String get orderCancelled => 'Заказ отменён';
+
+  @override
+  String get specialistChosen => 'Мастер выбран! Контакты открыты.';
+
+  @override
+  String get openContactsAction => 'Открыть контакты';
+
+  @override
+  String get contactsOpened => 'Контакты открыты — телефон мастера доступен';
+
+  @override
+  String contactOpenCostNotice(String amount) {
+    return 'Если клиент откроет контакты, с вашего баланса спишется $amount сомони';
+  }
+
+  @override
+  String proposedPrice(String amount) {
+    return 'Цена: $amount с.';
+  }
+
+  @override
+  String budgetTjs(String amount) {
+    return 'Бюджет: $amount с.';
+  }
+
+  @override
+  String get budgetNegotiable => 'Бюджет: договорная';
+
+  @override
+  String get completeOrder => 'Завершить заказ';
+
+  @override
+  String get orderCompleted => 'Заказ завершён';
+
+  @override
+  String get leaveReview => 'Оставить отзыв';
+
+  @override
+  String get reviewRating => 'Оценка';
+
+  @override
+  String get reviewComment => 'Комментарий';
+
+  @override
+  String get reviewSubmitted => 'Спасибо за отзыв!';
+
+  @override
+  String get feedTitle => 'Лента заказов';
+
+  @override
+  String get noFeedOrders => 'Нет подходящих заказов';
+
+  @override
+  String get filterCategory => 'Категория';
+
+  @override
+  String get bidAction => 'Откликнуться';
+
+  @override
+  String get bidTitle => 'Отклик на заказ';
+
+  @override
+  String bidCostNotice(String amount) {
+    return 'Спишется $amount сомони с бонусного баланса';
+  }
+
+  @override
+  String get bidPriceLabel => 'Ваша цена, сомони';
+
+  @override
+  String get bidMessageLabel => 'Комментарий клиенту';
+
+  @override
+  String get bidMessageHint => 'Когда сможете приехать, что входит в цену…';
+
+  @override
+  String get bidSubmit => 'Отправить отклик';
+
+  @override
+  String get bidSent => 'Отклик отправлен!';
+
+  @override
+  String get insufficientBalanceTitle => 'Недостаточно средств';
+
+  @override
+  String get insufficientBalanceMessage =>
+      'Пополните кошелёк, чтобы откликнуться на этот заказ.';
+
+  @override
+  String get topupAction => 'Пополнить';
+
+  @override
+  String get myBidsTitle => 'Мои отклики';
+
+  @override
+  String get noBids => 'Вы ещё не откликались на заказы';
+
+  @override
+  String get bidStatusSent => 'Отправлен';
+
+  @override
+  String get bidStatusViewed => 'Просмотрен';
+
+  @override
+  String get bidStatusContactsExchanged => 'Контакты открыты';
+
+  @override
+  String get bidStatusAccepted => 'Принят';
+
+  @override
+  String get bidStatusRejected => 'Отклонён';
+
+  @override
+  String get bidStatusRefunded => 'Возврат';
+
+  @override
+  String bidPaid(String amount) {
+    return 'Списано: $amount с.';
+  }
+
+  @override
+  String get walletTitle => 'Кошелёк';
+
+  @override
+  String get realBalance => 'Основной баланс';
+
+  @override
+  String get bonusBalance => 'Бонусный баланс';
+
+  @override
+  String get bonusFirstNotice => 'Бонусный баланс списывается первым';
+
+  @override
+  String get transactionsTitle => 'История операций';
+
+  @override
+  String get noTransactions => 'Операций пока нет';
+
+  @override
+  String get txTopup => 'Пополнение';
+
+  @override
+  String get txWelcomeBonus => 'Приветственный бонус';
+
+  @override
+  String get txBidCharge => 'Оплата отклика';
+
+  @override
+  String get txBidRefund => 'Возврат за отклик';
+
+  @override
+  String get txVipBoost => 'VIP-продвижение';
+
+  @override
+  String get txSubscription => 'Абонемент';
+
+  @override
+  String get topupTitle => 'Пополнение баланса';
+
+  @override
+  String get topupAmountLabel => 'Сумма, сомони (мин. 10)';
+
+  @override
+  String get topupProviderLabel => 'Способ оплаты';
+
+  @override
+  String get providerSmartpay => 'Smartpay';
+
+  @override
+  String get providerAlif => 'Alif Business';
+
+  @override
+  String get providerDcnext => 'DC Next';
+
+  @override
+  String get providerEskhata => 'Эсхата';
+
+  @override
+  String get topupPay => 'Перейти к оплате';
+
+  @override
+  String get topupDemoNotice =>
+      'Оплата появится при запуске сервиса. Сейчас демо-режим.';
+
+  @override
+  String get topupMinAmount => 'Минимальная сумма — 10 сомони';
+
+  @override
+  String get bonusGrantedTitle => 'Бонус 100 сомони начислен!';
+
+  @override
+  String get bonusGrantedMessage =>
+      'Вы активировали профиль специалиста. Приветственные 100 сомони уже на бонусном балансе — тратьте их на отклики.';
+
+  @override
+  String get greatAction => 'Отлично';
+
+  @override
+  String get verificationTitle => 'Верификация паспорта';
+
+  @override
+  String get verificationIntro =>
+      'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Паспорт проверен».';
+
+  @override
+  String get verificationStatusNone => 'Не отправлено';
+
+  @override
+  String get verificationStatusPending => 'На проверке';
+
+  @override
+  String get verificationStatusApproved => 'Паспорт проверен';
+
+  @override
+  String get verificationStatusRejected => 'Отклонено';
+
+  @override
+  String rejectionReason(String reason) {
+    return 'Причина: $reason';
+  }
+
+  @override
+  String get passportPhoto => 'Фото паспорта';
+
+  @override
+  String get selfiePhoto => 'Селфи с паспортом';
+
+  @override
+  String get pickFromGallery => 'Из галереи';
+
+  @override
+  String get takePhoto => 'Снять камерой';
+
+  @override
+  String get submitVerification => 'Отправить на проверку';
+
+  @override
+  String get verificationSubmitted => 'Документы отправлены на проверку';
+
+  @override
+  String get attachBothPhotos => 'Прикрепите оба фото';
+
+  @override
+  String get chatsTitle => 'Чаты';
+
+  @override
+  String get noChats => 'Чатов пока нет';
+
+  @override
+  String get messageHint => 'Сообщение…';
+
+  @override
+  String get chatDemoNotice => 'Демо-режим: сообщения остаются на устройстве';
+
+  @override
+  String unreadCount(int count) {
+    return '$count новых';
+  }
+
+  @override
+  String get profileTitle => 'Профиль';
+
+  @override
+  String get specialistProfileTitle => 'Анкета мастера';
+
+  @override
+  String get roleClient => 'Я заказчик';
+
+  @override
+  String get roleSpecialist => 'Я специалист';
+
+  @override
+  String get switchRoleTitle => 'Режим работы';
+
+  @override
+  String get becomeSpecialistPromo =>
+      'Станьте усто и получите 100 сомони на первые отклики';
+
+  @override
+  String get editProfile => 'Редактировать анкету';
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get languageSetting => 'Язык';
+
+  @override
+  String get themeSetting => 'Тема';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
+  String get themeSystem => 'Как в системе';
+
+  @override
+  String get deleteAccount => 'Удалить аккаунт';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Аккаунт и персональные данные будут удалены безвозвратно. Продолжить?';
+
+  @override
+  String get accountDeleted => 'Аккаунт удалён';
+
+  @override
+  String get nameLabel => 'Имя';
+
+  @override
+  String get bioLabel => 'О себе';
+
+  @override
+  String get experienceLabel => 'Опыт, лет';
+
+  @override
+  String get radiusLabel => 'Радиус выезда, км';
+
+  @override
+  String get availabilityLabel => 'Принимаю заказы';
+
+  @override
+  String get cityLabel => 'Город';
+
+  @override
+  String get myServices => 'Мои услуги';
+
+  @override
+  String get addService => 'Добавить услугу';
+
+  @override
+  String get serviceCategory => 'Категория';
+
+  @override
+  String get servicePriceFrom => 'Цена от, сомони';
+
+  @override
+  String get priceUnitProject => 'за работу';
+
+  @override
+  String get priceUnitHour => 'в час';
+
+  @override
+  String get priceUnitM2 => 'за м²';
+
+  @override
+  String get priceUnitItem => 'за штуку';
+
+  @override
+  String get myPortfolio => 'Моё портфолио';
+
+  @override
+  String get profileSaved => 'Анкета сохранена';
+
+  @override
+  String get guestProfileTitle => 'Вы в гостевом режиме';
+
+  @override
+  String get guestProfileMessage =>
+      'Войдите, чтобы создавать заказы, откликаться и общаться с мастерами.';
+
+  @override
+  String get reportTitle => 'Пожаловаться';
+
+  @override
+  String get reportReasonLabel => 'Причина';
+
+  @override
+  String get reportReasonSpam => 'Спам';
+
+  @override
+  String get reportReasonFraud => 'Мошенничество';
+
+  @override
+  String get reportReasonAbuse => 'Оскорбления';
+
+  @override
+  String get reportReasonOther => 'Другое';
+
+  @override
+  String get reportCommentLabel => 'Комментарий (необязательно)';
+
+  @override
+  String get reportSubmit => 'Отправить жалобу';
+
+  @override
+  String get reportSubmitted => 'Жалоба отправлена. Модератор проверит её.';
+
+  @override
+  String get errorNetwork => 'Нет соединения с сервером';
+
+  @override
+  String get errorInsufficientBalance => 'Недостаточно средств на балансе';
+
+  @override
+  String get errorRateLimit => 'Слишком много запросов. Подождите минуту.';
+
+  @override
+  String get errorValidation => 'Проверьте введённые данные';
+
+  @override
+  String get errorNotFound => 'Не найдено';
+
+  @override
+  String get errorUnauthorized => 'Сессия истекла. Войдите снова.';
+
+  @override
+  String get errorUnknown => 'Неизвестная ошибка';
+
+  @override
+  String ordersFeedCardClient(String name) {
+    return 'Заказчик: $name';
+  }
+
+  @override
+  String distanceKm(String km) {
+    return '$km км';
+  }
+}

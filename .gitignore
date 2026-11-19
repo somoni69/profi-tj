@@ -1,0 +1,39 @@
+node_modules/
+vendor/
+.next/
+build/
+.dart_tool/
+.env
+*.sqlite
+storage/*.key
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Flutter / mobile
+.flutter-plugins
+.flutter-plugins-dependencies
+app_flutter/ios/Pods/
+app_flutter/ios/.symlinks/
+app_flutter/ios/Flutter/Generated.xcconfig
+app_flutter/ios/Flutter/flutter_export_environment.sh
+app_flutter/android/.gradle/
+app_flutter/android/local.properties
+app_flutter/android/app/.cxx/
+*.jks
+*.keystore
+
+# PHP / Laravel
+.phpunit.result.cache
+php_backend/bootstrap/cache/*.php
+
+# Web / coverage
+out/
+.vercel/
+*.tsbuildinfo
+coverage/
+*.log

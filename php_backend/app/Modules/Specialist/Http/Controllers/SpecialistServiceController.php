@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Specialist\Http\Controllers;
+
+use App\Modules\Specialist\Http\Requests\StoreSpecialistServiceRequest;
+use App\Modules\Specialist\Http\Resources\SpecialistServiceResource;
+use App\Modules\Specialist\Models\SpecialistService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Прайс-лист мастера: услуги по категориям (UNIQUE user+category).
+ */
+class SpecialistServiceController
+{
+    public function store(StoreSpecialistServiceRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user->is_specialist_activated, 403, 'Доступно только активированному мастеру.');
+
+        $data = $request->validated();
+
+        $exists = SpecialistService::query()
+            ->where('user_id', $user->id)
+            ->where('category_id', $data['category_id'])
+            ->exists();
+
+        if ($exists) {
+            throw ValidationException::withMessages([
+                'category_id' => 'Услуга в этой категории уже добавлена.',
+            ]);
+        }
+
+        $service = SpecialistService::query()->create([
+            'user_id' => $user->id,
+            'category_id' => $data['category_id'],
+            'price_from_tjs' => $data['price_from_tjs'],
+            'price_unit' => $data['price_unit'],
+            'comment' => $data['comment'] ?? null,
+        ]);
+
+        return (new SpecialistServiceResource($service))->response()->setStatusCode(201);
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $service = SpecialistService::query()->findOrFail($id);
+
+        abort_unless($service->user_id === $request->user()->id, 403, 'Это не ваша услуга.');
+
+        $service->delete();
+
+        return response()->json(null, 204);
+    }
+}

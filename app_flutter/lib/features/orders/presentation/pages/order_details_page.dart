@@ -1,0 +1,371 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/utils/phone_launcher.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/domain/entities.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../chat/domain/chat_repository.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+import '../cubit/order_details_cubit.dart';
+import '../widgets/bid_card.dart';
+import '../widgets/bid_sheet.dart';
+
+/// Детали заказа: описание, фото, отклики (клиент), действия по статусу.
+class OrderDetailsPage extends StatelessWidget {
+  const OrderDetailsPage({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => OrderDetailsCubit(getIt<OrdersRepository>(), orderId)..load(),
+      child: _OrderDetailsView(orderId: orderId),
+    );
+  }
+}
+
+class _OrderDetailsView extends StatelessWidget {
+  const _OrderDetailsView({required this.orderId});
+
+  final String orderId;
+
+  Future<void> _writeToSpecialist(BuildContext context, String specialistId, String name) async {
+    final l10n = context.l10n;
+    try {
+      final thread = await getIt<ChatRepository>().openWithSpecialist(specialistId);
+      if (context.mounted) {
+        context.push('/chat/${thread.id}?title=${Uri.encodeComponent(name)}');
+      }
+    } on Failure {
+      if (context.mounted) showAppSnackBar(context, l10n.contactsRequireAuth);
+    }
+  }
+
+  Future<void> _cancel(BuildContext context) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.cancelOrder),
+        content: Text(l10n.cancelOrderConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.back),
+          ),
+          FilledButton(
+            key: const Key('confirm_cancel_order'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      final ok = await context.read<OrderDetailsCubit>().cancel();
+      if (ok && context.mounted) showAppSnackBar(context, l10n.orderCancelled);
+    }
+  }
+
+  Future<void> _choose(BuildContext context, String bidId) async {
+    final l10n = context.l10n;
+    final ok = await context.read<OrderDetailsCubit>().choose(bidId);
+    if (ok && context.mounted) showAppSnackBar(context, l10n.specialistChosen);
+  }
+
+  Future<void> _openContact(BuildContext context, String bidId) async {
+    final l10n = context.l10n;
+    final ok = await context.read<OrderDetailsCubit>().openContact(bidId);
+    if (ok && context.mounted) showAppSnackBar(context, l10n.contactsOpened);
+  }
+
+  Future<void> _complete(BuildContext context) async {
+    final l10n = context.l10n;
+    final cubit = context.read<OrderDetailsCubit>();
+    final ok = await cubit.complete();
+    if (!ok || !context.mounted) return;
+    showAppSnackBar(context, l10n.orderCompleted);
+    final review = await showDialog<(int, String)>(
+      context: context,
+      builder: (_) => const _ReviewDialog(),
+    );
+    if (review != null) {
+      final sent = await cubit.leaveReview(review.$1, review.$2.isEmpty ? null : review.$2);
+      if (sent && context.mounted) showAppSnackBar(context, l10n.reviewSubmitted);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.myOrdersTitle),
+        actions: [
+          IconButton(
+            key: const Key('report_order_button'),
+            tooltip: l10n.reportAction,
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => context.push('/report/order/$orderId'),
+          ),
+        ],
+      ),
+      body: BlocBuilder<OrderDetailsCubit, OrderDetailsState>(
+        builder: (context, state) {
+          if (state.loading) return const LoadingView();
+          if (state.error != null && state.order == null) {
+            return ErrorView(
+              failure: state.error!,
+              onRetry: () => context.read<OrderDetailsCubit>().load(),
+            );
+          }
+          final order = state.order!;
+          final user = getIt<AuthCubit>().state.user;
+          final isOwner = user != null && order.clientId == user.id;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                order.title,
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Chip(label: Text(orderStatusLabel(l10n, order.status))),
+                  Chip(label: Text(urgencyLabel(l10n, order.urgency))),
+                  if (order.budget != null)
+                    Chip(label: Text(l10n.budgetTjs(formatMoney(order.budget!)))),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(order.description),
+              const SizedBox(height: 12),
+              if (order.addressText != null && order.addressText!.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: Text(order.addressText!),
+                  subtitle: Text(
+                    [
+                      locale == 'tg' ? order.cityNameTg : order.cityNameRu,
+                      locale == 'tg'
+                          ? (order.districtNameTg ?? order.districtNameRu)
+                          : order.districtNameRu,
+                    ].where((s) => s != null && s.isNotEmpty).join(', '),
+                  ),
+                ),
+              if (order.desiredDate != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: Text(
+                    '${l10n.desiredDateLabel}: ${formatDate(order.desiredDate!, locale)}',
+                  ),
+                ),
+              if (!isOwner)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.person_outline),
+                  title: Text(l10n.ordersFeedCardClient(order.clientName)),
+                ),
+              if (order.attachments.isNotEmpty) ...[
+                SectionTitle(l10n.addPhotos),
+                SizedBox(
+                  height: 96,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: order.attachments.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) => ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 96,
+                        height: 96,
+                        child: AppNetworkImage(url: order.attachments[index].url),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (isOwner) ...[
+                SectionTitle(l10n.orderBidsTitle),
+                if (state.bids.isEmpty)
+                  Text(l10n.noBidsYet, style: Theme.of(context).textTheme.bodySmall)
+                else
+                  for (final bid in state.bids)
+                    BidCardWidget(
+                      bid: bid,
+                      busy: state.busy,
+                      onChoose: order.status == OrderStatus.published
+                          ? () => _choose(context, bid.id)
+                          : null,
+                      onOpenContact: (order.status == OrderStatus.published ||
+                              order.status == OrderStatus.inProgress) &&
+                          (bid.status == BidStatus.sent ||
+                              bid.status == BidStatus.viewedByClient)
+                          ? () => _openContact(context, bid.id)
+                          : null,
+                      onWrite: bid.specialist == null
+                          ? null
+                          : () => _writeToSpecialist(
+                                context,
+                                bid.specialist!.id,
+                                bid.specialist!.name,
+                              ),
+                    ),
+                const SizedBox(height: 16),
+                if (order.status == OrderStatus.published)
+                  OutlinedButton.icon(
+                    key: const Key('cancel_order_button'),
+                    onPressed: state.busy ? null : () => _cancel(context),
+                    style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: Text(l10n.cancelOrder),
+                  ),
+                if (order.status == OrderStatus.inProgress)
+                  FilledButton.icon(
+                    key: const Key('complete_order_button'),
+                    onPressed: state.busy ? null : () => _complete(context),
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: Text(l10n.completeOrder),
+                  ),
+              ] else ...[
+                const SizedBox(height: 16),
+                if (order.clientPhone != null) ...[
+                  Row(
+                    children: [
+                      const Icon(Icons.phone_outlined, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          order.clientPhone!,
+                          key: const Key('client_phone_text'),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      FilledButton.icon(
+                        key: const Key('call_client_button'),
+                        onPressed: () => callPhone(context, order.clientPhone!),
+                        icon: const Icon(Icons.call, size: 18),
+                        label: Text(l10n.callAction),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (order.status == OrderStatus.published &&
+                    getIt<AuthCubit>().state.role == UserRole.specialist) ...[
+                  if (order.clientPhone == null && order.categoryContactOpenPrice > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        l10n.contactOpenCostNotice(
+                            formatMoney(order.categoryContactOpenPrice)),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  FilledButton(
+                    key: const Key('feed_order_bid_button'),
+                    onPressed: () async {
+                      if (!getIt<AuthCubit>().state.isAuthenticated) {
+                        context.push(
+                          '/auth?returnTo=${Uri.encodeComponent('/order/${order.id}')}',
+                        );
+                        return;
+                      }
+                      await BidSheet.show(context, order);
+                      if (context.mounted) context.read<OrderDetailsCubit>().load();
+                    },
+                    child: Text(l10n.bidAction),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 24),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ReviewDialog extends StatefulWidget {
+  const _ReviewDialog();
+
+  @override
+  State<_ReviewDialog> createState() => _ReviewDialogState();
+}
+
+class _ReviewDialogState extends State<_ReviewDialog> {
+  int _rating = 5;
+  final _commentController = TextEditingController();
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.leaveReview),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(l10n.reviewRating),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  key: Key('review_star_$i'),
+                  icon: Icon(
+                    i <= _rating ? Icons.star : Icons.star_border,
+                    color: AppColors.accent,
+                  ),
+                  onPressed: () => setState(() => _rating = i),
+                ),
+            ],
+          ),
+          TextField(
+            key: const Key('review_comment_field'),
+            controller: _commentController,
+            maxLines: 3,
+            decoration: InputDecoration(labelText: l10n.reviewComment),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('review_submit_button'),
+          onPressed: () =>
+              Navigator.of(context).pop((_rating, _commentController.text.trim())),
+          child: Text(l10n.send),
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,71 @@
+import '../../../../core/demo/demo_store.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+
+class DemoOrdersRepository implements OrdersRepository {
+  DemoOrdersRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<Order> create({
+    required String categoryId,
+    required String cityId,
+    String? districtId,
+    required String title,
+    required String description,
+    double? budget,
+    String? addressText,
+    DateTime? desiredDate,
+    required Urgency urgency,
+    List<String> photoPaths = const [],
+  }) async =>
+      _store.publishOrder(
+        categoryId: categoryId,
+        cityId: cityId,
+        districtId: districtId,
+        title: title,
+        description: description,
+        budget: budget,
+        addressText: addressText,
+        desiredDate: desiredDate,
+        urgency: urgency,
+        photoPaths: photoPaths,
+      );
+
+  @override
+  Future<List<Order>> myOrders() async => _store.myOrders();
+
+  @override
+  Future<List<Order>> feed({String? categoryId, String? cityId, String? districtId}) async =>
+      _store.feed(categoryId: categoryId, cityId: cityId, districtId: districtId);
+
+  @override
+  Future<Order> byId(String orderId) async => _store.orderById(orderId);
+
+  @override
+  Future<Bid> createBid(String orderId, {double? proposedPrice, required String message}) async =>
+      _store.createBid(orderId, proposedPrice: proposedPrice, message: message);
+
+  @override
+  Future<List<Bid>> bidsForOrder(String orderId) async => _store.bidsForOrder(orderId);
+
+  @override
+  Future<List<Bid>> myBids() async => _store.myBids();
+
+  @override
+  Future<Order> choose(String orderId, String bidId) async => _store.choose(orderId, bidId);
+
+  @override
+  Future<Bid> openContact(String orderId, String bidId) async => _store.openContact(orderId, bidId);
+
+  @override
+  Future<Order> complete(String orderId) async => _store.complete(orderId);
+
+  @override
+  Future<Order> cancel(String orderId) async => _store.cancel(orderId);
+
+  @override
+  Future<void> leaveReview(String orderId, {required int rating, String? comment}) async =>
+      _store.leaveReview(orderId, rating: rating, comment: comment);
+}

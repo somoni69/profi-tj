@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Chat\Services;
+
+use App\Modules\Auth\Models\User;
+use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\Models\Chat;
+use App\Modules\Chat\Models\ChatMessage;
+use App\Modules\Orders\Models\OrderBid;
+use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Бизнес-логика чатов (wave-2, агент H).
+ *
+ * Кросс-модульные эффекты:
+ * - читает Order/OrderBid (модуль Orders) через переданные модели/связи;
+ * - push второму участнику через PushNotifierInterface (реализация модуля D).
+ */
+class ChatService implements ChatServiceInterface
+{
+    public function __construct(
+        private readonly PushNotifierInterface $pushNotifier,
+    ) {}
+
+    /**
+     * Идемпотентное открытие чата по отклику: UNIQUE(order_id, specialist_id).
+     */
+    public function openForBid(OrderBid $bid): Chat
+    {
+        try {
+            return Chat::query()->firstOrCreate(
+                [
+                    'order_id' => $bid->order_id,
+                    'specialist_id' => $bid->specialist_id,
+                ],
+                [
+                    'client_id' => $bid->order->client_id,
+                ],
+            );
+        } catch (UniqueConstraintViolationException) {
+            // Гонка параллельных откликов: чат уже создан — возвращаем его.
+            return Chat::query()
+                ->where('order_id', $bid->order_id)
+                ->where('specialist_id', $bid->specialist_id)
+                ->firstOrFail();
+        }
+    }
+
+    /**
+     * Чаты пользователя (как клиента или как мастера), свежие сверху.
+     * unread_count — входящие сообщения без read_at.
+     *
+     * @return Collection<int, Chat>
+     */
+    public function listForUser(User $user): Collection
+    {
+        return Chat::query()
+            ->where(fn ($q) => $q->where('client_id', $user->id)->orWhere('specialist_id', $user->id))
+            ->with([
+                'order:id,title',
+                'client:id,name,avatar_url',
+                'specialist:id,name,avatar_url',
+                'lastMessage',
+            ])
+            ->withCount([
+                'messages as unread_count' => fn ($q) => $q
+                    ->where('sender_id', '!=', $user->id)
+                    ->whereNull('read_at'),
+            ])
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
+     * Пагинация сообщений чата (свежие сверху).
+     * Входящие сообщения помечаются прочитанными (read_at = now).
+     *
+     * @return LengthAwarePaginator<int, ChatMessage>
+     */
+    public function messagesFor(Chat $chat, User $user, int $perPage = 30): LengthAwarePaginator
+    {
+        $this->assertParticipant($chat, $user);
+
+        $chat->messages()
+            ->where('sender_id', '!=', $user->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return $chat->messages()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    /**
+     * Отправка сообщения: создание + last_message_at + push второму участнику.
+     */
+    public function sendMessage(Chat $chat, User $sender, string $body): ChatMessage
+    {
+        $this->assertParticipant($chat, $sender);
+
+        $message = DB::transaction(function () use ($chat, $sender, $body): ChatMessage {
+            $message = $chat->messages()->create([
+                'sender_id' => $sender->id,
+                'body' => $body,
+            ]);
+
+            $chat->update(['last_message_at' => $message->created_at]);
+
+            return $message;
+        });
+
+        $recipient = $this->interlocutor($chat, $sender);
+
+        $this->pushNotifier->send(
+            $recipient,
+            'Новое сообщение',
+            Str::limit($body, 100),
+            [
+                'type' => 'chat_message',
+                'chat_id' => $chat->id,
+                'order_id' => $chat->order_id,
+            ],
+        );
+
+        return $message;
+    }
+
+    public function isParticipant(Chat $chat, User $user): bool
+    {
+        return $chat->client_id === $user->id || $chat->specialist_id === $user->id;
+    }
+
+    public function assertParticipant(Chat $chat, User $user): void
+    {
+        abort_unless($this->isParticipant($chat, $user), 403, 'Вы не участник этого чата.');
+    }
+
+    /**
+     * Второй участник чата (собеседник).
+     */
+    public function interlocutor(Chat $chat, User $user): User
+    {
+        if ($chat->client_id === $user->id) {
+            return $chat->specialist ?? $chat->specialist()->withTrashed()->firstOrFail();
+        }
+
+        return $chat->client ?? $chat->client()->withTrashed()->firstOrFail();
+    }
+}

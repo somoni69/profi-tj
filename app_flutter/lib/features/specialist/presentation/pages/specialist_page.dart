@@ -1,0 +1,255 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../catalog/domain/catalog_repository.dart';
+import '../../../catalog/domain/entities.dart';
+import '../../../chat/domain/chat_repository.dart';
+import '../../domain/specialist_repository.dart';
+import '../cubit/specialist_profile_cubit.dart';
+
+/// Публичная анкета мастера: bio, услуги, портфолио, отзывы. Guest-доступ.
+class SpecialistPage extends StatelessWidget {
+  const SpecialistPage({super.key, required this.specialistId});
+
+  final String specialistId;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) =>
+          SpecialistProfileCubit(getIt<SpecialistRepository>(), specialistId)..load(),
+      child: _SpecialistView(specialistId: specialistId),
+    );
+  }
+}
+
+class _SpecialistView extends StatelessWidget {
+  const _SpecialistView({required this.specialistId});
+
+  final String specialistId;
+
+  bool _requireAuth(BuildContext context) {
+    if (getIt<AuthCubit>().state.isAuthenticated) return true;
+    context.push('/auth?returnTo=${Uri.encodeComponent('/specialist/$specialistId')}');
+    return false;
+  }
+
+  Future<void> _writeMessage(BuildContext context) async {
+    if (!_requireAuth(context)) return;
+    final l10n = context.l10n;
+    try {
+      final thread = await getIt<ChatRepository>().openWithSpecialist(specialistId);
+      if (context.mounted) {
+        context.push('/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}');
+      }
+    } on Failure {
+      if (context.mounted) showAppSnackBar(context, l10n.contactsRequireAuth);
+    }
+  }
+
+  void _call(BuildContext context) {
+    if (!_requireAuth(context)) return;
+    // Телефон скрыт до обмена контактами (контракт).
+    showAppSnackBar(context, context.l10n.contactsRequireAuth);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.specialistsTitle),
+        actions: [
+          IconButton(
+            key: const Key('report_specialist_button'),
+            tooltip: l10n.reportAction,
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () {
+              if (!_requireAuth(context)) return;
+              context.push('/report/user/$specialistId');
+            },
+          ),
+        ],
+      ),
+      body: BlocBuilder<SpecialistProfileCubit, SpecialistProfileState>(
+        builder: (context, state) {
+          if (state.loading) return const LoadingView();
+          if (state.error != null) {
+            return ErrorView(
+              failure: state.error!,
+              onRetry: () => context.read<SpecialistProfileCubit>().load(),
+            );
+          }
+          final profile = state.profile!;
+          final card = profile.card;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  AppAvatar(name: card.name, url: card.avatarUrl, radius: 32),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(card.name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        RatingRow(rating: card.ratingAvg, reviewsCount: card.reviewsCount),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (card.isVerifiedPassport) const PassportBadge(),
+                  Chip(
+                    avatar: Icon(
+                      card.isAvailable ? Icons.check_circle : Icons.pause_circle,
+                      size: 16,
+                      color: card.isAvailable ? AppColors.success : null,
+                    ),
+                    label: Text(card.isAvailable ? l10n.availableNow : l10n.notAvailable),
+                  ),
+                  Chip(label: Text(l10n.experienceYears(card.experienceYears))),
+                  Chip(label: Text(l10n.completedOrders(card.completedOrdersCount))),
+                ],
+              ),
+              SectionTitle(l10n.aboutSpecialist),
+              Text(card.bio),
+              SectionTitle(l10n.servicesTitle),
+              FutureBuilder<List<Category>>(
+                future: getIt<CatalogRepository>().categories(),
+                builder: (context, snapshot) {
+                  final flat = flattenCategories(snapshot.data ?? const []);
+                  return Column(
+                    children: [
+                      for (final service in card.services)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            flat
+                                    .where((c) => c.id == service.categoryId)
+                                    .firstOrNull
+                                    ?.nameFor(locale) ??
+                                service.categoryId,
+                          ),
+                          subtitle: Text(priceUnitLabel(l10n, service.priceUnit)),
+                          trailing: Text(
+                            l10n.priceFrom(formatMoney(service.priceFrom)),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              if (profile.portfolio.isNotEmpty) ...[
+                SectionTitle(l10n.portfolioTitle),
+                GridView.count(
+                  crossAxisCount: 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  children: [
+                    for (final photo in profile.portfolio)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: AppNetworkImage(url: photo.url),
+                      ),
+                  ],
+                ),
+              ],
+              SectionTitle(l10n.reviewsTitle),
+              if (profile.reviews.isEmpty)
+                Text(l10n.noReviews, style: Theme.of(context).textTheme.bodySmall)
+              else
+                for (final review in profile.reviews)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.star, size: 16, color: AppColors.accent),
+                              const SizedBox(width: 4),
+                              Text('${review.rating}'),
+                              const Spacer(),
+                              Text(
+                                review.clientName ?? '',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                          if (review.comment != null) ...[
+                            const SizedBox(height: 6),
+                            Text(review.comment!),
+                          ],
+                          const SizedBox(height: 4),
+                          Text(
+                            formatDate(review.createdAt, locale),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('write_message_button'),
+                      onPressed: () => _writeMessage(context),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: Text(l10n.writeMessage),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _call(context),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.phone_outlined),
+                      label: Text(l10n.callAction),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.contactsRequireAuth,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 24),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

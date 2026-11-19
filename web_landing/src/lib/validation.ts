@@ -1,0 +1,121 @@
+/** Валидация формы предрегистрации мастера (клиент + route handler). */
+
+import { findCategory, findCity } from "./catalog";
+import type { MasterLead } from "./types";
+
+export interface MasterLeadInput {
+  name: string;
+  phone: string;
+  city_slug: string;
+  category_slug: string;
+  experience_years: string; // из инпута приходит строкой
+  comment: string;
+}
+
+export type MasterLeadErrors = Partial<Record<keyof MasterLeadInput, string>>;
+
+/**
+ * Нормализует телефон к формату +992XXXXXXXXX (9 цифр после кода).
+ * Принимает: «+992 90 123 45 67», «992901234567», «901234567», «(90) 123-45-67».
+ * Возвращает null, если формат не приводится к валидному.
+ */
+export function normalizePhone(input: string): string | null {
+  let digits = input.replace(/\D/g, "");
+  if (digits.startsWith("992")) digits = digits.slice(3);
+  if (digits.length !== 9) return null;
+  // Мобильные/городские номера РТ: первая цифра 0-9 допустима, но не 0 у мобильных.
+  return `+992${digits}`;
+}
+
+/**
+ * Маска ввода: пользователь печатает что угодно — оставляем «+992 » и до 9 цифр,
+ * группируя 2-3-2-2: «+992 90 123 45 67».
+ */
+export function formatPhoneInput(input: string): string {
+  let digits = input.replace(/\D/g, "");
+  if (digits.startsWith("992")) digits = digits.slice(3);
+  digits = digits.slice(0, 9);
+  if (digits.length === 0) return "+992 ";
+  const parts = [
+    digits.slice(0, 2),
+    digits.slice(2, 5),
+    digits.slice(5, 7),
+    digits.slice(7, 9),
+  ].filter(Boolean);
+  return `+992 ${parts.join(" ")}`;
+}
+
+export function validateMasterLead(input: MasterLeadInput): MasterLeadErrors {
+  const errors: MasterLeadErrors = {};
+
+  const name = input.name.trim();
+  if (name.length < 2) {
+    errors.name = "Укажите имя (минимум 2 символа)";
+  } else if (name.length > 120) {
+    errors.name = "Имя слишком длинное (максимум 120 символов)";
+  }
+
+  if (!normalizePhone(input.phone)) {
+    errors.phone = "Введите номер в формате +992 XX XXX XX XX (9 цифр)";
+  }
+
+  if (!input.city_slug || !findCity(input.city_slug)) {
+    errors.city_slug = "Выберите город";
+  }
+
+  if (!input.category_slug || !findCategory(input.category_slug)) {
+    errors.category_slug = "Выберите категорию услуг";
+  }
+
+  const experience = Number(input.experience_years);
+  if (
+    input.experience_years.trim() === "" ||
+    !Number.isInteger(experience) ||
+    experience < 0 ||
+    experience > 60
+  ) {
+    errors.experience_years = "Укажите опыт в годах (целое число от 0 до 60)";
+  }
+
+  if (input.comment.length > 1000) {
+    errors.comment = "Комментарий слишком длинный (максимум 1000 символов)";
+  }
+
+  return errors;
+}
+
+/** Приводит валидный ввод к MasterLead или возвращает null. */
+export function toMasterLead(input: MasterLeadInput): MasterLead | null {
+  if (Object.keys(validateMasterLead(input)).length > 0) return null;
+  const phone = normalizePhone(input.phone)!;
+  return {
+    name: input.name.trim(),
+    phone,
+    city_slug: input.city_slug,
+    category_slug: input.category_slug,
+    experience_years: Number(input.experience_years),
+    comment: input.comment.trim() || undefined,
+  };
+}
+
+/** Валидация уже нормализованного payload на сервере (route handler). */
+export function isValidMasterLeadPayload(payload: unknown): payload is MasterLead {
+  if (typeof payload !== "object" || payload === null) return false;
+  const p = payload as Record<string, unknown>;
+  return (
+    typeof p.name === "string" &&
+    typeof p.phone === "string" &&
+    typeof p.city_slug === "string" &&
+    typeof p.category_slug === "string" &&
+    typeof p.experience_years === "number" &&
+    (p.comment === undefined || typeof p.comment === "string") &&
+    toMasterLead({
+      name: p.name,
+      phone: p.phone,
+      city_slug: p.city_slug,
+      category_slug: p.category_slug,
+      experience_years: String(p.experience_years),
+      comment: typeof p.comment === "string" ? p.comment : "",
+    }) !== null
+  );
+}

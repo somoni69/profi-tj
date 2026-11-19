@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Billing\Http\Controllers;
+
+use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Http\Resources\WalletTransactionResource;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class WalletController
+{
+    public function __construct(
+        private readonly WalletServiceInterface $wallets,
+    ) {}
+
+    /**
+     * GET /api/v1/wallet — балансы + пагинированная история ledger.
+     */
+    public function show(Request $request): JsonResponse
+    {
+        $wallet = $this->wallets->createWallet($request->user());
+
+        $transactions = $wallet->transactions()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(20);
+
+        return response()->json([
+            'data' => [
+                'balance_tjs' => $wallet->balance_tjs,
+                'bonus_balance_tjs' => $wallet->bonus_balance_tjs,
+                'transactions' => WalletTransactionResource::collection($transactions)
+                    ->response()
+                    ->getData(true),
+            ],
+        ]);
+    }
+}

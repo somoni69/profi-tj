@@ -1,0 +1,87 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../domain/entities.dart';
+import '../../domain/verification_repository.dart';
+
+class VerificationState extends Equatable {
+  const VerificationState({
+    this.loading = true,
+    this.info = const VerificationInfo(),
+    this.passportPath,
+    this.selfiePath,
+    this.submitting = false,
+    this.submitted = false,
+    this.error,
+  });
+
+  final bool loading;
+  final VerificationInfo info;
+  final String? passportPath;
+  final String? selfiePath;
+  final bool submitting;
+  final bool submitted;
+  final Failure? error;
+
+  bool get canSubmit => passportPath != null && selfiePath != null;
+
+  VerificationState copyWith({
+    bool? loading,
+    VerificationInfo? info,
+    String? passportPath,
+    String? selfiePath,
+    bool? submitting,
+    bool? submitted,
+    Failure? error,
+  }) =>
+      VerificationState(
+        loading: loading ?? this.loading,
+        info: info ?? this.info,
+        passportPath: passportPath ?? this.passportPath,
+        selfiePath: selfiePath ?? this.selfiePath,
+        submitting: submitting ?? this.submitting,
+        submitted: submitted ?? this.submitted,
+        error: error,
+      );
+
+  @override
+  List<Object?> get props =>
+      [loading, info, passportPath, selfiePath, submitting, submitted, error];
+}
+
+class VerificationCubit extends Cubit<VerificationState> {
+  VerificationCubit(this._repository) : super(const VerificationState());
+
+  final VerificationRepository _repository;
+
+  Future<void> load() async {
+    emit(state.copyWith(loading: true));
+    try {
+      final info = await _repository.status();
+      emit(state.copyWith(loading: false, info: info));
+    } on Failure catch (failure) {
+      emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  void setPassport(String path) => emit(state.copyWith(passportPath: path));
+  void setSelfie(String path) => emit(state.copyWith(selfiePath: path));
+
+  Future<void> submit() async {
+    if (!state.canSubmit) {
+      emit(state.copyWith(error: const ValidationFailure()));
+      return;
+    }
+    emit(state.copyWith(submitting: true, submitted: false));
+    try {
+      final info = await _repository.submit(
+        passportPhotoPath: state.passportPath!,
+        selfiePhotoPath: state.selfiePath!,
+      );
+      emit(state.copyWith(submitting: false, submitted: true, info: info));
+    } on Failure catch (failure) {
+      emit(state.copyWith(submitting: false, error: failure));
+    }
+  }
+}

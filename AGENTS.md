@@ -1,0 +1,54 @@
+# AGENTS.md — правила для ИИ-агентов монорепо Profi TJ
+
+Маркетплейс мастеров в Таджикистане (аналог Profi.ru). Полная спека: [ROADMAP.md](ROADMAP.md). Бизнес-план: [docs/business-roadmap.md](docs/business-roadmap.md). API-контракт: [docs/api-contract.md](docs/api-contract.md).
+
+## Жёсткие ограничения (нарушать нельзя)
+
+1. **Никаких серверов на этой машине.** Не запускать `php artisan serve`, `octane:start`, `queue:work`, PostgreSQL, Redis, `npm run dev`/`next dev` (оставлять висеть), эмуляторы. Только код и тесты. Бэкенд поднимут на другом устройстве.
+2. **Тесты Laravel — на SQLite `:memory:`** (phpunit.xml). PostGIS-колонки и `ST_*`-запросы guarded по драйверу (`pgsql` → PostGIS, иначе Haversine/PHP-fallback). Тесты должны проходить без PostgreSQL и Redis.
+3. **Не копировать код из других проектов пользователя** (CRM и т.п.) — всё пишется с нуля по ROADMAP.md.
+4. **UUID v7** (`HasVersion7Uuids`) во всех публичных таблицах. Никаких autoincrement id.
+5. **Ledger неизменяем**: баланс только через строки `wallet_transactions` внутри `DB::transaction` + `lockForUpdate()`. Никаких `UPDATE wallets SET balance = balance ± X` вне ledger-сервиса. Бонусный баланс списывается первым.
+6. **Модульный монолит**: кросс-модульные обращения только через `Contracts/` интерфейсы, DTO (`spatie/laravel-data`) и события. Прямые запросы в чужие таблицы запрещены (свой модуль — свои модели).
+7. **Локализация ru/tg** с первого дня: `name_ru`/`name_tg`, ARB `ru`/`tg` во Flutter.
+8. **Guest Mode**: каталог, анкеты, черновик заказа — без авторизации. Телефон только при публикации/отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`.
+9. **KYC-фото** только в диск `private_kyc` (S3/R2), доступ через `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`.
+10. **Не делать git-коммиты** без явной просьбы пользователя. Не трогать `.env` чужих проектов.
+
+## Инструменты (Windows, Git Bash)
+
+- PHP 8.4 CLI + Composer: **в каждом Bash-вызове** `export PATH="/c/Users/Farzod/tools/php:$PATH"`; composer = `php /c/Users/Farzod/tools/composer.phar`.
+- Flutter 3.47.9 / Dart: `flutter` на PATH. Node 24 + npm на PATH.
+- Laravel-тесты: `php artisan test` (или `php vendor/bin/pest`). Сборка web: `npm run build`.
+
+## Владение файлами (строгое, параллельные агенты)
+
+| Агент | Владеет | Не трогает |
+|---|---|---|
+| A (core) | `php_backend/` корень, composer.json/lock, bootstrap/, config/, database/, app/Enums/, app/Support/, app/Modules/*/Contracts, Models, ServiceProvider-скелеты, routes-загрузчик, tests/Pest.php, TestCase, phpunit.xml, Dockerfile, docker/, .env.example, factories | — |
+| B (Auth) | `app/Modules/Auth/**` (кроме Models/Contracts от A; свои Services/Http/Events/Jobs/routes можно), `tests/{Unit,Feature}/Auth/` | чужие модули, config/, database/, composer |
+| C (Billing) | `app/Modules/Billing/**` (аналогично), `tests/{Unit,Feature}/Billing/` | то же |
+| D (Orders/Catalog/Specialist) | `app/Modules/{Orders,Catalog,Specialist}/**`, `tests/{Unit,Feature}/{Orders,Catalog,Specialist}/` | то же |
+| E (Filament) | `app/Filament/**`, `app/Providers/Filament/**`, `tests/Feature/Admin/` | модули, database |
+| H (Chat/Reviews/Verification) | `app/Modules/{Chat,Reviews,Verification}/**`, `tests/{Unit,Feature}/{Chat,Reviews,Verification}/` | то же |
+| F (web) | `web_landing/**` | всё остальное |
+| G (flutter) | `app_flutter/**` | всё остальное |
+
+- `config/profi.php` и миграции владеет A. Нужны изменения — писать в отчёт, не править самому.
+- Модуль-провайдер: A создаёт скелет, владелец модуля добавляет биндинги своих контрактов и маршруты.
+- Чужие тесты не «зеленить» — если чужой тест сломан, сообщить в отчёте.
+
+## Бренд и дизайн (рабочее название «Profi TJ», бренд утверждается отдельно)
+
+- Доверие и чистота: primary deep-blue `#2563EB`, тёмный navy текст `#0F172A`, тёплый акцент amber `#F59E0B`, success `#16A34A`. Светлая тема по умолчанию, во Flutter + тёмная.
+- Без неона, glassmorphism, градиентных кислот. Шрифт web: Inter. Мобайл: Material 3.
+- Тон: «усто» (мастер), сомони (TJS), города Душанбе/Худжанде. Бейдж «Паспорт проверен».
+
+## Деньги и форматы
+
+- TJS, decimal(10,2), в API — строки `"5.00"`. ID — UUID-строки. Даты — ISO 8601.
+- Welcome-бонус 100.00 TJS на `bonus_balance_tjs` при активации мастера. Отклик 3–10 TJS по категории. Возврат отклика, если контакты не открыты 48 ч.
+
+## Отчёт агента (обязательно в конце)
+
+Созданные файлы (ключевые), число тестов и результат прогонов, отклонения от ROADMAP/контракта, что нужно другим агентам/интегратору. Коротко, по делу.

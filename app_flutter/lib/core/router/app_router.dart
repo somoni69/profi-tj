@@ -1,0 +1,249 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/auth/domain/entities.dart';
+import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../../features/auth/presentation/pages/auth_page.dart';
+import '../../features/auth/presentation/pages/splash_page.dart';
+import '../../features/catalog/presentation/pages/categories_page.dart';
+import '../../features/chat/presentation/pages/chat_page.dart';
+import '../../features/chat/presentation/pages/chats_page.dart';
+import '../../features/orders/presentation/pages/create_order_page.dart';
+import '../../features/orders/presentation/pages/feed_page.dart';
+import '../../features/orders/presentation/pages/my_bids_page.dart';
+import '../../features/orders/presentation/pages/my_orders_page.dart';
+import '../../features/orders/presentation/pages/order_details_page.dart';
+import '../../features/profile/presentation/pages/profile_page.dart';
+import '../../features/profile/presentation/pages/report_page.dart';
+import '../../features/profile/presentation/pages/settings_page.dart';
+import '../../features/specialist/presentation/pages/profile_edit_page.dart';
+import '../../features/specialist/presentation/pages/specialist_page.dart';
+import '../../features/specialist/presentation/pages/specialists_page.dart';
+import '../../features/verification/presentation/pages/verification_page.dart';
+import '../../features/wallet/presentation/pages/topup_page.dart';
+import '../../features/wallet/presentation/pages/wallet_page.dart';
+import '../l10n/l10n.dart';
+import '../settings/settings_cubit.dart';
+
+/// Пересчёт redirect при изменении auth/settings.
+class GoRouterRefreshStream extends ChangeNotifier {
+  GoRouterRefreshStream(List<Stream<dynamic>> streams) {
+    for (final stream in streams) {
+      _subscriptions.add(
+        stream.asBroadcastStream().listen((_) => notifyListeners()),
+      );
+    }
+  }
+
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
+    super.dispose();
+  }
+}
+
+bool _isProtected(String path) {
+  if (path == '/order/create') return false; // guest заполняет черновик
+  return path.startsWith('/order/') ||
+      path.startsWith('/chat/') ||
+      path.startsWith('/report/') ||
+      path == '/verification' ||
+      path == '/wallet/topup' ||
+      path == '/profile/edit';
+}
+
+GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: GoRouterRefreshStream([authCubit.stream, settingsCubit.stream]),
+    redirect: (context, state) {
+      final settings = settingsCubit.state;
+      final auth = authCubit.state;
+      final path = state.uri.path;
+
+      if (!settings.onboardingDone) {
+        return path == '/splash' ? null : '/splash';
+      }
+      if (path == '/splash') return '/home/main';
+
+      if (path == '/auth') {
+        if (auth.isAuthenticated) {
+          return state.uri.queryParameters['returnTo'] ?? '/home/main';
+        }
+        return null;
+      }
+      if (_isProtected(path) && !auth.isAuthenticated) {
+        return '/auth?returnTo=${Uri.encodeComponent(state.uri.toString())}';
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/splash', builder: (_, _) => const SplashPage()),
+      GoRoute(
+        path: '/auth',
+        builder: (_, state) =>
+            AuthPage(returnTo: state.uri.queryParameters['returnTo']),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) =>
+            HomeShell(navigationShell: navigationShell, authCubit: authCubit),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home/main',
+                builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
+                  bloc: authCubit,
+                  builder: (context, auth) => auth.role == UserRole.specialist
+                      ? const FeedPage()
+                      : const CategoriesPage(),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home/second',
+                builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
+                  bloc: authCubit,
+                  builder: (context, auth) => auth.role == UserRole.specialist
+                      ? const MyBidsPage()
+                      : const MyOrdersPage(),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/home/third',
+                builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
+                  bloc: authCubit,
+                  builder: (context, auth) => auth.role == UserRole.specialist
+                      ? const WalletPage()
+                      : const ChatsPage(),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/home/profile', builder: (_, _) => const ProfilePage()),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/category/:id/specialists',
+        builder: (_, state) =>
+            SpecialistsPage(categoryId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/specialist/:id',
+        builder: (_, state) => SpecialistPage(specialistId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/order/create',
+        builder: (_, state) => CreateOrderPage(
+          initialCategoryId: state.uri.queryParameters['categoryId'],
+        ),
+      ),
+      GoRoute(
+        path: '/order/:id',
+        builder: (_, state) => OrderDetailsPage(orderId: state.pathParameters['id']!),
+      ),
+      GoRoute(path: '/verification', builder: (_, _) => const VerificationPage()),
+      GoRoute(path: '/wallet/topup', builder: (_, _) => const TopupPage()),
+      GoRoute(
+        path: '/chat/:id',
+        builder: (_, state) => ChatPage(
+          chatId: state.pathParameters['id']!,
+          title: state.uri.queryParameters['title'],
+        ),
+      ),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
+      GoRoute(path: '/profile/edit', builder: (_, _) => const ProfileEditPage()),
+      GoRoute(
+        path: '/report/:type/:id',
+        builder: (_, state) => ReportPage(
+          reportableType: state.pathParameters['type']!,
+          reportableId: state.pathParameters['id']!,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Нижняя навигация: 4 вкладки, состав зависит от роли.
+class HomeShell extends StatelessWidget {
+  const HomeShell({super.key, required this.navigationShell, required this.authCubit});
+
+  final StatefulNavigationShell navigationShell;
+  final AuthCubit authCubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocBuilder<AuthCubit, AuthState>(
+      bloc: authCubit,
+      builder: (context, auth) {
+        final isSpecialist = auth.role == UserRole.specialist;
+        return Scaffold(
+          body: navigationShell,
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+              ),
+            ),
+            child: NavigationBar(
+              key: const Key('bottom_nav'),
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: (index) {
+                HapticFeedback.selectionClick();
+                navigationShell.goBranch(
+                  index,
+                  initialLocation: index == navigationShell.currentIndex,
+                );
+              },
+              destinations: [
+                NavigationDestination(
+                  icon: Icon(isSpecialist ? Icons.assignment_outlined : Icons.search),
+                  selectedIcon: Icon(isSpecialist ? Icons.assignment : Icons.search),
+                  label: isSpecialist ? l10n.tabFeed : l10n.tabSearch,
+                ),
+                NavigationDestination(
+                  icon: Icon(isSpecialist ? Icons.send_outlined : Icons.receipt_long_outlined),
+                  selectedIcon: Icon(isSpecialist ? Icons.send : Icons.receipt_long),
+                  label: isSpecialist ? l10n.tabMyBids : l10n.tabMyOrders,
+                ),
+                NavigationDestination(
+                  icon: Icon(isSpecialist
+                      ? Icons.account_balance_wallet_outlined
+                      : Icons.chat_bubble_outline),
+                  selectedIcon: Icon(
+                      isSpecialist ? Icons.account_balance_wallet : Icons.chat_bubble),
+                  label: isSpecialist ? l10n.tabWallet : l10n.tabChats,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.person_outline),
+                  selectedIcon: const Icon(Icons.person),
+                  label: l10n.tabProfile,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../domain/orders_repository.dart';
+import '../cubit/my_orders_cubit.dart';
+
+/// «Мои заказы» клиента. Guest → предложение войти.
+class MyOrdersPage extends StatelessWidget {
+  const MyOrdersPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.myOrdersTitle),
+        actions: const [
+          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
+        ],
+      ),
+      floatingActionButton: BlocBuilder<AuthCubit, AuthState>(
+        bloc: getIt<AuthCubit>(),
+        builder: (context, auth) {
+          if (!auth.isAuthenticated) return const SizedBox.shrink();
+          return FloatingActionButton.extended(
+            key: const Key('my_orders_create_button'),
+            onPressed: () => context.push('/order/create'),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.createOrder),
+          );
+        },
+      ),
+      body: BlocBuilder<AuthCubit, AuthState>(
+        bloc: getIt<AuthCubit>(),
+        builder: (context, auth) {
+          if (!auth.isAuthenticated) {
+            return const LoginRequiredView(returnTo: '/home/second');
+          }
+          return BlocProvider(
+            create: (_) => MyOrdersCubit(getIt<OrdersRepository>())..load(),
+            child: const _MyOrdersList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MyOrdersList extends StatelessWidget {
+  const _MyOrdersList();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    return BlocBuilder<MyOrdersCubit, MyOrdersState>(
+      builder: (context, state) {
+        if (state.loading) return const LoadingView();
+        if (state.error != null) {
+          return ErrorView(
+            failure: state.error!,
+            onRetry: () => context.read<MyOrdersCubit>().load(),
+          );
+        }
+        if (state.orders.isEmpty) {
+          return EmptyView(message: l10n.noOrders, icon: Icons.assignment_outlined);
+        }
+        return RefreshIndicator(
+          onRefresh: () => context.read<MyOrdersCubit>().load(),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: state.orders.length,
+            itemBuilder: (context, index) {
+              final order = state.orders[index];
+              return Card(
+                child: ListTile(
+                  key: Key('my_order_${order.id}'),
+                  onTap: () async {
+                    await context.push('/order/${order.id}');
+                    if (context.mounted) context.read<MyOrdersCubit>().load();
+                  },
+                  title: Text(order.title),
+                  subtitle: Text(
+                    '${orderStatusLabel(l10n, order.status)}'
+                    ' • ${l10n.bidsCount(order.bidsCount)}'
+                    ' • ${formatDate(order.createdAt, locale)}',
+                  ),
+                  trailing: order.budget == null
+                      ? null
+                      : Text(l10n.amountTjs(formatMoney(order.budget!))),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}

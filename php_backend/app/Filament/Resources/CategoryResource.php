@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\CategoryResource\Pages;
+use App\Modules\Catalog\Models\Category;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+class CategoryResource extends Resource
+{
+    protected static ?string $model = Category::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
+
+    protected static ?string $navigationGroup = 'Каталог';
+
+    protected static ?string $navigationLabel = 'Категории';
+
+    protected static ?string $modelLabel = 'категория';
+
+    protected static ?string $pluralModelLabel = 'Категории';
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name_ru';
+
+    public static function form(Form $form): Form
+    {
+        return $form->schema([
+            Forms\Components\Section::make('Категория')->schema([
+                Forms\Components\Select::make('parent_id')
+                    ->label('Родительская категория')
+                    ->relationship('parent', 'name_ru')
+                    ->searchable()
+                    ->preload()
+                    ->placeholder('Корневая категория'),
+                Forms\Components\TextInput::make('name_ru')
+                    ->label('Название (RU)')
+                    ->required()
+                    ->maxLength(150),
+                Forms\Components\TextInput::make('name_tg')
+                    ->label('Название (TJ)')
+                    ->required()
+                    ->maxLength(150),
+                Forms\Components\TextInput::make('slug')
+                    ->label('Slug (SEO)')
+                    ->required()
+                    ->maxLength(120)
+                    ->unique(ignoreRecord: true)
+                    ->helperText('Для SEO-URL на Next.js, например santekhniki.'),
+                Forms\Components\TextInput::make('lead_price_tjs')
+                    ->label('Стоимость отклика')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999)
+                    ->required()
+                    ->default('5.00')
+                    ->suffix('TJS')
+                    ->helperText('По ROADMAP: 3–10 сомони в зависимости от категории.'),
+                Forms\Components\TextInput::make('contact_open_price_tjs')
+                    ->label('Открытие контакта')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999)
+                    ->required()
+                    ->default('10.00')
+                    ->suffix('TJS'),
+                Forms\Components\TextInput::make('sort_order')
+                    ->label('Порядок сортировки')
+                    ->numeric()
+                    ->integer()
+                    ->default(0)
+                    ->required(),
+                Forms\Components\Toggle::make('is_active')
+                    ->label('Активна')
+                    ->default(true),
+                Forms\Components\Textarea::make('icon_svg')
+                    ->label('Иконка (SVG)')
+                    ->rows(3)
+                    ->columnSpanFull(),
+            ])->columns(2),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('name_ru')
+                    ->label('Название (RU)')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('name_tg')
+                    ->label('Название (TJ)')
+                    ->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('slug')
+                    ->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('parent.name_ru')
+                    ->label('Родитель')
+                    ->placeholder('— корень —')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('lead_price_tjs')
+                    ->label('Отклик')
+                    ->suffix(' TJS')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('contact_open_price_tjs')
+                    ->label('Контакт')
+                    ->suffix(' TJS')
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('sort_order')
+                    ->label('Порядок')
+                    ->sortable(),
+                Tables\Columns\IconColumn::make('is_active')
+                    ->label('Активна')
+                    ->boolean(),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('parent_id')
+                    ->label('Родитель')
+                    ->relationship('parent', 'name_ru')
+                    ->searchable()
+                    ->preload(),
+                Tables\Filters\TernaryFilter::make('is_active')
+                    ->label('Активность'),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->visible(fn (Category $record): bool => $record->children()->doesntExist())
+                    ->modalDescription('Категории с подкатегориями удалить нельзя — сначала перенесите детей.'),
+            ])
+            ->defaultSort('sort_order');
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListCategories::route('/'),
+            'create' => Pages\CreateCategory::route('/create'),
+            'edit' => Pages\EditCategory::route('/{record}/edit'),
+        ];
+    }
+}

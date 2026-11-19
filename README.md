@@ -1,0 +1,152 @@
+# Profi TJ — маркетплейс мастеров в Таджикистане
+
+> Рабочее название бренда: **Profi TJ** (утверждается отдельно). Аналог Profi.ru для Таджикистана:
+> клиент публикует заказ, проверенные мастера («усто») откликаются, контакты открываются за плату из кошелька.
+> Валюта — **сомони (TJS)**, города — Душанбе, Худжанд и др. Локализация **ru / tg** с первого дня.
+
+Приватный монорепозиторий MVP: backend + web-лендинг + мобильное приложение (iOS & Android).
+Полная продуктовая спека — [ROADMAP.md](ROADMAP.md), бизнес-план — [docs/business-roadmap.md](docs/business-roadmap.md),
+API-контракт — [docs/api-contract.md](docs/api-contract.md).
+
+---
+
+## Состав монорепо
+
+| Каталог | Стек | Назначение |
+|---|---|---|
+| `php_backend/` | Laravel 12, PHP 8.4, Pest, PostgreSQL + PostGIS, Redis, Filament | Модульный монолит: API `/api/v1`, админка, ledger кошелька, KYC, модерация |
+| `web_landing/` | Next.js 15 (App Router), TypeScript, Tailwind v4, Vitest | SEO-лендинг и публичные страницы мастеров (`/specialists/[id]`, Schema.org), промо-регистрация усто |
+| `app_flutter/` | Flutter 3.47 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
+| `docs/` | Markdown + PDF | Бизнес-роадмап, API-контракт, стартовый роадмап (PDF) |
+| `ROADMAP.md` | Markdown | Продуктово-инженерная спека по спринтам, Dockerfile для Railway |
+| `AGENTS.md` | Markdown | Правила для ИИ-агентов: ограничения, владение файлами, бренд, форматы |
+
+Модули backend: `Auth`, `Billing`, `Catalog`, `Chat`, `Orders`, `Reviews`, `Specialist`, `Verification`.
+Кросс-модульные обращения — только через `Contracts/`-интерфейсы, DTO (`spatie/laravel-data`) и события.
+
+---
+
+## Ключевые продуктовые правила
+
+- **Guest Mode**: каталог, анкеты мастеров и черновик заказа доступны без входа. Телефон запрашивается
+  только при публикации заказа или отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`
+  (требования ревью App Store / Google Play).
+- **Роли**: один аккаунт, переключение Клиент ↔ Специалист. Первая активация специалиста → welcome-бонус
+  **100.00 TJS** на бонусный баланс (ровно один раз).
+- **Деньги**: TJS, `decimal(10,2)`, в API — строки (`"5.00"`). ID — UUID-строки (**UUID v7**), даты — ISO 8601.
+- **Ledger неизменяем**: баланс меняется только строками `wallet_transactions` внутри
+  `DB::transaction` + `lockForUpdate()`. Бонусный баланс списывается первым.
+- **Отклики**: 3–10 TJS по категории; возврат отклика, если контакты не открыты в течение 48 ч.
+- **KYC**: фото паспорта/селфи только в приватный диск `private_kyc` (S3/R2), доступ через
+  `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`. Бейдж «Паспорт проверен».
+- **Вход**: телефон +992 → OTP из 4 цифр (Telegram или SMS). В demo-режиме код `1111`.
+
+---
+
+## Быстрый старт
+
+### Требования
+
+- PHP 8.4 CLI + Composer
+- Node.js 24 + npm
+- Flutter 3.47.x / Dart
+- PostgreSQL 16 + PostGIS и Redis — только для полноценного backend-прогона (тесты обходятся без них)
+
+### Backend (`php_backend/`)
+
+```bash
+cd php_backend
+cp .env.example .env          # секреты только локально, .env не коммитится
+composer install
+php artisan key:generate
+php artisan migrate --seed    # PostgreSQL + PostGIS
+php artisan test              # тесты на SQLite :memory: (PostGIS guarded по драйверу)
+```
+
+Тесты не требуют PostgreSQL/Redis: `phpunit.xml` использует SQLite `:memory:`,
+`ST_*`-запросы и PostGIS-колонки защищены проверкой драйвера (`pgsql` → PostGIS, иначе Haversine/PHP-fallback).
+
+Прод-деплой: `Dockerfile` (FrankenPHP + Octane) из [ROADMAP.md](ROADMAP.md) → Railway;
+очередь и планировщик — отдельные worker/scheduler-процессы.
+
+### Web (`web_landing/`)
+
+```bash
+cd web_landing
+npm ci
+npm run test      # vitest
+npm run build     # next build (SSG/SSR, sitemap, Schema.org)
+npm run dev       # локальная разработка
+```
+
+Деплой — Vercel. SEO-страницы мастеров генерируются статически из демо-данных и принимают реальные UUID
+(`dynamicParams`), JSON-LD: `Person`, `AggregateRating`, `Review`, `BreadcrumbList`.
+
+### Mobile (`app_flutter/`)
+
+```bash
+cd app_flutter
+flutter pub get
+flutter analyze
+flutter test
+flutter run                 # demo-режим, если API_URL не задан
+```
+
+- **Demo-режим**: без `API_URL` приложение работает на `DemoStore`/`DemoData` (каталог, заказы, отклики,
+  кошелёк, чаты, верификация). OTP-код `1111`. Экраны помечены бейджем «Демо-режим».
+- **Боевой режим**: `--dart-define=API_URL=https://…` → dio-интерцепторы токена, обработка 401 → logout.
+- Дизайн: чистый **Material 3** (`ColorScheme.fromSeed` + тональные поверхности), Cupertino-переходы на iOS,
+  хаптик на навигации, светлая и тёмная темы. Без неона и glassmorphism.
+- Фото заказов сжимаются `flutter_image_compress` до ≤300 КБ перед загрузкой.
+
+---
+
+## Тесты и текущее состояние
+
+| Часть | Команда | Результат на момент MVP |
+|---|---|---|
+| Backend | `php artisan test` | 426 passed (2052 assertions) |
+| Web | `npx vitest run && npm run build` | 78 passed, 172 страницы (12 SSG-анкет) |
+| Flutter | `flutter analyze && flutter test` | 0 issues, 83 passed |
+
+Покрыто: OTP-флоу и сессии, переключение роли и welcome-бонус, ledger и возвраты откликов,
+open-contact/choose и раскрытие телефона, черновик заказа и лимит фото, KYC-статусы, кошелёк и пополнение,
+guest-навигация, локализация ru→tg, модалка отклика, SEO-метаданные и JSON-LD.
+
+Остаток до сторов (см. ROADMAP, Спринт 5.4): релизные билды `flutter build ipa` / `appbundle` →
+TestFlight / Google Play, push-уведомления (FCM/APNs), офлайн-кэш каталога и ленты.
+
+---
+
+## Дизайн и бренд
+
+- Палитра: primary deep-blue `#2563EB`, navy-текст `#0F172A`, тёплый акцент amber `#F59E0B`, success `#16A34A`.
+- Web: шрифт Inter, светлая тема. Mobile: Material 3, светлая + тёмная.
+- Тон: «усто» (мастер), сомони (TJS), бейдж «Паспорт проверен». Без неона, glassmorphism и кислотных градиентов.
+
+---
+
+## Документация
+
+- [ROADMAP.md](ROADMAP.md) — спека по спринтам (backend, web, Flutter), чек-листы сторов, Dockerfile.
+- [docs/business-roadmap.md](docs/business-roadmap.md) — бизнес-план, юнит-экономика, этапы запуска.
+- [docs/api-contract.md](docs/api-contract.md) — контракт `/api/v1`: формы ответов, коды ошибок, деньги/UUID/даты.
+- [docs/Profi_TJ_Startup_Roadmap.pdf](docs/Profi_TJ_Startup_Roadmap.pdf) — стартовый роадмап (PDF).
+- [AGENTS.md](AGENTS.md) — правила для ИИ-агентов и параллельной разработки (владение файлами, ограничения).
+
+---
+
+## Безопасность и приватность
+
+- Секреты (APP_KEY, токены Telegram/SMS-шлюзов, платёжные HMAC, R2-ключи) — только в `.env`,
+  в репозитории лишь пустые `.env.example`.
+- KYC-фото недоступны публично: приватный диск + временные ссылки на 5 минут.
+- UGC-модерация: `POST /reports` (spam / fraud / abuse / other), удаление аккаунта по запросу пользователя.
+- Платёжные вебхуки проверяют криптографическую подпись (HMAC) и идемпотентны.
+
+---
+
+## Статус
+
+Приватный репозиторий. MVP функционально завершён (backend + web + Flutter), ведётся подготовка
+к публикации в сторах. Все права защищены.

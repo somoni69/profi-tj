@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Дизайн-система Profi TJ (AGENTS.md): доверие и чистота.
+   Без неона, glassmorphism и кислотных градиентов. */
+@theme {
+  --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-primary-light: #eff6ff;
+  --color-navy: #0f172a;
+  --color-accent: #f59e0b;
+  --color-accent-light: #fffbeb;
+  --color-success: #16a34a;
+  --color-success-light: #f0fdf4;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+}
+
+/* Доступность: заметный фокус с клавиатуры */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

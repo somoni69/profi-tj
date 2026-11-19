@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../core/demo/demo_store.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/network/session_events.dart';
+import '../../../../core/network/token_storage.dart';
+import '../../data/models/auth_models.dart';
+import '../../domain/auth_repository.dart';
+import '../../domain/entities.dart';
+
+enum AuthStatus { initializing, guest, authenticated }
+
+class AuthState extends Equatable {
+  const AuthState({
+    this.status = AuthStatus.initializing,
+    this.user,
+    this.specialistBonusGranted = false,
+    this.error,
+  });
+
+  final AuthStatus status;
+  final User? user;
+
+  /// Транзиентный флаг: первая активация специалиста → экран «бонус 100 сомони».
+  final bool specialistBonusGranted;
+  final Failure? error;
+
+  bool get isAuthenticated => status == AuthStatus.authenticated && user != null;
+  bool get isGuest => !isAuthenticated;
+  UserRole get role => user?.activeRole ?? UserRole.client;
+
+  AuthState copyWith({
+    AuthStatus? status,
+    User? user,
+    bool specialistBonusGranted = false,
+    Failure? error,
+  }) =>
+      AuthState(
+        status: status ?? this.status,
+        user: user ?? this.user,
+        specialistBonusGranted: specialistBonusGranted,
+        error: error,
+      );
+
+  @override
+  List<Object?> get props => [status, user, specialistBonusGranted, error];
+}
+
+/// Глобальная сессия: guest ↔ authenticated, переключение роли, 401 → logout.
+class AuthCubit extends Cubit<AuthState> {
+  AuthCubit({
+    required AuthRepository repository,
+    required TokenStorage tokenStorage,
+    required SharedPreferences prefs,
+    required SessionEvents events,
+    DemoStore? demoStore,
+  })  : _repository = repository, // ignore: prefer_initializing_formals
+        _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
+        _prefs = prefs, // ignore: prefer_initializing_formals
+        _demoStore = demoStore, // ignore: prefer_initializing_formals
+        super(const AuthState()) {
+    _unauthorizedSub = events.onUnauthorized.listen((_) => _forceLogout());
+  }
+
+  static const _userKey = 'auth_user_json';
+
+  final AuthRepository _repository;
+  final TokenStorage _tokenStorage;
+  final SharedPreferences _prefs;
+  final DemoStore? _demoStore;
+  late final StreamSubscription<void> _unauthorizedSub;
+
+  Future<void> bootstrap() async {
+    final token = await _tokenStorage.readToken();
+    if (token == null || token.isEmpty) {
+      emit(const AuthState(status: AuthStatus.guest));
+      return;
+    }
+    try {
+      User user;
+      if (_demoStore != null) {
+        final raw = _prefs.getString(_userKey);
+        if (raw == null) {
+          await _tokenStorage.clear();
+          emit(const AuthState(status: AuthStatus.guest));
+          return;
+        }
+        user = UserModel.fromJson(jsonDecode(raw) as Map<String, dynamic>).toEntity();
+        _demoStore.currentUser = user;
+      } else {
+        user = await _repository.me();
+      }
+      _persistUser(user);
+      emit(AuthState(status: AuthStatus.authenticated, user: user));
+    } on Failure {
+      await _tokenStorage.clear();
+      emit(const AuthState(status: AuthStatus.guest));
+    }
+  }
+
+  Future<void> onLoggedIn(AuthSession session) async {
+    await _tokenStorage.writeToken(session.token);
+    _demoStore?.currentUser = session.user;
+    _persistUser(session.user);
+    emit(AuthState(status: AuthStatus.authenticated, user: session.user));
+  }
+
+  Future<void> switchRole(UserRole role) async {
+    final old = state.user;
+    if (old == null) return;
+    try {
+      final updated = await _repository.switchRole(role);
+      final granted = role == UserRole.specialist &&
+          !old.isSpecialistActivated &&
+          updated.isSpecialistActivated;
+      _persistUser(updated);
+      emit(state.copyWith(
+        user: updated,
+        specialistBonusGranted: granted,
+      ));
+    } on Failure catch (failure) {
+      emit(state.copyWith(error: failure));
+    }
+  }
+
+  void acknowledgeBonus() => emit(state.copyWith());
+
+  Future<void> logout() async {
+    try {
+      await _repository.logout();
+    } on Failure {
+      // Локальный выход выполняем в любом случае.
+    }
+    await _clearSession();
+  }
+
+  Future<void> deleteAccount() async {
+    try {
+      await _repository.deleteAccount();
+    } on Failure catch (failure) {
+      emit(state.copyWith(error: failure));
+      return;
+    }
+    await _clearSession();
+  }
+
+  void _forceLogout() {
+    _tokenStorage.clear();
+    _prefs.remove(_userKey);
+    _demoStore?.logout();
+    emit(const AuthState(status: AuthStatus.guest));
+  }
+
+  Future<void> _clearSession() async {
+    await _tokenStorage.clear();
+    await _prefs.remove(_userKey);
+    _demoStore?.logout();
+    emit(const AuthState(status: AuthStatus.guest));
+  }
+
+  void _persistUser(User user) {
+    final model = UserModel(
+      id: user.id,
+      phone: user.phone,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      cityId: user.cityId,
+      activeRole: user.activeRole.apiValue,
+      isSpecialistActivated: user.isSpecialistActivated,
+      locale: user.locale,
+      status: user.status,
+    );
+    _prefs.setString(_userKey, jsonEncode(model.toJson()));
+  }
+
+  @override
+  Future<void> close() async {
+    await _unauthorizedSub.cancel();
+    return super.close();
+  }
+}

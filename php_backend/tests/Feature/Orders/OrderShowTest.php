@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\BidStatus;
+use App\Modules\Auth\Models\User;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderAttachment;
+use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Specialist\Support\CreatesMasters;
+
+/*
+| GET /orders/{id}: владелец видит bids/attachments/location/телефон;
+| мастер — без контактов до обмена; чужой клиент — 403.
+*/
+
+beforeEach(function () {
+    Storage::fake('public_media');
+
+    $this->client = User::factory()->create(['name' => 'Клиент Фаррух', 'phone' => '+992901112233']);
+    $this->order = Order::factory()->create([
+        'client_id' => $this->client->id,
+        'category_id' => Category::factory()->create()->id,
+        'city_id' => City::factory()->create()->id,
+        'location_latitude' => 38.5598,
+        'location_longitude' => 68.7870,
+    ]);
+    OrderAttachment::factory()->create(['order_id' => $this->order->id, 's3_key' => 'orders/photo.jpg']);
+
+    $this->master = CreatesMasters::make()->user;
+});
+
+it('shows owner the full order with bids, attachments and location', function () {
+    $bid = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'proposed_price_tjs' => '250.00',
+        'message' => 'Сделаю за день',
+    ]);
+
+    $response = $this->actingAs($this->client, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id);
+
+    $response->assertOk()
+        ->assertJsonPath('data.id', $this->order->id)
+        ->assertJsonPath('data.status', 'published')
+        ->assertJsonPath('data.client.name', 'Клиент Фаррух')
+        ->assertJsonPath('data.client.phone', '+992901112233')
+        ->assertJsonPath('data.location.latitude', 38.5598)
+        ->assertJsonCount(1, 'data.attachments')
+        ->assertJsonPath('data.attachments.0.url', Storage::disk('public_media')->url('orders/photo.jpg'))
+        ->assertJsonCount(1, 'data.bids')
+        ->assertJsonPath('data.bids.0.id', $bid->id)
+        ->assertJsonPath('data.bids.0.specialist.id', $this->master->id)
+        ->assertJsonPath('data.bids.0.proposed_price_tjs', '250.00')
+        ->assertJsonPath('data.bids.0.message', 'Сделаю за день')
+        ->assertJsonPath('data.bids.0.status', 'sent');
+
+    expect($response->json('data.bids.0'))->not->toHaveKey('specialist_phone');
+});
+
+it('reveals specialist phone to owner after contacts exchanged or accepted', function () {
+    foreach ([BidStatus::ContactsExchanged, BidStatus::Accepted] as $status) {
+        $bid = OrderBid::factory()->create([
+            'order_id' => $this->order->id,
+            'specialist_id' => $this->master->id,
+            'status' => $status,
+        ]);
+
+        $this->actingAs($this->client, 'sanctum')
+            ->getJson('/api/v1/orders/'.$this->order->id)
+            ->assertOk()
+            ->assertJsonPath('data.bids.0.specialist_phone', $this->master->phone);
+
+        $bid->delete();
+    }
+});
+
+it('hides client contacts from specialist until contacts exchanged', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::Sent,
+    ]);
+
+    $response = $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id);
+
+    $response->assertOk()
+        ->assertJsonPath('data.client.name', 'Клиент Фаррух');
+
+    expect($response->json('data.client'))->not->toHaveKey('phone');
+    expect($response->json('data'))->not->toHaveKey('bids');
+});
+
+it('reveals client phone to specialist after contacts_exchanged', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::ContactsExchanged,
+    ]);
+
+    $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertOk()
+        ->assertJsonPath('data.client.phone', '+992901112233');
+});
+
+it('reveals client phone to accepted specialist', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::Accepted,
+    ]);
+
+    $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertOk()
+        ->assertJsonPath('data.client.phone', '+992901112233');
+});
+
+it('allows specialist without bid to view order but without contacts', function () {
+    $response = $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id);
+
+    $response->assertOk();
+    expect($response->json('data.client'))->not->toHaveKey('phone');
+});
+
+it('forbids foreign clients and guests', function () {
+    $this->getJson('/api/v1/orders/'.$this->order->id)->assertStatus(401);
+
+    $foreign = User::factory()->create();
+
+    $this->actingAs($foreign, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertStatus(403);
+});
+
+it('shows fallback client name for deleted accounts', function () {
+    // users.phone NOT NULL в текущей миграции ядра — анонимизация телефона в null невозможна (см. отчёт интегратору)
+    $this->client->forceFill(['name' => 'Удалённый аккаунт'])->save();
+    $this->client->delete(); // softDelete как в Auth AccountDeleted
+
+    $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertOk()
+        ->assertJsonPath('data.client.name', 'Удалённый аккаунт');
+});

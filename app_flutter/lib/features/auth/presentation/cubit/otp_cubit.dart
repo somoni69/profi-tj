@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../../core/utils/validators.dart';
+import '../../domain/auth_repository.dart';
+import '../../domain/entities.dart';
+import 'auth_cubit.dart';
+
+enum OtpStep { phone, code }
+
+class OtpState extends Equatable {
+  const OtpState({
+    this.step = OtpStep.phone,
+    this.phoneInput = '',
+    this.phone,
+    this.challenge,
+    this.sending = false,
+    this.verifying = false,
+    this.verified = false,
+    this.resendSeconds = 0,
+    this.invalidCode = false,
+    this.error,
+  });
+
+  final OtpStep step;
+  final String phoneInput;
+  final String? phone;
+  final OtpChallenge? challenge;
+  final bool sending;
+  final bool verifying;
+  final bool verified;
+  final int resendSeconds;
+  final bool invalidCode;
+  final Failure? error;
+
+  OtpState copyWith({
+    OtpStep? step,
+    String? phoneInput,
+    String? phone,
+    OtpChallenge? challenge,
+    bool? sending,
+    bool? verifying,
+    bool? verified,
+    int? resendSeconds,
+    bool? invalidCode,
+    Failure? error,
+  }) =>
+      OtpState(
+        step: step ?? this.step,
+        phoneInput: phoneInput ?? this.phoneInput,
+        phone: phone ?? this.phone,
+        challenge: challenge ?? this.challenge,
+        sending: sending ?? this.sending,
+        verifying: verifying ?? this.verifying,
+        verified: verified ?? this.verified,
+        resendSeconds: resendSeconds ?? this.resendSeconds,
+        invalidCode: invalidCode ?? this.invalidCode,
+        error: error,
+      );
+
+  @override
+  List<Object?> get props => [
+        step, phoneInput, phone, challenge, sending, verifying, verified,
+        resendSeconds, invalidCode, error,
+      ];
+}
+
+/// OTP-флоу: телефон +992 → код (demo: 1111), resend timer 60с.
+class OtpCubit extends Cubit<OtpState> {
+  OtpCubit(this._repository, this._authCubit) : super(const OtpState());
+
+  final AuthRepository _repository;
+  final AuthCubit _authCubit;
+  Timer? _timer;
+
+  void phoneChanged(String value) =>
+      emit(state.copyWith(phoneInput: value, invalidCode: false));
+
+  /// Сброс ошибки кода при редактировании PIN.
+  void codeChanged(String value) {
+    if (state.invalidCode || state.error != null) {
+      emit(state.copyWith(invalidCode: false));
+    }
+  }
+
+  /// Вернуться к шагу ввода телефона (сохранив набранный номер).
+  void editPhone() {
+    _timer?.cancel();
+    emit(state.copyWith(
+      step: OtpStep.phone,
+      invalidCode: false,
+      resendSeconds: 0,
+    ));
+  }
+
+  Future<void> sendCode() async {
+    final phone = PhoneValidator.normalize(state.phoneInput);
+    if (phone == null) {
+      emit(state.copyWith(error: const ValidationFailure()));
+      return;
+    }
+    emit(state.copyWith(sending: true));
+    try {
+      final challenge = await _repository.sendOtp(phone);
+      emit(state.copyWith(
+        step: OtpStep.code,
+        phone: phone,
+        challenge: challenge,
+        sending: false,
+        resendSeconds: challenge.retryAfter,
+      ));
+      _startTimer();
+    } on Failure catch (failure) {
+      emit(state.copyWith(sending: false, error: failure));
+    }
+  }
+
+  Future<void> resend() async {
+    if (state.resendSeconds > 0 || state.phone == null) return;
+    emit(state.copyWith(sending: true));
+    try {
+      final challenge = await _repository.sendOtp(state.phone!);
+      emit(state.copyWith(
+        challenge: challenge,
+        sending: false,
+        resendSeconds: challenge.retryAfter,
+      ));
+      _startTimer();
+    } on Failure catch (failure) {
+      emit(state.copyWith(sending: false, error: failure));
+    }
+  }
+
+  Future<void> verify(String code) async {
+    if (!isValidOtp(code)) {
+      emit(state.copyWith(invalidCode: true));
+      return;
+    }
+    final phone = state.phone;
+    if (phone == null) return;
+    emit(state.copyWith(verifying: true, invalidCode: false));
+    try {
+      final session = await _repository.verifyOtp(phone, code);
+      await _authCubit.onLoggedIn(session);
+      emit(state.copyWith(verifying: false, verified: true));
+    } on ValidationFailure {
+      emit(state.copyWith(verifying: false, invalidCode: true));
+    } on Failure catch (failure) {
+      emit(state.copyWith(verifying: false, error: failure));
+    }
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (isClosed) {
+        timer.cancel();
+        return;
+      }
+      final left = state.resendSeconds - 1;
+      if (left <= 0) {
+        timer.cancel();
+        emit(state.copyWith(resendSeconds: 0));
+      } else {
+        emit(state.copyWith(resendSeconds: left));
+      }
+    });
+  }
+
+  @override
+  Future<void> close() async {
+    _timer?.cancel();
+    return super.close();
+  }
+}

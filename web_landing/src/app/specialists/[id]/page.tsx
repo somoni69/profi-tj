@@ -1,0 +1,330 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import DemoNotice from "@/components/DemoNotice";
+import Badge from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { getSpecialist } from "@/lib/api";
+import { findCategory, findCity } from "@/lib/catalog";
+import { getSiteUrl, getTelegramUrl } from "@/lib/config";
+import { DEMO_SPECIALISTS } from "@/lib/demo-data";
+import {
+  buildSpecialistJsonLd,
+  buildSpecialistMetadata,
+  categoryPagePath,
+  serializeJsonLd,
+  specialistPagePath,
+} from "@/lib/seo";
+import type { PriceUnit } from "@/lib/types";
+
+interface PageParams {
+  id: string;
+}
+
+const UNIT_LABELS: Record<PriceUnit, string> = {
+  project: "за работу",
+  hour: "в час",
+  m2: "за м²",
+  item: "за шт.",
+};
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+/** Demo-анкеты prerender-ятся статически; реальные UUID бэкенда — по запросу. */
+export function generateStaticParams(): PageParams[] {
+  return DEMO_SPECIALISTS.map((specialist) => ({ id: specialist.id }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<PageParams>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const { data } = await getSpecialist(id);
+  if (!data) return {};
+  return buildSpecialistMetadata({ profile: data, siteUrl: getSiteUrl() });
+}
+
+export default async function SpecialistProfilePage({
+  params,
+}: {
+  params: Promise<PageParams>;
+}) {
+  const { id } = await params;
+  const result = await getSpecialist(id);
+  const profile = result.data;
+  if (!profile) notFound();
+
+  const isDemo = result.source === "demo";
+  const siteUrl = getSiteUrl();
+  const telegramUrl = getTelegramUrl();
+  const jsonLd = buildSpecialistJsonLd({ profile, siteUrl });
+
+  const city = profile.city.slug ? findCity(profile.city.slug) : undefined;
+  const cityNameIn = city?.nameIn.ru ?? profile.city.name_ru;
+  const currentPath = specialistPagePath(profile.id);
+
+  const serviceCategories = profile.services.flatMap((service) => {
+    const category = service.category_slug ? findCategory(service.category_slug) : undefined;
+    return category ? [{ service, category }] : [];
+  });
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        {/* Хлебные крошки */}
+        <nav aria-label="Хлебные крошки">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+            <li>
+              <Link href="/" className="hover:text-primary">
+                Главная
+              </Link>
+            </li>
+            {serviceCategories[0] && profile.city.slug && (
+              <>
+                <li aria-hidden="true">/</li>
+                <li>
+                  <Link
+                    href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                    className="hover:text-primary"
+                  >
+                    {serviceCategories[0].category.name.ru} в {cityNameIn}
+                  </Link>
+                </li>
+              </>
+            )}
+            <li aria-hidden="true">/</li>
+            <li aria-current="page" className="font-medium text-navy">
+              {profile.name}
+            </li>
+          </ol>
+        </nav>
+
+        {isDemo && (
+          <div className="mt-6">
+            <DemoNotice />
+          </div>
+        )}
+
+        {/* Шапка анкеты */}
+        <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
+          {profile.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.avatar_url}
+              alt={`Фото мастера ${profile.name}`}
+              className="h-20 w-20 rounded-full object-cover"
+              width={80}
+              height={80}
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary-light text-xl font-bold text-primary"
+            >
+              {initials(profile.name)}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-3xl font-bold text-navy">{profile.name}</h1>
+            <p className="mt-1 text-muted">
+              {profile.city.name_ru} · {profile.experience_years} лет опыта
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {profile.is_verified_passport ? (
+                <Badge variant="verified" />
+              ) : (
+                <Badge variant="pending" />
+              )}
+              {isDemo && <Badge variant="demo" />}
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
+                  profile.is_available
+                    ? "bg-success-light text-success"
+                    : "bg-slate-100 text-muted"
+                }`}
+              >
+                {profile.is_available ? "Принимает заказы" : "Сейчас не принимает заказы"}
+              </span>
+            </div>
+            <p className="mt-3 flex items-center gap-1.5 text-sm">
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-accent">
+                <path
+                  fillRule="evenodd"
+                  d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              <span className="font-semibold text-navy">
+                {Number(profile.rating_avg).toFixed(1)}
+              </span>
+              <span className="text-muted">
+                {profile.reviews_count} отзывов · {profile.completed_orders_count} выполненных заказов
+              </span>
+            </p>
+          </div>
+        </header>
+
+        {/* О мастере */}
+        <section aria-labelledby="about-heading" className="mt-8">
+          <h2 id="about-heading" className="text-xl font-bold text-navy">
+            О мастере
+          </h2>
+          <p className="mt-3 whitespace-pre-line text-navy">{profile.bio}</p>
+        </section>
+
+        {/* Услуги и цены */}
+        {profile.services.length > 0 && (
+          <section aria-labelledby="services-heading" className="mt-8">
+            <h2 id="services-heading" className="text-xl font-bold text-navy">
+              Услуги и цены
+            </h2>
+            <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-white">
+              {profile.services.map((service) => {
+                const category = service.category_slug
+                  ? findCategory(service.category_slug)
+                  : undefined;
+                return (
+                  <li
+                    key={service.category_id}
+                    className="flex items-baseline justify-between gap-3 px-5 py-3"
+                  >
+                    <span className="text-navy">{category?.name.ru ?? "Услуга"}</span>
+                    <span className="whitespace-nowrap font-semibold text-navy">
+                      от {Number(service.price_from_tjs)} сомони{" "}
+                      <span className="font-normal text-muted">
+                        {UNIT_LABELS[service.price_unit]}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-muted">
+              Цены указаны мастером «от» и зависят от объёма работ. Точную стоимость мастер
+              называет в отклике на вашу заявку.
+            </p>
+          </section>
+        )}
+
+        {/* Портфолио */}
+        {profile.portfolio.length > 0 && (
+          <section aria-labelledby="portfolio-heading" className="mt-8">
+            <h2 id="portfolio-heading" className="text-xl font-bold text-navy">
+              Портфолио
+            </h2>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {profile.portfolio.map((item) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={item.id}
+                  src={item.url}
+                  alt={`Работа мастера ${profile.name}`}
+                  className="aspect-square w-full rounded-xl border border-line object-cover"
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Отзывы */}
+        <section aria-labelledby="reviews-heading" className="mt-8">
+          <h2 id="reviews-heading" className="text-xl font-bold text-navy">
+            Отзывы ({profile.reviews_count})
+          </h2>
+          {profile.reviews.length > 0 ? (
+            <ul className="mt-4 flex flex-col gap-3">
+              {profile.reviews.map((review) => (
+                <li key={review.id} className="rounded-xl border border-line bg-white p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-1 font-semibold text-navy">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-accent">
+                        <path
+                          fillRule="evenodd"
+                          d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                      {review.rating.toFixed(1)}
+                    </span>
+                    <span className="text-sm text-muted">{formatDate(review.created_at)}</span>
+                  </div>
+                  {review.comment && <p className="mt-2 text-navy">{review.comment}</p>}
+                  <p className="mt-2 text-sm text-muted">{review.client_name}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Отзывов пока нет.</p>
+          )}
+        </section>
+
+        {/* CTA */}
+        <section className="mt-10 rounded-2xl bg-primary-light p-8">
+          <h2 className="text-xl font-bold text-navy">
+            Хотите заказать у мастера {profile.name}?
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
+            {telegramUrl ? (
+              <>
+                {" "}
+                Напишите нам в Telegram — поможем связаться с проверенным усто уже сейчас:{" "}
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-primary underline"
+                >
+                  Telegram Profi TJ
+                </a>
+                .
+              </>
+            ) : (
+              <> Следите за обновлениями — мы скоро откроемся.</>
+            )}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <ButtonLink href="/master" variant="accent">
+              Я мастер — хочу получать заказы
+            </ButtonLink>
+            {profile.city.slug && serviceCategories[0] && (
+              <ButtonLink
+                href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                variant="outline"
+              >
+                Другие мастера: {serviceCategories[0].category.name.ru}
+              </ButtonLink>
+            )}
+          </div>
+        </section>
+
+        <p className="mt-10 text-xs text-muted">
+          Profi TJ — информационная площадка для поиска мастеров. Работы выполняет сам мастер.
+          Контакты мастера открываются после обмена в приложении. Страница: {siteUrl}
+          {currentPath}
+        </p>
+      </div>
+    </>
+  );
+}

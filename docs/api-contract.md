@@ -1,0 +1,84 @@
+# API-контракт v1 — Profi TJ (единый для backend / web / flutter)
+
+Базовый URL: `{API}/api/v1`. Ответы — JSON. Успех: ресурс/коллекция в поле `data` (Laravel API Resources). Ошибка: `{"message": "...", "errors": {...}}`. Коды: 401 неавторизован, 402 недостаточно средств, 403 запрещено, 404 не найдено, 422 валидация, 429 rate limit.
+
+Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинты помечены `public`.
+Деньги — строки decimal `"5.00"` (TJS). ID — UUID v7 строки. Даты — ISO 8601. Локаль: заголовок `Accept-Language: ru|tg` (ответы каталога содержат оба имени `name_ru`/`name_tg`).
+
+## Auth (модуль Auth)
+
+- `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на номер+IP → 429. В `local`/`testing` код всегда `1111`.
+- `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0). Welcome-бонус 100 TJS начисляется при активации профиля мастера (не при регистрации).
+- `GET /auth/me` → UserResource.
+- `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile + wallet welcome_bonus 100.00 (один раз).
+- `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
+- `POST /auth/logout` → 204 (удаляет текущий токен).
+- `DELETE /auth/account` → 204. Анонимизация: phone/name/avatar → null/«Удалённый аккаунт», status=deleted, токены удаляются, KYC-фото удаляются из S3. Заказы/отзывы обезличиваются.
+
+`UserResource`: `{id, phone, name, avatar_url, city_id, active_role, is_specialist_activated, locale, status, created_at}`.
+
+## Catalog (public)
+
+- `GET /catalog/categories` → дерево: `[{id, parent_id, slug, name_ru, name_tg, icon_svg, lead_price_tjs, contact_open_price_tjs, sort_order, children: [...]}]` (только is_active).
+- `GET /catalog/cities` → `[{id, slug, name_ru, name_tg, center_lat, center_lng, districts: [{id, name_ru, name_tg}]}]`.
+
+## Specialist
+
+- `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP.
+- `GET /specialists` public — фильтры `category_id, city_id, district_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,name_ru,name_tg}, services: [{category_id, price_from_tjs, price_unit}], distance_km?}`.
+- `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews.
+- `GET /specialist/profile` (specialist) → свой профиль.
+- `PUT /specialist/profile` — `{bio, experience_years, base_latitude, base_longitude, service_radius_km, is_available, city_id}` → профиль.
+- `POST /specialist/services` — `{category_id, price_from_tjs, price_unit: project|hour|m2|item, comment?}`; `DELETE /specialist/services/{id}`.
+- `POST /specialist/portfolio` multipart `photos[]` (до 10, jpeg/png/webp ≤5MB) → `[{id, url}]` (public_media). `DELETE /specialist/portfolio/{id}`.
+
+## Verification
+
+- `POST /verification/passport` (specialist) multipart `passport_front, passport_selfie` → `{data: {status: "pending"}}` (private_kyc). Повторная загрузка при rejected разрешена.
+- `GET /verification/status` → `{status: none|pending|approved|rejected, rejection_reason?}`.
+
+## Orders
+
+- `POST /orders` (client) — `{category_id, city_id, district_id?, title ≤200, description, budget_tjs?, address_text?, latitude?, longitude?, desired_date?, urgency: urgent|today|flexible, attachments?: multipart photos[] до 5}` → OrderResource, status=published. Событие OrderPublished → job матчинга (category+city, гео-радиус) → push мастерам.
+- `GET /orders/my` (client) → пагинация своих заказов.
+- `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
+- `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена).
+- `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту.
+- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
+- `GET /bids/my` (specialist) → свои отклики с заказом.
+- `POST /orders/{id}/choose` (client) — `{bid_id}` → заказ in_progress, chosen_specialist_id, bid accepted, остальные rejected (без возврата — услуга оказана), пуш мастеру.
+- `POST /orders/{id}/complete` (client) → completed, completed_orders_count++ мастера.
+- `POST /orders/{id}/cancel` (client) → cancelled; не открытые контакты bids → refund job (48 ч правило: возврат сразу при cancel, если контакты не открыты; крон добивает зависшие).
+
+`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, attachments: [{id,url}], location, bids_count`.
+
+## Billing
+
+- `GET /wallet` → `{balance_tjs, bonus_balance_tjs, transactions: пагинация [{id, type, amount_tjs, balance_type, balance_after_tjs, description, created_at}]}`.
+- `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`.
+- `POST /webhooks/payments/{provider}` public — HMAC-подпись в заголовке `X-Signature` (sha256 hex от raw body с секретом провайдера), идемпотентность по provider_invoice_id. Успех → creditTopup (real), invoice paid.
+
+## Chat
+
+- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`.
+- `GET /chats/{id}/messages` → пагинация `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read.
+- `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
+- Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
+
+## Reviews / Reports
+
+- `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
+- `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
+- `POST /reports` (auth) — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке.
+
+## Пагинация
+
+Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_page, last_page, per_page: 20, total}}`.
+
+## Push (FCM)
+
+События: новый заказ по матчингу, новый отклик клиенту, отклик принят/отклонён, KYC approved/rejected, пополнение баланса. Job `SendPushJob` через `PushNotifierInterface` (лог-драйвер в local/testing).
+
+## Demo-режим (web/flutter, пока бэкенд не поднят)
+
+Клиенты принимают `baseUrl` из env (`NEXT_PUBLIC_API_URL` / `--dart-define=API_URL=`). Если не задан — работают на demo-данных, идентичных сидеру каталога (6 городов, 5 категорий с подкатегориями, цены откликов 3–10 TJS). Demo-данные помечаются в UI как примеры, формы честно сообщают, что сервис не запущен.

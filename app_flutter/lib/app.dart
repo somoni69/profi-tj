@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import 'core/di/injection.dart';
+import 'core/l10n/l10n.dart';
+import 'core/router/app_router.dart';
+import 'core/settings/settings_cubit.dart';
+import 'core/theme/app_theme.dart';
+import 'features/auth/presentation/cubit/auth_cubit.dart';
+
+class ProfiApp extends StatefulWidget {
+  const ProfiApp({super.key});
+
+  @override
+  State<ProfiApp> createState() => _ProfiAppState();
+}
+
+class _ProfiAppState extends State<ProfiApp> {
+  late final AuthCubit _authCubit = getIt<AuthCubit>();
+  late final SettingsCubit _settingsCubit = getIt<SettingsCubit>();
+  late final GoRouter _router = buildRouter(_authCubit, _settingsCubit);
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>.value(value: _authCubit),
+        BlocProvider<SettingsCubit>.value(value: _settingsCubit),
+      ],
+      child: BlocBuilder<SettingsCubit, SettingsState>(
+        bloc: _settingsCubit,
+        builder: (context, settings) {
+          return MaterialApp.router(
+            title: 'Profi TJ',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: settings.themeMode,
+            locale: settings.locale,
+            supportedLocales: AppL10n.supportedLocales,
+            localizationsDelegates: appLocalizationsDelegates,
+            localeResolutionCallback: (locale, supported) {
+              if (locale != null) {
+                for (final s in supported) {
+                  if (s.languageCode == locale.languageCode) return s;
+                }
+              }
+              return const Locale('ru');
+            },
+            routerConfig: _router,
+          );
+        },
+      ),
+    );
+  }
+}

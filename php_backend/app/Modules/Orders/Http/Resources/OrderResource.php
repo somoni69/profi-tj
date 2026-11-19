@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Orders\Http\Resources;
+
+use App\Modules\Orders\Models\OrderAttachment;
+use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Полный заказ. Владелец-client: bids + attachments + location + телефон.
+ * Специалист: без контактов клиента, пока его отклик не contacts_exchanged/accepted.
+ */
+class OrderResource extends JsonResource
+{
+    public function __construct(
+        $resource,
+        private readonly bool $ownerView = false,
+        private readonly bool $contactsExchanged = false,
+    ) {
+        parent::__construct($resource);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $data = (new OrderCardResource($this->resource))->resolve($request);
+
+        $data['status'] = $this->status->value;
+        $data['chosen_specialist_id'] = $this->chosen_specialist_id;
+
+        $data['attachments'] = collect(
+            $this->resource->relationLoaded('attachments') ? $this->resource->attachments : []
+        )->map(fn (OrderAttachment $attachment): array => [
+            'id' => $attachment->id,
+            'url' => Storage::disk('public_media')->url($attachment->s3_key),
+        ])->values()->all();
+
+        $data['location'] = ($this->location_latitude !== null && $this->location_longitude !== null)
+            ? [
+                'latitude' => (float) $this->location_latitude,
+                'longitude' => (float) $this->location_longitude,
+            ]
+            : null;
+
+        // Телефон клиента: владельцу всегда, мастеру — после обмена контактами.
+        if ($this->ownerView || $this->contactsExchanged) {
+            $data['client']['phone'] = $this->client?->phone;
+        }
+
+        // Отклики видит только владелец (relation загружает контроллер).
+        if ($this->resource->relationLoaded('bids')) {
+            $data['bids'] = $this->resource->bids
+                ->map(fn (OrderBid $bid) => (new BidResource($bid, forClient: true))->resolve($request))
+                ->values()->all();
+        }
+
+        return $data;
+    }
+}

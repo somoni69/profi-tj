@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../domain/catalog_repository.dart';
+import '../cubit/catalog_cubit.dart';
+
+/// Категории/поиск: дерево услуг, поиск по услугам. Доступно без входа.
+class CategoriesPage extends StatelessWidget {
+  const CategoriesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => CatalogCubit(getIt<CatalogRepository>())..load(),
+      child: const _CategoriesView(),
+    );
+  }
+}
+
+class _CategoriesView extends StatelessWidget {
+  const _CategoriesView();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.categoriesTitle),
+        actions: const [Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge())],
+      ),
+      body: BlocBuilder<CatalogCubit, CatalogState>(
+        builder: (context, state) {
+          if (state.loading) return const LoadingView();
+          if (state.error != null) {
+            return ErrorView(
+              failure: state.error!,
+              onRetry: () => context.read<CatalogCubit>().load(),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const DemoNoticeBar(),
+              TextField(
+                key: const Key('catalog_search_field'),
+                decoration: InputDecoration(
+                  hintText: l10n.searchHint,
+                  prefixIcon: const Icon(Icons.search),
+                ),
+                onChanged: context.read<CatalogCubit>().search,
+              ),
+              const SizedBox(height: 12),
+              if (state.query.trim().isNotEmpty)
+                ..._searchResults(context, state, locale)
+              else
+                ..._categoryTree(context, state, locale),
+              const SizedBox(height: 16),
+              Card(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(l10n.createOrderHint,
+                          style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        key: const Key('create_order_button'),
+                        onPressed: () => context.push('/order/create'),
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.createOrder),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<Widget> _searchResults(BuildContext context, CatalogState state, String locale) {
+    final matches = state.searchMatches;
+    if (matches.isEmpty) {
+      return [EmptyView(message: context.l10n.searchNothingFound, icon: Icons.search_off)];
+    }
+    return [
+      for (final category in matches)
+        ListTile(
+          leading: const Icon(Icons.build_outlined),
+          title: Text(category.nameFor(locale)),
+          subtitle: Text(
+            context.l10n.priceFrom(formatMoney(category.leadPrice)),
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/category/${category.id}/specialists'),
+        ),
+    ];
+  }
+
+  List<Widget> _categoryTree(BuildContext context, CatalogState state, String locale) {
+    return [
+      for (final category in state.categories)
+        Card(
+          child: ExpansionTile(
+            key: Key('category_${category.id}'),
+            shape: const Border(),
+            leading: const Icon(Icons.home_repair_service_outlined, color: AppColors.primary),
+            title: Text(category.nameFor(locale),
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(context.l10n.priceFrom(formatMoney(category.leadPrice))),
+            children: [
+              for (final sub in category.children)
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 56, right: 16),
+                  title: Text(sub.nameFor(locale)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/category/${sub.id}/specialists'),
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+}

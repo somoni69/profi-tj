@@ -1,0 +1,150 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/network/api_client.dart';
+import '../../../../core/utils/json_helpers.dart';
+import '../../../catalog/domain/catalog_repository.dart';
+import '../../../catalog/domain/entities.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+import '../models/order_models.dart';
+
+class RemoteOrdersRepository implements OrdersRepository {
+  RemoteOrdersRepository(this._api, this._catalog);
+
+  final ApiClient _api;
+  final CatalogRepository _catalog;
+  Map<String, double>? _leadPrices;
+  Map<String, double>? _contactPrices;
+
+  /// Цены отклика и открытия контактов берутся из дерева каталога.
+  Future<void> _ensurePrices() async {
+    if (_leadPrices != null) return;
+    final tree = await _catalog.categories();
+    final flat = flattenCategories(tree);
+    _leadPrices = {for (final c in flat) c.id: c.leadPrice};
+    _contactPrices = {for (final c in flat) c.id: c.contactOpenPrice};
+  }
+
+  Future<Order> _withCategoryPrices(Order order) async {
+    await _ensurePrices();
+    return order.copyWith(
+      categoryLeadPrice: _leadPrices![order.categoryId] ?? 0,
+      categoryContactOpenPrice: _contactPrices![order.categoryId] ?? 0,
+    );
+  }
+
+  @override
+  Future<Order> create({
+    required String categoryId,
+    required String cityId,
+    String? districtId,
+    required String title,
+    required String description,
+    double? budget,
+    String? addressText,
+    DateTime? desiredDate,
+    required Urgency urgency,
+    List<String> photoPaths = const [],
+  }) async {
+    final fields = <String, dynamic>{
+      'category_id': categoryId,
+      'city_id': cityId,
+      'district_id': ?districtId,
+      'title': title,
+      'description': description,
+      if (budget != null) 'budget_tjs': budget.toStringAsFixed(2),
+      'address_text': ?addressText,
+      if (desiredDate != null) 'desired_date': desiredDate.toIso8601String(),
+      'urgency': urgency.name,
+    };
+    dynamic data;
+    if (photoPaths.isEmpty) {
+      data = await _api.post('/orders', body: fields);
+    } else {
+      final form = FormData.fromMap(fields);
+      for (final path in photoPaths) {
+        form.files.add(MapEntry('photos[]', await MultipartFile.fromFile(path)));
+      }
+      data = await _api.postMultipart('/orders', form);
+    }
+    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+  }
+
+  @override
+  Future<List<Order>> myOrders() async {
+    final data = await _api.get('/orders/my');
+    final orders = jsonList(data).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    return Future.wait(orders.map(_withCategoryPrices));
+  }
+
+  @override
+  Future<List<Order>> feed({String? categoryId, String? cityId, String? districtId}) async {
+    final data = await _api.get('/orders/feed', query: {
+      'category_id': ?categoryId,
+      'city_id': ?cityId,
+      'district_id': ?districtId,
+    });
+    final orders = jsonList(data).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    return Future.wait(orders.map(_withCategoryPrices));
+  }
+
+  @override
+  Future<Order> byId(String orderId) async {
+    final data = await _api.get('/orders/$orderId');
+    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+  }
+
+  @override
+  Future<Bid> createBid(String orderId, {double? proposedPrice, required String message}) async {
+    final data = await _api.post('/orders/$orderId/bids', body: {
+      if (proposedPrice != null) 'proposed_price_tjs': proposedPrice.toStringAsFixed(2),
+      'message': message,
+    });
+    return BidModel.fromJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<List<Bid>> bidsForOrder(String orderId) async {
+    final data = await _api.get('/orders/$orderId/bids');
+    return jsonList(data).map((e) => BidModel.fromJson(e).toEntity()).toList();
+  }
+
+  @override
+  Future<List<Bid>> myBids() async {
+    final data = await _api.get('/bids/my');
+    return jsonList(data).map((e) => BidModel.fromJson(e).toEntity()).toList();
+  }
+
+  @override
+  Future<Order> choose(String orderId, String bidId) async {
+    // Backend возвращает BidResource, не заказ — перечитываем заказ с откликами.
+    await _api.post('/orders/$orderId/choose', body: {'bid_id': bidId});
+    return byId(orderId);
+  }
+
+  @override
+  Future<Bid> openContact(String orderId, String bidId) async {
+    final data = await _api.post('/orders/$orderId/open-contact', body: {'bid_id': bidId});
+    return BidModel.fromJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<Order> complete(String orderId) async {
+    final data = await _api.post('/orders/$orderId/complete');
+    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+  }
+
+  @override
+  Future<Order> cancel(String orderId) async {
+    final data = await _api.post('/orders/$orderId/cancel');
+    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+  }
+
+  @override
+  Future<void> leaveReview(String orderId, {required int rating, String? comment}) async {
+    await _api.post('/orders/$orderId/reviews', body: {
+      'rating': rating,
+      'comment': ?comment,
+    });
+  }
+}

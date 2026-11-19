@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Chat\Http\Resources;
+
+use App\Modules\Chat\Models\Chat;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin Chat
+ */
+class ChatResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        $viewerId = $request->user()?->id;
+        $isClient = $this->client_id === $viewerId;
+
+        // Relations всегда eager-loaded в ChatService::listForUser.
+        $interlocutor = $isClient ? $this->specialist : $this->client;
+        $interlocutorId = $isClient ? $this->specialist_id : $this->client_id;
+
+        return [
+            'id' => $this->id,
+            'order' => [
+                'id' => $this->order_id,
+                'title' => $this->whenLoaded('order', fn () => $this->order?->title),
+            ],
+            'interlocutor' => [
+                'id' => $interlocutorId,
+                // Имя берётся динамически из User: удалённый аккаунт → заглушка.
+                'name' => ($interlocutor->name ?? null) ?: 'Удалённый аккаунт',
+                'avatar_url' => $interlocutor->avatar_url ?? null,
+            ],
+            'last_message' => $this->whenLoaded('lastMessage', fn () => $this->lastMessage === null ? null : [
+                'body' => $this->lastMessage->body,
+                'created_at' => $this->lastMessage->created_at?->toIso8601String(),
+                'sender_id' => $this->lastMessage->sender_id,
+            ]),
+            'unread_count' => (int) ($this->unread_count ?? 0),
+        ];
+    }
+}

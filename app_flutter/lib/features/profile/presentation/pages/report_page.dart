@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/utils/labels.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../domain/reports_repository.dart';
+import '../cubit/report_cubit.dart';
+
+/// Жалоба: причина + комментарий.
+class ReportPage extends StatelessWidget {
+  const ReportPage({super.key, required this.reportableType, required this.reportableId});
+
+  final String reportableType;
+  final String reportableId;
+
+  static const reasons = ['spam', 'fraud', 'abuse', 'other'];
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => ReportCubit(
+        getIt<ReportsRepository>(),
+        reportableType: reportableType,
+        reportableId: reportableId,
+      ),
+      child: const _ReportView(),
+    );
+  }
+}
+
+class _ReportView extends StatelessWidget {
+  const _ReportView();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocListener<ReportCubit, ReportState>(
+      listener: (context, state) {
+        if (state.submitted) {
+          showAppSnackBar(context, l10n.reportSubmitted);
+          context.pop();
+        } else if (state.error != null) {
+          showAppSnackBar(context, state.error!.localized(l10n));
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.reportTitle)),
+        body: BlocBuilder<ReportCubit, ReportState>(
+          builder: (context, state) {
+            final cubit = context.read<ReportCubit>();
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                DropdownButtonFormField<String>(
+                  key: const Key('report_reason_dropdown'),
+                  initialValue: state.reason,
+                  decoration: InputDecoration(labelText: l10n.reportReasonLabel),
+                  items: [
+                    for (final reason in ReportPage.reasons)
+                      DropdownMenuItem(
+                        value: reason,
+                        child: Text(reportReasonLabel(l10n, reason)),
+                      ),
+                  ],
+                  onChanged: (value) => cubit.update(reason: value),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('report_comment_field'),
+                  maxLines: 4,
+                  maxLength: 1000,
+                  decoration: InputDecoration(
+                    labelText: l10n.reportCommentLabel,
+                    alignLabelWithHint: true,
+                  ),
+                  onChanged: (value) => cubit.update(comment: value),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const Key('report_submit_button'),
+                  onPressed: state.submitting ? null : cubit.submit,
+                  child: state.submitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.reportSubmit),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

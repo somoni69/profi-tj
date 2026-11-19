@@ -1,0 +1,99 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/network/api_client.dart';
+import '../../../../core/utils/json_helpers.dart';
+import '../../domain/entities.dart';
+import '../../domain/specialist_repository.dart';
+import '../models/specialist_models.dart';
+
+class RemoteSpecialistRepository implements SpecialistRepository {
+  RemoteSpecialistRepository(this._api);
+
+  final ApiClient _api;
+
+  @override
+  Future<List<SpecialistCard>> list({
+    String? categoryId,
+    String? cityId,
+    String? districtId,
+    String? query,
+  }) async {
+    final data = await _api.get('/specialists', query: {
+      'category_id': ?categoryId,
+      'city_id': ?cityId,
+      'district_id': ?districtId,
+      if (query != null && query.isNotEmpty) 'q': query,
+    });
+    return jsonList(data).map((e) => SpecialistCardModel.fromJson(e).toEntity()).toList();
+  }
+
+  @override
+  Future<SpecialistProfile> byId(String userId) async {
+    final data = await _api.get('/specialists/$userId');
+    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<List<Review>> reviews(String userId) async {
+    final data = await _api.get('/specialists/$userId/reviews');
+    return jsonList(data).map((e) => ReviewModel.fromJson(e).toEntity()).toList();
+  }
+
+  @override
+  Future<SpecialistProfile> myProfile() async {
+    final data = await _api.get('/specialist/profile');
+    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<SpecialistProfile> updateProfile({
+    String? bio,
+    int? experienceYears,
+    String? cityId,
+    int? serviceRadiusKm,
+    bool? isAvailable,
+  }) async {
+    final data = await _api.put('/specialist/profile', body: {
+      'bio': ?bio,
+      'experience_years': ?experienceYears,
+      'city_id': ?cityId,
+      'service_radius_km': ?serviceRadiusKm,
+      'is_available': ?isAvailable,
+    });
+    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<ServiceItem> addService({
+    required String categoryId,
+    required double priceFrom,
+    required String priceUnit,
+    String? comment,
+  }) async {
+    final data = await _api.post('/specialist/services', body: {
+      'category_id': categoryId,
+      'price_from_tjs': priceFrom.toStringAsFixed(2),
+      'price_unit': priceUnit,
+      'comment': ?comment,
+    });
+    return ServiceItemModel.fromJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<void> removeService(String serviceId) async =>
+      _api.delete('/specialist/services/$serviceId');
+
+  @override
+  Future<List<PortfolioPhoto>> addPortfolio(List<String> photoPaths) async {
+    final form = FormData();
+    for (final path in photoPaths) {
+      form.files.add(MapEntry('photos[]', await MultipartFile.fromFile(path)));
+    }
+    final data = await _api.postMultipart('/specialist/portfolio', form);
+    return jsonList(data).map((e) => PortfolioPhotoModel.fromJson(e).toEntity()).toList();
+  }
+
+  @override
+  Future<void> removePortfolio(String photoId) async =>
+      _api.delete('/specialist/portfolio/$photoId');
+}

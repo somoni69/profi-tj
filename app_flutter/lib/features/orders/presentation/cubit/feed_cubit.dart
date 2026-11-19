@@ -1,0 +1,107 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../../catalog/domain/catalog_repository.dart';
+import '../../../catalog/domain/entities.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+
+class FeedState extends Equatable {
+  const FeedState({
+    this.loading = true,
+    this.orders = const [],
+    this.categories = const [],
+    this.cities = const [],
+    this.categoryId,
+    this.cityId,
+    this.districtId,
+    this.error,
+  });
+
+  final bool loading;
+  final List<Order> orders;
+  final List<Category> categories;
+  final List<City> cities;
+  final String? categoryId;
+  final String? cityId;
+  final String? districtId;
+  final Failure? error;
+
+  List<District> get districts {
+    final city = cities.where((c) => c.id == cityId).firstOrNull;
+    return city?.districts ?? const [];
+  }
+
+  FeedState copyWith({
+    bool? loading,
+    List<Order>? orders,
+    List<Category>? categories,
+    List<City>? cities,
+    String? categoryId,
+    String? cityId,
+    String? districtId,
+    Failure? error,
+  }) =>
+      FeedState(
+        loading: loading ?? this.loading,
+        orders: orders ?? this.orders,
+        categories: categories ?? this.categories,
+        cities: cities ?? this.cities,
+        categoryId: categoryId ?? this.categoryId,
+        cityId: cityId ?? this.cityId,
+        districtId: districtId ?? this.districtId,
+        error: error,
+      );
+
+  @override
+  List<Object?> get props =>
+      [loading, orders, categories, cities, categoryId, cityId, districtId, error];
+}
+
+/// Лента заказов специалиста с фильтрами категория/город/район.
+class FeedCubit extends Cubit<FeedState> {
+  FeedCubit(this._repository, this._catalog) : super(const FeedState());
+
+  final OrdersRepository _repository;
+  final CatalogRepository _catalog;
+
+  Future<void> load() async {
+    emit(state.copyWith(loading: true));
+    try {
+      final categories = await _catalog.categories();
+      final cities = await _catalog.cities();
+      final orders = await _repository.feed(
+        categoryId: state.categoryId,
+        cityId: state.cityId,
+        districtId: state.districtId,
+      );
+      emit(state.copyWith(
+        loading: false,
+        categories: categories,
+        cities: cities,
+        orders: orders,
+      ));
+    } on Failure catch (failure) {
+      emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  Future<void> applyFilters({
+    String? categoryId,
+    String? cityId,
+    String? districtId,
+  }) async {
+    final cityChanged = cityId != state.cityId;
+    emit(FeedState(
+      loading: true,
+      categories: state.categories,
+      cities: state.cities,
+      orders: state.orders,
+      categoryId: categoryId,
+      cityId: cityId,
+      districtId: districtId ?? (cityChanged ? null : state.districtId),
+    ));
+    await load();
+  }
+}

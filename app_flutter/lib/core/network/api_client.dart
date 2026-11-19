@@ -1,0 +1,125 @@
+import 'package:dio/dio.dart';
+
+import '../errors/failures.dart';
+import 'session_events.dart';
+import 'token_storage.dart';
+
+/// Dio-клиент API Profi TJ. Контракт: docs/api-contract.md, база {API}/api/v1.
+class ApiClient {
+  ApiClient({
+    required String baseUrl,
+    required TokenStorage tokenStorage,
+    required LocaleProvider localeProvider,
+    required SessionEvents events,
+    Dio? dio,
+  }) : _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: '${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1',
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 20),
+              headers: {'Accept': 'application/json'},
+              responseType: ResponseType.json,
+            )) {
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = await tokenStorage.readToken();
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          options.headers['Accept-Language'] = localeProvider.locale;
+          handler.next(options);
+        },
+        onError: (error, handler) {
+          final failure = mapDioException(error);
+          if (failure is UnauthorizedFailure) events.emitUnauthorized();
+          handler.reject(
+            DioException(
+              requestOptions: error.requestOptions,
+              response: error.response,
+              type: error.type,
+              error: failure,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  final Dio _dio;
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
+      _run(() => _dio.get<dynamic>(path, queryParameters: query));
+
+  Future<dynamic> post(String path, {Object? body}) =>
+      _run(() => _dio.post<dynamic>(path, data: body));
+
+  Future<dynamic> patch(String path, {Object? body}) =>
+      _run(() => _dio.patch<dynamic>(path, data: body));
+
+  Future<dynamic> put(String path, {Object? body}) =>
+      _run(() => _dio.put<dynamic>(path, data: body));
+
+  Future<dynamic> delete(String path) => _run(() => _dio.delete<dynamic>(path));
+
+  Future<dynamic> postMultipart(String path, FormData form) =>
+      _run(() => _dio.post<dynamic>(path, data: form));
+
+  Future<dynamic> _run(Future<Response<dynamic>> Function() request) async {
+    try {
+      final response = await request();
+      return _unwrap(response.data);
+    } on DioException catch (e) {
+      final error = e.error;
+      if (error is Failure) throw error;
+      throw mapDioException(e);
+    }
+  }
+
+  /// Laravel API Resources: успех — ресурс/коллекция в поле `data`.
+  dynamic _unwrap(dynamic body) {
+    if (body is Map<String, dynamic> && body.containsKey('data')) {
+      return body['data'];
+    }
+    return body;
+  }
+}
+
+Failure mapDioException(DioException e) {
+  final response = e.response;
+  final status = response?.statusCode;
+  final body = response?.data;
+  String? message;
+  if (body is Map<String, dynamic>) {
+    message = body['message'] as String?;
+  }
+  switch (status) {
+    case 401:
+      return const UnauthorizedFailure();
+    case 402:
+      return const InsufficientBalanceFailure();
+    case 404:
+      return const NotFoundFailure();
+    case 422:
+      final errors = <String, List<String>>{};
+      if (body is Map<String, dynamic> && body['errors'] is Map) {
+        (body['errors'] as Map).forEach((key, value) {
+          errors['$key'] = (value is List ? value : [value]).map((e) => '$e').toList();
+        });
+      }
+      return ValidationFailure(message: message, errors: errors);
+    case 429:
+      return const RateLimitFailure();
+  }
+  if (e.type == DioExceptionType.connectionTimeout ||
+      e.type == DioExceptionType.sendTimeout ||
+      e.type == DioExceptionType.receiveTimeout ||
+      e.type == DioExceptionType.connectionError ||
+      e.type == DioExceptionType.unknown && response == null) {
+    return const NetworkFailure();
+  }
+  if (status != null && status >= 500) {
+    return ServerFailure(statusCode: status, message: message);
+  }
+  return ServerFailure(statusCode: status, message: message);
+}

@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/di/injection.dart';
+import '../../../../core/l10n/l10n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../domain/entities.dart';
+import '../../domain/orders_repository.dart';
+import '../cubit/my_bids_cubit.dart';
+
+/// «Мои отклики» специалиста: статусы отправлен/просмотрен/принят/отклонён/возврат.
+class MyBidsPage extends StatelessWidget {
+  const MyBidsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.myBidsTitle),
+        actions: const [
+          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
+        ],
+      ),
+      body: BlocBuilder<AuthCubit, AuthState>(
+        bloc: getIt<AuthCubit>(),
+        builder: (context, auth) {
+          if (!auth.isAuthenticated) {
+            return const LoginRequiredView(returnTo: '/home/second');
+          }
+          return BlocProvider(
+            create: (_) => MyBidsCubit(getIt<OrdersRepository>())..load(),
+            child: const _MyBidsList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _MyBidsList extends StatelessWidget {
+  const _MyBidsList();
+
+  Color _statusColor(BidStatus status) => switch (status) {
+        BidStatus.accepted => AppColors.success,
+        BidStatus.rejected => AppColors.danger,
+        BidStatus.refunded => AppColors.accent,
+        _ => AppColors.primary,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    return BlocBuilder<MyBidsCubit, MyBidsState>(
+      builder: (context, state) {
+        if (state.loading) return const LoadingView();
+        if (state.error != null) {
+          return ErrorView(
+            failure: state.error!,
+            onRetry: () => context.read<MyBidsCubit>().load(),
+          );
+        }
+        if (state.bids.isEmpty) {
+          return EmptyView(message: l10n.noBids, icon: Icons.send_outlined);
+        }
+        return RefreshIndicator(
+          onRefresh: () => context.read<MyBidsCubit>().load(),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: state.bids.length,
+            itemBuilder: (context, index) {
+              final bid = state.bids[index];
+              final color = _statusColor(bid.status);
+              return Card(
+                child: ListTile(
+                  key: Key('my_bid_${bid.id}'),
+                  onTap: () => context.push('/order/${bid.orderId}'),
+                  title: Text(bid.orderTitle ?? bid.orderId),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 4),
+                      Text(
+                        bid.message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${l10n.bidPaid(formatMoney(bid.paidAmount))}'
+                        '${bid.proposedPrice == null ? '' : ' • ${l10n.proposedPrice(formatMoney(bid.proposedPrice!))}'}'
+                        ' • ${formatDate(bid.createdAt, locale)}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      bidStatusLabel(l10n, bid.status),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}

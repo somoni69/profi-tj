@@ -1,0 +1,44 @@
+import '../../../../core/demo/demo_data.dart';
+import '../../../../core/demo/demo_store.dart';
+import '../../../../core/errors/failures.dart';
+import '../../../../core/utils/validators.dart';
+import '../../domain/auth_repository.dart';
+import '../../domain/entities.dart';
+
+/// Demo-auth: любой телефон +992, код 1111 (docs/api-contract.md).
+class DemoAuthRepository implements AuthRepository {
+  DemoAuthRepository(this._store);
+
+  final DemoStore _store;
+
+  @override
+  Future<OtpChallenge> sendOtp(String phone) async {
+    if (!PhoneValidator.isValid(phone)) throw const ValidationFailure();
+    return const OtpChallenge(channel: 'telegram', expiresIn: 300, retryAfter: 60);
+  }
+
+  @override
+  Future<AuthSession> verifyOtp(String phone, String code) async {
+    if (!PhoneValidator.isValid(phone)) throw const ValidationFailure();
+    if (code != DemoData.demoOtpCode) {
+      throw const ValidationFailure(message: 'invalid code');
+    }
+    return _store.login(phone);
+  }
+
+  @override
+  Future<User> me() async {
+    final user = _store.currentUser;
+    if (user == null) throw const UnauthorizedFailure();
+    return user;
+  }
+
+  @override
+  Future<User> switchRole(UserRole role) async => _store.switchRole(role).user;
+
+  @override
+  Future<void> logout() async => _store.logout();
+
+  @override
+  Future<void> deleteAccount() async => _store.logout();
+}

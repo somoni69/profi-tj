@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Auth\Http\Controllers;
+
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
+use App\Modules\Auth\Http\Requests\SendOtpRequest;
+use App\Modules\Auth\Http\Requests\VerifyOtpRequest;
+use App\Modules\Auth\Http\Resources\UserResource;
+use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Services\OtpService;
+use App\Modules\Billing\Contracts\WalletServiceInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Публичные эндпоинты входа: send-otp / verify-otp (Guest Mode).
+ */
+class AuthController
+{
+    public function __construct(private readonly OtpService $otp) {}
+
+    public function sendOtp(SendOtpRequest $request): JsonResponse
+    {
+        $result = $this->otp->send(
+            phone: $request->validated('phone'),
+            ip: (string) $request->ip(),
+        );
+
+        return response()->json(['data' => $result->toArray()], 202);
+    }
+
+    public function verifyOtp(VerifyOtpRequest $request, WalletServiceInterface $wallets): JsonResponse
+    {
+        $phone = $request->validated('phone');
+
+        $this->otp->verify($phone, $request->validated('code'));
+
+        $user = User::firstOrCreate(
+            ['phone' => $phone],
+            [
+                'name' => 'Пользователь',
+                'active_role' => UserRole::Client,
+                'status' => UserStatus::Active,
+                'is_specialist_activated' => false,
+                'locale' => $request->header('Accept-Language') === 'tg' ? 'tg' : 'ru',
+            ],
+        );
+
+        if ($user->status === UserStatus::Blocked) {
+            abort(403, 'Аккаунт заблокирован.');
+        }
+
+        // Идемпотентно: кошелёк создаётся один раз (реализация агента C).
+        $wallets->createWallet($user);
+
+        $token = $user->createToken('api')->plainTextToken;
+
+        return response()->json([
+            'data' => [
+                'token' => $token,
+                'user' => (new UserResource($user))->resolve(),
+                'is_new_user' => $user->wasRecentlyCreated,
+            ],
+        ]);
+    }
+}

@@ -1,0 +1,85 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/errors/failures.dart';
+import '../../domain/entities.dart';
+import '../../domain/wallet_repository.dart';
+
+class WalletState extends Equatable {
+  const WalletState({
+    this.loading = true,
+    this.wallet,
+    this.toppingUp = false,
+    this.invoice,
+    this.demoTopup = false,
+    this.error,
+  });
+
+  final bool loading;
+  final Wallet? wallet;
+  final bool toppingUp;
+
+  /// Инвойс с checkout_url (remote) — открыть через url_launcher.
+  final TopupInvoice? invoice;
+
+  /// Demo: честная заглушка «Оплата появится при запуске».
+  final bool demoTopup;
+  final Failure? error;
+
+  WalletState copyWith({
+    bool? loading,
+    Wallet? wallet,
+    bool? toppingUp,
+    TopupInvoice? invoice,
+    bool? demoTopup,
+    Failure? error,
+  }) =>
+      WalletState(
+        loading: loading ?? this.loading,
+        wallet: wallet ?? this.wallet,
+        toppingUp: toppingUp ?? this.toppingUp,
+        invoice: invoice ?? this.invoice,
+        demoTopup: demoTopup ?? this.demoTopup,
+        error: error,
+      );
+
+  @override
+  List<Object?> get props => [loading, wallet, toppingUp, invoice, demoTopup, error];
+}
+
+class WalletCubit extends Cubit<WalletState> {
+  WalletCubit(this._repository) : super(const WalletState());
+
+  final WalletRepository _repository;
+
+  Future<void> load() async {
+    emit(state.copyWith(loading: true));
+    try {
+      final wallet = await _repository.wallet();
+      emit(state.copyWith(loading: false, wallet: wallet));
+    } on Failure catch (failure) {
+      emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  Future<void> topup(double amount, String provider) async {
+    if (amount < 10) {
+      emit(state.copyWith(error: const ValidationFailure()));
+      return;
+    }
+    emit(state.copyWith(toppingUp: true, demoTopup: false));
+    try {
+      final invoice = await _repository.topup(amount: amount, provider: provider);
+      emit(state.copyWith(
+        toppingUp: false,
+        invoice: invoice,
+        demoTopup: invoice.checkoutUrl == null,
+      ));
+    } on Failure catch (failure) {
+      emit(state.copyWith(toppingUp: false, error: failure));
+    }
+  }
+
+  void acknowledgeInvoice() =>
+      emit(WalletState(loading: false, wallet: state.wallet));
+}

@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Auth\Models\User;
+use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\Models\Chat;
+use App\Modules\Chat\Models\ChatMessage;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderBid;
+use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\Feature\Chat\Support\FakePushNotifier;
+
+/*
+| Wave-2 (агент H): модуль Chat — открытие чата по отклику, список,
+| сообщения, read-markers, доступ только участников, push собеседнику.
+*/
+
+beforeEach(function (): void {
+    $this->fakePush = new FakePushNotifier;
+    $this->app->instance(PushNotifierInterface::class, $this->fakePush);
+});
+
+it('opens a chat for a bid idempotently', function (): void {
+    $order = Order::factory()->create();
+    $bid = OrderBid::factory()->for($order)->create();
+
+    $service = app(ChatServiceInterface::class);
+
+    $first = $service->openForBid($bid);
+    $second = $service->openForBid($bid->fresh());
+
+    expect($second->id)->toBe($first->id)
+        ->and($first->order_id)->toBe($order->id)
+        ->and($first->client_id)->toBe($order->client_id)
+        ->and($first->specialist_id)->toBe($bid->specialist_id)
+        ->and(Chat::query()->count())->toBe(1);
+});
+
+it('lists only chats of the authenticated client with interlocutor, last message and unread count', function (): void {
+    $client = User::factory()->create(['name' => 'Клиент']);
+    $specialist = User::factory()->specialist()->create(['name' => 'Усто']);
+    $order = Order::factory()->for($client, 'client')->create(['title' => 'Починить кран']);
+    $chat = Chat::factory()->for($order)->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+        'last_message_at' => now(),
+    ]);
+
+    ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $specialist->id,
+        'body' => 'Здравствуйте!',
+        'created_at' => now()->subMinutes(10),
+    ]);
+    ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $client->id,
+        'body' => 'Привет',
+        'created_at' => now()->subMinutes(5),
+    ]);
+    $last = ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $specialist->id,
+        'body' => 'Приеду завтра',
+        'created_at' => now()->subMinute(),
+    ]);
+
+    // Чужой чат не должен попасть в список.
+    Chat::factory()->create();
+
+    Sanctum::actingAs($client);
+
+    $response = $this->getJson('/api/v1/chats')->assertOk();
+
+    $response->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $chat->id)
+        ->assertJsonPath('data.0.order.id', $order->id)
+        ->assertJsonPath('data.0.order.title', 'Починить кран')
+        ->assertJsonPath('data.0.interlocutor.id', $specialist->id)
+        ->assertJsonPath('data.0.interlocutor.name', 'Усто')
+        ->assertJsonPath('data.0.last_message.body', 'Приеду завтра')
+        ->assertJsonPath('data.0.last_message.sender_id', $specialist->id)
+        ->assertJsonPath('data.0.unread_count', 2);
+
+    expect($last->id)->toBeString();
+});
+
+it('lists chats for the specialist with the client as interlocutor', function (): void {
+    $client = User::factory()->create(['name' => 'Заказчица']);
+    $specialist = User::factory()->specialist()->create();
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    Sanctum::actingAs($specialist);
+
+    $this->getJson('/api/v1/chats')
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $chat->id)
+        ->assertJsonPath('data.0.interlocutor.id', $client->id)
+        ->assertJsonPath('data.0.interlocutor.name', 'Заказчица')
+        ->assertJsonPath('data.0.unread_count', 0);
+});
+
+it('paginates messages and marks incoming as read but not own', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    $incoming = ChatMessage::factory()->for($chat)->count(35)->sequence(
+        fn ($sequence) => [
+            'sender_id' => $specialist->id,
+            'created_at' => now()->subMinutes(40 - $sequence->index),
+        ],
+    )->create();
+    $own = ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $client->id,
+        'created_at' => now()->subMinutes(2),
+    ]);
+
+    Sanctum::actingAs($client);
+
+    $this->getJson('/api/v1/chats/'.$chat->id.'/messages')
+        ->assertOk()
+        ->assertJsonCount(30, 'data')
+        ->assertJsonPath('meta.total', 36);
+
+    expect($incoming->every(fn (ChatMessage $m): bool => $m->fresh()->read_at !== null))->toBeTrue()
+        ->and($own->fresh()->read_at)->toBeNull();
+});
+
+it('forbids non-participants to read or write messages', function (): void {
+    $chat = Chat::factory()->create();
+    $stranger = User::factory()->create();
+
+    Sanctum::actingAs($stranger);
+
+    $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertForbidden();
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Привет'])->assertForbidden();
+
+    expect(ChatMessage::query()->count())->toBe(0);
+});
+
+it('sends a message, bumps last_message_at and pushes the interlocutor', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+        'last_message_at' => null,
+    ]);
+
+    Sanctum::actingAs($client);
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Когда сможете приехать?'])
+        ->assertCreated()
+        ->assertJsonPath('data.sender_id', $client->id)
+        ->assertJsonPath('data.body', 'Когда сможете приехать?')
+        ->assertJsonPath('data.read_at', null);
+
+    expect($chat->fresh()->last_message_at)->not->toBeNull()
+        ->and(ChatMessage::query()->count())->toBe(1)
+        ->and($this->fakePush->sent)->toHaveCount(1)
+        ->and($this->fakePush->sent[0]['user_id'])->toBe($specialist->id)
+        ->and($this->fakePush->sent[0]['data']['chat_id'])->toBe($chat->id)
+        ->and($this->fakePush->sent[0]['data']['order_id'])->toBe($chat->order_id);
+});
+
+it('pushes the client when the specialist sends a message', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    Sanctum::actingAs($specialist);
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Выезжаю'])->assertCreated();
+
+    expect($this->fakePush->sent)->toHaveCount(1)
+        ->and($this->fakePush->sent[0]['user_id'])->toBe($client->id);
+});
+
+it('validates message body', function (mixed $body): void {
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => $body])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('body');
+})->with([
+    'empty' => [''],
+    'missing' => [null],
+    'too long' => [str_repeat('а', 2001)],
+]);
+
+it('accepts a body of exactly 2000 characters', function (): void {
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => str_repeat('а', 2000)])
+        ->assertCreated();
+});
+
+it('exposes attachment_url via public_media disk', function (): void {
+    Storage::fake('public_media');
+
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+    ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $chat->specialist_id,
+        'attachment_s3_key' => 'chat/photo.jpg',
+        'created_at' => now()->subMinute(),
+    ]);
+
+    Sanctum::actingAs($client);
+
+    $response = $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertOk();
+
+    expect($response->json('data.0.attachment_url'))->toBeString()
+        ->and($response->json('data.0.attachment_url'))->toContain('chat/photo.jpg');
+});
+
+it('requires authentication for chat endpoints', function (): void {
+    $chat = Chat::factory()->create();
+
+    $this->getJson('/api/v1/chats')->assertUnauthorized();
+    $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertUnauthorized();
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'hi'])->assertUnauthorized();
+});

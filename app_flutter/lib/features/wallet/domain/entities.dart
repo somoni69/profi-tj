@@ -1,0 +1,71 @@
+import 'package:equatable/equatable.dart';
+
+enum TransactionType { topup, welcomeBonus, bidCharge, bidRefund, vipBoost, subscription }
+
+TransactionType transactionTypeFromApi(String value) => switch (value) {
+      'topup' => TransactionType.topup,
+      'welcome_bonus' => TransactionType.welcomeBonus,
+      'bid_charge' => TransactionType.bidCharge,
+      'bid_refund' => TransactionType.bidRefund,
+      'vip_boost' => TransactionType.vipBoost,
+      'subscription' => TransactionType.subscription,
+      _ => TransactionType.topup,
+    };
+
+class WalletTransaction extends Equatable {
+  const WalletTransaction({
+    required this.id,
+    required this.type,
+    required this.amount,
+    required this.balanceType,
+    required this.balanceAfter,
+    this.description = '',
+    required this.createdAt,
+  });
+
+  final String id;
+  final TransactionType type;
+
+  /// Положительное — начисление, отрицательное — списание.
+  final double amount;
+  final String balanceType; // real | bonus
+  final double balanceAfter;
+  final String description;
+  final DateTime createdAt;
+
+  @override
+  List<Object?> get props =>
+      [id, type, amount, balanceType, balanceAfter, description, createdAt];
+}
+
+class Wallet extends Equatable {
+  const Wallet({
+    required this.balance,
+    required this.bonusBalance,
+    this.transactions = const [],
+  });
+
+  final double balance;
+  final double bonusBalance;
+  final List<WalletTransaction> transactions;
+
+  @override
+  List<Object?> get props => [balance, bonusBalance, transactions];
+}
+
+class TopupInvoice extends Equatable {
+  const TopupInvoice({
+    required this.invoiceId,
+    this.checkoutUrl,
+    required this.amount,
+  });
+
+  final String invoiceId;
+
+  /// null в demo-режиме: оплата появится при запуске сервиса.
+  final String? checkoutUrl;
+  final double amount;
+
+  @override
+  List<Object?> get props => [invoiceId, checkoutUrl, amount];
+}

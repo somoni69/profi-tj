@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Auth;
+
+use App\Modules\Auth\Contracts\OtpSenderInterface;
+use App\Modules\Auth\Services\LogOtpSender;
+use App\Modules\Auth\Services\TelegramGatewaySender;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Скелет провайдера модуля Auth (wave-1, агент A).
+ *
+ * Владелец модуля (wave-2) добавляет биндинги своих контрактов в register()
+ * и маршруты в routes/api.php. Маршруты грузятся с префиксом api/v1
+ * и middleware 'api'; auth:sanctum навешивается внутри routes/api.php.
+ */
+class AuthServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // Каскад OTP: в local/testing реальная отправка отключена (LogOtpSender,
+        // фиксированный код); в остальных окружениях основной канал — Telegram
+        // Gateway, fallback OsonSMS через SendOtpJob (см. OtpService).
+        $this->app->bind(OtpSenderInterface::class, function ($app) {
+            return $app->environment(['local', 'testing'])
+                ? $app->make(LogOtpSender::class)
+                : $app->make(TelegramGatewaySender::class);
+        });
+    }
+
+    public function boot(): void
+    {
+        Route::middleware('api')
+            ->prefix('api/v1')
+            ->group(__DIR__.'/routes/api.php');
+    }
+}
