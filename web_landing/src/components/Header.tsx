@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
+import Logo from "@/components/Logo";
 import { getDictionary } from "@/lib/i18n";
 
 export default function Header() {
@@ -19,16 +20,8 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2" aria-label="Profi TJ — на главную">
-          <span
-            aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-lg font-bold text-white"
-          >
-            P
-          </span>
-          <span className="text-lg font-bold text-navy">
-            Profi <span className="text-primary">TJ</span>
-          </span>
+        <Link href="/" className="flex items-center" aria-label="Profi TJ — на главную">
+          <Logo className="h-8 w-auto sm:h-9" />
         </Link>
 
         <nav aria-label="Основная навигация" className="hidden items-center gap-6 md:flex">

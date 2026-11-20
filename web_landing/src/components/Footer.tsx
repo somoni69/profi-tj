@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 
@@ -9,9 +10,7 @@ export default function Footer() {
     <footer className="border-t border-line bg-slate-50">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div>
-          <p className="text-lg font-bold text-navy">
-            Profi <span className="text-primary">TJ</span>
-          </p>
+          <Logo className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">
             {t.tagline}. Сервис запускается — сейчас на сайте примеры анкет.
           </p>

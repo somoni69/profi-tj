@@ -32,7 +32,13 @@ class _CategoriesView extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.categoriesTitle),
+        title: Image.asset(
+          Theme.of(context).brightness == Brightness.dark
+              ? 'assets/brand/profi_tj_logo_dark.png'
+              : 'assets/brand/profi_tj_logo_light.png',
+          height: 28,
+          semanticLabel: 'Profi TJ',
+        ),
         actions: const [Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge())],
       ),
       body: BlocBuilder<CatalogCubit, CatalogState>(

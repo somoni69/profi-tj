@@ -1,0 +1,20 @@
+{
+  "name": "Profi TJ — проверенные мастера в Таджикистане",
+  "short_name": "Profi TJ",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#C8161D",
+  "icons": [
+    {
+      "src": "/brand/android_chrome_192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon_512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

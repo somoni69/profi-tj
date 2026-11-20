@@ -23,7 +23,16 @@ export const metadata: Metadata = {
     siteName: "Profi TJ",
     locale: "ru_RU",
     type: "website",
+    images: [{ url: "/brand/og_image.png", width: 1024, height: 1024, alt: "Profi TJ" }],
   },
+  icons: {
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon_32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: [{ url: "/brand/apple_touch_icon_180x180.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({
