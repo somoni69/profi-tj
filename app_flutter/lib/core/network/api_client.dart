@@ -51,6 +51,19 @@ class ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
       _run(() => _dio.get<dynamic>(path, queryParameters: query));
 
+  /// GET с полным телом ответа (data + meta/links) — для пагинации.
+  Future<Map<String, dynamic>> getBody(String path, {Map<String, dynamic>? query}) async {
+    try {
+      final response = await _dio.get<dynamic>(path, queryParameters: query);
+      final body = response.data;
+      return body is Map<String, dynamic> ? body : {'data': body};
+    } on DioException catch (e) {
+      final error = e.error;
+      if (error is Failure) throw error;
+      throw mapDioException(e);
+    }
+  }
+
   Future<dynamic> post(String path, {Object? body}) =>
       _run(() => _dio.post<dynamic>(path, data: body));
 

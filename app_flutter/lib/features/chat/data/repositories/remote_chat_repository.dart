@@ -19,7 +19,13 @@ class RemoteChatRepository implements ChatRepository {
   @override
   Future<List<ChatMessage>> messages(String chatId) async {
     final data = await _api.get('/chats/$chatId/messages');
-    return jsonList(data).map((e) => ChatMessageModel.fromJson(e).toEntity()).toList();
+    final messages = jsonList(data)
+        .map((e) => ChatMessageModel.fromJson(e).toEntity())
+        .toList();
+    // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые:
+    // нормализуем здесь, чтобы send() дописывал в конец корректно.
+    messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return messages;
   }
 
   @override
@@ -30,7 +36,15 @@ class RemoteChatRepository implements ChatRepository {
 
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) async {
-    // Контракт: чат создаётся сервером после отклика/обмена контактами.
-    throw const ServerFailure(message: 'chat opens after bid');
+    // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
+    // отклика/обмена контактами. Ищем уже существующий тред с этим мастером.
+    final existing = await threads();
+    final matches = existing.where((t) => t.interlocutorId == specialistId).toList();
+    if (matches.isEmpty) {
+      throw const ServerFailure(message: 'chat opens after bid');
+    }
+    matches.sort((a, b) =>
+        (b.lastMessageAt ?? DateTime(0)).compareTo(a.lastMessageAt ?? DateTime(0)));
+    return matches.first;
   }
 }

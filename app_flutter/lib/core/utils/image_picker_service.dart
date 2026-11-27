@@ -1,32 +1,65 @@
 import 'dart:io';
 
-import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:flutter_image_compress_lite/flutter_image_compress_lite.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 export 'package:image_picker/image_picker.dart' show ImageSource;
 
 /// Сжатие фото до ≤300 КБ перед загрузкой (ROADMAP Спринт 5.2).
+/// Если лимит не достигнут — финальный даунскейл и возврат наименьшего
+/// результата, а не несжатого оригинала (аудит L27); промежуточные файлы
+/// удаляются.
 Future<String> compressImageTo300Kb(String sourcePath) async {
   final source = File(sourcePath);
   if (await source.length() <= 300 * 1024) return sourcePath;
   final dir = await getTemporaryDirectory();
-  for (final quality in [80, 60, 40, 25]) {
-    final target =
-        '${dir.path}/profi_${DateTime.now().microsecondsSinceEpoch}_$quality.jpg';
-    final result = await FlutterImageCompress.compressAndGetFile(
-      sourcePath,
-      target,
-      quality: quality,
-      minWidth: 1600,
-      minHeight: 1600,
-      format: CompressFormat.jpeg,
-    );
-    if (result != null && await result.length() <= 300 * 1024) {
-      return result.path;
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final intermediates = <String>[];
+  String? bestPath;
+  int bestSize = await source.length();
+
+  Future<void> attempt(int quality, int minSide) async {
+    final target = '${dir.path}/profi_${stamp}_${quality}_$minSide.jpg';
+    try {
+      final result = await FlutterImageCompress.compressAndGetFile(
+        sourcePath,
+        target,
+        quality: quality,
+        minWidth: minSide,
+        minHeight: minSide,
+        format: CompressFormat.jpeg,
+      );
+      intermediates.add(result.path);
+      final size = await result.length();
+      if (size < bestSize) {
+        bestSize = size;
+        bestPath = result.path;
+      }
+    } on Exception {
+      // Нативная ошибка — пробуем следующий шаг.
     }
   }
-  return sourcePath;
+
+  for (final quality in [80, 60, 40, 25]) {
+    await attempt(quality, 1600);
+    if (bestSize <= 300 * 1024) break;
+  }
+  if (bestSize > 300 * 1024) {
+    await attempt(25, 1024);
+  }
+
+  for (final path in intermediates) {
+    if (path != bestPath) {
+      try {
+        await File(path).delete();
+      } on Exception {
+        // Файл уже удалён — не страшно.
+      }
+    }
+  }
+
+  return bestPath ?? sourcePath;
 }
 
 abstract interface class ImagePickerService {

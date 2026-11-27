@@ -58,8 +58,10 @@ class ReportCubit extends Cubit<ReportState> {
         reason: state.reason,
         comment: state.comment.trim().isEmpty ? null : state.comment.trim(),
       );
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, submitted: true));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, error: failure));
     }
   }

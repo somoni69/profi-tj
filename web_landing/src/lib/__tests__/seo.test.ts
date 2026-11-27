@@ -48,13 +48,13 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
   });
 });
 
-describe("JSON-LD: Service + ItemList + BreadcrumbList", () => {
+describe("JSON-LD: ProfessionalService + ItemList + BreadcrumbList", () => {
   const specialists = getDemoSpecialists({ citySlug: "dushanbe", categorySlug: "santekhniki" });
   const blocks = buildJsonLd({ city, category, specialists, siteUrl: SITE });
 
   it("возвращает три блока нужных типов", () => {
     expect(blocks.map((block) => block["@type"])).toEqual([
-      "Service",
+      "ProfessionalService",
       "ItemList",
       "BreadcrumbList",
     ]);
@@ -63,12 +63,14 @@ describe("JSON-LD: Service + ItemList + BreadcrumbList", () => {
     }
   });
 
-  it("Service описывает услугу и город", () => {
+  it("ProfessionalService описывает услугу, город, адрес и гео (M23)", () => {
     const service = blocks[0];
     expect(service.name).toBe("Сантехники в Душанбе");
     expect(service.serviceType).toBe("Сантехники");
     expect(service.url).toBe(`${SITE}/dushanbe/santekhniki`);
     expect(service.areaServed).toEqual({ "@type": "City", name: "Душанбе" });
+    expect(service.address).toMatchObject({ "@type": "PostalAddress", addressLocality: "Душанбе", addressCountry: "TJ" });
+    expect(service.geo).toMatchObject({ "@type": "GeoCoordinates", latitude: 38.5598 });
     expect(service.provider).toMatchObject({ "@type": "Organization", name: "Profi TJ" });
   });
 
@@ -100,7 +102,7 @@ describe("JSON-LD: Service + ItemList + BreadcrumbList", () => {
     expect(crumbs[1]).toMatchObject({
       position: 2,
       name: "Сантехника и электрика",
-      item: `${SITE}/dushanbe/santekhniki-i-elektriki`,
+      item: `${SITE}/dushanbe/santehnika-i-elektrika`,
     });
     expect(crumbs[2]).toMatchObject({
       position: 3,

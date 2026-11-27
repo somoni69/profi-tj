@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Billing;
 
+use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Billing\Console\RefundExpiredBidsCommand;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Listeners\CloseWalletOnAccountDeleted;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Services\WalletService;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,6 +32,8 @@ class BillingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(AccountDeleted::class, CloseWalletOnAccountDeleted::class);
+
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');

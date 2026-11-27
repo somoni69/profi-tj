@@ -22,7 +22,9 @@ class TopupRequest extends FormRequest
         $min = (float) config('profi.billing.min_topup_tjs', '10.00');
 
         return [
-            'amount_tjs' => ['required', 'numeric', 'decimal:0,2', 'min:'.$min],
+            // max — предел decimal(10,2) (аудит M4): иначе переполнение на
+            // PostgreSQL → 500 на зачислении, провайдер ретраит → вечный 500.
+            'amount_tjs' => ['required', 'numeric', 'decimal:0,2', 'min:'.$min, 'max:99999999.99'],
             'provider' => ['required', 'string', Rule::in(array_keys(config('profi.payments.providers', [])))],
         ];
     }
@@ -34,6 +36,7 @@ class TopupRequest extends FormRequest
     {
         return [
             'amount_tjs.min' => 'Минимальная сумма пополнения — '.config('profi.billing.min_topup_tjs', '10.00').' TJS.',
+            'amount_tjs.max' => 'Сумма пополнения слишком велика.',
         ];
     }
 }

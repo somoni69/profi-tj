@@ -47,8 +47,10 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(loading: true));
     try {
       final messages = await _repository.messages(chatId);
+      if (isClosed) return;
       emit(state.copyWith(loading: false, messages: messages));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -59,8 +61,10 @@ class ChatCubit extends Cubit<ChatState> {
     emit(state.copyWith(sending: true));
     try {
       final message = await _repository.send(chatId, text);
+      if (isClosed) return;
       emit(state.copyWith(sending: false, messages: [...state.messages, message]));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
     }
   }

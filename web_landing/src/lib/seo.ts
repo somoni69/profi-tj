@@ -31,13 +31,17 @@ export function buildSeoDescription(city: CatalogCity, category: CatalogCategory
 export interface SeoMetadata {
   title: string;
   description: string;
-  alternates: { canonical: string };
+  alternates: { canonical: string; languages: Record<string, string> };
   openGraph: {
     title: string;
     description: string;
     url: string;
     siteName: string;
     locale: string;
+    alternateLocale: string[];
+    // Next shallow-merge заменяет openGraph целиком (аудит M22) —
+    // images должны быть в каждом page-метадатом, не только в layout.
+    images: { url: string; width: number; height: number; alt: string }[];
     type: "website" | "profile";
   };
 }
@@ -54,13 +58,18 @@ export function buildSeoMetadata(params: {
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: {
+      canonical: url,
+      languages: { "ru-RU": url, "tg-TJ": `${url}?lang=tg` },
+    },
     openGraph: {
       title,
       description,
       url,
       siteName: SITE_NAME,
       locale: "ru_RU",
+      alternateLocale: ["tg_TJ"],
+      images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
       type: "website",
     },
   };
@@ -79,12 +88,16 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
   const url = `${siteUrl}${categoryPagePath(city.slug, category.slug)}`;
   const serviceName = `${category.name.ru} в ${city.nameIn.ru}`;
 
+  // ProfessionalService + address/geo (аудит M23): Google показывает
+  // локальный блок только для LocalBusiness-типов с адресом и координатами.
   const service = {
     "@context": "https://schema.org",
-    "@type": "Service",
+    "@type": "ProfessionalService",
     name: serviceName,
     serviceType: category.name.ru,
     url,
+    address: { "@type": "PostalAddress", addressLocality: city.name.ru, addressCountry: "TJ" },
+    geo: { "@type": "GeoCoordinates", latitude: city.centerLat, longitude: city.centerLng },
     areaServed: { "@type": "City", name: city.name.ru },
     provider: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
   };
@@ -100,7 +113,7 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
         name: specialist.name,
         description: specialist.bio,
         jobTitle: category.name.ru,
-        address: { "@type": "PostalAddress", addressLocality: specialist.city.name_ru },
+        address: { "@type": "PostalAddress", addressLocality: specialist.city?.name_ru },
       };
       if (specialist.reviews_count > 0) {
         person.aggregateRating = {
@@ -151,8 +164,8 @@ function specialistServiceName(profile: SpecialistProfile): string {
 }
 
 function specialistCityNameIn(profile: SpecialistProfile): string {
-  const city = profile.city.slug ? findCity(profile.city.slug) : undefined;
-  return city?.nameIn.ru ?? profile.city.name_ru;
+  const city = profile.city?.slug ? findCity(profile.city.slug) : undefined;
+  return city?.nameIn.ru ?? profile.city?.name_ru ?? "Таджикистане";
 }
 
 export function buildSpecialistTitle(profile: SpecialistProfile): string {
@@ -180,13 +193,18 @@ export function buildSpecialistMetadata(params: {
   return {
     title,
     description,
-    alternates: { canonical: url },
+    alternates: {
+      canonical: url,
+      languages: { "ru-RU": url, "tg-TJ": `${url}?lang=tg` },
+    },
     openGraph: {
       title,
       description,
       url,
       siteName: SITE_NAME,
       locale: "ru_RU",
+      alternateLocale: ["tg_TJ"],
+      images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
       type: "profile",
     },
   };
@@ -207,7 +225,7 @@ export function buildSpecialistJsonLd(params: {
     description: profile.bio,
     jobTitle: specialistServiceName(profile),
     url,
-    address: { "@type": "PostalAddress", addressLocality: profile.city.name_ru },
+    address: { "@type": "PostalAddress", addressLocality: profile.city?.name_ru },
   };
   if (profile.avatar_url) person.image = profile.avatar_url;
   if (profile.reviews_count > 0) {
@@ -239,7 +257,7 @@ export function buildSpecialistJsonLd(params: {
 
   const crumbs: { name: string; item: string }[] = [{ name: "Главная", item: siteUrl }];
   const firstSlug = profile.services[0]?.category_slug;
-  const citySlug = profile.city.slug;
+  const citySlug = profile.city?.slug;
   if (firstSlug && citySlug && findCategory(firstSlug) && findCity(citySlug)) {
     crumbs.push({
       name: `${findCategory(firstSlug)!.name.ru} в ${specialistCityNameIn(profile)}`,

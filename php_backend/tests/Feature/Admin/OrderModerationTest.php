@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewOrder;
 use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Models\Wallet;
+use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
@@ -28,6 +32,39 @@ it('cancels a published order via admin action', function () {
         ->assertNotified();
 
     expect($order->fresh()->status)->toBe(OrderStatus::Cancelled);
+});
+
+it('refunds paid bids when admin cancels an order (C5: деньги не сгорают)', function () {
+    $wallets = app(WalletServiceInterface::class);
+    $category = Category::factory()->create(['lead_price_tjs' => '5.00']);
+    $order = Order::factory()->create(['status' => OrderStatus::Published, 'category_id' => $category->id]);
+
+    $makeChargedBid = function (BidStatus $status) use ($wallets, $order): OrderBid {
+        $specialist = User::factory()->specialist()->create();
+        $wallets->creditWelcomeBonus($specialist);
+        $charge = $wallets->chargeForBid($specialist, $order);
+
+        return OrderBid::factory()->create([
+            'order_id' => $order->id,
+            'specialist_id' => $specialist->id,
+            'paid_amount_tjs' => '5.00',
+            'wallet_transaction_id' => $charge->id,
+            'status' => $status,
+        ]);
+    };
+
+    $sentBid = $makeChargedBid(BidStatus::Sent);
+    $rejectedBid = $makeChargedBid(BidStatus::Rejected);
+
+    Livewire::test(ListOrders::class)
+        ->callTableAction('cancel', $order)
+        ->assertNotified();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Cancelled)
+        ->and($sentBid->fresh()->status)->toBe(BidStatus::Refunded)
+        ->and($rejectedBid->fresh()->status)->toBe(BidStatus::Refunded)
+        ->and(Wallet::query()->where('user_id', $sentBid->specialist_id)->first()->bonus_balance_tjs)->toBe('100.00')
+        ->and(Wallet::query()->where('user_id', $rejectedBid->specialist_id)->first()->bonus_balance_tjs)->toBe('100.00');
 });
 
 it('hides the cancel action for completed and cancelled orders', function () {

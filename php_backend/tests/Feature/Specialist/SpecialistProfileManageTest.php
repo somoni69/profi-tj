@@ -63,6 +63,22 @@ it('updates profile fields and user city', function () {
         ->and($profile->user->city_id)->toBe($city->id);
 });
 
+it('preserves coordinates on partial PUT (H12: гео не обнуляется)', function () {
+    $profile = CreatesMasters::make();
+
+    $this->actingAs($profile->user, 'sanctum')
+        ->putJson('/api/v1/specialist/profile', [
+            'base_latitude' => 38.5598,
+            'base_longitude' => 68.7870,
+        ])->assertOk();
+
+    $this->actingAs($profile->user, 'sanctum')
+        ->putJson('/api/v1/specialist/profile', ['bio' => 'Только описание'])
+        ->assertOk()
+        ->assertJsonPath('data.base_latitude', 38.5598)
+        ->assertJsonPath('data.base_longitude', 68.787);
+});
+
 it('creates profile on update if activation listener has not run yet', function () {
     $user = User::factory()->specialist()->create();
     expect(SpecialistProfile::query()->whereKey($user->id)->exists())->toBeFalse();

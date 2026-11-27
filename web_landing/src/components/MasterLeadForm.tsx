@@ -81,11 +81,11 @@ export default function MasterLeadForm() {
     if (result.status === "not_launched") {
       return (
         <div role="status" className="rounded-xl border border-amber-200 bg-accent-light p-6">
-          <h3 className="text-lg font-semibold text-amber-800">
+          <h3 className="text-lg font-semibold text-accent">
             {telegramUrl ? t.demo.notLaunched : "Сервис ещё не запущен"}
           </h3>
           <p className="mt-2 text-sm text-navy">
-            Заявка не была сохранена на сервере — сервис ещё в разработке.{" "}
+            Заявка не была сохранена на сервере: сервис ещё в разработке.{" "}
             {telegramUrl ? (
               <>
                 Напишите нам в Telegram, чтобы попасть в список первых мастеров и получить 100
@@ -101,7 +101,7 @@ export default function MasterLeadForm() {
                 .
               </>
             ) : (
-              <>Мы скоро откроемся — следите за обновлениями.</>
+              <>Мы скоро откроемся. Следите за обновлениями.</>
             )}
           </p>
           <div className="mt-4">
@@ -186,8 +186,7 @@ export default function MasterLeadForm() {
         ))}
       </Select>
       <Input
-        label="Опыт (лет)"
-        required
+        label="Опыт (лет, необязательно)"
         type="number"
         inputMode="numeric"
         min={0}

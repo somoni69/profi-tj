@@ -8,6 +8,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_picker_service.dart';
+import '../../../../core/utils/secure_screen.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
@@ -30,7 +31,11 @@ class VerificationPage extends StatelessWidget {
 class _VerificationView extends StatelessWidget {
   const _VerificationView();
 
-  Future<void> _pick(BuildContext context, {required bool passport, required ImageSource source}) async {
+  Future<void> _pick(
+    BuildContext context, {
+    required bool passport,
+    required ImageSource source,
+  }) async {
     final cubit = context.read<VerificationCubit>();
     final path = await getIt<ImagePickerService>().pick(source);
     if (path == null) return;
@@ -42,111 +47,134 @@ class _VerificationView extends StatelessWidget {
   }
 
   Color _statusColor(VerificationStatus status) => switch (status) {
-        VerificationStatus.approved => AppColors.success,
-        VerificationStatus.rejected => AppColors.danger,
-        VerificationStatus.pending => AppColors.accent,
-        VerificationStatus.none => AppColors.primary,
-      };
+    VerificationStatus.approved => AppColors.success,
+    VerificationStatus.rejected => AppColors.danger,
+    VerificationStatus.pending => AppColors.accent,
+    VerificationStatus.none => AppColors.primary,
+  };
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return BlocListener<VerificationCubit, VerificationState>(
-      listener: (context, state) {
-        if (state.submitted) {
-          showAppSnackBar(context, l10n.verificationSubmitted);
-        } else if (state.error != null) {
-          showAppSnackBar(
-            context,
-            state.error is ValidationFailure
-                ? l10n.attachBothPhotos
-                : state.error!.localized(l10n),
-          );
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(title: Text(l10n.verificationTitle)),
-        body: BlocBuilder<VerificationCubit, VerificationState>(
-          builder: (context, state) {
-            if (state.loading) return const LoadingView();
-            final cubit = context.read<VerificationCubit>();
-            final status = state.info.status;
-            final color = _statusColor(status);
-            final canUpload =
-                status == VerificationStatus.none || status == VerificationStatus.rejected;
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const DemoNoticeBar(),
-                Container(
-                  key: const Key('verification_status_card'),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.verified_user_outlined, color: color),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              verificationStatusLabel(l10n, status),
-                              style: TextStyle(fontWeight: FontWeight.w700, color: color),
-                            ),
-                            if (status == VerificationStatus.rejected &&
-                                state.info.rejectionReason != null) ...[
-                              const SizedBox(height: 4),
-                              Text(l10n.rejectionReason(state.info.rejectionReason!)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(l10n.verificationIntro),
-                if (canUpload) ...[
-                  SectionTitle(l10n.passportPhoto),
-                  _PhotoPicker(
-                    keyPrefix: 'passport',
-                    path: state.passportPath,
-                    onGallery: () =>
-                        _pick(context, passport: true, source: ImageSource.gallery),
-                    onCamera: () =>
-                        _pick(context, passport: true, source: ImageSource.camera),
-                  ),
-                  SectionTitle(l10n.selfiePhoto),
-                  _PhotoPicker(
-                    keyPrefix: 'selfie',
-                    path: state.selfiePath,
-                    onGallery: () =>
-                        _pick(context, passport: false, source: ImageSource.gallery),
-                    onCamera: () =>
-                        _pick(context, passport: false, source: ImageSource.camera),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const Key('submit_verification_button'),
-                    onPressed:
-                        state.submitting || !state.canSubmit ? null : cubit.submit,
-                    child: state.submitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.submitVerification),
-                  ),
-                ],
-                const SizedBox(height: 24),
-              ],
+    return SecureScreenScope(
+      child: BlocListener<VerificationCubit, VerificationState>(
+        listener: (context, state) {
+          if (state.submitted) {
+            showAppSnackBar(context, l10n.verificationSubmitted);
+          } else if (state.error != null) {
+            showAppSnackBar(
+              context,
+              state.error is ValidationFailure
+                  ? l10n.attachBothPhotos
+                  : state.error!.localized(l10n),
             );
-          },
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(title: Text(l10n.verificationTitle)),
+          body: BlocBuilder<VerificationCubit, VerificationState>(
+            builder: (context, state) {
+              if (state.loading) return const LoadingView();
+              final cubit = context.read<VerificationCubit>();
+              final status = state.info.status;
+              final color = _statusColor(status);
+              final canUpload =
+                  status == VerificationStatus.none ||
+                  status == VerificationStatus.rejected;
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const DemoNoticeBar(),
+                  Container(
+                    key: const Key('verification_status_card'),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.verified_user_outlined, color: color),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                verificationStatusLabel(l10n, status),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: color,
+                                ),
+                              ),
+                              if (status == VerificationStatus.rejected &&
+                                  state.info.rejectionReason != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  l10n.rejectionReason(
+                                    state.info.rejectionReason!,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l10n.verificationIntro),
+                  if (canUpload) ...[
+                    SectionTitle(l10n.passportPhoto),
+                    _PhotoPicker(
+                      keyPrefix: 'passport',
+                      path: state.passportPath,
+                      onGallery: () => _pick(
+                        context,
+                        passport: true,
+                        source: ImageSource.gallery,
+                      ),
+                      onCamera: () => _pick(
+                        context,
+                        passport: true,
+                        source: ImageSource.camera,
+                      ),
+                    ),
+                    SectionTitle(l10n.selfiePhoto),
+                    _PhotoPicker(
+                      keyPrefix: 'selfie',
+                      path: state.selfiePath,
+                      onGallery: () => _pick(
+                        context,
+                        passport: false,
+                        source: ImageSource.gallery,
+                      ),
+                      onCamera: () => _pick(
+                        context,
+                        passport: false,
+                        source: ImageSource.camera,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      key: const Key('submit_verification_button'),
+                      onPressed: state.submitting || !state.canSubmit
+                          ? null
+                          : cubit.submit,
+                      child: state.submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l10n.submitVerification),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -182,7 +210,9 @@ class _PhotoPicker extends StatelessWidget {
               errorBuilder: (_, _, _) => Container(
                 height: 140,
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: const Center(child: Icon(Icons.image_outlined, size: 40)),
+                child: const Center(
+                  child: Icon(Icons.image_outlined, size: 40),
+                ),
               ),
             ),
           ),

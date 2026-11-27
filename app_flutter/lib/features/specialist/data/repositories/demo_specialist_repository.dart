@@ -1,6 +1,7 @@
 import '../../../../core/demo/demo_store.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../catalog/domain/entities.dart';
+import '../../../../core/network/paged.dart';
 import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 
@@ -11,11 +12,12 @@ class DemoSpecialistRepository implements SpecialistRepository {
   int _seq = 500;
 
   @override
-  Future<List<SpecialistCard>> list({
+  Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
     String? districtId,
     String? query,
+    int page = 1,
   }) async {
     final flat = flattenCategories(_store.categories);
     Set<String>? categoryIds;
@@ -23,7 +25,7 @@ class DemoSpecialistRepository implements SpecialistRepository {
       final cat = flat.where((c) => c.id == categoryId).firstOrNull;
       if (cat != null) categoryIds = {cat.id, ...cat.children.map((c) => c.id)};
     }
-    return _store.specialists.where((s) {
+    return Page(items: _store.specialists.where((s) {
       if (cityId != null && s.card.cityId != cityId) return false;
       if (districtId != null && s.districtId != districtId) return false;
       if (categoryIds != null &&
@@ -41,7 +43,7 @@ class DemoSpecialistRepository implements SpecialistRepository {
         if (!haystack.contains(q)) return false;
       }
       return true;
-    }).map((s) => s.card).toList();
+    }).map((s) => s.card).toList());
   }
 
   @override

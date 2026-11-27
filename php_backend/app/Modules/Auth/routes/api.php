@@ -17,6 +17,7 @@ Route::prefix('auth')->group(function (): void {
         Route::get('me', [AccountController::class, 'me'])->name('auth.me');
         Route::patch('role', [AccountController::class, 'updateRole'])->name('auth.role');
         Route::patch('fcm-token', [AccountController::class, 'updateFcmToken'])->name('auth.fcm-token');
+        Route::patch('locale', [AccountController::class, 'updateLocale'])->name('auth.locale');
         Route::post('logout', [AccountController::class, 'logout'])->name('auth.logout');
         Route::delete('account', [AccountController::class, 'destroy'])->name('auth.account.delete');
     });

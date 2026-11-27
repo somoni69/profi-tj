@@ -73,8 +73,25 @@ class _MyBidsList extends StatelessWidget {
           onRefresh: () => context.read<MyBidsCubit>().load(),
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: state.bids.length,
+            itemCount: state.bids.length + (state.hasMore ? 1 : 0),
             itemBuilder: (context, index) {
+              if (index == state.bids.length) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton(
+                    onPressed: state.loadingMore
+                        ? null
+                        : () => context.read<MyBidsCubit>().loadMore(),
+                    child: state.loadingMore
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.loadMore),
+                  ),
+                );
+              }
               final bid = state.bids[index];
               final color = _statusColor(bid.status);
               return Card(

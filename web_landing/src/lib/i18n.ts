@@ -1,7 +1,6 @@
 /**
- * Словари интерфейса. Структура заложена под ru/tg:
- * для добавления таджикского расширить UiLocale до "ru" | "tg"
- * и добавить словарь tg (строки tg пока не пишем).
+ * Словари интерфейса ru/tg (AGENTS.md п.7). Таджикские строки каталога
+ * (name_tg) приходят из сидера бэкенда через fixture контрактного теста.
  */
 
 import type { Locale } from "./catalog";
@@ -23,9 +22,9 @@ const ru = {
     passportVerifiedFull: "Паспорт проверен администрацией",
   },
   demo: {
-    notice: "Примеры анкет — сервис запускается",
-    notLaunched: "Сервис ещё не запущен — напишите нам в Telegram",
-    notLaunchedNoLink: "Сервис ещё не запущен. Следите за обновлениями — мы скоро откроемся.",
+    notice: "Примеры анкет: сервис запускается",
+    notLaunched: "Сервис ещё не запущен. Напишите нам в Telegram",
+    notLaunchedNoLink: "Сервис ещё не запущен. Следите за обновлениями: мы скоро откроемся.",
   },
   common: {
     search: "Найти услугу",
@@ -46,9 +45,49 @@ const ru = {
   },
 } as const;
 
-export type Dictionary = typeof ru;
+type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> };
 
-const dictionaries: Record<UiLocale, Dictionary> = { ru };
+export type Dictionary = Widen<typeof ru>;
+
+const tg: Dictionary = {
+  brand: "Profi TJ",
+  tagline: "Устодони санҷидашудаи Тоҷикистон",
+  nav: {
+    categories: "Категорияҳо",
+    howItWorks: "Чӣ тавр кор мекунад",
+    cities: "Шаҳрҳо",
+    forMasters: "Ба устоҳо",
+    privacy: "Махфият",
+  },
+  badge: {
+    passportVerified: "Шиноснома санҷида шуд",
+    passportVerifiedFull: "Шиноснома аз ҷониби маъмурият санҷида шуд",
+  },
+  demo: {
+    notice: "Намунаи анкетаҳо: хизматрасонӣ оғоз мешавад",
+    notLaunched: "Хизматрасонӣ ҳанӯз оғоз нашудааст. Ба мо дар Telegram нависед",
+    notLaunchedNoLink: "Хизматрасонӣ ҳанӯз оғоз нашудааст. Навигариҳоро пайгирӣ кунед: мо ба зудӣ кушода мешавем.",
+  },
+  common: {
+    search: "Ёфтани хизматрасонӣ",
+    searchPlaceholder: "Масалан: таъмири мошини ҷомашӯӣ",
+    from: "аз",
+    currency: "сомонӣ",
+    reviews: "шарҳҳо",
+    yearsExperience: "сол таҷриба",
+    ordersDone: "фармоиш иҷро шуд",
+    becomeMaster: "Усто шудан",
+    leaveRequest: "Дархост гузоштан",
+    send: "Фиристодан",
+    sending: "Фиристода истодаем…",
+  },
+  master: {
+    ctaTitle: "Устои санҷидашуда дар Душанбе шавед",
+    ctaBonus: "ва 100 сомонӣ барои фармоишҳои аввал гиред",
+  },
+};
+
+const dictionaries: Record<UiLocale, Dictionary> = { ru, tg };
 
 export function getDictionary(locale: UiLocale = "ru"): Dictionary {
   return dictionaries[locale];

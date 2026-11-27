@@ -30,7 +30,7 @@ export default function Badge({ variant = "verified", children }: BadgeProps) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent-light px-2.5 py-1 text-xs font-semibold text-amber-700">
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent-light px-2.5 py-1 text-xs font-semibold text-accent">
       {children ?? "Пример анкеты"}
     </span>
   );

@@ -2,7 +2,12 @@
 # Railway сервис api-core: CMD образа (Dockerfile).
 set -e
 
-php artisan migrate --force
+export APP_ENV="${APP_ENV:-production}"
+export APP_DEBUG="${APP_DEBUG:-false}"
+
+# --isolated: миграции выполняет только одна реплика (аудит M19),
+# остальные ждут снятия блокировки.
+php artisan migrate --force --isolated
 php artisan config:cache
 php artisan route:cache
 

@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Reviews;
 
+use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Reviews\Events\ReviewCreated;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
+use App\Modules\Reviews\Listeners\AnonymizeReviewsOnAccountDeleted;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,6 +32,10 @@ class ReviewsServiceProvider extends ServiceProvider
     {
         // ReviewCreated → job пересчёта rating_avg/reviews_count мастера.
         Event::listen(ReviewCreated::class, RecalculateSpecialistRating::class);
+
+        Event::listen(AccountDeleted::class, AnonymizeReviewsOnAccountDeleted::class);
+
+        RateLimiter::for('reports', fn (Request $request): Limit => Limit::perDay(10)->by($request->ip()));
 
         Route::middleware('api')
             ->prefix('api/v1')

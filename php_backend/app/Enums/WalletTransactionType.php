@@ -15,4 +15,5 @@ enum WalletTransactionType: string
     case BidRefund = 'bid_refund';
     case VipBoost = 'vip_boost';
     case Subscription = 'subscription';
+    case AccountClosure = 'account_closure';
 }

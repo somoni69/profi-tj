@@ -1,11 +1,13 @@
+import '../../../core/network/paged.dart';
 import 'entities.dart';
 
 abstract interface class SpecialistRepository {
-  Future<List<SpecialistCard>> list({
+  Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
     String? districtId,
     String? query,
+    int page = 1,
   });
 
   Future<SpecialistProfile> byId(String userId);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import DemoNotice from "@/components/DemoNotice";
@@ -6,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSpecialist } from "@/lib/api";
 import { findCategory, findCity } from "@/lib/catalog";
-import { getSiteUrl, getTelegramUrl } from "@/lib/config";
+import { getApiBaseUrl, getSiteUrl, getTelegramUrl } from "@/lib/config";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
 import {
   buildSpecialistJsonLd,
@@ -49,15 +50,22 @@ export function generateStaticParams(): PageParams[] {
   return DEMO_SPECIALISTS.map((specialist) => ({ id: specialist.id }));
 }
 
+// ISR (аудит M20): страница обновляется раз в час, а не заморожена навсегда.
+export const revalidate = 3600;
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<PageParams>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { data } = await getSpecialist(id);
+  const { data, source } = await getSpecialist(id);
   if (!data) return {};
-  return buildSpecialistMetadata({ profile: data, siteUrl: getSiteUrl() });
+  return {
+    ...buildSpecialistMetadata({ profile: data, siteUrl: getSiteUrl() }),
+    // Демо-анкета вымышленная — не индексировать (аудит H4).
+    ...(source === "demo" ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function SpecialistProfilePage({
@@ -68,15 +76,27 @@ export default async function SpecialistProfilePage({
   const { id } = await params;
   const result = await getSpecialist(id);
   const profile = result.data;
-  if (!profile) notFound();
+  if (!profile) {
+    // Реальный UUID при недоступном API — временная ошибка (error boundary,
+    // 500), а не soft-404: поисковик не должен снимать страницу с индекса
+    // (аудит M21). Next 15.5 не поддерживает произвольный статус из page.
+    if (getApiBaseUrl() && !DEMO_SPECIALISTS.some((specialist) => specialist.id === id)) {
+      throw new Error("API недоступен: анкета мастера временно не загружена.");
+    }
+    notFound();
+  }
 
   const isDemo = result.source === "demo";
   const siteUrl = getSiteUrl();
   const telegramUrl = getTelegramUrl();
-  const jsonLd = buildSpecialistJsonLd({ profile, siteUrl });
+  // Person с рейтингом и отзывами — только для реальных анкет:
+  // фейковые отзывы в разметке рискуют санкциями Google (аудит H4).
+  const jsonLd = buildSpecialistJsonLd({ profile, siteUrl }).filter(
+    (node) => !isDemo || node["@type"] !== "Person",
+  );
 
-  const city = profile.city.slug ? findCity(profile.city.slug) : undefined;
-  const cityNameIn = city?.nameIn.ru ?? profile.city.name_ru;
+  const city = profile.city?.slug ? findCity(profile.city?.slug) : undefined;
+  const cityNameIn = city?.nameIn.ru ?? profile.city?.name_ru ?? "Таджикистане";
   const currentPath = specialistPagePath(profile.id);
 
   const serviceCategories = profile.services.flatMap((service) => {
@@ -100,12 +120,12 @@ export default async function SpecialistProfilePage({
                 Главная
               </Link>
             </li>
-            {serviceCategories[0] && profile.city.slug && (
+            {serviceCategories[0] && profile.city?.slug && (
               <>
                 <li aria-hidden="true">/</li>
                 <li>
                   <Link
-                    href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                    href={categoryPagePath(profile.city?.slug, serviceCategories[0].category.slug)}
                     className="hover:text-primary"
                   >
                     {serviceCategories[0].category.name.ru} в {cityNameIn}
@@ -129,8 +149,7 @@ export default async function SpecialistProfilePage({
         {/* Шапка анкеты */}
         <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
           {profile.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={profile.avatar_url}
               alt={`Фото мастера ${profile.name}`}
               className="h-20 w-20 rounded-full object-cover"
@@ -146,9 +165,9 @@ export default async function SpecialistProfilePage({
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold text-navy">{profile.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-navy">{profile.name}</h1>
             <p className="mt-1 text-muted">
-              {profile.city.name_ru} · {profile.experience_years} лет опыта
+              {profile.city?.name_ru ?? "Город не указан"} · {profile.experience_years} лет опыта
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {profile.is_verified_passport ? (
@@ -175,7 +194,7 @@ export default async function SpecialistProfilePage({
                   clipRule="evenodd"
                 />
               </svg>
-              <span className="font-semibold text-navy">
+              <span className="font-semibold tabular-nums text-navy">
                 {Number(profile.rating_avg).toFixed(1)}
               </span>
               <span className="text-muted">
@@ -210,7 +229,7 @@ export default async function SpecialistProfilePage({
                     className="flex items-baseline justify-between gap-3 px-5 py-3"
                   >
                     <span className="text-navy">{category?.name.ru ?? "Услуга"}</span>
-                    <span className="whitespace-nowrap font-semibold text-navy">
+                    <span className="whitespace-nowrap font-semibold tabular-nums text-navy">
                       от {Number(service.price_from_tjs)} сомони{" "}
                       <span className="font-normal text-muted">
                         {UNIT_LABELS[service.price_unit]}
@@ -235,12 +254,15 @@ export default async function SpecialistProfilePage({
             </h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {profile.portfolio.map((item) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image
                   key={item.id}
                   src={item.url}
                   alt={`Работа мастера ${profile.name}`}
                   className="aspect-square w-full rounded-xl border border-line object-cover"
+                  width={400}
+                  height={400}
+                  loading="lazy"
+                  decoding="async"
                 />
               ))}
             </div>
@@ -289,7 +311,7 @@ export default async function SpecialistProfilePage({
             {telegramUrl ? (
               <>
                 {" "}
-                Напишите нам в Telegram — поможем связаться с проверенным усто уже сейчас:{" "}
+                Напишите нам в Telegram: поможем связаться с проверенным усто уже сейчас.{" "}
                 <a
                   href={telegramUrl}
                   target="_blank"
@@ -301,16 +323,16 @@ export default async function SpecialistProfilePage({
                 .
               </>
             ) : (
-              <> Следите за обновлениями — мы скоро откроемся.</>
+              <> Следите за обновлениями: мы скоро откроемся.</>
             )}
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <ButtonLink href="/master" variant="accent">
-              Я мастер — хочу получать заказы
+              Я мастер: хочу получать заказы
             </ButtonLink>
-            {profile.city.slug && serviceCategories[0] && (
+            {profile.city?.slug && serviceCategories[0] && (
               <ButtonLink
-                href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                href={categoryPagePath(profile.city?.slug, serviceCategories[0].category.slug)}
                 variant="outline"
               >
                 Другие мастера: {serviceCategories[0].category.name.ru}
@@ -320,7 +342,7 @@ export default async function SpecialistProfilePage({
         </section>
 
         <p className="mt-10 text-xs text-muted">
-          Profi TJ — информационная площадка для поиска мастеров. Работы выполняет сам мастер.
+          Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
           Контакты мастера открываются после обмена в приложении. Страница: {siteUrl}
           {currentPath}
         </p>

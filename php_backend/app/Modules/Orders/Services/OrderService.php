@@ -108,12 +108,17 @@ class OrderService
             // транзакция откатывается.
             $transaction = $this->wallet->chargeForBid($specialist, $locked);
 
+            // При смешанном списании ledger пишет ДВЕ строки (bonus+real),
+            // а chargeForBid возвращает лишь последнюю — paid_amount берём
+            // из полной цены лида категории, не из одной строки.
+            $paidAmount = number_format((float) $locked->category->lead_price_tjs, 2, '.', '');
+
             $bid = OrderBid::query()->create([
                 'order_id' => $locked->id,
                 'specialist_id' => $specialist->id,
                 'proposed_price_tjs' => $attributes['proposed_price_tjs'] ?? null,
                 'message' => $attributes['message'],
-                'paid_amount_tjs' => number_format(abs((float) $transaction->amount_tjs), 2, '.', ''),
+                'paid_amount_tjs' => $paidAmount,
                 'wallet_transaction_id' => $transaction->id,
                 'status' => BidStatus::Sent,
             ]);
@@ -164,17 +169,30 @@ class OrderService
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
+            // Перепроверка ПОД блокировкой (аудит H3): параллельный choose()
+            // мог уже закрыть заказ, пока эта транзакция ждала блокировку.
+            if ($locked->status !== OrderStatus::Published) {
+                throw ValidationException::withMessages(['order' => 'Выбрать мастера можно только в опубликованном заказе.']);
+            }
+
+            /** @var OrderBid $lockedBid */
+            $lockedBid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
+
+            if (! in_array($lockedBid->status, [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::ContactsExchanged], true)) {
+                throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
+            }
+
             $locked->forceFill([
                 'status' => OrderStatus::InProgress,
-                'chosen_specialist_id' => $bid->specialist_id,
+                'chosen_specialist_id' => $lockedBid->specialist_id,
             ])->save();
 
-            $bid->forceFill(['status' => BidStatus::Accepted])->save();
+            $lockedBid->forceFill(['status' => BidStatus::Accepted])->save();
 
             // Остальные отклики — rejected (без возврата: услуга лида оказана).
             OrderBid::query()
                 ->where('order_id', $locked->id)
-                ->whereKeyNot($bid->id)
+                ->whereKeyNot($lockedBid->id)
                 ->whereNotIn('status', [BidStatus::Refunded])
                 ->update(['status' => BidStatus::Rejected]);
         });
@@ -271,13 +289,27 @@ class OrderService
     }
 
     /**
-     * Отмена заказа (published|in_progress): возврат откликов без открытых
-     * контактов (sent/viewed/rejected) через WalletService::refundBid.
+     * Отмена заказа клиентом-владельцем (published|in_progress): возврат
+     * откликов без открытых контактов (sent/viewed/rejected) через refundBid.
      */
     public function cancel(User $client, Order $order): Order
     {
         $this->assertOwner($client, $order);
 
+        return $this->cancelOrder($order);
+    }
+
+    /**
+     * Отмена заказа админом (Filament): без проверки владельца, но с тем же
+     * возвратом откликов — деньги мастеров не должны сгорать (аудит C5).
+     */
+    public function cancelByAdmin(Order $order): Order
+    {
+        return $this->cancelOrder($order);
+    }
+
+    private function cancelOrder(Order $order): Order
+    {
         if (! in_array($order->status, [OrderStatus::Published, OrderStatus::InProgress], true)) {
             throw ValidationException::withMessages(['order' => 'Этот заказ уже нельзя отменить.']);
         }

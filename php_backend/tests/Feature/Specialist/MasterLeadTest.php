@@ -78,3 +78,18 @@ it('rate limits leads to 5 per day per ip', function () {
 
     expect(\App\Modules\Specialist\Models\MasterLead::query()->count())->toBe(5);
 });
+
+it('rate limits per client IP behind proxy (X-Forwarded-For), not per web server', function () {
+    for ($i = 0; $i < 5; $i++) {
+        $this->postJson('/api/v1/leads', leadPayload(['phone' => '+99290123457'.$i]), ['X-Forwarded-For' => '203.0.113.10'])
+            ->assertCreated();
+    }
+
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234579']), ['X-Forwarded-For' => '203.0.113.10'])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After');
+
+    // Другой клиент за тем же прокси — своя квота.
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234580']), ['X-Forwarded-For' => '203.0.113.11'])
+        ->assertCreated();
+});

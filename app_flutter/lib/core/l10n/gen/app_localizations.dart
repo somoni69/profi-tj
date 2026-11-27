@@ -121,6 +121,12 @@ abstract class AppL10n {
   /// **'Повторить'**
   String get retry;
 
+  /// No description provided for @loadMore.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать ещё'**
+  String get loadMore;
+
   /// No description provided for @errorTitle.
   ///
   /// In ru, this message translates to:

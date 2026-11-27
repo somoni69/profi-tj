@@ -55,4 +55,10 @@ interface WalletServiceInterface
      * Начислить welcome-бонус 100.00 TJS на bonus-баланс при активации мастера (один раз).
      */
     public function creditWelcomeBonus(User $user): WalletTransaction;
+
+    /**
+     * Списать остаток обоих балансов при удалении аккаунта (строки ledger
+     * account_closure). Идемпотентно: при нулевых балансах — no-op.
+     */
+    public function closeAccount(User $user): void;
 }

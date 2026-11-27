@@ -37,6 +37,11 @@ COPY docker/FrankenPHP/Caddyfile /etc/caddy/Caddyfile
 ENV OCTANE_SERVER=frankenphp
 EXPOSE 8000
 
+# Не root (аудит M19) + healthcheck для оркестратора.
+USER www-data
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/up" || exit 1
+
 # Один образ — три Railway-сервиса (ROADMAP §2: api-core, queue-worker + scheduler):
 #   api-core:    CMD ниже (sh docker/start-api.sh)
 #   queue-worker: Start Command = sh docker/start-worker.sh

@@ -25,7 +25,8 @@ void main() {
       await tester.pumpWidget(const ProfiApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Категории услуг'), findsOneWidget);
+      // AppBar каталога — брендовое лого (brand-кит), не текст.
+      expect(find.bySemanticsLabel('Profi TJ'), findsOneWidget);
       expect(find.text('Демо-режим'), findsWidgets);
       expect(find.text('Сантехника и электрика'), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -92,13 +93,14 @@ void main() {
       await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
       await tester.pumpWidget(const ProfiApp());
       await tester.pumpAndSettle();
-      expect(find.text('Категории услуг'), findsOneWidget);
+      expect(find.text('Сантехника и электрика'), findsOneWidget);
 
       await getIt<SettingsCubit>().setLocale('tg');
       await tester.pumpAndSettle();
-      expect(find.text('Категорияҳои хизматрасонӣ'), findsOneWidget);
+      // Категории и вкладка переключились на таджикский.
+      expect(find.text('Сантехника ва барқ'), findsOneWidget);
       expect(find.text('Ҷустуҷӯ'), findsOneWidget);
-      expect(find.text('Категории услуг'), findsNothing);
+      expect(find.text('Сантехника и электрика'), findsNothing);
     });
   });
 

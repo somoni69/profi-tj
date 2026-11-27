@@ -57,7 +57,11 @@ class BidCubit extends Cubit<BidState> {
   double get leadPrice => order.categoryLeadPrice;
 
   void update({String? priceInput, String? message}) =>
-      emit(state.copyWith(priceInput: priceInput, message: message));
+      emit(state.copyWith(
+        priceInput: priceInput,
+        message: message,
+        insufficientBalance: false,
+      ));
 
   Future<void> submit() async {
     if (state.message.trim().isEmpty) {
@@ -71,10 +75,13 @@ class BidCubit extends Cubit<BidState> {
         proposedPrice: parseMoney(state.priceInput),
         message: state.message.trim(),
       );
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, sentBid: bid));
     } on InsufficientBalanceFailure {
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, insufficientBalance: true));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, error: failure));
     }
   }

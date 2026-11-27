@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/offline_cache.dart';
+import '../../../../core/network/paged.dart';
 import '../../../../core/utils/json_helpers.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
@@ -9,10 +11,11 @@ import '../../domain/orders_repository.dart';
 import '../models/order_models.dart';
 
 class RemoteOrdersRepository implements OrdersRepository {
-  RemoteOrdersRepository(this._api, this._catalog);
+  RemoteOrdersRepository(this._api, this._catalog, [this._cache]);
 
   final ApiClient _api;
   final CatalogRepository _catalog;
+  final OfflineCache? _cache;
   Map<String, double>? _leadPrices;
   Map<String, double>? _contactPrices;
 
@@ -71,21 +74,29 @@ class RemoteOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<List<Order>> myOrders() async {
-    final data = await _api.get('/orders/my');
-    final orders = jsonList(data).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
-    return Future.wait(orders.map(_withCategoryPrices));
+  Future<Page<Order>> myOrders({int page = 1}) async {
+    final body = await _api.getBody('/orders/my', query: {'page': page});
+    final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    final priced = await Future.wait(orders.map(_withCategoryPrices));
+    return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
-  Future<List<Order>> feed({String? categoryId, String? cityId, String? districtId}) async {
-    final data = await _api.get('/orders/feed', query: {
+  Future<Page<Order>> feed({String? categoryId, String? cityId, String? districtId, int page = 1}) async {
+    final query = {
       'category_id': ?categoryId,
       'city_id': ?cityId,
       'district_id': ?districtId,
-    });
-    final orders = jsonList(data).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
-    return Future.wait(orders.map(_withCategoryPrices));
+      'page': page,
+    };
+    final key = 'orders.feed:${categoryId ?? ''}:${cityId ?? ''}:${districtId ?? ''}:$page';
+    final cache = _cache;
+    final body = cache == null
+        ? await _api.getBody('/orders/feed', query: query)
+        : await cache.getOrFetch(key, () => _api.getBody('/orders/feed', query: query));
+    final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    final priced = await Future.wait(orders.map(_withCategoryPrices));
+    return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
@@ -110,9 +121,10 @@ class RemoteOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<List<Bid>> myBids() async {
-    final data = await _api.get('/bids/my');
-    return jsonList(data).map((e) => BidModel.fromJson(e).toEntity()).toList();
+  Future<Page<Bid>> myBids({int page = 1}) async {
+    final body = await _api.getBody('/bids/my', query: {'page': page});
+    final bids = jsonList(body['data']).map((e) => BidModel.fromJson(e).toEntity()).toList();
+    return pageFrom(bids, body['meta'] as Map<String, dynamic>?);
   }
 
   @override

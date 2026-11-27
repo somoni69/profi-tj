@@ -23,6 +23,9 @@ class AppL10nTg extends AppL10n {
   String get retry => 'Такрор кардан';
 
   @override
+  String get loadMore => 'Боз нишон додан';
+
+  @override
   String get errorTitle => 'Чизе нодуруст шуд';
 
   @override

@@ -28,10 +28,10 @@ class Wallet extends Model
 
     protected $keyType = 'string';
 
+    // Балансы НЕ fillable (аудит L1): массовое присваивание не должно
+    // менять деньги — только ledger-сервис прямым присваиванием под блокировкой.
     protected $fillable = [
         'user_id',
-        'balance_tjs',
-        'bonus_balance_tjs',
     ];
 
     protected function casts(): array

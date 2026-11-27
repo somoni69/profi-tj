@@ -33,6 +33,9 @@ class OrderResource extends JsonResource
 
         $data['status'] = $this->status->value;
         $data['chosen_specialist_id'] = $this->chosen_specialist_id;
+        // client_id — UUID владельца (не персональные данные): нужен клиенту,
+        // чтобы распознать свой заказ и увидеть отклики/кнопки управления.
+        $data['client_id'] = $this->client_id;
 
         $data['attachments'] = collect(
             $this->resource->relationLoaded('attachments') ? $this->resource->attachments : []

@@ -36,15 +36,15 @@ export interface Category {
 
 export interface SpecialistService {
   category_id: string;
-  /** Слаг категории из каталога — удобен для demo-фильтрации и SEO. */
-  category_slug?: string;
+  /** Слаг категории из каталога — для demo-фильтрации и SEO. */
+  category_slug: string;
   price_from_tjs: string;
   price_unit: PriceUnit;
 }
 
 export interface SpecialistCityRef {
   id: string;
-  slug?: string;
+  slug: string;
   name_ru: string;
   name_tg?: string;
 }
@@ -60,7 +60,7 @@ export interface SpecialistCard {
   reviews_count: number;
   completed_orders_count: number;
   is_available: boolean;
-  city: SpecialistCityRef;
+  city: SpecialistCityRef | null;
   services: SpecialistService[];
   distance_km?: number;
 }
@@ -99,7 +99,7 @@ export interface Order {
   description: string;
   budget_tjs: string | null;
   category: { id: string; name_ru: string; name_tg?: string };
-  city: SpecialistCityRef;
+  city: SpecialistCityRef | null;
   district?: { id: string; name_ru: string; name_tg?: string } | null;
   address_text?: string | null;
   desired_date?: string | null;
@@ -165,7 +165,8 @@ export interface MasterLead {
   phone: string; // +992XXXXXXXXX
   city_slug: string;
   category_slug: string;
-  experience_years: number;
+  /** Опционально по контракту (аудит M27). */
+  experience_years?: number;
   comment?: string;
 }
 
@@ -174,6 +175,9 @@ export type LeadSubmitStatus = "submitted" | "not_launched" | "error";
 export interface LeadSubmitResult {
   status: LeadSubmitStatus;
   message?: string;
+  /** Код ответа бэкенда (422/429) — для пробрасывания клиенту без подмены на 502. */
+  httpStatus?: number;
+  retryAfter?: string;
 }
 
 /** Результат запроса с указанием источника данных (API или demo). */

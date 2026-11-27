@@ -15,6 +15,8 @@ use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Support\Money;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -35,20 +37,30 @@ use RuntimeException;
  * Ссылки ledger (ledger неизменяем, поэтому reference_id проставляется
  * СРАЗУ при создании строки, а не после):
  * - chargeForBid:        reference_type='order_bid',    reference_id=order->id
- *   (UNIQUE(order_id, specialist_id) гарантирует не более одного списания
- *   за отклик; вызывающая сторона связывает bid->wallet_transaction_id);
+ *   (отклик создаётся ПОСЛЕ списания, поэтому ссылка на заказ; сверка
+ *   списание↔отклик — через order_bids.wallet_transaction_id, аудит M6);
  * - chargeForContactOpen: reference_type='contact_open', reference_id=bid->id;
- * - refundBid:           reference_type='order_bid',    reference_id=bid->id;
- * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id.
+ * - refundBid:           reference_type='order_bid',    reference_id=bid->id
+ *   (возврат ссылается на конкретный отклик);
+ * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id;
+ * - creditWelcomeBonus:  reference_type='phone_hash', reference_id=sha256(phone)
+ *   (один бонус на номер; переживает удаление аккаунта).
  */
 class WalletService implements WalletServiceInterface
 {
     public function createWallet(User $user): Wallet
     {
-        return Wallet::firstOrCreate(
-            ['user_id' => $user->id],
-            ['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'],
-        );
+        // Атомарно (аудит M7): гонка двух запросов не даёт 500 —
+        // проигравший получает существующую строку. Балансы — forceFill:
+        // они не fillable (L1), ledger-сервис — доверенный писатель.
+        try {
+            $wallet = new Wallet(['user_id' => $user->id]);
+            $wallet->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
+
+            return $wallet;
+        } catch (UniqueConstraintViolationException) {
+            return Wallet::query()->where('user_id', $user->id)->firstOrFail();
+        }
     }
 
     public function chargeForBid(User $specialist, Order $order): WalletTransaction
@@ -57,6 +69,22 @@ class WalletService implements WalletServiceInterface
 
         return DB::transaction(function () use ($specialist, $order, $price): WalletTransaction {
             $wallet = $this->lockedWallet($specialist->id);
+
+            // Идемпотентность ПОД блокировкой (аудит H2): одно списание
+            // на (specialist, order), даже если вызывающая сторона сняла
+            // свою блокировку заказа.
+            $existing = WalletTransaction::query()
+                ->where('user_id', $specialist->id)
+                ->where('type', WalletTransactionType::BidCharge)
+                ->where('reference_type', 'order_bid')
+                ->where('reference_id', $order->id)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get();
+
+            if ($existing->isNotEmpty()) {
+                return $existing->last();
+            }
 
             return $this->debit(
                 $wallet,
@@ -71,8 +99,14 @@ class WalletService implements WalletServiceInterface
 
     public function chargeForContactOpen(User $specialist, Order $order, OrderBid $bid): WalletTransaction
     {
+        // Порядок блокировок bid→wallet — как в refundBid (аудит M5):
+        // инверсия порядков давала взаимоблокировку; attempts ретраят deadlock.
         return DB::transaction(function () use ($specialist, $order, $bid): WalletTransaction {
-            // Идемпотентность в рамках (specialist, order): повтор не списывает дважды.
+            $bid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
+
+            $wallet = $this->lockedWallet($specialist->id);
+
+            // Идемпотентность ПОД блокировкой, в рамках (specialist, order).
             $existing = WalletTransaction::query()
                 ->where('user_id', $specialist->id)
                 ->where('type', WalletTransactionType::BidCharge)
@@ -85,7 +119,6 @@ class WalletService implements WalletServiceInterface
             }
 
             $price = (string) $order->category->contact_open_price_tjs;
-            $wallet = $this->lockedWallet($specialist->id);
 
             return $this->debit(
                 $wallet,
@@ -95,7 +128,7 @@ class WalletService implements WalletServiceInterface
                 $bid->id,
                 "Открытие контакта по заказу «{$order->title}» ({$price} TJS)",
             );
-        });
+        }, 3);
     }
 
     public function refundBid(OrderBid $bid): WalletTransaction
@@ -164,14 +197,16 @@ class WalletService implements WalletServiceInterface
             $bid->update(['status' => BidStatus::Refunded]);
 
             return $refund;
-        });
+        }, 3);
     }
 
     public function creditTopup(User $user, string $amountTjs, string $referenceId, string $provider): WalletTransaction
     {
         return DB::transaction(function () use ($user, $amountTjs, $referenceId, $provider): WalletTransaction {
-            // Идемпотентность по referenceId (invoice->id): повторный вебхук
-            // не зачисляет средства дважды.
+            $wallet = $this->lockedWallet($user->id);
+
+            // Идемпотентность ПОД блокировкой по referenceId (invoice->id):
+            // повторный вебхук не зачисляет средства дважды.
             $existing = WalletTransaction::query()
                 ->where('user_id', $user->id)
                 ->where('type', WalletTransactionType::Topup)
@@ -182,8 +217,6 @@ class WalletService implements WalletServiceInterface
             if ($existing !== null) {
                 return $existing;
             }
-
-            $wallet = $this->lockedWallet($user->id);
 
             return $this->credit(
                 $wallet,
@@ -200,10 +233,26 @@ class WalletService implements WalletServiceInterface
     public function creditWelcomeBonus(User $user): WalletTransaction
     {
         return DB::transaction(function () use ($user): WalletTransaction {
-            // Welcome-бонус начисляется ровно один раз на пользователя.
+            // Welcome-бонус — ровно один раз на пользователя И на номер телефона:
+            // удаление аккаунта освобождает номер для повторной регистрации,
+            // но не даёт добыть бонус заново (ledger неизменяем и переживает
+            // удаление аккаунта, поэтому hash номера — вечный маркер выдачи).
+            $phoneHash = $user->phone !== null ? hash('sha256', $user->phone) : null;
+
+            $wallet = $this->lockedWallet($user->id);
+
             $existing = WalletTransaction::query()
-                ->where('user_id', $user->id)
                 ->where('type', WalletTransactionType::WelcomeBonus)
+                ->where(function (Builder $query) use ($user, $phoneHash): void {
+                    $query->where('user_id', $user->id);
+
+                    if ($phoneHash !== null) {
+                        $query->orWhere(function (Builder $sub) use ($phoneHash): void {
+                            $sub->where('reference_type', 'phone_hash')
+                                ->where('reference_id', $phoneHash);
+                        });
+                    }
+                })
                 ->first();
 
             if ($existing !== null) {
@@ -211,16 +260,37 @@ class WalletService implements WalletServiceInterface
             }
 
             $amount = (string) config('profi.billing.welcome_bonus_tjs', '100.00');
-            $wallet = $this->lockedWallet($user->id);
 
             return $this->credit(
                 $wallet,
                 Money::toCents($amount),
                 WalletTransactionType::WelcomeBonus,
                 BalanceType::Bonus,
-                null,
-                null,
+                $phoneHash !== null ? 'phone_hash' : null,
+                $phoneHash,
                 'Приветственный бонус за активацию профиля мастера',
+            );
+        });
+    }
+
+    public function closeAccount(User $user): void
+    {
+        DB::transaction(function () use ($user): void {
+            $wallet = $this->lockedWallet($user->id);
+
+            $total = Money::toCents($wallet->bonus_balance_tjs) + Money::toCents($wallet->balance_tjs);
+
+            if ($total <= 0) {
+                return;
+            }
+
+            $this->debit(
+                $wallet,
+                $total,
+                WalletTransactionType::AccountClosure,
+                'account',
+                $user->id,
+                'Списание остатка баланса при удалении аккаунта',
             );
         });
     }
@@ -233,11 +303,8 @@ class WalletService implements WalletServiceInterface
         $wallet = Wallet::query()->where('user_id', $userId)->lockForUpdate()->first();
 
         if ($wallet === null) {
-            $wallet = Wallet::create([
-                'user_id' => $userId,
-                'balance_tjs' => '0.00',
-                'bonus_balance_tjs' => '0.00',
-            ]);
+            $wallet = new Wallet(['user_id' => $userId]);
+            $wallet->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
         }
 
         return $wallet;

@@ -12,7 +12,7 @@ export default function Footer() {
         <div>
           <Logo className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">
-            {t.tagline}. Сервис запускается — сейчас на сайте примеры анкет.
+            {t.tagline}. Сервис запускается. Сейчас на сайте примеры анкет.
           </p>
         </div>
         <nav aria-label="Категории услуг">
@@ -36,7 +36,7 @@ export default function Footer() {
             {CITIES.map((city) => (
               <li key={city.slug}>
                 <Link
-                  href={`/${city.slug}/santekhniki-i-elektriki`}
+                  href={`/${city.slug}/santehnika-i-elektrika`}
                   className="text-sm text-muted hover:text-primary"
                 >
                   Мастера в {city.nameIn.ru}

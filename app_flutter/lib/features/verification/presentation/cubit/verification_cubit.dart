@@ -59,8 +59,10 @@ class VerificationCubit extends Cubit<VerificationState> {
     emit(state.copyWith(loading: true));
     try {
       final info = await _repository.status();
+      if (isClosed) return;
       emit(state.copyWith(loading: false, info: info));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -79,8 +81,10 @@ class VerificationCubit extends Cubit<VerificationState> {
         passportPhotoPath: state.passportPath!,
         selfiePhotoPath: state.selfiePath!,
       );
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, submitted: true, info: info));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(submitting: false, error: failure));
     }
   }

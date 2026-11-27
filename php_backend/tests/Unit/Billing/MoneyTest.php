@@ -17,6 +17,17 @@ it('converts money strings to integer cents', function (string $value, int $cent
     ['12345678.90', 1234567890],
 ]);
 
+it('rounds the third decimal half-up consistently (L2)', function (string $value, int $cents) {
+    expect(Money::toCents($value))->toBe($cents);
+})->with([
+    ['1.005', 101],
+    ['1.015', 102],
+    ['1.004', 100],
+    ['-1.005', -101],
+    ['0.1', 10],
+    ['7', 700],
+]);
+
 it('accepts numeric input without float drift', function () {
     expect(Money::toCents(5))->toBe(500)
         ->and(Money::toCents(0.1 + 0.2))->toBe(30)

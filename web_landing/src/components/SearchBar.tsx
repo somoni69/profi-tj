@@ -40,7 +40,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
     if (chosen) {
       goTo(chosen.category.slug);
     } else {
-      setHint("Не нашли такую услугу — выберите вариант из списка или посмотрите категории ниже.");
+      setHint("Не нашли такую услугу. Выберите вариант из списка или посмотрите категории ниже.");
     }
   }
 
@@ -151,7 +151,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
         </Button>
       </form>
       {hint && (
-        <p role="status" className="mt-2 text-sm text-amber-700">
+        <p role="status" className="mt-2 text-sm text-accent">
           {hint}
         </p>
       )}

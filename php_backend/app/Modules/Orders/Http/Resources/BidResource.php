@@ -38,6 +38,7 @@ class BidResource extends JsonResource
             'id' => $this->id,
             'specialist' => $profile !== null ? new SpecialistCardResource($profile) : null,
             'proposed_price_tjs' => $this->proposed_price_tjs,
+            'paid_amount_tjs' => $this->paid_amount_tjs,
             'message' => $this->message,
             'status' => $this->status->value,
             'created_at' => $this->created_at?->toIso8601String(),

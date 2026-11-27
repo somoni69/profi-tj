@@ -172,6 +172,7 @@ class WalletTransactionResource extends Resource
             WalletTransactionType::BidRefund => 'Возврат отклика',
             WalletTransactionType::VipBoost => 'VIP-буст',
             WalletTransactionType::Subscription => 'Абонемент',
+            WalletTransactionType::AccountClosure => 'Закрытие аккаунта',
         };
     }
 

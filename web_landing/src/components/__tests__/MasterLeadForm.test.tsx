@@ -30,7 +30,7 @@ describe("MasterLeadForm: клиентская валидация", () => {
     await user.click(screen.getByRole("button", { name: "Отправить анкету" }));
 
     const alertTexts = screen.getAllByRole("alert").map((element) => element.textContent);
-    expect(alertTexts).toHaveLength(5); // имя, телефон, город, категория, опыт
+    expect(alertTexts).toHaveLength(4); // имя, телефон, город, категория (опыт опционален, M27)
     expect(alertTexts).toContain("Укажите имя (минимум 2 символа)");
     expect(alertTexts).toContain("Выберите город");
     expect(alertTexts).toContain("Выберите категорию услуг");
@@ -115,7 +115,7 @@ describe("MasterLeadForm: честные статусы отправки", () =>
     const link = await screen.findByRole("link", { name: "наш Telegram" });
     expect(link).toHaveAttribute("href", "https://t.me/profitj");
     expect(
-      screen.getByText("Сервис ещё не запущен — напишите нам в Telegram"),
+      screen.getByText("Сервис ещё не запущен. Напишите нам в Telegram"),
     ).toBeInTheDocument();
   });
 

@@ -51,22 +51,31 @@ beforeEach(function () {
         ->count();
 });
 
-it('refunds a sent bid older than 48 hours on a published order', function () {
+it('does not refund bids on live published orders (C4: заказ старше 48 ч остаётся рабочим)', function () {
     $bid = ($this->makeChargedBid)('sent', 49);
 
     $this->artisan('billing:refund-expired-bids')->assertSuccessful();
 
-    expect($bid->fresh()->status)->toBe(BidStatus::Refunded)
-        ->and(($this->refundCount)($bid))->toBe(1)
-        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->bonus_balance_tjs)->toBe('100.00');
+    expect($bid->fresh()->status)->toBe(BidStatus::Sent)
+        ->and(($this->refundCount)($bid))->toBe(0)
+        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->bonus_balance_tjs)->toBe('95.00');
 });
 
-it('refunds viewed_by_client bids older than 48 hours', function () {
-    $bid = ($this->makeChargedBid)('viewed_by_client', 50);
+it('refunds viewed_by_client bids older than 48 hours on cancelled orders', function () {
+    $bid = ($this->makeChargedBid)('viewed_by_client', 50, 'cancelled');
 
     $this->artisan('billing:refund-expired-bids')->assertSuccessful();
 
     expect($bid->fresh()->status)->toBe(BidStatus::Refunded);
+});
+
+it('refunds rejected bids on cancelled orders (M8: деньги не сгорают)', function () {
+    $bid = ($this->makeChargedBid)('rejected', 49, 'cancelled');
+
+    $this->artisan('billing:refund-expired-bids')->assertSuccessful();
+
+    expect($bid->fresh()->status)->toBe(BidStatus::Refunded)
+        ->and(($this->refundCount)($bid))->toBe(1);
 });
 
 it('does not refund bids younger than 48 hours', function () {
@@ -107,10 +116,11 @@ it('refunds bids on cancelled orders', function () {
 });
 
 it('refunds all eligible bids and is safe to run repeatedly', function () {
-    $a = ($this->makeChargedBid)('sent', 49);
+    $a = ($this->makeChargedBid)('sent', 49, 'cancelled');
     $b = ($this->makeChargedBid)('viewed_by_client', 60, 'cancelled');
-    $young = ($this->makeChargedBid)('sent', 10);
-    $exchanged = ($this->makeChargedBid)('contacts_exchanged', 80);
+    $young = ($this->makeChargedBid)('sent', 10, 'cancelled');
+    $exchanged = ($this->makeChargedBid)('contacts_exchanged', 80, 'cancelled');
+    $live = ($this->makeChargedBid)('sent', 49);
 
     $this->artisan('billing:refund-expired-bids')->assertSuccessful();
     $this->artisan('billing:refund-expired-bids')->assertSuccessful();
@@ -119,6 +129,7 @@ it('refunds all eligible bids and is safe to run repeatedly', function () {
         ->and($b->fresh()->status)->toBe(BidStatus::Refunded)
         ->and($young->fresh()->status)->toBe(BidStatus::Sent)
         ->and($exchanged->fresh()->status)->toBe(BidStatus::ContactsExchanged)
+        ->and($live->fresh()->status)->toBe(BidStatus::Sent)
         ->and(($this->refundCount)($a))->toBe(1)
         ->and(($this->refundCount)($b))->toBe(1)
         ->and(WalletTransaction::query()->where('type', WalletTransactionType::BidRefund)->count())->toBe(2);

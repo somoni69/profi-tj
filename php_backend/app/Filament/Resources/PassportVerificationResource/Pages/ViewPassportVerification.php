@@ -16,6 +16,7 @@ class ViewPassportVerification extends ViewRecord
         return [
             PassportVerificationResource::approvePageAction(),
             PassportVerificationResource::rejectPageAction(),
+            PassportVerificationResource::revokePageAction(),
         ];
     }
 }

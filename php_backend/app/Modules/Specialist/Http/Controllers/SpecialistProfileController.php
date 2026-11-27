@@ -48,8 +48,8 @@ class SpecialistProfileController
         $profile->fill([
             'bio' => $data['bio'] ?? $profile->bio,
             'experience_years' => $data['experience_years'] ?? $profile->experience_years,
-            'base_latitude' => $data['base_latitude'] ?? null,
-            'base_longitude' => $data['base_longitude'] ?? null,
+            'base_latitude' => $data['base_latitude'] ?? $profile->base_latitude,
+            'base_longitude' => $data['base_longitude'] ?? $profile->base_longitude,
             'service_radius_km' => $data['service_radius_km'] ?? $profile->service_radius_km,
             'is_available' => $data['is_available'] ?? $profile->is_available,
         ])->save();

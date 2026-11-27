@@ -56,8 +56,10 @@ class WalletCubit extends Cubit<WalletState> {
     emit(state.copyWith(loading: true));
     try {
       final wallet = await _repository.wallet();
+      if (isClosed) return;
       emit(state.copyWith(loading: false, wallet: wallet));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -70,12 +72,14 @@ class WalletCubit extends Cubit<WalletState> {
     emit(state.copyWith(toppingUp: true, demoTopup: false));
     try {
       final invoice = await _repository.topup(amount: amount, provider: provider);
+      if (isClosed) return;
       emit(state.copyWith(
         toppingUp: false,
         invoice: invoice,
         demoTopup: invoice.checkoutUrl == null,
       ));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(toppingUp: false, error: failure));
     }
   }

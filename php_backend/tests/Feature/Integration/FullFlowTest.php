@@ -148,6 +148,37 @@ it('returns 402 and creates nothing when balance is insufficient', function (): 
     expect(WalletTransaction::query()->where('user_id', $specialist->id)->count())->toBe(0);
 });
 
+it('records the FULL lead price on a mixed bonus+real charge and refunds it fully', function (): void {
+    $client = User::factory()->create();
+    $leadPrice = (float) leafCategory()->lead_price_tjs;
+    // Бонуса не хватает: часть списания уйдёт с real-баланса (ДВЕ строки ledger).
+    $specialist = makeSpecialist(number_format($leadPrice - 1, 2, '.', ''), '10.00');
+    $order = publishOrder($client);
+
+    test()->actingAs($specialist, 'sanctum')
+        ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Приеду'])
+        ->assertSuccessful();
+
+    $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
+    expect($bid->paid_amount_tjs)->toBe(number_format($leadPrice, 2, '.', ''));
+
+    $charges = WalletTransaction::query()
+        ->where('user_id', $specialist->id)
+        ->where('type', WalletTransactionType::BidCharge->value)
+        ->get();
+    expect($charges)->toHaveCount(2)
+        ->and($charges->sum(fn ($tx) => (float) $tx->amount_tjs))->toBe(-$leadPrice);
+
+    // Отмена заказа возвращает ОБЕ части на свои балансы.
+    test()->actingAs($client, 'sanctum')
+        ->postJson("/api/v1/orders/{$order->id}/cancel")
+        ->assertSuccessful();
+
+    $wallet = walletOf($specialist);
+    expect($wallet->bonus_balance_tjs)->toBe(number_format($leadPrice - 1, 2, '.', ''))
+        ->and($wallet->balance_tjs)->toBe('10.00');
+});
+
 it('refunds a bid to the bonus balance when the client cancels', function (): void {
     $client = User::factory()->create();
     $specialist = makeSpecialist('100.00');

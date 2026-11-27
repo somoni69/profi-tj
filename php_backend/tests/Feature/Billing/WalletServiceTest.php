@@ -49,6 +49,17 @@ it('creates a wallet idempotently', function () {
         ->and(Wallet::query()->where('user_id', $this->specialist->id)->count())->toBe(1);
 });
 
+it('does not allow mass-assigning balances (L1)', function () {
+    $wallet = Wallet::query()->create([
+        'user_id' => $this->specialist->id,
+        'balance_tjs' => '999.00',
+        'bonus_balance_tjs' => '999.00',
+    ]);
+
+    expect($wallet->fresh()->balance_tjs)->toBe('0.00')
+        ->and($wallet->fresh()->bonus_balance_tjs)->toBe('0.00');
+});
+
 it('charges a bid from bonus balance first (single ledger row)', function () {
     ($this->makeWallet)('0.00', '100.00');
 
@@ -232,6 +243,45 @@ it('credits the welcome bonus exactly once', function () {
     $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
     expect($wallet->bonus_balance_tjs)->toBe('100.00')
         ->and($wallet->balance_tjs)->toBe('0.00');
+});
+
+it('does not farm the welcome bonus via delete-account + re-register on the same phone', function () {
+    $phone = '+992900000001';
+    $first = User::factory()->create(['phone' => $phone]);
+    $this->service->creditWelcomeBonus($first);
+
+    // Удаление аккаунта освобождает номер (phone → null), но ledger остаётся.
+    app(App\Modules\Auth\Services\AccountService::class)->deleteAccount($first);
+    expect($first->fresh()->phone)->toBeNull();
+
+    // Повторная регистрация на тот же номер — новый user, бонус не выдаётся.
+    $second = User::factory()->create(['phone' => $phone]);
+    $result = $this->service->creditWelcomeBonus($second);
+
+    expect($result->user_id)->toBe($first->id)
+        ->and(WalletTransaction::query()->where('type', WalletTransactionType::WelcomeBonus)->count())->toBe(1);
+
+    $wallet = Wallet::query()->where('user_id', $second->id)->first();
+    expect($wallet === null || $wallet->bonus_balance_tjs === '0.00')->toBeTrue();
+
+    // Другой номер — бонус положен.
+    $third = User::factory()->create(['phone' => '+992900000002']);
+    $this->service->creditWelcomeBonus($third);
+    expect(WalletTransaction::query()->where('type', WalletTransactionType::WelcomeBonus)->count())->toBe(2)
+        ->and(Wallet::query()->where('user_id', $third->id)->first()->bonus_balance_tjs)->toBe('100.00');
+});
+
+it('charges for a bid idempotently under the wallet lock (H2)', function () {
+    ($this->makeWallet)('0.00', '100.00');
+
+    $first = $this->service->chargeForBid($this->specialist, $this->order);
+    $second = $this->service->chargeForBid($this->specialist, $this->order);
+
+    expect($second->id)->toBe($first->id)
+        ->and(WalletTransaction::query()
+            ->where('user_id', $this->specialist->id)
+            ->where('type', WalletTransactionType::BidCharge)->count())->toBe(1)
+        ->and(Wallet::query()->where('user_id', $this->specialist->id)->first()->bonus_balance_tjs)->toBe('95.00');
 });
 
 it('charges contact open price idempotently per (specialist, order)', function () {

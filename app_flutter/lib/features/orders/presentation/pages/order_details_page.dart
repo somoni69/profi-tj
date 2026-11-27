@@ -136,6 +136,7 @@ class _OrderDetailsView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const DemoNoticeBar(),
               Text(
                 order.title,
                 style: Theme.of(context)

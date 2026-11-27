@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+vendor
+node_modules
+storage/logs/*.log
+bootstrap/cache/*.php
+tests
+phpunit.xml
+.phpunit.result.cache

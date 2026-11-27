@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import MasterLeadForm from "@/components/MasterLeadForm";
-import Badge from "@/components/ui/Badge";
 
 export const metadata: Metadata = {
   title: "Мастерам — станьте проверенным усто и получите 100 сомони | Profi TJ",
@@ -18,7 +17,7 @@ export const metadata: Metadata = {
 const BENEFITS = [
   {
     title: "100 сомони на старт",
-    text: "Бонус на бонусный баланс при активации профиля. Отклик стоит 3–10 сомони — хватит на первые 10–30 заказов.",
+    text: "Бонус на бонусный баланс при активации профиля. Отклик стоит 3–10 сомони, бонуса хватит на первые 10–30 заказов.",
   },
   {
     title: "Заказы сами находят вас",
@@ -30,7 +29,7 @@ const BENEFITS = [
   },
   {
     title: "Честный рейтинг",
-    text: "Отзывы только по завершённым заказам. Хорошая работа = высокий рейтинг = больше заказов.",
+    text: "Отзывы только по завершённым заказам. Хорошая работа приносит высокий рейтинг и больше заказов.",
   },
 ];
 
@@ -38,15 +37,14 @@ export default function MasterPage() {
   return (
     <>
       <section className="bg-navy text-white">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <Badge variant="verified">Паспорт проверен администрацией</Badge>
-          <h1 className="mt-4 max-w-3xl text-3xl font-bold leading-tight sm:text-4xl">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             Станьте проверенным усто в Душанбе{" "}
             <span className="text-accent">и получите 100 сомони на первые заказы</span>
           </h1>
           <p className="mt-4 max-w-2xl text-slate-300">
             Profi TJ запускается в Душанбе, Худжанде, Бохтаре, Кулябе, Канибадаме и Истаравшане.
-            Оставьте анкету сейчас — при запуске мы активируем ваш профиль и начислим приветственный
+            Оставьте анкету сейчас. При запуске мы активируем ваш профиль и начислим приветственный
             бонус 100 сомони.
           </p>
         </div>
@@ -54,7 +52,7 @@ export default function MasterPage() {
 
       <section className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2">
         <div>
-          <h2 className="text-2xl font-bold text-navy">Почему выгодно быть на Profi TJ</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-navy">Почему выгодно быть на Profi TJ</h2>
           <ul className="mt-6 flex flex-col gap-4">
             {BENEFITS.map((benefit) => (
               <li key={benefit.title} className="rounded-xl border border-line bg-white p-5">
@@ -66,7 +64,7 @@ export default function MasterPage() {
           <p className="mt-6 rounded-lg bg-primary-light p-4 text-sm text-navy">
             Как это работает: клиент публикует заявку → вы откликаетесь (с баланса списывается
             3–10 сомони, бонусные тратятся первыми) → клиент выбирает мастера → вы выполняете заказ
-            и получаете отзыв. Если контакты не открыли в течение 48 часов — отклик возвращается.
+            и получаете отзыв. Если контакты не открыли в течение 48 часов, отклик возвращается.
           </p>
         </div>
         <div>

@@ -52,13 +52,28 @@ extension ChatMessageModelX on ChatMessageModel {
       );
 }
 
+/// Превью последнего сообщения в треде. Бэкенд (ChatResource) отдаёт
+/// last_message без id: {body, created_at, sender_id} — отдельная модель,
+/// чтобы не требовать обязательный id полного ChatMessageModel.
+@freezed
+abstract class ChatLastMessageModel with _$ChatLastMessageModel {
+  const factory ChatLastMessageModel({
+    @Default('') String body,
+    @Default('') String senderId,
+    DateTime? createdAt,
+  }) = _ChatLastMessageModel;
+
+  factory ChatLastMessageModel.fromJson(Map<String, dynamic> json) =>
+      _$ChatLastMessageModelFromJson(json);
+}
+
 @freezed
 abstract class ChatThreadModel with _$ChatThreadModel {
   const factory ChatThreadModel({
     required String id,
     ChatOrderRefModel? order,
     required ChatInterlocutorModel interlocutor,
-    ChatMessageModel? lastMessage,
+    ChatLastMessageModel? lastMessage,
     @Default(0) int unreadCount,
   }) = _ChatThreadModel;
 

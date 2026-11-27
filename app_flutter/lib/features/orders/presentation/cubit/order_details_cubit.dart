@@ -55,8 +55,10 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       } on Failure {
         // Специалист видит заказ без откликов клиента.
       }
+      if (isClosed) return;
       emit(state.copyWith(loading: false, order: order, bids: bids));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -66,9 +68,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     try {
       final order = await _repository.choose(orderId, bidId);
       final bids = await _repository.bidsForOrder(orderId);
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, order: order, bids: bids));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }
@@ -80,9 +84,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       await _repository.openContact(orderId, bidId);
       final order = await _repository.byId(orderId);
       final bids = await _repository.bidsForOrder(orderId);
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, order: order, bids: bids));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }
@@ -93,9 +99,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     try {
       final order = await _repository.cancel(orderId);
       final bids = await _repository.bidsForOrder(orderId);
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, order: order, bids: bids));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }
@@ -105,9 +113,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.complete(orderId);
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, order: order));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }
@@ -117,9 +127,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       await _repository.leaveReview(orderId, rating: rating, comment: comment);
+      if (isClosed) return false;
       emit(state.copyWith(busy: false));
       return true;
     } on Failure catch (failure) {
+      if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }

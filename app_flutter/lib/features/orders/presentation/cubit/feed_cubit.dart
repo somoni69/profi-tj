@@ -16,6 +16,9 @@ class FeedState extends Equatable {
     this.categoryId,
     this.cityId,
     this.districtId,
+    this.hasMore = false,
+    this.loadingMore = false,
+    this.page = 1,
     this.error,
   });
 
@@ -26,6 +29,9 @@ class FeedState extends Equatable {
   final String? categoryId;
   final String? cityId;
   final String? districtId;
+  final bool hasMore;
+  final bool loadingMore;
+  final int page;
   final Failure? error;
 
   List<District> get districts {
@@ -41,6 +47,9 @@ class FeedState extends Equatable {
     String? categoryId,
     String? cityId,
     String? districtId,
+    bool? hasMore,
+    bool? loadingMore,
+    int? page,
     Failure? error,
   }) =>
       FeedState(
@@ -51,12 +60,15 @@ class FeedState extends Equatable {
         categoryId: categoryId ?? this.categoryId,
         cityId: cityId ?? this.cityId,
         districtId: districtId ?? this.districtId,
+        hasMore: hasMore ?? this.hasMore,
+        loadingMore: loadingMore ?? this.loadingMore,
+        page: page ?? this.page,
         error: error,
       );
 
   @override
   List<Object?> get props =>
-      [loading, orders, categories, cities, categoryId, cityId, districtId, error];
+      [loading, orders, categories, cities, categoryId, cityId, districtId, hasMore, loadingMore, page, error];
 }
 
 /// Лента заказов специалиста с фильтрами категория/город/район.
@@ -71,19 +83,46 @@ class FeedCubit extends Cubit<FeedState> {
     try {
       final categories = await _catalog.categories();
       final cities = await _catalog.cities();
-      final orders = await _repository.feed(
+      final result = await _repository.feed(
         categoryId: state.categoryId,
         cityId: state.cityId,
         districtId: state.districtId,
       );
+      if (isClosed) return;
       emit(state.copyWith(
         loading: false,
         categories: categories,
         cities: cities,
-        orders: orders,
+        orders: result.items,
+        hasMore: result.hasMore,
+        page: result.currentPage,
       ));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (!state.hasMore || state.loadingMore || state.loading) return;
+    emit(state.copyWith(loadingMore: true));
+    try {
+      final result = await _repository.feed(
+        categoryId: state.categoryId,
+        cityId: state.cityId,
+        districtId: state.districtId,
+        page: state.page + 1,
+      );
+      if (isClosed) return;
+      emit(state.copyWith(
+        loadingMore: false,
+        orders: [...state.orders, ...result.items],
+        hasMore: result.hasMore,
+        page: result.currentPage,
+      ));
+    } on Failure catch (failure) {
+      if (isClosed) return;
+      emit(state.copyWith(loadingMore: false, error: failure));
     }
   }
 
@@ -92,7 +131,8 @@ class FeedCubit extends Cubit<FeedState> {
     String? cityId,
     String? districtId,
   }) async {
-    final cityChanged = cityId != state.cityId;
+    // Вызывающая сторона передаёт полный срез фильтров: смена города сбрасывает
+    // район (districtId: null), «Все районы» тоже null — поэтому берём напрямую.
     emit(FeedState(
       loading: true,
       categories: state.categories,
@@ -100,7 +140,7 @@ class FeedCubit extends Cubit<FeedState> {
       orders: state.orders,
       categoryId: categoryId,
       cityId: cityId,
-      districtId: districtId ?? (cityChanged ? null : state.districtId),
+      districtId: districtId,
     ));
     await load();
   }

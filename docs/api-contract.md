@@ -12,6 +12,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /auth/me` → UserResource.
 - `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile + wallet welcome_bonus 100.00 (один раз).
 - `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
+- `PATCH /auth/locale` — `{locale: "ru"|"tg"}` → UserResource (смена локали после регистрации).
 - `POST /auth/logout` → 204 (удаляет текущий токен).
 - `DELETE /auth/account` → 204. Анонимизация: phone/name/avatar → null/«Удалённый аккаунт», status=deleted, токены удаляются, KYC-фото удаляются из S3. Заказы/отзывы обезличиваются.
 
@@ -25,7 +26,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 ## Specialist
 
 - `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP.
-- `GET /specialists` public — фильтры `category_id, city_id, district_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,name_ru,name_tg}, services: [{category_id, price_from_tjs, price_unit}], distance_km?}`.
+- `GET /specialists` public — фильтры `category_id, city_id, district_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,slug,name_ru,name_tg}|null, services: [{category_id, category_slug, price_from_tjs, price_unit}], distance_km?}`.
 - `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews.
 - `GET /specialist/profile` (specialist) → свой профиль.
 - `PUT /specialist/profile` — `{bio, experience_years, base_latitude, base_longitude, service_radius_km, is_available, city_id}` → профиль.
@@ -44,13 +45,13 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
 - `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена).
 - `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту.
-- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
+- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
 - `GET /bids/my` (specialist) → свои отклики с заказом.
 - `POST /orders/{id}/choose` (client) — `{bid_id}` → заказ in_progress, chosen_specialist_id, bid accepted, остальные rejected (без возврата — услуга оказана), пуш мастеру.
 - `POST /orders/{id}/complete` (client) → completed, completed_orders_count++ мастера.
 - `POST /orders/{id}/cancel` (client) → cancelled; не открытые контакты bids → refund job (48 ч правило: возврат сразу при cancel, если контакты не открыты; крон добивает зависшие).
 
-`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, attachments: [{id,url}], location, bids_count`.
+`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, client_id, attachments: [{id,url}], location, bids_count`. `client_id` — UUID владельца, чтобы клиент распознал свой заказ.
 
 ## Billing
 
@@ -69,7 +70,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
-- `POST /reports` (auth) — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке.
+- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit 10/сутки на IP. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8).
 
 ## Пагинация
 

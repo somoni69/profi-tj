@@ -116,6 +116,11 @@ class FakeWalletService implements WalletServiceInterface
         ]);
     }
 
+    public function closeAccount(User $user): void
+    {
+        $this->calls[] = ['method' => 'closeAccount', 'args' => [$user->id]];
+    }
+
     /**
      * @return array<int, array{method: string, args: array<int, mixed>}>
      */

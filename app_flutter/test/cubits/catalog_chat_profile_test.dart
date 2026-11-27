@@ -85,9 +85,9 @@ void main() {
     test('у demo-мастеров есть рейтинг и паспортный бейдж', () async {
       final repo = getIt<SpecialistRepository>();
       final list = await repo.list();
-      expect(list.length, greaterThanOrEqualTo(8));
-      expect(list.any((s) => s.isVerifiedPassport), isTrue);
-      expect(list.every((s) => s.ratingAvg > 0), isTrue);
+      expect(list.items.length, greaterThanOrEqualTo(8));
+      expect(list.items.any((s) => s.isVerifiedPassport), isTrue);
+      expect(list.items.every((s) => s.ratingAvg > 0), isTrue);
     });
   });
 

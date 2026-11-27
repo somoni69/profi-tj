@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist;
 
+use App\Modules\Specialist\Listeners\UpdateBadgeOnVerification;
+use App\Modules\Verification\Events\VerificationApproved;
+use App\Modules\Verification\Events\VerificationRevoked;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +28,9 @@ class SpecialistServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(VerificationApproved::class, UpdateBadgeOnVerification::class);
+        Event::listen(VerificationRevoked::class, UpdateBadgeOnVerification::class);
+
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');

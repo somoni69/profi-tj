@@ -37,6 +37,8 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             className="h-12 w-12 rounded-full object-cover"
             width={48}
             height={48}
+            loading="lazy"
+            decoding="async"
           />
         ) : (
           <span
@@ -53,7 +55,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             </Link>
           </h3>
           <p className="text-sm text-muted">
-            {specialist.city.name_ru} · {specialist.experience_years} лет опыта
+            {specialist.city?.name_ru ?? "Город не указан"} · {specialist.experience_years} лет опыта
           </p>
         </div>
       </div>
@@ -75,7 +77,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             clipRule="evenodd"
           />
         </svg>
-        <span className="font-semibold text-navy">{Number(specialist.rating_avg).toFixed(1)}</span>
+        <span className="font-semibold tabular-nums text-navy">{Number(specialist.rating_avg).toFixed(1)}</span>
         <span className="text-muted">
           {specialist.reviews_count} отзывов · {specialist.completed_orders_count} заказов
         </span>
@@ -90,7 +92,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             return (
               <li key={service.category_id} className="flex items-baseline justify-between gap-2">
                 <span className="text-navy">{category?.name.ru ?? "Услуга"}</span>
-                <span className="whitespace-nowrap font-medium text-navy">
+                <span className="whitespace-nowrap font-medium tabular-nums text-navy">
                   от {Number(service.price_from_tjs)} сомони{" "}
                   <span className="font-normal text-muted">
                     {UNIT_LABELS[service.price_unit] ?? ""}

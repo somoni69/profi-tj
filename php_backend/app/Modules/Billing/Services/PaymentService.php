@@ -8,9 +8,11 @@ use App\Enums\InvoiceStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Support\Money;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -76,6 +78,24 @@ class PaymentService
             abort(403, 'Невалидная подпись вебхука.');
         }
 
+        // Replay-защита (аудит M3): если провайдер шлёт timestamp, он должен
+        // попадать в окно tolerance. Без timestamp защита — идемпотентность
+        // по provider_invoice_id и статусу инвойса ниже.
+        $tolerance = (int) config('profi.payments.webhook_tolerance_seconds', 300);
+        $timestamp = $payload['timestamp'] ?? null;
+
+        if ($timestamp !== null && $tolerance > 0) {
+            $ts = is_numeric($timestamp) ? (int) $timestamp : strtotime((string) $timestamp);
+
+            if ($ts === false || abs(time() - $ts) > $tolerance) {
+                $this->quarantine($provider, null, null, 'Webhook вне окна tolerance (replay?)', $rawBody);
+
+                throw ValidationException::withMessages([
+                    'timestamp' => ['Webhook устарел (защита от replay).'],
+                ]);
+            }
+        }
+
         $invoiceId = (string) ($payload['invoice_id'] ?? '');
 
         /** @var PaymentInvoice|null $invoice */
@@ -89,6 +109,10 @@ class PaymentService
         }
 
         if (! Money::equals((string) ($payload['amount_tjs'] ?? ''), $invoice->amount_tjs)) {
+            // Карантин (аудит M2): провайдеры не ретраят 4xx — платёж нельзя
+            // потерять молча, сохраняем для ручной сверки.
+            $this->quarantine($provider, $invoice->id, null, 'Сумма вебхука не совпадает с инвойсом', $rawBody);
+
             throw ValidationException::withMessages([
                 'amount_tjs' => ['Сумма вебхука не совпадает с суммой инвойса.'],
             ]);
@@ -98,17 +122,39 @@ class PaymentService
         $providerInvoiceId = (string) ($payload['provider_invoice_id'] ?? '');
 
         if ($providerInvoiceId === '') {
+            $this->quarantine($provider, $invoice->id, null, 'Пустой provider_invoice_id', $rawBody);
+
             throw ValidationException::withMessages([
                 'provider_invoice_id' => ['provider_invoice_id обязателен.'],
             ]);
         }
 
-        return DB::transaction(function () use ($invoice, $status, $providerInvoiceId, $provider): PaymentInvoice {
+        if (! in_array($status, [...self::SUCCESS_STATUSES, ...self::FAILED_STATUSES, ...self::CANCELLED_STATUSES], true)) {
+            $this->quarantine($provider, $invoice->id, $providerInvoiceId, "Неизвестный статус платежа: {$status}", $rawBody);
+
+            throw ValidationException::withMessages([
+                'status' => ["Неизвестный статус платежа: {$status}."],
+            ]);
+        }
+
+        return DB::transaction(function () use ($invoice, $status, $providerInvoiceId, $provider, $rawBody): PaymentInvoice {
             // Блокировка строки инвойса: параллельные вебхуки не зачислят дважды.
             $invoice = PaymentInvoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
             // Идемпотентность: инвойс уже оплачен → 200 без второго зачисления.
             if ($invoice->status === InvoiceStatus::Paid) {
+                // Аномалия (аудит M1): новый provider_invoice_id по оплаченному
+                // инвойсу — второй платёж, требует ручной сверки, не теряем.
+                if ($invoice->provider_invoice_id !== null && $invoice->provider_invoice_id !== $providerInvoiceId) {
+                    $this->quarantine(
+                        $provider,
+                        $invoice->id,
+                        $providerInvoiceId,
+                        'Повторный платёж по уже оплаченному инвойсу (другой provider_invoice_id)',
+                        $rawBody,
+                    );
+                }
+
                 return $invoice;
             }
 
@@ -120,6 +166,13 @@ class PaymentService
                 ->first();
 
             if ($duplicate !== null) {
+                Log::warning('payment.webhook_duplicate_provider_invoice_id', [
+                    'provider' => $provider,
+                    'invoice_id' => $invoice->id,
+                    'duplicate_invoice_id' => $duplicate->id,
+                    'provider_invoice_id' => $providerInvoiceId,
+                ]);
+
                 return $duplicate->status === InvoiceStatus::Paid ? $duplicate : $invoice;
             }
 
@@ -158,9 +211,28 @@ class PaymentService
                 return $invoice;
             }
 
-            throw ValidationException::withMessages([
-                'status' => ["Неизвестный статус платежа: {$status}."],
-            ]);
+            return $invoice;
         });
+    }
+
+    /**
+     * Карантин подозрительных вебхуков (аудит M2): сырое тело сохраняется
+     * для ручной сверки — 4xx провайдеры обычно не ретраят.
+     */
+    private function quarantine(string $provider, ?string $invoiceId, ?string $providerInvoiceId, string $reason, string $rawBody): void
+    {
+        WebhookQuarantine::create([
+            'provider' => $provider,
+            'invoice_id' => $invoiceId,
+            'provider_invoice_id' => $providerInvoiceId,
+            'reason' => $reason,
+            'raw_body' => mb_substr($rawBody, 0, 10000),
+        ]);
+
+        Log::warning('payment.webhook_quarantined', [
+            'provider' => $provider,
+            'invoice_id' => $invoiceId,
+            'reason' => $reason,
+        ]);
     }
 }

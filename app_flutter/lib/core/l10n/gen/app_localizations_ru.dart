@@ -23,6 +23,9 @@ class AppL10nRu extends AppL10n {
   String get retry => 'Повторить';
 
   @override
+  String get loadMore => 'Показать ещё';
+
+  @override
   String get errorTitle => 'Что-то пошло не так';
 
   @override

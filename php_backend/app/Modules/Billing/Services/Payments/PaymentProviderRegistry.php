@@ -29,9 +29,12 @@ class PaymentProviderRegistry
         return app(self::ADAPTERS[$provider]);
     }
 
+    // Реестр синхронизирован с config (аудит L3): провайдер без конфигурации
+    // не считается доступным — TopupRequest и вебхук видят один список.
     public function has(string $provider): bool
     {
-        return isset(self::ADAPTERS[$provider]);
+        return isset(self::ADAPTERS[$provider])
+            && is_array(config('profi.payments.providers.'.$provider));
     }
 
     /**
@@ -39,6 +42,9 @@ class PaymentProviderRegistry
      */
     public function providers(): array
     {
-        return array_keys(self::ADAPTERS);
+        return array_values(array_filter(
+            array_keys(self::ADAPTERS),
+            fn (string $provider): bool => is_array(config('profi.payments.providers.'.$provider)),
+        ));
     }
 }

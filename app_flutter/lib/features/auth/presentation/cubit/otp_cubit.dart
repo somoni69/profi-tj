@@ -105,6 +105,7 @@ class OtpCubit extends Cubit<OtpState> {
     emit(state.copyWith(sending: true));
     try {
       final challenge = await _repository.sendOtp(phone);
+      if (isClosed) return;
       emit(state.copyWith(
         step: OtpStep.code,
         phone: phone,
@@ -114,6 +115,7 @@ class OtpCubit extends Cubit<OtpState> {
       ));
       _startTimer();
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
     }
   }
@@ -123,6 +125,7 @@ class OtpCubit extends Cubit<OtpState> {
     emit(state.copyWith(sending: true));
     try {
       final challenge = await _repository.sendOtp(state.phone!);
+      if (isClosed) return;
       emit(state.copyWith(
         challenge: challenge,
         sending: false,
@@ -130,6 +133,7 @@ class OtpCubit extends Cubit<OtpState> {
       ));
       _startTimer();
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
     }
   }
@@ -145,10 +149,13 @@ class OtpCubit extends Cubit<OtpState> {
     try {
       final session = await _repository.verifyOtp(phone, code);
       await _authCubit.onLoggedIn(session);
+      if (isClosed) return;
       emit(state.copyWith(verifying: false, verified: true));
     } on ValidationFailure {
+      if (isClosed) return;
       emit(state.copyWith(verifying: false, invalidCode: true));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(verifying: false, error: failure));
     }
   }
@@ -163,9 +170,9 @@ class OtpCubit extends Cubit<OtpState> {
       final left = state.resendSeconds - 1;
       if (left <= 0) {
         timer.cancel();
-        emit(state.copyWith(resendSeconds: 0));
+        emit(state.copyWith(resendSeconds: 0, error: state.error));
       } else {
-        emit(state.copyWith(resendSeconds: left));
+        emit(state.copyWith(resendSeconds: left, error: state.error));
       }
     });
   }

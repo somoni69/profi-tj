@@ -1,0 +1,320 @@
+{
+    "cities": [
+        {
+            "slug": "dushanbe",
+            "name_ru": "Душанбе",
+            "name_tg": "Душанбе",
+            "center_lat": "38.5598000",
+            "center_lng": "68.7870000",
+            "districts": [
+                {
+                    "name_ru": "103 мкр",
+                    "name_tg": "103 мкр"
+                },
+                {
+                    "name_ru": "И. Сомони",
+                    "name_tg": "И. Сомонӣ"
+                },
+                {
+                    "name_ru": "Сино",
+                    "name_tg": "Сино"
+                },
+                {
+                    "name_ru": "Фирдавси",
+                    "name_tg": "Фирдавсӣ"
+                },
+                {
+                    "name_ru": "Шохмансур",
+                    "name_tg": "Шоҳмансур"
+                }
+            ]
+        },
+        {
+            "slug": "khujand",
+            "name_ru": "Худжанд",
+            "name_tg": "Хуҷанд",
+            "center_lat": "40.2833000",
+            "center_lng": "69.6333000",
+            "districts": []
+        },
+        {
+            "slug": "bokhtar",
+            "name_ru": "Бохтар",
+            "name_tg": "Бохтар",
+            "center_lat": "37.8364000",
+            "center_lng": "68.7803000",
+            "districts": []
+        },
+        {
+            "slug": "kulob",
+            "name_ru": "Куляб",
+            "name_tg": "Кӯлоб",
+            "center_lat": "37.9131000",
+            "center_lng": "69.7828000",
+            "districts": []
+        },
+        {
+            "slug": "kanibadam",
+            "name_ru": "Канибадам",
+            "name_tg": "Конибодом",
+            "center_lat": "40.2944000",
+            "center_lng": "69.6313000",
+            "districts": []
+        },
+        {
+            "slug": "istaravshan",
+            "name_ru": "Истаравшан",
+            "name_tg": "Истаравшан",
+            "center_lat": "39.9106000",
+            "center_lng": "69.0064000",
+            "districts": []
+        }
+    ],
+    "categories": [
+        {
+            "slug": "santehnika-i-elektrika",
+            "name_ru": "Сантехника и электрика",
+            "name_tg": "Сантехника ва барқ",
+            "lead_price_tjs": "0.00",
+            "contact_open_price_tjs": "0.00",
+            "children": [
+                {
+                    "slug": "santekhniki",
+                    "name_ru": "Сантехники",
+                    "name_tg": "Сантехникҳо",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "elektriki",
+                    "name_ru": "Электрики",
+                    "name_tg": "Барқчиҳо",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "ustanovka-vodonagrevateley",
+                    "name_ru": "Установка водонагревателей",
+                    "name_tg": "Насби обгармкунакҳо",
+                    "lead_price_tjs": "6.00",
+                    "contact_open_price_tjs": "11.00",
+                    "children": []
+                },
+                {
+                    "slug": "prochistka-kanalizatsii",
+                    "name_ru": "Прочистка канализации",
+                    "name_tg": "Тозакунии канализатсия",
+                    "lead_price_tjs": "7.00",
+                    "contact_open_price_tjs": "12.00",
+                    "children": []
+                },
+                {
+                    "slug": "zamena-smesiteley-i-trub",
+                    "name_ru": "Замена смесителей и труб",
+                    "name_tg": "Иваз кардани кранҳо ва қубурҳо",
+                    "lead_price_tjs": "6.00",
+                    "contact_open_price_tjs": "11.00",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "slug": "remont-bytovoy-tehniki",
+            "name_ru": "Ремонт бытовой техники и кондиционеров",
+            "name_tg": "Таъмири техникаи маишӣ ва кондитсионерҳо",
+            "lead_price_tjs": "0.00",
+            "contact_open_price_tjs": "0.00",
+            "children": [
+                {
+                    "slug": "stiralnye-mashiny",
+                    "name_ru": "Стиральные машины",
+                    "name_tg": "Мошинҳои ҷомашӯӣ",
+                    "lead_price_tjs": "7.00",
+                    "contact_open_price_tjs": "12.00",
+                    "children": []
+                },
+                {
+                    "slug": "holodilniki",
+                    "name_ru": "Холодильники",
+                    "name_tg": "Яхдонҳо",
+                    "lead_price_tjs": "8.00",
+                    "contact_open_price_tjs": "13.00",
+                    "children": []
+                },
+                {
+                    "slug": "konditsionery",
+                    "name_ru": "Кондиционеры",
+                    "name_tg": "Кондитсионерҳо",
+                    "lead_price_tjs": "8.00",
+                    "contact_open_price_tjs": "13.00",
+                    "children": []
+                },
+                {
+                    "slug": "televizory-i-melkaya-tehnika",
+                    "name_ru": "Телевизоры и мелкая техника",
+                    "name_tg": "Телевизорҳо ва техникаи хурд",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "mikrovolnovki-i-pylesosy",
+                    "name_ru": "Микроволновки и пылесосы",
+                    "name_tg": "Микроволновкаҳо ва чангкашакҳо",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "slug": "klining",
+            "name_ru": "Клининг",
+            "name_tg": "Тозакунӣ (клининг)",
+            "lead_price_tjs": "0.00",
+            "contact_open_price_tjs": "0.00",
+            "children": [
+                {
+                    "slug": "uborka-kvartir",
+                    "name_ru": "Уборка квартир",
+                    "name_tg": "Тозакунии хонаҳо",
+                    "lead_price_tjs": "4.00",
+                    "contact_open_price_tjs": "9.00",
+                    "children": []
+                },
+                {
+                    "slug": "generalnaya-uborka",
+                    "name_ru": "Генеральная уборка",
+                    "name_tg": "Тозакунии умумӣ",
+                    "lead_price_tjs": "6.00",
+                    "contact_open_price_tjs": "11.00",
+                    "children": []
+                },
+                {
+                    "slug": "moyka-okon",
+                    "name_ru": "Мойка окон",
+                    "name_tg": "Шустани тирезаҳо",
+                    "lead_price_tjs": "4.00",
+                    "contact_open_price_tjs": "9.00",
+                    "children": []
+                },
+                {
+                    "slug": "himchistka-mebeli",
+                    "name_ru": "Химчистка мебели",
+                    "name_tg": "Тозакунии кимиёвии мебел",
+                    "lead_price_tjs": "6.00",
+                    "contact_open_price_tjs": "11.00",
+                    "children": []
+                },
+                {
+                    "slug": "uborka-posle-remonta",
+                    "name_ru": "Уборка после ремонта",
+                    "name_tg": "Тозакунӣ пас аз таъмир",
+                    "lead_price_tjs": "7.00",
+                    "contact_open_price_tjs": "12.00",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "slug": "usto-na-chas",
+            "name_ru": "Мелкий бытовой ремонт «Усто на час»",
+            "name_tg": "Таъмири хурди маишӣ «Усто барои як соат»",
+            "lead_price_tjs": "0.00",
+            "contact_open_price_tjs": "0.00",
+            "children": [
+                {
+                    "slug": "sborka-mebeli",
+                    "name_ru": "Сборка мебели",
+                    "name_tg": "Ҷамъоварии мебел",
+                    "lead_price_tjs": "4.00",
+                    "contact_open_price_tjs": "9.00",
+                    "children": []
+                },
+                {
+                    "slug": "melkiy-remont",
+                    "name_ru": "Мелкий ремонт",
+                    "name_tg": "Таъмири хурд",
+                    "lead_price_tjs": "3.00",
+                    "contact_open_price_tjs": "8.00",
+                    "children": []
+                },
+                {
+                    "slug": "naveshka-polok-i-karnizov",
+                    "name_ru": "Навеска полок и карнизов",
+                    "name_tg": "Насби рафҳо ва карнизҳо",
+                    "lead_price_tjs": "3.00",
+                    "contact_open_price_tjs": "8.00",
+                    "children": []
+                },
+                {
+                    "slug": "ustanovka-dverey",
+                    "name_ru": "Установка дверей",
+                    "name_tg": "Насби дарҳо",
+                    "lead_price_tjs": "6.00",
+                    "contact_open_price_tjs": "11.00",
+                    "children": []
+                },
+                {
+                    "slug": "remont-okon-i-balkonov",
+                    "name_ru": "Ремонт окон и балконов",
+                    "name_tg": "Таъмири тирезаҳо ва балконҳо",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                }
+            ]
+        },
+        {
+            "slug": "repetitory-i-avtoinstruktory",
+            "name_ru": "Репетиторы и автоинструкторы",
+            "name_tg": "Репетиторҳо ва мураббиёни мошинронӣ",
+            "lead_price_tjs": "0.00",
+            "contact_open_price_tjs": "0.00",
+            "children": [
+                {
+                    "slug": "matematika",
+                    "name_ru": "Математика",
+                    "name_tg": "Математика",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "angliyskiy-yazyk",
+                    "name_ru": "Английский язык",
+                    "name_tg": "Забони англисӣ",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "russkiy-yazyk",
+                    "name_ru": "Русский язык",
+                    "name_tg": "Забони русӣ",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                },
+                {
+                    "slug": "avtoinstruktory",
+                    "name_ru": "Автоинструкторы",
+                    "name_tg": "Мураббиёни мошинронӣ",
+                    "lead_price_tjs": "8.00",
+                    "contact_open_price_tjs": "13.00",
+                    "children": []
+                },
+                {
+                    "slug": "fizika",
+                    "name_ru": "Физика",
+                    "name_tg": "Физика",
+                    "lead_price_tjs": "5.00",
+                    "contact_open_price_tjs": "10.00",
+                    "children": []
+                }
+            ]
+        }
+    ]
+}

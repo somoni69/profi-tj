@@ -104,6 +104,7 @@ class SpecialistController
             ->firstOrFail();
 
         $profile->setRelation('services', SpecialistService::query()
+            ->with('category')
             ->where('user_id', $userId)->orderBy('created_at')->get());
 
         $profile->setRelation('portfolio', SpecialistPortfolioItem::query()

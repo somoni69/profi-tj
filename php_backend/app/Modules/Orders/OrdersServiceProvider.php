@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders;
 
+use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Orders\Events\OrderPublished;
 use App\Modules\Orders\Jobs\MatchSpecialistsJob;
+use App\Modules\Orders\Listeners\AnonymizeOrdersOnAccountDeleted;
 use App\Modules\Orders\Listeners\CreateSpecialistProfile;
 use App\Modules\Orders\Services\Push\FcmPushNotifier;
 use App\Modules\Orders\Services\Push\LogPushNotifier;
@@ -22,9 +24,9 @@ use Illuminate\Support\ServiceProvider;
  * Listeners: OrderPublished → MatchSpecialistsJob (гео-матчинг + push),
  * SpecialistActivated (Auth) → CreateSpecialistProfile.
  *
- * AccountDeleted (Auth): заказы НЕ удаляются и не правятся — обезличивание
- * клиента выполняет Auth (name/phone → «Удалённый аккаунт»/null, softDelete);
- * OrderCard/OrderResource отдают fallback-имя при отсутствии client relation.
+ * AccountDeleted (Auth): заказы не удаляются — обезличиваются listener'ом
+ * (адрес/координаты → null, фото удаляются); имя клиента анонимизировано
+ * на уровне users, OrderCard/OrderResource дают fallback при отсутствии relation.
  */
 class OrdersServiceProvider extends ServiceProvider
 {
@@ -48,5 +50,7 @@ class OrdersServiceProvider extends ServiceProvider
         });
 
         Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
+
+        Event::listen(AccountDeleted::class, AnonymizeOrdersOnAccountDeleted::class);
     }
 }

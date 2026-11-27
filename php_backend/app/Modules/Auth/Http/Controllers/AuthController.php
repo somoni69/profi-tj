@@ -45,11 +45,13 @@ class AuthController
                 'active_role' => UserRole::Client,
                 'status' => UserStatus::Active,
                 'is_specialist_activated' => false,
-                'locale' => $request->header('Accept-Language') === 'tg' ? 'tg' : 'ru',
+                // Accept-Language может быть составным (tg-TJ,ru;q=0.9) —
+                // берём первый тег (аудит M25).
+                'locale' => str_starts_with((string) $request->header('Accept-Language', 'ru'), 'tg') ? 'tg' : 'ru',
             ],
         );
 
-        if ($user->status === UserStatus::Blocked) {
+        if ($user->status !== UserStatus::Active) {
             abort(403, 'Аккаунт заблокирован.');
         }
 

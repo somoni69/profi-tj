@@ -58,16 +58,16 @@ class CategoryResource extends Resource
                     ->label('Стоимость отклика')
                     ->numeric()
                     ->minValue(0)
-                    ->maxValue(999999)
+                    ->maxValue(10)
                     ->required()
                     ->default('5.00')
                     ->suffix('TJS')
-                    ->helperText('По ROADMAP: 3–10 сомони в зависимости от категории.'),
+                    ->helperText('Подкатегории: 3–10 сомони (ROADMAP, аудит M17); корневые: 0.'),
                 Forms\Components\TextInput::make('contact_open_price_tjs')
                     ->label('Открытие контакта')
                     ->numeric()
                     ->minValue(0)
-                    ->maxValue(999999)
+                    ->maxValue(15)
                     ->required()
                     ->default('10.00')
                     ->suffix('TJS'),

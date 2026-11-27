@@ -48,37 +48,56 @@ class PassportVerificationService
         $frontKey = $disk->putFileAs($dir, $front, 'passport_front_'.Str::uuid().'.'.$front->extension());
         $selfieKey = $disk->putFileAs($dir, $selfie, 'passport_selfie_'.Str::uuid().'.'.$selfie->extension());
 
-        return DB::transaction(function () use ($user, $existing, $disk, $frontKey, $selfieKey): PassportVerification {
-            if ($existing !== null) {
-                // Повторная подача после rejected: старые фото убираем из бакета.
-                $oldKeys = array_filter([
-                    $existing->passport_front_s3_key,
-                    $existing->passport_selfie_s3_key,
-                ]);
+        // putFileAs возвращает false при ошибке записи (аудит M11) —
+        // не сохраняем ключ '0' и не оставляем частичную загрузку.
+        if ($frontKey === false || $selfieKey === false) {
+            $disk->delete(array_filter([$frontKey, $selfieKey]));
 
-                if ($oldKeys !== []) {
-                    $disk->delete($oldKeys);
+            throw ValidationException::withMessages([
+                'passport' => 'Не удалось сохранить фото. Попробуйте ещё раз.',
+            ]);
+        }
+
+        $oldKeys = $existing !== null
+            ? array_filter([$existing->passport_front_s3_key, $existing->passport_selfie_s3_key])
+            : [];
+
+        try {
+            $result = DB::transaction(function () use ($user, $existing, $frontKey, $selfieKey): PassportVerification {
+                if ($existing !== null) {
+                    $existing->update([
+                        'passport_front_s3_key' => $frontKey,
+                        'passport_selfie_s3_key' => $selfieKey,
+                        'status' => VerificationStatus::Pending,
+                        'rejection_reason' => null,
+                        'reviewed_by' => null,
+                        'reviewed_at' => null,
+                    ]);
+
+                    return $existing;
                 }
 
-                $existing->update([
+                return PassportVerification::query()->create([
+                    'user_id' => $user->id,
                     'passport_front_s3_key' => $frontKey,
                     'passport_selfie_s3_key' => $selfieKey,
                     'status' => VerificationStatus::Pending,
-                    'rejection_reason' => null,
-                    'reviewed_by' => null,
-                    'reviewed_at' => null,
                 ]);
+            });
+        } catch (\Throwable $e) {
+            // Транзакция не прошла — новые фото не должны стать сиротами (M13).
+            $disk->delete([$frontKey, $selfieKey]);
 
-                return $existing;
-            }
+            throw $e;
+        }
 
-            return PassportVerification::query()->create([
-                'user_id' => $user->id,
-                'passport_front_s3_key' => $frontKey,
-                'passport_selfie_s3_key' => $selfieKey,
-                'status' => VerificationStatus::Pending,
-            ]);
-        });
+        // Старые фото удаляем ТОЛЬКО после коммита (аудит M13): иначе сбой
+        // БД оставлял запись со ссылками на уже удалённые файлы.
+        if ($oldKeys !== []) {
+            $disk->delete($oldKeys);
+        }
+
+        return $result;
     }
 
     /**
@@ -105,12 +124,8 @@ class PassportVerificationService
 
     /**
      * Анонимизация после удаления аккаунта (событие Auth AccountDeleted):
-     * фото удаляются из private_kyc, ключи очищаются; запись остаётся
-     * (история модерации), персональные данные больше не доступны.
-     *
-     * ОТКЛОНЕНИЕ: колонки passport_*_s3_key в миграции ядра NOT NULL
-     * (миграции владеет агент A), поэтому ключи очищаются в '' вместо null.
-     * Запрос интегратору: сделать колонки nullable отдельной миграцией.
+     * фото удаляются из private_kyc, ключи очищаются в null (колонки nullable
+     * с миграции 2026_11_18_000004); запись остаётся как история модерации.
      */
     public function anonymizeFor(string $userId): void
     {

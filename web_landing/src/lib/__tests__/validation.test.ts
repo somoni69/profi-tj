@@ -49,7 +49,7 @@ describe("валидация формы мастера", () => {
     expect(validateMasterLead(VALID)).toEqual({});
   });
 
-  it("обязательные поля: имя, телефон, город, категория, опыт", () => {
+  it("обязательные поля: имя, телефон, город, категория (опыт опционален, M27)", () => {
     const errors = validateMasterLead({
       name: "",
       phone: "",
@@ -59,8 +59,13 @@ describe("валидация формы мастера", () => {
       comment: "",
     });
     expect(Object.keys(errors).sort()).toEqual(
-      ["category_slug", "city_slug", "experience_years", "name", "phone"].sort(),
+      ["category_slug", "city_slug", "name", "phone"].sort(),
     );
+  });
+
+  it("пустой опыт допустим и не попадает в payload (M27)", () => {
+    expect(validateMasterLead({ ...VALID, experience_years: "" })).toEqual({});
+    expect(toMasterLead({ ...VALID, experience_years: "" })?.experience_years).toBeUndefined();
   });
 
   it("имя минимум 2 символа, максимум 120", () => {
@@ -86,7 +91,7 @@ describe("валидация формы мастера", () => {
 
   it("комментарий необязателен, но ограничен 1000 символов", () => {
     expect(validateMasterLead({ ...VALID, comment: "" })).toEqual({});
-    expect(validateMasterLead({ ...VALID, comment: "я".repeat(1001) }).comment).toBeDefined();
+    expect(validateMasterLead({ ...VALID, comment: "я".repeat(501) }).comment).toBeDefined();
   });
 
   it("toMasterLead нормализует payload или возвращает null", () => {

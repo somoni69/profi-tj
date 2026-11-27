@@ -123,7 +123,7 @@ export const DEMO_SPECIALISTS: SpecialistProfile[] = [
     completed_orders_count: 96,
     is_available: true,
     city: cityRef("dushanbe"),
-    services: [svc("konditsionery", "200.00"), svc("tv-i-melkaya-tehnika", "60.00")],
+    services: [svc("konditsionery", "200.00"), svc("televizory-i-melkaya-tehnika", "60.00")],
     portfolio: [],
     reviews: [
       review(1, "sergey", 5, "Почистил кондиционер, стало тихо и холодно. Приехал вовремя.", "Дильноза", "2025-09-30T12:00:00Z"),
@@ -168,7 +168,7 @@ export const DEMO_SPECIALISTS: SpecialistProfile[] = [
     services: [
       svc("sborka-mebeli", "80.00"),
       svc("melkiy-remont", "50.00", "hour"),
-      svc("naveska-polok", "30.00", "item"),
+      svc("naveshka-polok-i-karnizov", "30.00", "item"),
       svc("ustanovka-dverey", "200.00"),
     ],
     portfolio: [],
@@ -190,8 +190,8 @@ export const DEMO_SPECIALISTS: SpecialistProfile[] = [
     city: cityRef("dushanbe"),
     services: [
       svc("matematika", "60.00", "hour"),
-      svc("russkiy", "50.00", "hour"),
-      svc("angliyskiy", "60.00", "hour"),
+      svc("russkiy-yazyk", "50.00", "hour"),
+      svc("angliyskiy-yazyk", "60.00", "hour"),
     ],
     portfolio: [],
     reviews: [
@@ -283,7 +283,7 @@ export const DEMO_SPECIALISTS: SpecialistProfile[] = [
     completed_orders_count: 55,
     is_available: true,
     city: cityRef("bokhtar"),
-    services: [svc("angliyskiy", "50.00", "hour"), svc("russkiy", "45.00", "hour")],
+    services: [svc("angliyskiy-yazyk", "50.00", "hour"), svc("russkiy-yazyk", "45.00", "hour")],
     portfolio: [],
     reviews: [
       review(1, "olga", 5, "Сын стал уверенно говорить по-английски. Спасибо!", "Лола", "2025-11-05T16:30:00Z"),
@@ -306,7 +306,7 @@ export function getDemoSpecialists(filter: DemoSpecialistFilter = {}): Specialis
   if (filter.categorySlug && !leafSlugs) return [];
 
   return DEMO_SPECIALISTS.filter((specialist) => {
-    if (filter.citySlug && specialist.city.slug !== filter.citySlug) return false;
+    if (filter.citySlug && specialist.city?.slug !== filter.citySlug) return false;
     if (leafSlugs) {
       return specialist.services.some(
         (service) => service.category_slug && leafSlugs.includes(service.category_slug),

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/paged.dart';
 import '../../../../core/utils/json_helpers.dart';
 import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
@@ -12,19 +13,22 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   final ApiClient _api;
 
   @override
-  Future<List<SpecialistCard>> list({
+  Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
     String? districtId,
     String? query,
+    int page = 1,
   }) async {
-    final data = await _api.get('/specialists', query: {
+    final body = await _api.getBody('/specialists', query: {
       'category_id': ?categoryId,
       'city_id': ?cityId,
       'district_id': ?districtId,
       if (query != null && query.isNotEmpty) 'q': query,
+      'page': page,
     });
-    return jsonList(data).map((e) => SpecialistCardModel.fromJson(e).toEntity()).toList();
+    final cards = jsonList(body['data']).map((e) => SpecialistCardModel.fromJson(e).toEntity()).toList();
+    return pageFrom(cards, body['meta'] as Map<String, dynamic>?);
   }
 
   @override

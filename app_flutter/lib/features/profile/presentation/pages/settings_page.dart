@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/settings/settings_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -35,10 +36,14 @@ class SettingsPage extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await getIt<AuthCubit>().deleteAccount();
-      if (context.mounted) {
+      final ok = await getIt<AuthCubit>().deleteAccount();
+      if (!context.mounted) return;
+      if (ok) {
         showAppSnackBar(context, l10n.accountDeleted);
         context.go('/home/main');
+      } else {
+        final failure = getIt<AuthCubit>().state.error;
+        showAppSnackBar(context, failure?.localized(l10n) ?? l10n.errorUnknown);
       }
     }
   }

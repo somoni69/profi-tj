@@ -36,12 +36,14 @@ class SpecialistCardResource extends JsonResource
             'is_available' => $this->resource->is_available,
             'city' => $user?->city !== null ? [
                 'id' => $user->city->id,
+                'slug' => $user->city->slug,
                 'name_ru' => $user->city->name_ru,
                 'name_tg' => $user->city->name_tg,
             ] : null,
             'services' => collect($this->resource->relationLoaded('services') ? $this->resource->services : [])
                 ->map(fn (SpecialistService $service): array => [
                     'category_id' => $service->category_id,
+                    'category_slug' => $service->category?->slug,
                     'price_from_tjs' => $service->price_from_tjs,
                     'price_unit' => $service->price_unit->value,
                 ])->values()->all(),
@@ -68,6 +70,7 @@ class SpecialistCardResource extends JsonResource
         }
 
         $services = SpecialistService::query()
+            ->with('category')
             ->whereIn('user_id', $profiles->pluck('user_id'))
             ->orderBy('created_at')
             ->get()

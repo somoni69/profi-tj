@@ -44,7 +44,8 @@ class DemoStore {
   final List<Map<String, String>> reports = [];
 
   /// Какой баланс списан за отклик (для возврата).
-  final Map<String, String> bidBalanceType = {'bid-304': 'bonus'};
+  /// Split списания за отклик (bonus/real) для возврата на те же балансы.
+  final Map<String, ({double bonus, double real})> bidChargeSplit = {};
 
   int _seq = 1000;
   String _nextId(String prefix) => '$prefix-${_seq++}';
@@ -65,7 +66,6 @@ class DemoStore {
     var updated = user.copyWith(activeRole: role);
     if (role == UserRole.specialist && !user.isSpecialistActivated) {
       updated = updated.copyWith(isSpecialistActivated: true);
-      bonusGranted = true;
       mySpecialistProfile ??= SpecialistProfile(
         card: SpecialistCard(
           id: user.id,
@@ -79,6 +79,7 @@ class DemoStore {
           transactions.any((t) => t.type == TransactionType.welcomeBonus);
       if (!hasWelcomeBonus) {
         bonusBalance += 100;
+        bonusGranted = true;
         _addTx(TransactionType.welcomeBonus, 100, 'bonus', bonusBalance,
             'Приветственный бонус мастера');
       }
@@ -201,22 +202,16 @@ class DemoStore {
     }
     final lead = order.categoryLeadPrice;
     if (bonusBalance + balance < lead) throw const InsufficientBalanceFailure();
-    String balanceType;
-    if (bonusBalance >= lead) {
-      bonusBalance -= lead;
-      balanceType = 'bonus';
-      _addTx(TransactionType.bidCharge, -lead, 'bonus', bonusBalance,
+    // Бонус списывается первым, остаток — с real (как в backend ledger).
+    final fromBonus = bonusBalance < lead ? bonusBalance : lead;
+    final fromReal = lead - fromBonus;
+    bonusBalance -= fromBonus;
+    balance -= fromReal;
+    if (fromBonus > 0) {
+      _addTx(TransactionType.bidCharge, -fromBonus, 'bonus', bonusBalance,
           'Отклик на заказ: ${order.title}');
-    } else {
-      final fromBonus = bonusBalance;
-      final fromReal = lead - fromBonus;
-      bonusBalance = 0;
-      balance -= fromReal;
-      balanceType = 'real';
-      if (fromBonus > 0) {
-        _addTx(TransactionType.bidCharge, -fromBonus, 'bonus', 0,
-            'Отклик на заказ: ${order.title}');
-      }
+    }
+    if (fromReal > 0) {
       _addTx(TransactionType.bidCharge, -fromReal, 'real', balance,
           'Отклик на заказ: ${order.title}');
     }
@@ -231,7 +226,7 @@ class DemoStore {
       createdAt: DateTime.now(),
     );
     bids = [bid, ...bids];
-    bidBalanceType[bid.id] = balanceType;
+    bidChargeSplit[bid.id] = (bonus: fromBonus, real: fromReal);
     _replaceOrder(order.copyWith(bidsCount: order.bidsCount + 1));
     _ensureThread(orderId: order.id, orderTitle: order.title,
         interlocutorId: user.id, interlocutorName: user.name ?? '');
@@ -325,15 +320,22 @@ class DemoStore {
   }
 
   void _refundBid(Bid bid) {
-    final balanceType = bidBalanceType[bid.id] ?? 'bonus';
-    if (balanceType == 'bonus') {
-      bonusBalance += bid.paidAmount;
-      _addTx(TransactionType.bidRefund, bid.paidAmount, 'bonus', bonusBalance,
-          'Возврат за отклик: ${bid.orderTitle ?? ''}');
-    } else {
-      balance += bid.paidAmount;
-      _addTx(TransactionType.bidRefund, bid.paidAmount, 'real', balance,
-          'Возврат за отклик: ${bid.orderTitle ?? ''}');
+    // Demo-кошелёк моделирует только текущего пользователя: на его баланс
+    // возвращаются лишь его собственные отклики (чужие — не кредитуют).
+    if (bid.specialist?.id == currentUser?.id) {
+      final split = bidChargeSplit[bid.id];
+      final toBonus = split?.bonus ?? bid.paidAmount;
+      final toReal = split?.real ?? 0;
+      if (toBonus > 0) {
+        bonusBalance += toBonus;
+        _addTx(TransactionType.bidRefund, toBonus, 'bonus', bonusBalance,
+            'Возврат за отклик: ${bid.orderTitle ?? ''}');
+      }
+      if (toReal > 0) {
+        balance += toReal;
+        _addTx(TransactionType.bidRefund, toReal, 'real', balance,
+            'Возврат за отклик: ${bid.orderTitle ?? ''}');
+      }
     }
     bids = [
       for (final b in bids)

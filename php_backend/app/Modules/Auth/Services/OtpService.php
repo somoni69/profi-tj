@@ -32,7 +32,9 @@ class OtpService
         $ttl = (int) config('profi.otp.ttl', 300);
 
         $resendKey = "otp:resend:{$phone}:{$ip}";
-        $dailyKey = "otp:daily:{$phone}:{$ip}";
+        // Дневной лимит — по НОМЕРУ (аудит M10): за прокси IP управляем
+        // клиентом (X-Forwarded-For), лимит по IP обходился бы спуфингом.
+        $dailyKey = "otp:daily:{$phone}";
 
         if (RateLimiter::tooManyAttempts($resendKey, 1)) {
             throw new OtpRateLimitException(RateLimiter::availableIn($resendKey));
@@ -44,9 +46,14 @@ class OtpService
 
         $code = $this->generateCode();
 
+        // Счётчик попыток переживает повторную отправку (аудит M9):
+        // 5 попыток на номер, а не 5 на каждый новый код.
+        $existing = Cache::get($this->cacheKey($phone));
+        $attempts = is_array($existing) ? (int) ($existing['attempts'] ?? 0) : 0;
+
         Cache::put($this->cacheKey($phone), [
             'hash' => hash('sha256', $code),
-            'attempts' => 0,
+            'attempts' => $attempts,
             'expires_at' => now()->addSeconds($ttl)->getTimestamp(),
         ], $ttl);
 
@@ -75,6 +82,15 @@ class OtpService
         $entry = Cache::get($key);
 
         if (! is_array($entry) || ! isset($entry['hash'], $entry['attempts'])) {
+            throw ValidationException::withMessages([
+                'code' => 'Код не найден или истёк. Запросите новый.',
+            ]);
+        }
+
+        // Явная проверка срока (аудит L15): не полагаемся только на TTL кэша.
+        if (now()->getTimestamp() > (int) ($entry['expires_at'] ?? 0)) {
+            Cache::forget($key);
+
             throw ValidationException::withMessages([
                 'code' => 'Код не найден или истёк. Запросите новый.',
             ]);

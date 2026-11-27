@@ -1,4 +1,5 @@
 import '../../../../core/demo/demo_store.dart';
+import '../../../../core/network/paged.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 
@@ -34,11 +35,11 @@ class DemoOrdersRepository implements OrdersRepository {
       );
 
   @override
-  Future<List<Order>> myOrders() async => _store.myOrders();
+  Future<Page<Order>> myOrders({int page = 1}) async => Page(items: _store.myOrders());
 
   @override
-  Future<List<Order>> feed({String? categoryId, String? cityId, String? districtId}) async =>
-      _store.feed(categoryId: categoryId, cityId: cityId, districtId: districtId);
+  Future<Page<Order>> feed({String? categoryId, String? cityId, String? districtId, int page = 1}) async =>
+      Page(items: _store.feed(categoryId: categoryId, cityId: cityId, districtId: districtId));
 
   @override
   Future<Order> byId(String orderId) async => _store.orderById(orderId);
@@ -51,7 +52,7 @@ class DemoOrdersRepository implements OrdersRepository {
   Future<List<Bid>> bidsForOrder(String orderId) async => _store.bidsForOrder(orderId);
 
   @override
-  Future<List<Bid>> myBids() async => _store.myBids();
+  Future<Page<Bid>> myBids({int page = 1}) async => Page(items: _store.myBids());
 
   @override
   Future<Order> choose(String orderId, String bidId) async => _store.choose(orderId, bidId);

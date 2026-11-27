@@ -1,3 +1,4 @@
+import '../../../core/network/paged.dart';
 import 'entities.dart';
 
 abstract interface class OrdersRepository {
@@ -14,14 +15,14 @@ abstract interface class OrdersRepository {
     List<String> photoPaths,
   });
 
-  Future<List<Order>> myOrders();
-  Future<List<Order>> feed({String? categoryId, String? cityId, String? districtId});
+  Future<Page<Order>> myOrders({int page = 1});
+  Future<Page<Order>> feed({String? categoryId, String? cityId, String? districtId, int page = 1});
   Future<Order> byId(String orderId);
 
   /// 402 → [InsufficientBalanceFailure]; повторный отклик → ValidationFailure.
   Future<Bid> createBid(String orderId, {double? proposedPrice, required String message});
   Future<List<Bid>> bidsForOrder(String orderId);
-  Future<List<Bid>> myBids();
+  Future<Page<Bid>> myBids({int page = 1});
 
   Future<Order> choose(String orderId, String bidId);
 

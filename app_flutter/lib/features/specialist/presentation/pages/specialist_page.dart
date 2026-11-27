@@ -95,6 +95,7 @@ class _SpecialistView extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const DemoNoticeBar(),
               Row(
                 children: [
                   AppAvatar(name: card.name, url: card.avatarUrl, radius: 32),

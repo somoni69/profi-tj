@@ -62,8 +62,9 @@ void main() {
       final ok = await cubit.cancel();
       expect(ok, isTrue);
       expect(cubit.state.order!.status, OrderStatus.cancelled);
-      // bid-301 (sent, 5) и bid-302 (viewed, 5) возвращаются на бонус.
-      expect(store.bonusBalance, bonusBefore + 10);
+      // bid-301/302 оплачены ДРУГИМИ мастерами (spec-firdavs/spec-safarali):
+      // возврат не должен кредитовать кошелёк текущего пользователя (user-demo).
+      expect(store.bonusBalance, bonusBefore);
       expect(
         cubit.state.bids.every((b) => b.status == BidStatus.refunded),
         isTrue,

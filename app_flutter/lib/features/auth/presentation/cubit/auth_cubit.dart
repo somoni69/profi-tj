@@ -6,7 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/demo/demo_store.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/offline_cache.dart';
 import '../../../../core/network/session_events.dart';
 import '../../../../core/network/token_storage.dart';
 import '../../data/models/auth_models.dart';
@@ -139,20 +141,22 @@ class AuthCubit extends Cubit<AuthState> {
     await _clearSession();
   }
 
-  Future<void> deleteAccount() async {
+  Future<bool> deleteAccount() async {
     try {
       await _repository.deleteAccount();
     } on Failure catch (failure) {
       emit(state.copyWith(error: failure));
-      return;
+      return false;
     }
     await _clearSession();
+    return true;
   }
 
   void _forceLogout() {
     _tokenStorage.clear();
     _prefs.remove(_userKey);
     _demoStore?.logout();
+    _clearOfflineCache();
     emit(const AuthState(status: AuthStatus.guest));
   }
 
@@ -160,13 +164,23 @@ class AuthCubit extends Cubit<AuthState> {
     await _tokenStorage.clear();
     await _prefs.remove(_userKey);
     _demoStore?.logout();
+    await _clearOfflineCache();
     emit(const AuthState(status: AuthStatus.guest));
+  }
+
+  /// Данные пользователя A не должны достаться пользователю B (аудит M29).
+  Future<void> _clearOfflineCache() async {
+    if (getIt.isRegistered<OfflineCache>()) {
+      await getIt<OfflineCache>().clear();
+    }
   }
 
   void _persistUser(User user) {
     final model = UserModel(
       id: user.id,
-      phone: user.phone,
+      // Телефон — ПДн: в plaintext SharedPreferences не храним (аудит L28),
+      // полный номер приходит из GET /auth/me при bootstrap.
+      phone: _maskPhone(user.phone ?? ''),
       name: user.name,
       avatarUrl: user.avatarUrl,
       cityId: user.cityId,
@@ -176,6 +190,11 @@ class AuthCubit extends Cubit<AuthState> {
       status: user.status,
     );
     _prefs.setString(_userKey, jsonEncode(model.toJson()));
+  }
+
+  static String _maskPhone(String phone) {
+    if (phone.length < 8) return phone;
+    return '${phone.substring(0, phone.length - 6)}******${phone.substring(phone.length - 2)}';
   }
 
   @override

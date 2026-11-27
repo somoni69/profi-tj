@@ -53,6 +53,24 @@ Map<String, dynamic> _$ChatMessageModelToJson(_ChatMessageModel instance) =>
       'created_at': instance.createdAt.toIso8601String(),
     };
 
+_ChatLastMessageModel _$ChatLastMessageModelFromJson(
+  Map<String, dynamic> json,
+) => _ChatLastMessageModel(
+  body: json['body'] as String? ?? '',
+  senderId: json['sender_id'] as String? ?? '',
+  createdAt: json['created_at'] == null
+      ? null
+      : DateTime.parse(json['created_at'] as String),
+);
+
+Map<String, dynamic> _$ChatLastMessageModelToJson(
+  _ChatLastMessageModel instance,
+) => <String, dynamic>{
+  'body': instance.body,
+  'sender_id': instance.senderId,
+  'created_at': instance.createdAt?.toIso8601String(),
+};
+
 _ChatThreadModel _$ChatThreadModelFromJson(Map<String, dynamic> json) =>
     _ChatThreadModel(
       id: json['id'] as String,
@@ -64,7 +82,7 @@ _ChatThreadModel _$ChatThreadModelFromJson(Map<String, dynamic> json) =>
       ),
       lastMessage: json['last_message'] == null
           ? null
-          : ChatMessageModel.fromJson(
+          : ChatLastMessageModel.fromJson(
               json['last_message'] as Map<String, dynamic>,
             ),
       unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,

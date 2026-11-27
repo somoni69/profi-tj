@@ -149,7 +149,12 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     final raw = _prefs.getString(draftKey);
     if (raw == null) return;
     try {
-      emit(OrderDraftState.fromDraftJson(jsonDecode(raw) as Map<String, dynamic>));
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        _prefs.remove(draftKey);
+        return;
+      }
+      emit(OrderDraftState.fromDraftJson(decoded));
     } on FormatException {
       _prefs.remove(draftKey);
     }
@@ -232,8 +237,10 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         photoPaths: state.photos,
       );
       await _prefs.remove(draftKey);
+      if (isClosed) return;
       emit(OrderDraftState(publishedOrder: order));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(publishing: false, error: failure));
     }
   }

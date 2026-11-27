@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../../core/utils/secure_screen.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/chat_repository.dart';
 import '../cubit/chat_cubit.dart';
@@ -42,7 +43,14 @@ class _ChatViewState extends State<_ChatView> {
   final _scrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    SecureScreen.set(true);
+  }
+
+  @override
   void dispose() {
+    SecureScreen.set(false);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();

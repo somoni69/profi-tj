@@ -18,7 +18,7 @@ const LEAD: MasterLead = {
 };
 
 function jsonResponse(data: unknown, ok = true, status = 200) {
-  return { ok, status, json: async () => ({ data }) } as unknown as Response;
+  return { ok, status, json: async () => ({ data }), headers: new Headers() } as unknown as Response;
 }
 
 afterEach(() => {
@@ -41,7 +41,7 @@ describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
 
   it("demo-фильтр по корневой категории раскрывает подкатегории", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
-    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "remont-tehniki" });
+    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "remont-bytovoy-tehniki" });
     expect(result.source).toBe("demo");
     const names = result.data.map((specialist) => specialist.name);
     expect(names).toContain("Рустам Аминов");
@@ -62,7 +62,7 @@ describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
     const categories = await getCategories();
     expect(categories.source).toBe("demo");
     expect(categories.data).toHaveLength(5);
-    expect(categories.data[0].slug).toBe("santekhniki-i-elektriki");
+    expect(categories.data[0].slug).toBe("santehnika-i-elektrika");
     expect(categories.data[0].children[0].lead_price_tjs).toBe("5.00");
     const cities = await getCities();
     expect(cities.source).toBe("demo");
@@ -139,9 +139,15 @@ describe("api: реальный бэкенд при заданном NEXT_PUBLIC
       if (url.includes("/catalog/cities")) {
         return Promise.resolve(jsonResponse([{ id: "city-uuid", slug: "dushanbe" }]));
       }
-      return Promise.resolve(
-        jsonResponse({ data: [{ id: "s1", name: "API Мастер" }], meta: { total: 1 } }),
-      );
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: "s1", name: "API Мастер" }],
+          meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
+        }),
+        headers: new Headers(),
+      });
     });
     vi.stubGlobal("fetch", fetchMock);
     const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "santekhniki" });
@@ -150,6 +156,28 @@ describe("api: реальный бэкенд при заданном NEXT_PUBLIC
     const specialistsUrl = fetchMock.mock.calls.at(-1)![0] as string;
     expect(specialistsUrl).toContain("category_id=cat-uuid");
     expect(specialistsUrl).toContain("city_id=city-uuid");
+  });
+
+  it("getSpecialists собирает все страницы пагинации, а не первые 20 (H8)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const page = (ids: string[], current: number) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: ids.map((id) => ({ id })),
+        meta: { current_page: current, last_page: 2, per_page: 20, total: 2 },
+      }),
+      headers: new Headers(),
+    });
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(url.includes("page=2") ? page(["s2"], 2) : page(["s1"], 1)),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getSpecialists({});
+
+    expect(result.source).toBe("api");
+    expect(result.data.map((s) => s.id)).toEqual(["s1", "s2"]);
   });
 
   it("submitLead проксирует на POST /api/v1/leads и возвращает submitted", async () => {
@@ -162,5 +190,48 @@ describe("api: реальный бэкенд при заданном NEXT_PUBLIC
     expect(url).toBe("https://api.example.tj/api/v1/leads");
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual(LEAD);
+  });
+
+  it("submitLead пробрасывает 422 бэкенда с сообщением, а не маскирует под 502", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 422,
+        json: async () => ({ message: "Выбранная категория не существует." }),
+        headers: new Headers(),
+      }),
+    );
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("error");
+    expect(result.httpStatus).toBe(422);
+    expect(result.message).toBe("Выбранная категория не существует.");
+  });
+
+  it("submitLead пробрасывает 429 и Retry-After", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 429,
+        json: async () => ({ message: "Слишком много заявок. Попробуйте завтра." }),
+        headers: new Headers({ "Retry-After": "3600" }),
+      }),
+    );
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("error");
+    expect(result.httpStatus).toBe(429);
+    expect(result.retryAfter).toBe("3600");
+  });
+
+  it("submitLead форвардит IP клиента в X-Forwarded-For", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "lead-1" }, true, 201));
+    vi.stubGlobal("fetch", fetchMock);
+    await submitLead(LEAD, "203.0.113.10");
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers["X-Forwarded-For"]).toBe("203.0.113.10");
   });
 });

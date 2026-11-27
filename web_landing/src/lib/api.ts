@@ -26,7 +26,7 @@ import type {
 
 const REQUEST_TIMEOUT_MS = 6000;
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function requestBody<T>(path: string, init?: RequestInit, locale = "ru"): Promise<T> {
   const base = getApiBaseUrl();
   if (!base) throw new Error("API baseUrl не задан");
 
@@ -34,7 +34,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       Accept: "application/json",
-      "Accept-Language": "ru",
+      "Accept-Language": locale,
       ...(init?.headers ?? {}),
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -42,7 +42,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(`API ${response.status}: ${path}`);
   }
-  const body = (await response.json()) as { data: T };
+  return (await response.json()) as T;
+}
+
+async function request<T>(path: string, init?: RequestInit, locale = "ru"): Promise<T> {
+  const body = await requestBody<{ data: T }>(path, init, locale);
   return body.data;
 }
 
@@ -107,10 +111,23 @@ export async function getSpecialists(
       if (filter.q) params.set("q", filter.q);
       if (filter.sort) params.set("sort", filter.sort);
       const query = params.toString();
-      const payload = await request<Paginated<SpecialistCard> | SpecialistCard[]>(
-        `/specialists${query ? `?${query}` : ""}`,
+      const suffix = query ? `?${query}` : "";
+      const payload = await requestBody<Paginated<SpecialistCard> | SpecialistCard[]>(
+        `/specialists${suffix}`,
       );
-      const list = Array.isArray(payload) ? payload : payload.data;
+      let list = Array.isArray(payload) ? payload : payload.data;
+      // SSG запекает список намертво: собираем ВСЕ страницы, а не первые
+      // 20 записей (аудит H8). Потолок 10 страниц — защита от аномалий.
+      const meta = Array.isArray(payload) ? undefined : payload.meta;
+      if (meta && meta.last_page > 1) {
+        const lastPage = Math.min(meta.last_page, 10);
+        for (let page = 2; page <= lastPage; page++) {
+          const next = await requestBody<Paginated<SpecialistCard>>(
+            `/specialists${suffix}${query ? "&" : "?"}page=${page}`,
+          );
+          list = [...list, ...next.data];
+        }
+      }
       return { data: list, source: "api" };
     } catch {
       // fallback на demo ниже
@@ -136,25 +153,36 @@ export async function getSpecialist(
 }
 
 /**
- * Отправка заявки мастера на бэкенд.
- * ВНИМАНИЕ интегратору: эндпоинт POST /api/v1/leads пока НЕ описан
- * в api-contract.md — согласовать с агентом D (Orders) или A (core).
- * Ожидаемый контракт: 201/200 на успех, тело — MasterLead (JSON).
+ * Отправка заявки мастера на бэкенд (POST /api/v1/leads, api-contract.md §Specialist).
+ * clientIp — IP мастера из X-Forwarded-For: бэкенд лимитирует 5 заявок/сутки
+ * на IP клиента, а не на IP веб-сервера. Коды 422/429 пробрасываются как есть.
  */
-export async function submitLead(lead: MasterLead): Promise<LeadSubmitResult> {
+export async function submitLead(lead: MasterLead, clientIp?: string): Promise<LeadSubmitResult> {
   const base = getApiBaseUrl();
   if (!base) {
     return { status: "not_launched" };
   }
   try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    if (clientIp) headers["X-Forwarded-For"] = clientIp;
+
     const response = await fetch(`${base}/api/v1/leads`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       body: JSON.stringify(lead),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
-      return { status: "error", message: `Бэкенд ответил ${response.status}` };
+      const body: { message?: string } | null = await response.json().catch(() => null);
+      return {
+        status: "error",
+        message: body?.message ?? `Бэкенд ответил ${response.status}`,
+        httpStatus: response.status,
+        retryAfter: response.headers.get("Retry-After") ?? undefined,
+      };
     }
     return { status: "submitted" };
   } catch (error) {

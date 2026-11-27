@@ -127,10 +127,33 @@ it('validates reason and comment', function (): void {
     ])->assertStatus(422)->assertJsonValidationErrors('comment');
 });
 
-it('requires authentication to report', function (): void {
+it('allows a guest to report (store review requirement)', function (): void {
+    $target = User::factory()->create();
+
     $this->postJson('/api/v1/reports', [
         'reportable_type' => 'user',
-        'reportable_id' => (string) Str::uuid7(),
+        'reportable_id' => $target->id,
+        'reason' => 'fraud',
+        'comment' => 'Подозрительная анкета',
+    ])->assertCreated();
+
+    expect(Report::query()->first()->reporter_id)->toBeNull();
+});
+
+it('rate-limits reports by IP', function (): void {
+    $target = User::factory()->create();
+
+    foreach (range(1, 10) as $i) {
+        $this->postJson('/api/v1/reports', [
+            'reportable_type' => 'user',
+            'reportable_id' => $target->id,
+            'reason' => 'spam',
+        ])->assertCreated();
+    }
+
+    $this->postJson('/api/v1/reports', [
+        'reportable_type' => 'user',
+        'reportable_id' => $target->id,
         'reason' => 'spam',
-    ])->assertUnauthorized();
+    ])->assertStatus(429);
 });

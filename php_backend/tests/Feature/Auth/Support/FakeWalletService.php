@@ -25,6 +25,9 @@ class FakeWalletService implements WalletServiceInterface
     /** @var list<string> user id */
     public array $welcomeBonuses = [];
 
+    /** @var list<string> user id */
+    public array $closedAccounts = [];
+
     public static function bind(): self
     {
         $fake = new self();
@@ -65,5 +68,10 @@ class FakeWalletService implements WalletServiceInterface
     public function creditTopup(User $user, string $amountTjs, string $referenceId, string $provider): WalletTransaction
     {
         throw new LogicException('creditTopup не ожидается в тестах Auth.');
+    }
+
+    public function closeAccount(User $user): void
+    {
+        $this->closedAccounts[] = $user->id;
     }
 }

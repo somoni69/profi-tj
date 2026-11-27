@@ -28,7 +28,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await submitLead(payload);
+  const clientIp =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    undefined;
+
+  const result = await submitLead(payload, clientIp);
 
   if (result.status === "not_launched") {
     return NextResponse.json({
@@ -37,10 +42,16 @@ export async function POST(request: Request) {
     });
   }
   if (result.status === "error") {
-    return NextResponse.json(
+    // 422/429 бэкенда пробрасываем как есть (не маскируем под 502),
+    // Retry-After сохраняем — клиент может отступить.
+    const status =
+      result.httpStatus === 422 ? 422 : result.httpStatus === 429 ? 429 : 502;
+    const response = NextResponse.json(
       { status: "error", message: result.message ?? "Бэкенд недоступен" },
-      { status: 502 },
+      { status },
     );
+    if (result.retryAfter) response.headers.set("Retry-After", result.retryAfter);
+    return response;
   }
   return NextResponse.json({ status: "submitted" }, { status: 201 });
 }

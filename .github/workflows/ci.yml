@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (Laravel, SQLite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: php_backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath, gd, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - run: php artisan test
+
+  web:
+    name: Web (Next.js, vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web_landing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web_landing/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
+
+  flutter:
+    name: Flutter (analyze, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app_flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      # Депрекация material.dart (43 info) не должна валить CI — только errors/warnings.
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test

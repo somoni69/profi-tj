@@ -96,6 +96,25 @@ it('forbids choose to non-owner and validates state', function () {
         ->assertJsonValidationErrors(['order']);
 });
 
+it('re-checks order status under lock inside choose transaction (H3)', function () {
+    // TOCTOU: модель в памяти ещё published, а в БД заказ уже закрыт
+    // параллельной операцией, пока транзакция ждала блокировку.
+    $staleOrder = $this->order;
+    Order::query()->whereKey($this->order->id)->update(['status' => OrderStatus::Cancelled]);
+
+    $service = app(App\Modules\Orders\Services\OrderService::class);
+
+    try {
+        $service->choose($this->client, $staleOrder, $this->bid->id);
+        $this->fail('Expected ValidationException was not thrown.');
+    } catch (Illuminate\Validation\ValidationException $e) {
+        expect(array_key_exists('order', $e->errors()))->toBeTrue();
+    }
+
+    expect($this->bid->refresh()->status)->toBe(BidStatus::Sent)
+        ->and($staleOrder->chosen_specialist_id)->toBeNull();
+});
+
 it('opens contact: charges specialist, exchanges contacts, pushes master', function () {
     $response = $this->actingAs($this->client, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $this->bid->id]);

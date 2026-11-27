@@ -28,6 +28,7 @@ import '../../features/wallet/data/repositories/remote_wallet_repository.dart';
 import '../../features/wallet/domain/wallet_repository.dart';
 import '../demo/demo_store.dart';
 import '../network/api_client.dart';
+import '../network/offline_cache.dart';
 import '../network/session_events.dart';
 import '../network/token_storage.dart';
 import '../settings/settings_cubit.dart';
@@ -77,11 +78,14 @@ Future<void> configureDependencies({
       events: getIt<SessionEvents>(),
     );
     getIt.registerSingleton<ApiClient>(api);
+    final cache = OfflineCache(sp);
+    getIt.registerSingleton<OfflineCache>(cache);
+    final catalog = RemoteCatalogRepository(api, cache);
+    getIt.registerSingleton<CatalogRepository>(catalog);
     getIt.registerSingleton<AuthRepository>(RemoteAuthRepository(api));
-    getIt.registerSingleton<CatalogRepository>(RemoteCatalogRepository(api));
     getIt.registerSingleton<SpecialistRepository>(RemoteSpecialistRepository(api));
     getIt.registerSingleton<OrdersRepository>(
-        RemoteOrdersRepository(api, getIt<CatalogRepository>()));
+        RemoteOrdersRepository(api, catalog, cache));
     getIt.registerSingleton<WalletRepository>(RemoteWalletRepository(api));
     getIt.registerSingleton<ChatRepository>(RemoteChatRepository(api));
     getIt.registerSingleton<VerificationRepository>(RemoteVerificationRepository(api));

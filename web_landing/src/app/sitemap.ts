@@ -1,16 +1,16 @@
 import type { MetadataRoute } from "next";
+import { getSpecialists } from "@/lib/api";
 import { CITIES, allCategories } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
-import { DEMO_SPECIALISTS } from "@/lib/demo-data";
 import { categoryPagePath, specialistPagePath } from "@/lib/seo";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   const now = new Date();
 
+  // /master — страница сбора лидов, не SEO-посадочная (аудит M24).
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: `${siteUrl}/master`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
     { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 
@@ -23,14 +23,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
   );
 
-  // Demo-анкеты (вымышленные). Интегратору: при живом API заменить на
-  // выборку реальных мастеров (GET /specialists), demo-id не индексировать.
-  const specialistPages: MetadataRoute.Sitemap = DEMO_SPECIALISTS.map((specialist) => ({
-    url: `${siteUrl}${specialistPagePath(specialist.id)}`,
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.6,
-  }));
+  // В sitemap только реальные анкеты: demo — вымышленные люди с фейковыми
+  // рейтингами, просить поисковик индексировать их нельзя (аудит H4).
+  const result = await getSpecialists({});
+  const specialistPages: MetadataRoute.Sitemap =
+    result.source === "api"
+      ? result.data.map((specialist) => ({
+          url: `${siteUrl}${specialistPagePath(specialist.id)}`,
+          lastModified: now,
+          changeFrequency: "weekly" as const,
+          priority: 0.6,
+        }))
+      : [];
 
   return [...staticPages, ...categoryPages, ...specialistPages];
 }

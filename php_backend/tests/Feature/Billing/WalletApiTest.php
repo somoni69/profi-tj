@@ -152,3 +152,11 @@ it('rejects unknown providers and missing fields', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['provider']);
 });
+
+it('rejects topup above the decimal(10,2) limit (M4)', function () {
+    Sanctum::actingAs($this->user);
+
+    $this->postJson('/api/v1/wallet/topup', ['amount_tjs' => '100000000.00', 'provider' => 'smartpay'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['amount_tjs']);
+});

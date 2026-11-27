@@ -4,8 +4,10 @@
 # --max-time=3600: плановый перезапуск воркера раз в час (Railway поднимет заново).
 set -e
 
+# --timeout=60 < retry_after=90 (config/queue.php): иначе задача может
+# выполниться дважды (аудит M26).
 exec php artisan queue:work redis \
     --sleep=3 \
     --tries=3 \
-    --timeout=120 \
+    --timeout=60 \
     --max-time=3600

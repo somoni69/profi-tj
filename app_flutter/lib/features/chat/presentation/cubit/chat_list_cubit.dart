@@ -32,8 +32,10 @@ class ChatListCubit extends Cubit<ChatListState> {
     emit(state.copyWith(loading: true));
     try {
       final threads = await _repository.threads();
+      if (isClosed) return;
       emit(state.copyWith(loading: false, threads: threads));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }

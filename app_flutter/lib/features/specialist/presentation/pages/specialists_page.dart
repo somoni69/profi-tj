@@ -101,10 +101,29 @@ class _SpecialistsView extends StatelessWidget {
                     ? EmptyView(message: l10n.noSpecialists, icon: Icons.person_search)
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: state.specialists.length,
-                        itemBuilder: (context, index) => SpecialistCardWidget(
-                          specialist: state.specialists[index],
-                        ),
+                        itemCount: state.specialists.length + (state.hasMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == state.specialists.length) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton(
+                                onPressed: state.loadingMore
+                                    ? null
+                                    : () => context.read<SpecialistListCubit>().loadMore(),
+                                child: state.loadingMore
+                                    ? const SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : Text(l10n.loadMore),
+                              ),
+                            );
+                          }
+                          return SpecialistCardWidget(
+                            specialist: state.specialists[index],
+                          );
+                        },
                       ),
               ),
             ],

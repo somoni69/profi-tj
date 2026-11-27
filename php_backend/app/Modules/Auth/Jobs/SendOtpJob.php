@@ -25,6 +25,9 @@ class SendOtpJob implements ShouldQueue
 
     public int $tries = 3;
 
+    /** @var list<int> */
+    public array $backoff = [10, 30];
+
     public function __construct(
         public string $phone,
         public string $code,
@@ -36,6 +39,10 @@ class SendOtpJob implements ShouldQueue
 
         if (! $result->success) {
             Log::warning('[Auth] OsonSMS fallback не доставил OTP', ['phone' => $this->phone]);
+
+            // Бросаем, чтобы $tries реально ретраил (аудит M12): иначе API
+            // уже отчитался «SMS отправлено», а код не доставлен.
+            throw new \RuntimeException('OsonSMS fallback не доставил OTP.');
         }
     }
 }

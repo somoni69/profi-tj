@@ -12,12 +12,11 @@ use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Крон возврата платных откликов: контакты не открыты в течение
- * config('profi.billing.bid_refund_after_hours') (48 ч) → refundBid.
- *
- * Отбираются только bids со статусом sent/viewed_by_client (т.е. контакты
- * НЕ открыты: не contacts_exchanged/accepted) по заказам published/cancelled.
- * Отмена заказа агентом D вызывает refundBid напрямую — крон добивает зависшие.
+ * Крон возврата платных откликов по ОТМЕНЁННЫМ заказам: контакты не открыты
+ * (sent/viewed_by_client/rejected) → refundBid. Возврат положен при отмене
+ * заказа (api-contract.md: сразу при cancel, крон добивает зависшие после
+ * сбоя). Живые published-заказы крон НЕ трогает: иначе через 48 ч все лиды
+ * откатывались и заказ становился неработоспособным (аудит C4).
  * Регистрация: hourly в BillingServiceProvider::boot().
  */
 class RefundExpiredBidsCommand extends Command
@@ -35,12 +34,9 @@ class RefundExpiredBidsCommand extends Command
         $failed = 0;
 
         OrderBid::query()
-            ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
+            ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::Rejected])
             ->where('created_at', '<=', $deadline)
-            ->whereHas('order', fn ($query) => $query->whereIn('status', [
-                OrderStatus::Published,
-                OrderStatus::Cancelled,
-            ]))
+            ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Cancelled))
             ->chunkById(100, function ($bids) use ($wallets, &$refunded, &$failed): void {
                 foreach ($bids as $bid) {
                     try {

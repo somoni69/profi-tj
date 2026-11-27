@@ -38,6 +38,8 @@ class User extends Authenticatable implements FilamentUser
     use Notifiable;
     use SoftDeletes;
 
+    // is_admin НЕ fillable (аудит L11): будущий User::create($request->all())
+    // не должен давать эскалацию до админа. Выдача — forceFill/команда.
     protected $fillable = [
         'phone',
         'name',
@@ -48,7 +50,6 @@ class User extends Authenticatable implements FilamentUser
         'locale',
         'fcm_token',
         'status',
-        'is_admin',
     ];
 
     protected $hidden = [

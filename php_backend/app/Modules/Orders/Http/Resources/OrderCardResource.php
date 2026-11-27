@@ -30,6 +30,7 @@ class OrderCardResource extends JsonResource
             ] : null,
             'city' => $this->city !== null ? [
                 'id' => $this->city->id,
+                'slug' => $this->city->slug,
                 'name_ru' => $this->city->name_ru,
                 'name_tg' => $this->city->name_tg,
             ] : null,

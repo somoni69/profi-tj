@@ -67,18 +67,17 @@ export function validateMasterLead(input: MasterLeadInput): MasterLeadErrors {
     errors.category_slug = "Выберите категорию услуг";
   }
 
+  // Опыт опционален по контракту (аудит M27): пустое поле допустимо.
   const experience = Number(input.experience_years);
   if (
-    input.experience_years.trim() === "" ||
-    !Number.isInteger(experience) ||
-    experience < 0 ||
-    experience > 60
+    input.experience_years.trim() !== "" &&
+    (!Number.isInteger(experience) || experience < 0 || experience > 60)
   ) {
     errors.experience_years = "Укажите опыт в годах (целое число от 0 до 60)";
   }
 
-  if (input.comment.length > 1000) {
-    errors.comment = "Комментарий слишком длинный (максимум 1000 символов)";
+  if (input.comment.length > 500) {
+    errors.comment = "Комментарий слишком длинный (максимум 500 символов)";
   }
 
   return errors;
@@ -93,7 +92,7 @@ export function toMasterLead(input: MasterLeadInput): MasterLead | null {
     phone,
     city_slug: input.city_slug,
     category_slug: input.category_slug,
-    experience_years: Number(input.experience_years),
+    experience_years: input.experience_years.trim() === "" ? undefined : Number(input.experience_years),
     comment: input.comment.trim() || undefined,
   };
 }
@@ -107,14 +106,14 @@ export function isValidMasterLeadPayload(payload: unknown): payload is MasterLea
     typeof p.phone === "string" &&
     typeof p.city_slug === "string" &&
     typeof p.category_slug === "string" &&
-    typeof p.experience_years === "number" &&
+    (p.experience_years === undefined || typeof p.experience_years === "number") &&
     (p.comment === undefined || typeof p.comment === "string") &&
     toMasterLead({
       name: p.name,
       phone: p.phone,
       city_slug: p.city_slug,
       category_slug: p.category_slug,
-      experience_years: String(p.experience_years),
+      experience_years: p.experience_years === undefined ? "" : String(p.experience_years),
       comment: typeof p.comment === "string" ? p.comment : "",
     }) !== null
   );

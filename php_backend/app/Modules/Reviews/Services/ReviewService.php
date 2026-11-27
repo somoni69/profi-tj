@@ -73,15 +73,16 @@ class ReviewService
     }
 
     /**
-     * Жалоба UGC (user|order|review). Валидация morph-цели и «на себя» —
-     * в StoreReportRequest; здесь только создание pending-жалобы.
+     * Жалоба UGC (user|order|review), доступна гостю (reporter = null).
+     * Валидация morph-цели и «на себя» — в StoreReportRequest;
+     * здесь только создание pending-жалобы.
      *
      * @param  array{reportable_type: string, reportable_id: string, reason: string, comment?: string|null}  $data
      */
-    public function createReport(User $reporter, array $data): Report
+    public function createReport(?User $reporter, array $data): Report
     {
         return Report::query()->create([
-            'reporter_id' => $reporter->id,
+            'reporter_id' => $reporter?->id,
             'reportable_type' => $data['reportable_type'],
             'reportable_id' => $data['reportable_id'],
             'reason' => ReportReason::from($data['reason']),

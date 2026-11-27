@@ -54,17 +54,20 @@ class SettingsCubit extends Cubit<SettingsState> {
 
   Future<void> setLocale(String code) async {
     await _prefs.setString(_localeKey, code);
+    if (isClosed) return;
     _localeProvider.locale = code;
     emit(state.copyWith(locale: Locale(code)));
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     await _prefs.setString(_themeKey, mode.name);
+    if (isClosed) return;
     emit(state.copyWith(themeMode: mode));
   }
 
   Future<void> completeOnboarding() async {
     await _prefs.setBool(_onboardingKey, true);
+    if (isClosed) return;
     emit(state.copyWith(onboardingDone: true));
   }
 }

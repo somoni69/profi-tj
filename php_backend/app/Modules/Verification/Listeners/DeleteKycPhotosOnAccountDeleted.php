@@ -6,6 +6,7 @@ namespace App\Modules\Verification\Listeners;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Services\PassportVerificationService;
+use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Listener события App\Modules\Auth\Events\AccountDeleted (модуль Auth, агент B).
@@ -13,11 +14,14 @@ use App\Modules\Verification\Services\PassportVerificationService;
  * Удаляет KYC-фото из private_kyc и обнуляет ключи в passport_verifications
  * (запись остаётся как история модерации — анонимизирована).
  *
+ * ShouldQueue (аудит M14): сбой R2 не должен оставлять фото удалённого
+ * аккаунта в бакете навсегда — очередь ретраит, а не теряет событие.
+ *
  * Событие B ещё может быть в разработке, поэтому handle() без type-hint:
  * поддерживает объект с ->user (User) / ->userId (string), а также
  * array-payload ['userId' => ...] / ['user_id' => ...] / ['user' => User|string].
  */
-class DeleteKycPhotosOnAccountDeleted
+class DeleteKycPhotosOnAccountDeleted implements ShouldQueue
 {
     public function __construct(
         private readonly PassportVerificationService $verifications,

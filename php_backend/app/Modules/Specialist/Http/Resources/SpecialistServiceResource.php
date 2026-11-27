@@ -20,6 +20,7 @@ class SpecialistServiceResource extends JsonResource
         return [
             'id' => $this->id,
             'category_id' => $this->category_id,
+            'category_slug' => $this->category?->slug,
             'price_from_tjs' => $this->price_from_tjs,
             'price_unit' => $this->price_unit->value,
             'comment' => $this->comment,

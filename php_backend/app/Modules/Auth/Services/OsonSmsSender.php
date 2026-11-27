@@ -33,7 +33,9 @@ class OsonSmsSender implements OtpSenderInterface
         $hash = hash('sha256', implode(';', [$t, $login, $sender, $phoneNumber, $msg, $password]));
 
         try {
-            $response = Http::timeout(10)->get(self::ENDPOINT, [
+            // POST-форма (аудит L10): логин и код не попадают в query-строку
+            // и access-логи шлюза.
+            $response = Http::timeout(10)->asForm()->post(self::ENDPOINT, [
                 'from' => $sender,
                 'login' => $login,
                 't' => $t,

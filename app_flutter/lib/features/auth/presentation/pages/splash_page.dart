@@ -153,17 +153,17 @@ class _SplashPageState extends State<SplashPage>
                         ),
                         const SizedBox(height: 24),
                         FilledButton(
-                          onPressed: () {
-                            getIt<SettingsCubit>().completeOnboarding();
-                            context.push('/auth');
+                          onPressed: () async {
+                            await getIt<SettingsCubit>().completeOnboarding();
+                            if (context.mounted) context.push('/auth');
                           },
                           child: Text(l10n.loginAction),
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton(
-                          onPressed: () {
-                            getIt<SettingsCubit>().completeOnboarding();
-                            context.go('/home/main');
+                          onPressed: () async {
+                            await getIt<SettingsCubit>().completeOnboarding();
+                            if (context.mounted) context.go('/home/main');
                           },
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),

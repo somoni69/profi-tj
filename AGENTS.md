@@ -18,7 +18,7 @@
 ## Инструменты (Windows, Git Bash)
 
 - PHP 8.4 CLI + Composer: **в каждом Bash-вызове** `export PATH="/c/Users/Farzod/tools/php:$PATH"`; composer = `php /c/Users/Farzod/tools/composer.phar`.
-- Flutter 3.47.9 / Dart: `flutter` на PATH. Node 24 + npm на PATH.
+- Flutter 3.50.1 / Dart: `flutter` на PATH. Node 24 + npm на PATH.
 - Laravel-тесты: `php artisan test` (или `php vendor/bin/pest`). Сборка web: `npm run build`.
 
 ## Владение файлами (строгое, параллельные агенты)

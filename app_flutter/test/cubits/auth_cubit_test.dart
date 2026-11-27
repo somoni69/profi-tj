@@ -42,7 +42,8 @@ void main() {
       addTearDown(restored.close);
       await restored.bootstrap();
       expect(restored.state.isAuthenticated, isTrue);
-      expect(restored.state.user!.phone, '+992901234567');
+      // Телефон в prefs замаскирован (L28): полный номер приходит из API.
+      expect(restored.state.user!.phone, '+992901******67');
     });
 
     test('401 событие → принудительный logout', () async {

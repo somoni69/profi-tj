@@ -848,9 +848,285 @@ as DateTime,
 
 
 /// @nodoc
+mixin _$ChatLastMessageModel {
+
+ String get body; String get senderId; DateTime? get createdAt;
+/// Create a copy of ChatLastMessageModel
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ChatLastMessageModelCopyWith<ChatLastMessageModel> get copyWith => _$ChatLastMessageModelCopyWithImpl<ChatLastMessageModel>(this as ChatLastMessageModel, _$identity);
+
+  /// Serializes this ChatLastMessageModel to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ChatLastMessageModel;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatLastMessageModel&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ChatLastMessageModel;
+  return Object.hash(runtimeType,_this.body,_this.senderId,_this.createdAt);
+}
+
+@override
+String toString() {
+  final _this = this as ChatLastMessageModel;
+  return 'ChatLastMessageModel(body: ${_this.body}, senderId: ${_this.senderId}, createdAt: ${_this.createdAt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ChatLastMessageModelCopyWith<$Res>  {
+  factory $ChatLastMessageModelCopyWith(ChatLastMessageModel value, $Res Function(ChatLastMessageModel) _then) = _$ChatLastMessageModelCopyWithImpl;
+@useResult
+$Res call({
+ String body, String senderId, DateTime? createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class _$ChatLastMessageModelCopyWithImpl<$Res>
+    implements $ChatLastMessageModelCopyWith<$Res> {
+  _$ChatLastMessageModelCopyWithImpl(this._self, this._then);
+
+  final ChatLastMessageModel _self;
+  final $Res Function(ChatLastMessageModel) _then;
+
+/// Create a copy of ChatLastMessageModel
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? body = null,Object? senderId = null,Object? createdAt = freezed,}) {
+  return _then(ChatLastMessageModel(
+body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
+as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ChatLastMessageModel].
+extension ChatLastMessageModelPatterns on ChatLastMessageModel {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ChatLastMessageModel value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ChatLastMessageModel() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ChatLastMessageModel value)  $default,){
+final _that = this;
+switch (_that) {
+case _ChatLastMessageModel():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ChatLastMessageModel value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ChatLastMessageModel() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String body,  String senderId,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ChatLastMessageModel() when $default != null:
+return $default(_that.body,_that.senderId,_that.createdAt);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String body,  String senderId,  DateTime? createdAt)  $default,) {final _that = this;
+switch (_that) {
+case _ChatLastMessageModel():
+return $default(_that.body,_that.senderId,_that.createdAt);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String body,  String senderId,  DateTime? createdAt)?  $default,) {final _that = this;
+switch (_that) {
+case _ChatLastMessageModel() when $default != null:
+return $default(_that.body,_that.senderId,_that.createdAt);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ChatLastMessageModel implements ChatLastMessageModel {
+  const _ChatLastMessageModel({this.body = '', this.senderId = '', this.createdAt});
+  factory _ChatLastMessageModel.fromJson(Map<String, dynamic> json) => _$ChatLastMessageModelFromJson(json);
+
+@override@JsonKey() final  String body;
+@override@JsonKey() final  String senderId;
+@override final  DateTime? createdAt;
+
+/// Create a copy of ChatLastMessageModel
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ChatLastMessageModelCopyWith<_ChatLastMessageModel> get copyWith => __$ChatLastMessageModelCopyWithImpl<_ChatLastMessageModel>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ChatLastMessageModelToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatLastMessageModel&&(identical(other.body, body) || other.body == body)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,body,senderId,createdAt);
+}
+
+@override
+String toString() {
+    return 'ChatLastMessageModel(body: $body, senderId: $senderId, createdAt: $createdAt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ChatLastMessageModelCopyWith<$Res> implements $ChatLastMessageModelCopyWith<$Res> {
+  factory _$ChatLastMessageModelCopyWith(_ChatLastMessageModel value, $Res Function(_ChatLastMessageModel) _then) = __$ChatLastMessageModelCopyWithImpl;
+@override @useResult
+$Res call({
+ String body, String senderId, DateTime? createdAt
+});
+
+
+
+
+}
+/// @nodoc
+class __$ChatLastMessageModelCopyWithImpl<$Res>
+    implements _$ChatLastMessageModelCopyWith<$Res> {
+  __$ChatLastMessageModelCopyWithImpl(this._self, this._then);
+
+  final _ChatLastMessageModel _self;
+  final $Res Function(_ChatLastMessageModel) _then;
+
+/// Create a copy of ChatLastMessageModel
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? body = null,Object? senderId = null,Object? createdAt = freezed,}) {
+  return _then(_ChatLastMessageModel(
+body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
+as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
+as String,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$ChatThreadModel {
 
- String get id; ChatOrderRefModel? get order; ChatInterlocutorModel get interlocutor; ChatMessageModel? get lastMessage; int get unreadCount;
+ String get id; ChatOrderRefModel? get order; ChatInterlocutorModel get interlocutor; ChatLastMessageModel? get lastMessage; int get unreadCount;
 /// Create a copy of ChatThreadModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -888,11 +1164,11 @@ abstract mixin class $ChatThreadModelCopyWith<$Res>  {
   factory $ChatThreadModelCopyWith(ChatThreadModel value, $Res Function(ChatThreadModel) _then) = _$ChatThreadModelCopyWithImpl;
 @useResult
 $Res call({
- String id, ChatOrderRefModel? order, ChatInterlocutorModel interlocutor, ChatMessageModel? lastMessage, int unreadCount
+ String id, ChatOrderRefModel? order, ChatInterlocutorModel interlocutor, ChatLastMessageModel? lastMessage, int unreadCount
 });
 
 
-$ChatOrderRefModelCopyWith<$Res>? get order;$ChatInterlocutorModelCopyWith<$Res> get interlocutor;$ChatMessageModelCopyWith<$Res>? get lastMessage;
+$ChatOrderRefModelCopyWith<$Res>? get order;$ChatInterlocutorModelCopyWith<$Res> get interlocutor;$ChatLastMessageModelCopyWith<$Res>? get lastMessage;
 
 }
 /// @nodoc
@@ -911,7 +1187,7 @@ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,order: freezed == order ? _self.order : order // ignore: cast_nullable_to_non_nullable
 as ChatOrderRefModel?,interlocutor: null == interlocutor ? _self.interlocutor : interlocutor // ignore: cast_nullable_to_non_nullable
 as ChatInterlocutorModel,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
-as ChatMessageModel?,unreadCount: null == unreadCount ? _self.unreadCount : unreadCount // ignore: cast_nullable_to_non_nullable
+as ChatLastMessageModel?,unreadCount: null == unreadCount ? _self.unreadCount : unreadCount // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -940,12 +1216,12 @@ $ChatInterlocutorModelCopyWith<$Res> get interlocutor {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$ChatMessageModelCopyWith<$Res>? get lastMessage {
+$ChatLastMessageModelCopyWith<$Res>? get lastMessage {
     if (_self.lastMessage == null) {
     return null;
   }
 
-  return $ChatMessageModelCopyWith<$Res>(_self.lastMessage!, (value) {
+  return $ChatLastMessageModelCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
   });
 }
@@ -1030,7 +1306,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatMessageModel? lastMessage,  int unreadCount)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatLastMessageModel? lastMessage,  int unreadCount)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatThreadModel() when $default != null:
 return $default(_that.id,_that.order,_that.interlocutor,_that.lastMessage,_that.unreadCount);case _:
@@ -1051,7 +1327,7 @@ return $default(_that.id,_that.order,_that.interlocutor,_that.lastMessage,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatMessageModel? lastMessage,  int unreadCount)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatLastMessageModel? lastMessage,  int unreadCount)  $default,) {final _that = this;
 switch (_that) {
 case _ChatThreadModel():
 return $default(_that.id,_that.order,_that.interlocutor,_that.lastMessage,_that.unreadCount);case _:
@@ -1071,7 +1347,7 @@ return $default(_that.id,_that.order,_that.interlocutor,_that.lastMessage,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatMessageModel? lastMessage,  int unreadCount)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  ChatOrderRefModel? order,  ChatInterlocutorModel interlocutor,  ChatLastMessageModel? lastMessage,  int unreadCount)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatThreadModel() when $default != null:
 return $default(_that.id,_that.order,_that.interlocutor,_that.lastMessage,_that.unreadCount);case _:
@@ -1092,7 +1368,7 @@ class _ChatThreadModel implements ChatThreadModel {
 @override final  String id;
 @override final  ChatOrderRefModel? order;
 @override final  ChatInterlocutorModel interlocutor;
-@override final  ChatMessageModel? lastMessage;
+@override final  ChatLastMessageModel? lastMessage;
 @override@JsonKey() final  int unreadCount;
 
 /// Create a copy of ChatThreadModel
@@ -1130,11 +1406,11 @@ abstract mixin class _$ChatThreadModelCopyWith<$Res> implements $ChatThreadModel
   factory _$ChatThreadModelCopyWith(_ChatThreadModel value, $Res Function(_ChatThreadModel) _then) = __$ChatThreadModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id, ChatOrderRefModel? order, ChatInterlocutorModel interlocutor, ChatMessageModel? lastMessage, int unreadCount
+ String id, ChatOrderRefModel? order, ChatInterlocutorModel interlocutor, ChatLastMessageModel? lastMessage, int unreadCount
 });
 
 
-@override $ChatOrderRefModelCopyWith<$Res>? get order;@override $ChatInterlocutorModelCopyWith<$Res> get interlocutor;@override $ChatMessageModelCopyWith<$Res>? get lastMessage;
+@override $ChatOrderRefModelCopyWith<$Res>? get order;@override $ChatInterlocutorModelCopyWith<$Res> get interlocutor;@override $ChatLastMessageModelCopyWith<$Res>? get lastMessage;
 
 }
 /// @nodoc
@@ -1153,7 +1429,7 @@ id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,order: freezed == order ? _self.order : order // ignore: cast_nullable_to_non_nullable
 as ChatOrderRefModel?,interlocutor: null == interlocutor ? _self.interlocutor : interlocutor // ignore: cast_nullable_to_non_nullable
 as ChatInterlocutorModel,lastMessage: freezed == lastMessage ? _self.lastMessage : lastMessage // ignore: cast_nullable_to_non_nullable
-as ChatMessageModel?,unreadCount: null == unreadCount ? _self.unreadCount : unreadCount // ignore: cast_nullable_to_non_nullable
+as ChatLastMessageModel?,unreadCount: null == unreadCount ? _self.unreadCount : unreadCount // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -1183,12 +1459,12 @@ $ChatInterlocutorModelCopyWith<$Res> get interlocutor {
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$ChatMessageModelCopyWith<$Res>? get lastMessage {
+$ChatLastMessageModelCopyWith<$Res>? get lastMessage {
     if (_self.lastMessage == null) {
     return null;
   }
 
-  return $ChatMessageModelCopyWith<$Res>(_self.lastMessage!, (value) {
+  return $ChatLastMessageModelCopyWith<$Res>(_self.lastMessage!, (value) {
     return _then(_self.copyWith(lastMessage: value));
   });
 }

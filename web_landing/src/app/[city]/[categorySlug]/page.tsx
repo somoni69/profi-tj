@@ -31,6 +31,9 @@ export function generateStaticParams(): PageParams[] {
 /** Неизвестные слаги → 404. */
 export const dynamicParams = false;
 
+// ISR (аудит M20): новые мастера/цены появляются без редеплоя, раз в час.
+export const revalidate = 3600;
+
 function resolve(params: PageParams) {
   const city = findCity(params.city);
   const found = findCategoryWithParent(params.categorySlug);
@@ -59,7 +62,7 @@ const ORDER_STEPS = [
   },
   {
     title: "Выберите усто",
-    text: "Сравните рейтинги, отзывы и бейдж «Паспорт проверен» — и договоритесь с лучшим.",
+    text: "Сравните рейтинги, отзывы и бейдж «Паспорт проверен», затем договоритесь с лучшим.",
   },
 ];
 
@@ -78,7 +81,14 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
   const specialists = specialistsResult.data;
   const isDemo = specialistsResult.source === "demo";
 
-  const jsonLd = buildJsonLd({ city, category, specialists, siteUrl });
+  // Демо-мастера — вымышленные: в JSON-LD (Person + aggregateRating) их
+  // не отдаём, иначе поисковик индексирует фейковые рейтинги (аудит H4).
+  const jsonLd = buildJsonLd({
+    city,
+    category,
+    specialists: isDemo ? [] : specialists,
+    siteUrl,
+  });
 
   const siblings = parent
     ? parent.children.filter((child) => child.slug !== category.slug)
@@ -125,8 +135,8 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         </nav>
 
         <header className="mt-6">
-          <h1 className="text-3xl font-bold text-navy sm:text-4xl">{serviceName}</h1>
-          <p className="mt-3 max-w-3xl text-muted">
+          <h1 className="text-3xl font-bold tracking-tight text-navy sm:text-4xl">{serviceName}</h1>
+          <p className="mt-3 max-w-2xl text-muted">
             Подборка мастеров «{category.name.ru}» в {city.nameIn.ru}
             {city.districts.length > 0 && (
               <>
@@ -135,7 +145,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
               </>
             )}
             . Сравнивайте рейтинги, отзывы по реальным заказам и бейдж{" "}
-            <Badge variant="verified" />. Отклик мастера — от {Number(category.leadPriceTjs)}{" "}
+            <Badge variant="verified" />. Отклик мастера стоит от {Number(category.leadPriceTjs)}{" "}
             сомони, для заказчика поиск бесплатный.
           </p>
         </header>
@@ -155,8 +165,8 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
               </div>
             ) : (
               <p className="rounded-xl border border-line bg-slate-50 p-6 text-sm text-muted">
-                В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}» — сервис
-                запускается, и первые мастера уже проходят проверку паспорта. Вы мастер?{" "}
+                В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}». Сервис
+                запускается, первые мастера уже проходят проверку паспорта. Вы мастер?{" "}
                 <Link href="/master" className="font-semibold text-primary underline">
                   Оставьте анкету и получите 100 сомони на старт
                 </Link>
@@ -197,7 +207,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
             {telegramUrl ? (
               <>
                 {" "}
-                Напишите нам в Telegram — поможем найти проверенного усто уже сейчас:{" "}
+                Напишите нам в Telegram: поможем найти проверенного усто уже сейчас.{" "}
                 <a
                   href={telegramUrl}
                   target="_blank"
@@ -209,12 +219,12 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                 .
               </>
             ) : (
-              <> Следите за обновлениями — мы скоро откроемся.</>
+              <> Следите за обновлениями: мы скоро откроемся.</>
             )}
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <ButtonLink href="/master" variant="accent">
-              Я мастер — хочу получать заказы
+              Я мастер: хочу получать заказы
             </ButtonLink>
             <ButtonLink href="/#categories" variant="outline">
               Другие категории
@@ -260,7 +270,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         </section>
 
         <p className="mt-10 text-xs text-muted">
-          Profi TJ — информационная площадка для поиска мастеров. Работы выполняет сам мастер.
+          Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
           Страница: {siteUrl}
           {currentPath}
         </p>

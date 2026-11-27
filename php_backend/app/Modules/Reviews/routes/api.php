@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/orders/{order}/reviews', [ReviewController::class, 'store']);
-    Route::post('/reports', [ReportController::class, 'store']);
 });
+
+// Жалоба доступна и гостю (AGENTS.md п.8, требования ревью сторов).
+Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:reports');
 
 // Публичные отзывы мастера (Guest Mode).
 Route::get('/specialists/{userId}/reviews', [ReviewController::class, 'index']);

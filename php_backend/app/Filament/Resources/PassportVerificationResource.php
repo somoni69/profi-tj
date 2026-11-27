@@ -166,6 +166,7 @@ class PassportVerificationResource extends Resource
                 Tables\Actions\ViewAction::make(),
                 static::approveAction(),
                 static::rejectAction(),
+                static::revokeAction(),
             ])
             ->defaultSort('created_at', 'desc');
     }
@@ -249,6 +250,52 @@ class PassportVerificationResource extends Resource
                         ->danger()
                         ->title('Заявка уже обработана')
                         ->body('Повторное решение по обработанной заявке запрещено.')
+                        ->send();
+                }
+            });
+    }
+
+    public static function revokeAction(): Tables\Actions\Action
+    {
+        return static::revokeConfigurator()(Tables\Actions\Action::make('revoke'));
+    }
+
+    public static function revokePageAction(): Actions\Action
+    {
+        return static::revokeConfigurator()(Actions\Action::make('revoke'));
+    }
+
+    /**
+     * Отзыв бейджа (аудит M16): виден только для одобренных заявок.
+     */
+    protected static function revokeConfigurator(): \Closure
+    {
+        return fn (Tables\Actions\Action|Actions\Action $action) => $action
+            ->label('Отозвать бейдж')
+            ->icon('heroicon-o-shield-exclamation')
+            ->color('warning')
+            ->visible(fn (PassportVerification $record): bool => $record->status === VerificationStatus::Approved)
+            ->modalHeading('Отозвать бейдж «Паспорт проверен»?')
+            ->modalDescription('Бейдж будет снят, мастер сможет подать заявку повторно.')
+            ->modalSubmitActionLabel('Отозвать')
+            ->form([
+                Forms\Components\Textarea::make('rejection_reason')
+                    ->label('Причина отзыва')
+                    ->required()
+                    ->maxLength(1000)
+                    ->rows(3),
+            ])
+            ->action(function (PassportVerification $record, array $data): void {
+                if (PassportDecision::revoke($record, $data['rejection_reason'])) {
+                    Notification::make()
+                        ->success()
+                        ->title('Бейдж отозван')
+                        ->body('Мастер получил пуш с причиной и может подать заявку заново.')
+                        ->send();
+                } else {
+                    Notification::make()
+                        ->danger()
+                        ->title('Заявка не в статусе «Одобрена»')
                         ->send();
                 }
             });

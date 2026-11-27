@@ -6,6 +6,7 @@ namespace App\Modules\Auth\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Modules\Auth\Http\Requests\UpdateFcmTokenRequest;
+use App\Modules\Auth\Http\Requests\UpdateLocaleRequest;
 use App\Modules\Auth\Http\Requests\UpdateRoleRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
 use App\Modules\Auth\Services\AccountService;
@@ -40,6 +41,18 @@ class AccountController
         $request->user()->update(['fcm_token' => $request->validated('fcm_token')]);
 
         return response()->noContent();
+    }
+
+    /**
+     * Смена локали интерфейса/пушей (аудит M25): до этого локаль задавалась
+     * только один раз при регистрации.
+     */
+    public function updateLocale(UpdateLocaleRequest $request): UserResource
+    {
+        $user = $request->user();
+        $user->update(['locale' => $request->validated('locale')]);
+
+        return new UserResource($user);
     }
 
     public function logout(Request $request): Response

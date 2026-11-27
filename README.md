@@ -16,7 +16,7 @@ API-контракт — [docs/api-contract.md](docs/api-contract.md).
 |---|---|---|
 | `php_backend/` | Laravel 12, PHP 8.4, Pest, PostgreSQL + PostGIS, Redis, Filament | Модульный монолит: API `/api/v1`, админка, ledger кошелька, KYC, модерация |
 | `web_landing/` | Next.js 15 (App Router), TypeScript, Tailwind v4, Vitest | SEO-лендинг и публичные страницы мастеров (`/specialists/[id]`, Schema.org), промо-регистрация усто |
-| `app_flutter/` | Flutter 3.47 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
+| `app_flutter/` | Flutter 3.50 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
 | `docs/` | Markdown + PDF | Бизнес-роадмап, API-контракт, стартовый роадмап (PDF) |
 | `ROADMAP.md` | Markdown | Продуктово-инженерная спека по спринтам, Dockerfile для Railway |
 | `AGENTS.md` | Markdown | Правила для ИИ-агентов: ограничения, владение файлами, бренд, форматы |
@@ -49,7 +49,7 @@ API-контракт — [docs/api-contract.md](docs/api-contract.md).
 
 - PHP 8.4 CLI + Composer
 - Node.js 24 + npm
-- Flutter 3.47.x / Dart
+- Flutter 3.50.x / Dart
 - PostgreSQL 16 + PostGIS и Redis — только для полноценного backend-прогона (тесты обходятся без них)
 
 ### Backend (`php_backend/`)
@@ -105,9 +105,9 @@ flutter run                 # demo-режим, если API_URL не задан
 
 | Часть | Команда | Результат на момент MVP |
 |---|---|---|
-| Backend | `php artisan test` | 426 passed (2052 assertions) |
-| Web | `npx vitest run && npm run build` | 78 passed, 172 страницы (12 SSG-анкет) |
-| Flutter | `flutter analyze && flutter test` | 0 issues, 83 passed |
+| Backend | `php artisan test` | 461 passed (2208 assertions) |
+| Web | `npx vitest run && npm run build` | 95 passed, 198 статических страниц (13 SSG-анкет) |
+| Flutter | `flutter analyze && flutter test` | 43 info (депрекация material.dart), 0 errors/warnings, 98 passed |
 
 Покрыто: OTP-флоу и сессии, переключение роли и welcome-бонус, ledger и возвраты откликов,
 open-contact/choose и раскрытие телефона, черновик заказа и лимит фото, KYC-статусы, кошелёк и пополнение,

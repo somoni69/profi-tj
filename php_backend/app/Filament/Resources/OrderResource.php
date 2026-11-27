@@ -207,11 +207,12 @@ class OrderResource extends Resource
                     return;
                 }
 
-                $record->update(['status' => OrderStatus::Cancelled]);
+                app(\App\Modules\Orders\Services\OrderService::class)->cancelByAdmin($record);
 
                 Notification::make()
                     ->success()
                     ->title('Заказ отменён')
+                    ->body('Платные отклики без открытых контактов возвращены мастерам.')
                     ->send();
             });
     }

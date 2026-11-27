@@ -185,6 +185,7 @@ class UserResource extends Resource
             ->visible(fn (User $record): bool => $record->status === UserStatus::Active)
             ->action(function (User $record): void {
                 $record->update(['status' => UserStatus::Blocked]);
+                $record->tokens()->delete();
 
                 Notification::make()
                     ->success()

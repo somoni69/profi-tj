@@ -59,8 +59,10 @@ class CatalogCubit extends Cubit<CatalogState> {
     try {
       final categories = await _repository.categories();
       final cities = await _repository.cities();
+      if (isClosed) return;
       emit(state.copyWith(loading: false, categories: categories, cities: cities));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }

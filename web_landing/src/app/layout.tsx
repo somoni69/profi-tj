@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -11,19 +11,46 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#2563eb",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
+  applicationName: "Profi TJ",
   title: {
     default: "Profi TJ — проверенные мастера в Таджикистане",
     template: "%s",
   },
   description:
     "Найдите проверенного мастера в Душанбе, Худжанде и других городах Таджикистана: сантехники, электрики, ремонт техники, клининг, репетиторы. Бейдж «Паспорт проверен», рейтинги и отзывы.",
+  keywords: [
+    "мастера Таджикистан",
+    "сантехник Душанбе",
+    "электрик Худжанд",
+    "ремонт техники",
+    "клининг",
+    "репетитор",
+    "усто",
+    "проверенные мастера",
+  ],
+  authors: [{ name: "Profi TJ" }],
+  creator: "Profi TJ",
+  formatDetection: { telephone: false },
   openGraph: {
     siteName: "Profi TJ",
     locale: "ru_RU",
     type: "website",
     images: [{ url: "/brand/og_image.png", width: 1024, height: 1024, alt: "Profi TJ" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Profi TJ — проверенные мастера в Таджикистане",
+    description:
+      "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выбор по рейтингу и отзывам.",
+    images: ["/brand/og_image.png"],
   },
   icons: {
     icon: [

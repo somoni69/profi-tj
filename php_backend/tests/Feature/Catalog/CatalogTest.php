@@ -50,18 +50,16 @@ it('sorts categories by sort_order', function () {
         ->assertJsonPath('data.1.id', $second->id);
 });
 
-it('caches the category tree for 5 minutes', function () {
+it('caches the category tree and invalidates on change (L4)', function () {
     $root = Category::factory()->create();
 
     $this->getJson('/api/v1/catalog/categories')->assertOk()->assertJsonCount(1, 'data');
 
     expect(Cache::has(CatalogController::CATEGORIES_CACHE_KEY))->toBeTrue();
 
-    // Новая категория не видна, пока жив кэш.
+    // Инвалидация при создании: новая категория видна сразу, не через 5 минут.
     Category::factory()->create(['name_ru' => 'Новая категория']);
-    $this->getJson('/api/v1/catalog/categories')->assertOk()->assertJsonCount(1, 'data');
-
-    Cache::forget(CatalogController::CATEGORIES_CACHE_KEY);
+    expect(Cache::has(CatalogController::CATEGORIES_CACHE_KEY))->toBeFalse();
     $this->getJson('/api/v1/catalog/categories')->assertOk()->assertJsonCount(2, 'data');
 });
 
@@ -83,15 +81,12 @@ it('returns active cities with districts', function () {
     expect($response->json('data.0'))->toHaveKeys(['id', 'slug', 'name_ru', 'name_tg', 'center_lat', 'center_lng', 'districts']);
 });
 
-it('caches cities', function () {
+it('caches cities and invalidates on change (L4)', function () {
     City::factory()->create();
 
     $this->getJson('/api/v1/catalog/cities')->assertOk()->assertJsonCount(1, 'data');
 
     City::factory()->create();
-    $this->getJson('/api/v1/catalog/cities')->assertOk()->assertJsonCount(1, 'data');
-
-    Cache::forget(CatalogController::CITIES_CACHE_KEY);
     $this->getJson('/api/v1/catalog/cities')->assertOk()->assertJsonCount(2, 'data');
 });
 

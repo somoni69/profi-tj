@@ -150,8 +150,23 @@ class _FeedView extends StatelessWidget {
                     onRefresh: cubit.load,
                     child: ListView.builder(
                       padding: const EdgeInsets.all(16),
-                      itemCount: state.orders.length,
+                      itemCount: state.orders.length + (state.hasMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index == state.orders.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: OutlinedButton(
+                              onPressed: state.loadingMore ? null : cubit.loadMore,
+                              child: state.loadingMore
+                                  ? const SizedBox(
+                                      height: 18,
+                                      width: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : Text(l10n.loadMore),
+                            ),
+                          );
+                        }
                         final order = state.orders[index];
                         return OrderCardWidget(
                           order: order,
