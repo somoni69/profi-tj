@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
@@ -83,171 +84,213 @@ class _SpecialistView extends StatelessWidget {
       ),
       body: BlocBuilder<SpecialistProfileCubit, SpecialistProfileState>(
         builder: (context, state) {
-          if (state.loading) return const LoadingView();
+          if (state.loading) {
+            return const AppStateSwitcher(
+              child: LoadingView(key: ValueKey('specialist-loading')),
+            );
+          }
           if (state.error != null) {
-            return ErrorView(
-              failure: state.error!,
-              onRetry: () => context.read<SpecialistProfileCubit>().load(),
+            return AppStateSwitcher(
+              child: ErrorView(
+                key: const ValueKey('specialist-error'),
+                failure: state.error!,
+                onRetry: () => context.read<SpecialistProfileCubit>().load(),
+              ),
             );
           }
           final profile = state.profile!;
           final card = profile.card;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const DemoNoticeBar(),
-              Row(
-                children: [
-                  AppAvatar(name: card.name, url: card.avatarUrl, radius: 32),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(card.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 4),
-                        RatingRow(rating: card.ratingAvg, reviewsCount: card.reviewsCount),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  if (card.isVerifiedPassport) const PassportBadge(),
-                  Chip(
-                    avatar: Icon(
-                      card.isAvailable ? Icons.check_circle : Icons.pause_circle,
-                      size: 16,
-                      color: card.isAvailable ? AppColors.success : null,
-                    ),
-                    label: Text(card.isAvailable ? l10n.availableNow : l10n.notAvailable),
-                  ),
-                  Chip(label: Text(l10n.experienceYears(card.experienceYears))),
-                  Chip(label: Text(l10n.completedOrders(card.completedOrdersCount))),
-                ],
-              ),
-              SectionTitle(l10n.aboutSpecialist),
-              Text(card.bio),
-              SectionTitle(l10n.servicesTitle),
-              FutureBuilder<List<Category>>(
-                future: getIt<CatalogRepository>().categories(),
-                builder: (context, snapshot) {
-                  final flat = flattenCategories(snapshot.data ?? const []);
-                  return Column(
-                    children: [
-                      for (final service in card.services)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            flat
-                                    .where((c) => c.id == service.categoryId)
-                                    .firstOrNull
-                                    ?.nameFor(locale) ??
-                                service.categoryId,
-                          ),
-                          subtitle: Text(priceUnitLabel(l10n, service.priceUnit)),
-                          trailing: Text(
-                            l10n.priceFrom(formatMoney(service.priceFrom)),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-              if (profile.portfolio.isNotEmpty) ...[
-                SectionTitle(l10n.portfolioTitle),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
+          // Смена состояния (спиннер → анкета) — плавным перекрёстным
+          // затуханием, а не скачком.
+          return AppStateSwitcher(
+            child: ListView(
+              key: const ValueKey('specialist-content'),
+              padding: const EdgeInsets.all(16),
+              children: [
+                const DemoNoticeBar(),
+                Row(
                   children: [
-                    for (final photo in profile.portfolio)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: AppNetworkImage(url: photo.url),
-                      ),
-                  ],
-                ),
-              ],
-              SectionTitle(l10n.reviewsTitle),
-              if (profile.reviews.isEmpty)
-                Text(l10n.noReviews, style: Theme.of(context).textTheme.bodySmall)
-              else
-                for (final review in profile.reviews)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
+                    AppAvatar(name: card.name, url: card.avatarUrl, radius: 32),
+                    const SizedBox(width: 16),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.star, size: 16, color: AppColors.accent),
-                              const SizedBox(width: 4),
-                              Text('${review.rating}'),
-                              const Spacer(),
-                              Text(
-                                review.clientName ?? '',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                          if (review.comment != null) ...[
-                            const SizedBox(height: 6),
-                            Text(review.comment!),
-                          ],
-                          const SizedBox(height: 4),
                           Text(
-                            formatDate(review.createdAt, locale),
-                            style: Theme.of(context).textTheme.bodySmall,
+                            card.name,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 4),
+                          RatingRow(
+                            rating: card.ratingAvg,
+                            reviewsCount: card.reviewsCount,
                           ),
                         ],
                       ),
                     ),
-                  ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('write_message_button'),
-                      onPressed: () => _writeMessage(context),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: Text(l10n.writeMessage),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _call(context),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (card.isVerifiedPassport) const PassportBadge(),
+                    Chip(
+                      // Значок доступности меняется плавно — индикация состояния.
+                      avatar: AppStateSwitcher(
+                        child: Icon(
+                          card.isAvailable
+                              ? Icons.check_circle
+                              : Icons.pause_circle,
+                          key: ValueKey(card.isAvailable),
+                          size: 16,
+                          color: card.isAvailable ? AppColors.success : null,
+                        ),
                       ),
-                      icon: const Icon(Icons.phone_outlined),
-                      label: Text(l10n.callAction),
+                      label: Text(
+                        card.isAvailable
+                            ? l10n.availableNow
+                            : l10n.notAvailable,
+                      ),
                     ),
+                    Chip(
+                      label: Text(l10n.experienceYears(card.experienceYears)),
+                    ),
+                    Chip(
+                      label: Text(
+                        l10n.completedOrders(card.completedOrdersCount),
+                      ),
+                    ),
+                  ],
+                ),
+                SectionTitle(l10n.aboutSpecialist),
+                Text(card.bio),
+                SectionTitle(l10n.servicesTitle),
+                FutureBuilder<List<Category>>(
+                  future: getIt<CatalogRepository>().categories(),
+                  builder: (context, snapshot) {
+                    final flat = flattenCategories(snapshot.data ?? const []);
+                    return Column(
+                      children: [
+                        for (final service in card.services)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              flat
+                                      .where((c) => c.id == service.categoryId)
+                                      .firstOrNull
+                                      ?.nameFor(locale) ??
+                                  service.categoryId,
+                            ),
+                            subtitle: Text(
+                              priceUnitLabel(l10n, service.priceUnit),
+                            ),
+                            trailing: Text(
+                              l10n.priceFrom(formatMoney(service.priceFrom)),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                if (profile.portfolio.isNotEmpty) ...[
+                  SectionTitle(l10n.portfolioTitle),
+                  GridView.count(
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      for (final photo in profile.portfolio)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: AppNetworkImage(url: photo.url),
+                        ),
+                    ],
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.contactsRequireAuth,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 24),
-            ],
+                SectionTitle(l10n.reviewsTitle),
+                if (profile.reviews.isEmpty)
+                  Text(
+                    l10n.noReviews,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  for (final review in profile.reviews)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.star,
+                                  size: 16,
+                                  color: AppColors.accent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text('${review.rating}'),
+                                const Spacer(),
+                                Text(
+                                  review.clientName ?? '',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            if (review.comment != null) ...[
+                              const SizedBox(height: 6),
+                              Text(review.comment!),
+                            ],
+                            const SizedBox(height: 4),
+                            Text(
+                              formatDate(review.createdAt, locale),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        key: const Key('write_message_button'),
+                        onPressed: () => _writeMessage(context),
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: Text(l10n.writeMessage),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _call(context),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        icon: const Icon(Icons.phone_outlined),
+                        label: Text(l10n.callAction),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.contactsRequireAuth,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           );
         },
       ),

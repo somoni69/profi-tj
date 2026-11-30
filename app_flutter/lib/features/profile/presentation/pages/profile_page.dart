@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
@@ -81,104 +82,107 @@ class ProfilePage extends StatelessWidget {
             );
           }
           final user = state.user!;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  AppAvatar(name: user.name ?? '?', url: user.avatarUrl, radius: 32),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.name ?? '',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        if (user.phone != null)
-                          Text(user.phone!,
-                              style: Theme.of(context).textTheme.bodySmall),
-                      ],
+          // После входа профиль появляется сразу целиком — смягчаем скачок.
+          return FadeSlideIn(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Row(
+                  children: [
+                    AppAvatar(name: user.name ?? '?', url: user.avatarUrl, radius: 32),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user.name ?? '',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          if (user.phone != null)
+                            Text(user.phone!,
+                                style: Theme.of(context).textTheme.bodySmall),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              SectionTitle(l10n.switchRoleTitle),
-              SegmentedButton<UserRole>(
-                key: const Key('role_switch'),
-                segments: [
-                  ButtonSegment(
-                    value: UserRole.client,
-                    icon: const Icon(Icons.search),
-                    label: Text(l10n.roleClient),
-                  ),
-                  ButtonSegment(
-                    value: UserRole.specialist,
-                    icon: const Icon(Icons.handyman_outlined),
-                    label: Text(l10n.roleSpecialist),
-                  ),
-                ],
-                selected: {user.activeRole},
-                onSelectionChanged: (selection) =>
-                    getIt<AuthCubit>().switchRole(selection.first),
-              ),
-              if (user.activeRole == UserRole.client) ...[
-                const SizedBox(height: 12),
-                Card(
-                  color: AppColors.accent.withValues(alpha: 0.1),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.card_giftcard, color: AppColors.accent),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(l10n.becomeSpecialistPromo)),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 8),
-              if (user.activeRole == UserRole.specialist)
+                SectionTitle(l10n.switchRoleTitle),
+                SegmentedButton<UserRole>(
+                  key: const Key('role_switch'),
+                  segments: [
+                    ButtonSegment(
+                      value: UserRole.client,
+                      icon: const Icon(Icons.search),
+                      label: Text(l10n.roleClient),
+                    ),
+                    ButtonSegment(
+                      value: UserRole.specialist,
+                      icon: const Icon(Icons.handyman_outlined),
+                      label: Text(l10n.roleSpecialist),
+                    ),
+                  ],
+                  selected: {user.activeRole},
+                  onSelectionChanged: (selection) =>
+                      getIt<AuthCubit>().switchRole(selection.first),
+                ),
+                if (user.activeRole == UserRole.client) ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    color: AppColors.accent.withValues(alpha: 0.1),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.card_giftcard, color: AppColors.accent),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(l10n.becomeSpecialistPromo)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                if (user.activeRole == UserRole.specialist)
+                  ListTile(
+                    key: const Key('edit_profile_tile'),
+                    leading: const Icon(Icons.badge_outlined),
+                    title: Text(l10n.specialistProfileTitle),
+                    subtitle: Text(l10n.editProfile),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/profile/edit'),
+                  ),
                 ListTile(
-                  key: const Key('edit_profile_tile'),
-                  leading: const Icon(Icons.badge_outlined),
-                  title: Text(l10n.specialistProfileTitle),
-                  subtitle: Text(l10n.editProfile),
+                  key: const Key('verification_tile'),
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(l10n.verificationTitle),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/profile/edit'),
+                  onTap: () => context.push('/verification'),
                 ),
-              ListTile(
-                key: const Key('verification_tile'),
-                leading: const Icon(Icons.verified_user_outlined),
-                title: Text(l10n.verificationTitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/verification'),
-              ),
-              ListTile(
-                key: const Key('settings_tile'),
-                leading: const Icon(Icons.settings_outlined),
-                title: Text(l10n.settingsTitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/settings'),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                key: const Key('logout_button'),
-                onPressed: () async {
-                  await getIt<AuthCubit>().logout();
-                  if (context.mounted) context.go('/home/main');
-                },
-                style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
-                icon: const Icon(Icons.logout),
-                label: Text(l10n.logout),
-              ),
-              const SizedBox(height: 24),
-            ],
+                ListTile(
+                  key: const Key('settings_tile'),
+                  leading: const Icon(Icons.settings_outlined),
+                  title: Text(l10n.settingsTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/settings'),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  key: const Key('logout_button'),
+                  onPressed: () async {
+                    await getIt<AuthCubit>().logout();
+                    if (context.mounted) context.go('/home/main');
+                  },
+                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                  icon: const Icon(Icons.logout),
+                  label: Text(l10n.logout),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
           );
         },
       ),

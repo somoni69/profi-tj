@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/settings/settings_cubit.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -101,26 +102,29 @@ class SettingsPage extends StatelessWidget {
                 bloc: getIt<AuthCubit>(),
                 builder: (context, auth) {
                   if (!auth.isAuthenticated) return const SizedBox.shrink();
-                  return Column(
-                    children: [
-                      OutlinedButton.icon(
-                        key: const Key('settings_logout_button'),
-                        onPressed: () async {
-                          await getIt<AuthCubit>().logout();
-                          if (context.mounted) context.go('/home/main');
-                        },
-                        icon: const Icon(Icons.logout),
-                        label: Text(l10n.logout),
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton.icon(
-                        key: const Key('delete_account_button'),
-                        onPressed: () => _deleteAccount(context),
-                        style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-                        icon: const Icon(Icons.delete_forever_outlined),
-                        label: Text(l10n.deleteAccount),
-                      ),
-                    ],
+                  // Блок действий появляется после входа — мягко, без скачка.
+                  return FadeSlideIn(
+                    child: Column(
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('settings_logout_button'),
+                          onPressed: () async {
+                            await getIt<AuthCubit>().logout();
+                            if (context.mounted) context.go('/home/main');
+                          },
+                          icon: const Icon(Icons.logout),
+                          label: Text(l10n.logout),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          key: const Key('delete_account_button'),
+                          onPressed: () => _deleteAccount(context),
+                          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                          icon: const Icon(Icons.delete_forever_outlined),
+                          label: Text(l10n.deleteAccount),
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../domain/specialist_repository.dart';
@@ -34,7 +35,6 @@ class _SpecialistsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.specialistsTitle),
@@ -42,94 +42,123 @@ class _SpecialistsView extends StatelessWidget {
       ),
       body: BlocBuilder<SpecialistListCubit, SpecialistListState>(
         builder: (context, state) {
-          if (state.loading && state.specialists.isEmpty) return const LoadingView();
-          if (state.error != null) {
-            return ErrorView(
-              failure: state.error!,
-              onRetry: () => context.read<SpecialistListCubit>().load(),
-            );
-          }
-          final cubit = context.read<SpecialistListCubit>();
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String?>(
-                        key: const Key('city_filter'),
-                        initialValue: state.cityId,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: l10n.filterCity),
-                        items: [
-                          DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
-                          for (final city in state.cities)
-                            DropdownMenuItem(value: city.id, child: Text(city.nameFor(locale))),
-                        ],
-                        onChanged: (value) => cubit.applyFilters(cityId: value),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String?>(
-                        key: const Key('district_filter'),
-                        initialValue: state.districts.any((d) => d.id == state.districtId)
-                            ? state.districtId
-                            : null,
-                        isExpanded: true,
-                        decoration: InputDecoration(labelText: l10n.filterDistrict),
-                        items: [
-                          DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
-                          for (final district in state.districts)
-                            DropdownMenuItem(
-                                value: district.id, child: Text(district.nameFor(locale))),
-                        ],
-                        onChanged: state.districts.isEmpty
-                            ? null
-                            : (value) => cubit.applyFilters(
-                                  cityId: state.cityId,
-                                  districtId: value,
-                                ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: state.specialists.isEmpty
-                    ? EmptyView(message: l10n.noSpecialists, icon: Icons.person_search)
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.specialists.length + (state.hasMore ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == state.specialists.length) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: OutlinedButton(
-                                onPressed: state.loadingMore
-                                    ? null
-                                    : () => context.read<SpecialistListCubit>().loadMore(),
-                                child: state.loadingMore
-                                    ? const SizedBox(
-                                        height: 18,
-                                        width: 18,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
-                                      )
-                                    : Text(l10n.loadMore),
-                              ),
-                            );
-                          }
-                          return SpecialistCardWidget(
-                            specialist: state.specialists[index],
-                          );
-                        },
-                      ),
-              ),
-            ],
-          );
+          // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+          return AppStateSwitcher(child: _content(context, state));
         },
       ),
+    );
+  }
+
+  /// Содержимое экрана: фильтры + список мастеров с каскадным появлением.
+  Widget _content(BuildContext context, SpecialistListState state) {
+    if (state.loading && state.specialists.isEmpty) {
+      return const LoadingView(key: ValueKey('specialists-loading'));
+    }
+    if (state.error != null) {
+      return ErrorView(
+        key: const ValueKey('specialists-error'),
+        failure: state.error!,
+        onRetry: () => context.read<SpecialistListCubit>().load(),
+      );
+    }
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    final cubit = context.read<SpecialistListCubit>();
+    final isEmpty = state.specialists.isEmpty;
+    return Column(
+      // Стабильный ключ: строка фильтров не должна дублироваться во время
+      // перехода «список ↔ пусто» — переключается только содержимое списка.
+      key: const ValueKey('specialists-content'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  key: const Key('city_filter'),
+                  initialValue: state.cityId,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.filterCity),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                    for (final city in state.cities)
+                      DropdownMenuItem(value: city.id, child: Text(city.nameFor(locale))),
+                  ],
+                  onChanged: (value) => cubit.applyFilters(cityId: value),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String?>(
+                  key: const Key('district_filter'),
+                  initialValue: state.districts.any((d) => d.id == state.districtId)
+                      ? state.districtId
+                      : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: l10n.filterDistrict),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                    for (final district in state.districts)
+                      DropdownMenuItem(
+                          value: district.id, child: Text(district.nameFor(locale))),
+                  ],
+                  onChanged: state.districts.isEmpty
+                      ? null
+                      : (value) => cubit.applyFilters(
+                            cityId: state.cityId,
+                            districtId: value,
+                          ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          // Переход «пусто ↔ список» — с затуханием. Фильтры живут выше и
+          // в переключении не участвуют, поэтому в дереве всегда ровно одна
+          // строка фильтров.
+          child: AppStateSwitcher(
+            child: isEmpty
+                ? EmptyView(
+                    key: const ValueKey('specialists-empty-view'),
+                    message: l10n.noSpecialists,
+                    icon: Icons.person_search,
+                  )
+                : RevealList(
+                    key: const ValueKey('specialists-list'),
+                    padding: const EdgeInsets.all(16),
+                    itemCount:
+                        state.specialists.length + (state.hasMore ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (index == state.specialists.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: OutlinedButton(
+                            onPressed: state.loadingMore
+                                ? null
+                                : () => context
+                                    .read<SpecialistListCubit>()
+                                    .loadMore(),
+                            child: state.loadingMore
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
+                                  )
+                                : Text(l10n.loadMore),
+                          ),
+                        );
+                      }
+                      return SpecialistCardWidget(
+                        specialist: state.specialists[index],
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }

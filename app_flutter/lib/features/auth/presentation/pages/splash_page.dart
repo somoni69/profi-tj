@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/settings/settings_cubit.dart';
 import '../../../../core/widgets/common_widgets.dart';
 
@@ -17,10 +18,36 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
+  /// Количество блоков, появляющихся каскадом.
+  static const int _blockCount = 6;
+
+  /// Контроллер каскада: шаг между блоками + длительность одного элемента.
   late final AnimationController _entrance = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 700),
-  )..forward();
+    duration: _entranceTotal,
+  );
+
+  /// Полная длительность каскада — считаем явно, чтобы не зависеть от
+  /// nullable-`duration` у [AnimationController].
+  static final Duration _entranceTotal =
+      AppMotion.staggerStep * (_blockCount - 1) + AppMotion.revealItem;
+
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Запускаем один раз: смена локали или темы не должна перезапускать
+    // появление блоков.
+    if (_started) return;
+    _started = true;
+    if (AppMotion.disabled(context)) {
+      // В системе отключены анимации — блоки на месте сразу.
+      _entrance.value = 1.0;
+    } else {
+      _entrance.forward();
+    }
+  }
 
   @override
   void dispose() {
@@ -28,20 +55,32 @@ class _SplashPageState extends State<SplashPage>
     super.dispose();
   }
 
+  /// Появление блока каскадом: прозрачность + сдвиг на [AppMotion.blockOffsetPx].
   Widget _reveal(int index, Widget child) {
-    final start = (index * 0.12).clamp(0.0, 0.6).toDouble();
-    final animation = CurvedAnimation(
-      parent: _entrance,
-      curve: Interval(start, (start + 0.55).clamp(0.0, 1.0).toDouble(),
-          curve: Curves.easeOutCubic),
-    );
-    return FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(animation),
-        child: child,
-      ),
+    if (AppMotion.disabled(context)) return child;
+
+    final total = _entranceTotal.inMilliseconds;
+    final startMs = index * AppMotion.staggerStep.inMilliseconds;
+    final start = (startMs / total).clamp(0.0, 1.0).toDouble();
+    final end = ((startMs + AppMotion.revealItem.inMilliseconds) / total)
+        .clamp(0.0, 1.0)
+        .toDouble();
+    // Интервал блока внутри общей анимации, кривая входа — из motion-системы.
+    final interval = Interval(start, end, curve: AppMotion.enter);
+
+    return AnimatedBuilder(
+      animation: _entrance,
+      child: child,
+      builder: (context, child) {
+        final t = interval.transform(_entrance.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, AppMotion.blockOffsetPx * (1 - t)),
+            child: child,
+          ),
+        );
+      },
     );
   }
 

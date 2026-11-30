@@ -27,6 +27,7 @@ import '../../features/verification/presentation/pages/verification_page.dart';
 import '../../features/wallet/presentation/pages/topup_page.dart';
 import '../../features/wallet/presentation/pages/wallet_page.dart';
 import '../l10n/l10n.dart';
+import '../motion/app_motion.dart';
 import '../settings/settings_cubit.dart';
 
 /// Пересчёт redirect при изменении auth/settings.
@@ -102,9 +103,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                 path: '/home/main',
                 builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
                   bloc: authCubit,
-                  builder: (context, auth) => auth.role == UserRole.specialist
-                      ? const FeedPage()
-                      : const CategoriesPage(),
+                  builder: (context, auth) => _RoleContentSwitcher(
+                    child: auth.role == UserRole.specialist
+                        ? const FeedPage(key: ValueKey('feed'))
+                        : const CategoriesPage(key: ValueKey('categories')),
+                  ),
                 ),
               ),
             ],
@@ -115,9 +118,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                 path: '/home/second',
                 builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
                   bloc: authCubit,
-                  builder: (context, auth) => auth.role == UserRole.specialist
-                      ? const MyBidsPage()
-                      : const MyOrdersPage(),
+                  builder: (context, auth) => _RoleContentSwitcher(
+                    child: auth.role == UserRole.specialist
+                        ? const MyBidsPage(key: ValueKey('bids'))
+                        : const MyOrdersPage(key: ValueKey('orders')),
+                  ),
                 ),
               ),
             ],
@@ -128,9 +133,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                 path: '/home/third',
                 builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
                   bloc: authCubit,
-                  builder: (context, auth) => auth.role == UserRole.specialist
-                      ? const WalletPage()
-                      : const ChatsPage(),
+                  builder: (context, auth) => _RoleContentSwitcher(
+                    child: auth.role == UserRole.specialist
+                        ? const WalletPage(key: ValueKey('wallet'))
+                        : const ChatsPage(key: ValueKey('chats')),
+                  ),
                 ),
               ),
             ],
@@ -246,4 +253,38 @@ class HomeShell extends StatelessWidget {
       },
     );
   }
+}
+
+/// Плавная смена содержимого вкладки при смене роли (клиент ↔ специалист).
+///
+/// Ветки `StatefulShellRoute.indexedStack` живут постоянно, поэтому анимируем
+/// только содержимого ветки, а не всю навигацию: нижняя панель меняет подписи
+/// сразу, а экран мягко заменяется — старый уходит вниз и гаснет, новый
+/// приходит снизу. Так скачок между двумя разными наборами экранов читается
+/// как переход, а не как переключение.
+///
+/// Дети обязаны иметь разные `key` — иначе `AnimatedSwitcher` не даст перехода.
+class _RoleContentSwitcher extends StatelessWidget {
+  const _RoleContentSwitcher({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: AppMotion.duration(context, AppMotion.standard),
+        switchInCurve: AppMotion.enter,
+        switchOutCurve: AppMotion.exit,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: AnimatedBuilder(
+            animation: animation,
+            child: child,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, AppMotion.blockOffsetPx * (1 - animation.value)),
+              child: child,
+            ),
+          ),
+        ),
+        child: child,
+      );
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -28,8 +29,6 @@ class _CategoriesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
     return Scaffold(
       appBar: AppBar(
         title: Image.asset(
@@ -43,55 +42,75 @@ class _CategoriesView extends StatelessWidget {
       ),
       body: BlocBuilder<CatalogCubit, CatalogState>(
         builder: (context, state) {
-          if (state.loading) return const LoadingView();
-          if (state.error != null) {
-            return ErrorView(
-              failure: state.error!,
-              onRetry: () => context.read<CatalogCubit>().load(),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const DemoNoticeBar(),
-              TextField(
-                key: const Key('catalog_search_field'),
-                decoration: InputDecoration(
-                  hintText: l10n.searchHint,
-                  prefixIcon: const Icon(Icons.search),
-                ),
-                onChanged: context.read<CatalogCubit>().search,
-              ),
-              const SizedBox(height: 12),
-              if (state.query.trim().isNotEmpty)
-                ..._searchResults(context, state, locale)
-              else
-                ..._categoryTree(context, state, locale),
-              const SizedBox(height: 16),
-              Card(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(l10n.createOrderHint,
-                          style: Theme.of(context).textTheme.bodyMedium),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        key: const Key('create_order_button'),
-                        onPressed: () => context.push('/order/create'),
-                        icon: const Icon(Icons.add),
-                        label: Text(l10n.createOrder),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
+          // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+          return AppStateSwitcher(child: _content(context, state));
         },
       ),
+    );
+  }
+
+  /// Содержимое каталога: список с каскадным появлением.
+  Widget _content(BuildContext context, CatalogState state) {
+    if (state.loading) return const LoadingView(key: ValueKey('catalog-loading'));
+    if (state.error != null) {
+      return ErrorView(
+        key: const ValueKey('catalog-error'),
+        failure: state.error!,
+        onRetry: () => context.read<CatalogCubit>().load(),
+      );
+    }
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    final children = <Widget>[
+      const DemoNoticeBar(),
+      TextField(
+        key: const Key('catalog_search_field'),
+        decoration: InputDecoration(
+          hintText: l10n.searchHint,
+          prefixIcon: const Icon(Icons.search),
+        ),
+        onChanged: context.read<CatalogCubit>().search,
+      ),
+      const SizedBox(height: 12),
+      if (state.query.trim().isNotEmpty)
+        // Первый переход к результатам поиска — мягкое появление. Дальше
+        // запрос меняет содержимое на месте: каждый ввод не переигрывает анимацию.
+        FadeSlideIn(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: _searchResults(context, state, locale),
+          ),
+        )
+      else
+        ..._categoryTree(context, state, locale),
+      const SizedBox(height: 16),
+      Card(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.createOrderHint,
+                  style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('create_order_button'),
+                onPressed: () => context.push('/order/create'),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.createOrder),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+
+    return RevealList(
+      key: const ValueKey('catalog-list'),
+      padding: const EdgeInsets.all(16),
+      itemCount: children.length,
+      itemBuilder: (context, index) => children[index],
     );
   }
 

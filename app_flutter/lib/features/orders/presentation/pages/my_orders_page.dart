@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -58,66 +59,78 @@ class _MyOrdersList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
     return BlocBuilder<MyOrdersCubit, MyOrdersState>(
       builder: (context, state) {
-        if (state.loading) return const LoadingView();
-        if (state.error != null) {
-          return ErrorView(
-            failure: state.error!,
-            onRetry: () => context.read<MyOrdersCubit>().load(),
-          );
-        }
-        if (state.orders.isEmpty) {
-          return EmptyView(message: l10n.noOrders, icon: Icons.assignment_outlined);
-        }
-        return RefreshIndicator(
-          onRefresh: () => context.read<MyOrdersCubit>().load(),
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: state.orders.length + (state.hasMore ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index == state.orders.length) {
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: OutlinedButton(
-                    onPressed: state.loadingMore
-                        ? null
-                        : () => context.read<MyOrdersCubit>().loadMore(),
-                    child: state.loadingMore
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.loadMore),
-                  ),
-                );
-              }
-              final order = state.orders[index];
-              return Card(
-                child: ListTile(
-                  key: Key('my_order_${order.id}'),
-                  onTap: () async {
-                    await context.push('/order/${order.id}');
-                    if (context.mounted) context.read<MyOrdersCubit>().load();
-                  },
-                  title: Text(order.title),
-                  subtitle: Text(
-                    '${orderStatusLabel(l10n, order.status)}'
-                    ' • ${l10n.bidsCount(order.bidsCount)}'
-                    ' • ${formatDate(order.createdAt, locale)}',
-                  ),
-                  trailing: order.budget == null
-                      ? null
-                      : Text(l10n.amountTjs(formatMoney(order.budget!))),
-                ),
-              );
-            },
-          ),
-        );
+        // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+        return AppStateSwitcher(child: _content(context, state));
       },
+    );
+  }
+
+  /// Содержимое списка: карточки заказов с каскадным появлением.
+  Widget _content(BuildContext context, MyOrdersState state) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    if (state.loading) return const LoadingView(key: ValueKey('my-orders-loading'));
+    if (state.error != null) {
+      return ErrorView(
+        key: const ValueKey('my-orders-error'),
+        failure: state.error!,
+        onRetry: () => context.read<MyOrdersCubit>().load(),
+      );
+    }
+    if (state.orders.isEmpty) {
+      return EmptyView(
+        key: const ValueKey('my-orders-empty'),
+        message: l10n.noOrders,
+        icon: Icons.assignment_outlined,
+      );
+    }
+    return RefreshIndicator(
+      key: const ValueKey('my-orders-list'),
+      onRefresh: () => context.read<MyOrdersCubit>().load(),
+      child: RevealList(
+        padding: const EdgeInsets.all(16),
+        itemCount: state.orders.length + (state.hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == state.orders.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                onPressed: state.loadingMore
+                    ? null
+                    : () => context.read<MyOrdersCubit>().loadMore(),
+                child: state.loadingMore
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.loadMore),
+              ),
+            );
+          }
+          final order = state.orders[index];
+          return Card(
+            child: ListTile(
+              key: Key('my_order_${order.id}'),
+              onTap: () async {
+                await context.push('/order/${order.id}');
+                if (context.mounted) context.read<MyOrdersCubit>().load();
+              },
+              title: Text(order.title),
+              subtitle: Text(
+                '${orderStatusLabel(l10n, order.status)}'
+                ' • ${l10n.bidsCount(order.bidsCount)}'
+                ' • ${formatDate(order.createdAt, locale)}',
+              ),
+              trailing: order.budget == null
+                  ? null
+                  : Text(l10n.amountTjs(formatMoney(order.budget!))),
+            ),
+          );
+        },
+      ),
     );
   }
 }

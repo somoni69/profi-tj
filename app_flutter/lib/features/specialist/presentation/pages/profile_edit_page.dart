@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
@@ -49,14 +50,21 @@ class _ProfileEditView extends StatelessWidget {
           appBar: AppBar(title: Text(l10n.specialistProfileTitle)),
           body: Builder(
             builder: (context) {
-              if (state.loading) return const LoadingView();
-              if (state.profile == null) {
-                return ErrorView(
-                  failure: state.error ?? const UnknownFailure(),
-                  onRetry: () => context.read<ProfileEditCubit>().load(),
-                );
-              }
-              return _ProfileForm(state: state);
+              // Смена состояния (спиннер → форма / ошибка) — плавным затуханием.
+              return AppStateSwitcher(
+                child: state.loading
+                    ? const LoadingView(key: ValueKey('profile-edit-loading'))
+                    : state.profile == null
+                        ? ErrorView(
+                            key: const ValueKey('profile-edit-error'),
+                            failure: state.error ?? const UnknownFailure(),
+                            onRetry: () => context.read<ProfileEditCubit>().load(),
+                          )
+                        : _ProfileForm(
+                            key: const ValueKey('profile-edit-form'),
+                            state: state,
+                          ),
+              );
             },
           ),
         );
@@ -66,7 +74,7 @@ class _ProfileEditView extends StatelessWidget {
 }
 
 class _ProfileForm extends StatefulWidget {
-  const _ProfileForm({required this.state});
+  const _ProfileForm({super.key, required this.state});
 
   final ProfileEditState state;
 
@@ -246,13 +254,16 @@ class _ProfileFormState extends State<_ProfileForm> {
                     serviceRadiusKm: int.tryParse(_radiusController.text),
                     isAvailable: _isAvailable,
                   ),
-          child: state.saving
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(l10n.save),
+          child: AppStateSwitcher(
+            child: state.saving
+                ? const SizedBox(
+                    key: ValueKey('busy'),
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n.save, key: const ValueKey('idle')),
+          ),
         ),
         SectionTitle(
           l10n.myServices,

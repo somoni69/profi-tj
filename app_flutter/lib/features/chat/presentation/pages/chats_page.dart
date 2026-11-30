@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -46,74 +47,86 @@ class _ChatsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
     return BlocBuilder<ChatListCubit, ChatListState>(
       builder: (context, state) {
-        if (state.loading) return const LoadingView();
-        if (state.error != null) {
-          return ErrorView(
-            failure: state.error!,
-            onRetry: () => context.read<ChatListCubit>().load(),
-          );
-        }
-        if (state.threads.isEmpty) {
-          return EmptyView(message: l10n.noChats, icon: Icons.chat_bubble_outline);
-        }
-        return RefreshIndicator(
-          onRefresh: () => context.read<ChatListCubit>().load(),
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            itemCount: state.threads.length,
-            itemBuilder: (context, index) {
-              final thread = state.threads[index];
-              return ListTile(
-                key: Key('chat_thread_${thread.id}'),
-                leading: AppAvatar(
-                  name: thread.interlocutorName,
-                  url: thread.interlocutorAvatarUrl,
-                ),
-                title: Text(thread.interlocutorName),
-                subtitle: Text(
-                  thread.lastMessageBody ?? thread.orderTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (thread.lastMessageAt != null)
-                      Text(
-                        formatDate(thread.lastMessageAt!, locale),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (thread.unreadCount > 0)
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${thread.unreadCount}',
-                          style: const TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ),
-                  ],
-                ),
-                onTap: () async {
-                  await context.push(
-                    '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
-                  );
-                  if (context.mounted) context.read<ChatListCubit>().load();
-                },
-              );
-            },
-          ),
-        );
+        // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+        return AppStateSwitcher(child: _content(context, state));
       },
+    );
+  }
+
+  /// Содержимое списка чатов: диалоги с каскадным появлением.
+  Widget _content(BuildContext context, ChatListState state) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    if (state.loading) return const LoadingView(key: ValueKey('chats-loading'));
+    if (state.error != null) {
+      return ErrorView(
+        key: const ValueKey('chats-error'),
+        failure: state.error!,
+        onRetry: () => context.read<ChatListCubit>().load(),
+      );
+    }
+    if (state.threads.isEmpty) {
+      return EmptyView(
+        key: const ValueKey('chats-empty'),
+        message: l10n.noChats,
+        icon: Icons.chat_bubble_outline,
+      );
+    }
+    return RefreshIndicator(
+      key: const ValueKey('chats-list'),
+      onRefresh: () => context.read<ChatListCubit>().load(),
+      child: RevealList(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: state.threads.length,
+        itemBuilder: (context, index) {
+          final thread = state.threads[index];
+          return ListTile(
+            key: Key('chat_thread_${thread.id}'),
+            leading: AppAvatar(
+              name: thread.interlocutorName,
+              url: thread.interlocutorAvatarUrl,
+            ),
+            title: Text(thread.interlocutorName),
+            subtitle: Text(
+              thread.lastMessageBody ?? thread.orderTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (thread.lastMessageAt != null)
+                  Text(
+                    formatDate(thread.lastMessageAt!, locale),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                if (thread.unreadCount > 0)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${thread.unreadCount}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+            onTap: () async {
+              await context.push(
+                '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+              );
+              if (context.mounted) context.read<ChatListCubit>().load();
+            },
+          );
+        },
+      ),
     );
   }
 }

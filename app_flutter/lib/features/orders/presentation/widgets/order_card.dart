@@ -29,6 +29,8 @@ class OrderCardWidget extends StatelessWidget {
     final district = locale == 'tg'
         ? (order.districtNameTg ?? order.districtNameRu)
         : order.districtNameRu;
+    // Появление карточки задаёт список-родитель (RevealList): здесь своя
+    // анимация была бы второй поверх той же — лишнее движение.
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -43,9 +45,7 @@ class OrderCardWidget extends StatelessWidget {
                   Expanded(
                     child: Text(
                       order.title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
+                      style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -83,7 +83,10 @@ class OrderCardWidget extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      [city, district].where((s) => s != null && s.isNotEmpty).join(', '),
+                      [
+                        city,
+                        district,
+                      ].where((s) => s != null && s.isNotEmpty).join(', '),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),

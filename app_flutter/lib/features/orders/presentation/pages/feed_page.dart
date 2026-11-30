@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
@@ -136,62 +137,75 @@ class _FeedView extends StatelessWidget {
             Expanded(
               child: Builder(
                 builder: (context) {
-                  if (state.loading) return const LoadingView();
-                  if (state.error != null) {
-                    return ErrorView(failure: state.error!, onRetry: cubit.load);
-                  }
-                  if (state.orders.isEmpty) {
-                    return EmptyView(
-                      message: l10n.noFeedOrders,
-                      icon: Icons.assignment_outlined,
-                    );
-                  }
-                  return RefreshIndicator(
-                    onRefresh: cubit.load,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: state.orders.length + (state.hasMore ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index == state.orders.length) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: OutlinedButton(
-                              onPressed: state.loadingMore ? null : cubit.loadMore,
-                              child: state.loadingMore
-                                  ? const SizedBox(
-                                      height: 18,
-                                      width: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : Text(l10n.loadMore),
-                            ),
-                          );
-                        }
-                        final order = state.orders[index];
-                        return OrderCardWidget(
-                          order: order,
-                          onTap: () => context.push('/order/${order.id}'),
-                          trailing: SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              key: Key('respond_order_${order.id}'),
-                              onPressed: () async {
-                                await BidSheet.show(context, order);
-                                if (context.mounted) cubit.load();
-                              },
-                              child: Text(l10n.bidAction),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  );
+                  // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+                  return AppStateSwitcher(child: _content(context, state, cubit));
                 },
               ),
             ),
           ],
         );
       },
+    );
+  }
+
+  /// Содержимое ленты: список заказов с каскадным появлением.
+  Widget _content(BuildContext context, FeedState state, FeedCubit cubit) {
+    final l10n = context.l10n;
+    if (state.loading) return const LoadingView(key: ValueKey('feed-loading'));
+    if (state.error != null) {
+      return ErrorView(
+        key: const ValueKey('feed-error'),
+        failure: state.error!,
+        onRetry: cubit.load,
+      );
+    }
+    if (state.orders.isEmpty) {
+      return EmptyView(
+        key: const ValueKey('feed-empty'),
+        message: l10n.noFeedOrders,
+        icon: Icons.assignment_outlined,
+      );
+    }
+    return RefreshIndicator(
+      key: const ValueKey('feed-list'),
+      onRefresh: cubit.load,
+      child: RevealList(
+        padding: const EdgeInsets.all(16),
+        itemCount: state.orders.length + (state.hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == state.orders.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                onPressed: state.loadingMore ? null : cubit.loadMore,
+                child: state.loadingMore
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.loadMore),
+              ),
+            );
+          }
+          final order = state.orders[index];
+          return OrderCardWidget(
+            order: order,
+            onTap: () => context.push('/order/${order.id}'),
+            trailing: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: Key('respond_order_${order.id}'),
+                onPressed: () async {
+                  await BidSheet.show(context, order);
+                  if (context.mounted) cubit.load();
+                },
+                child: Text(l10n.bidAction),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

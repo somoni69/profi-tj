@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/auth_repository.dart';
 import '../cubit/auth_cubit.dart';
@@ -21,20 +22,14 @@ class AuthPage extends StatefulWidget {
   State<AuthPage> createState() => _AuthPageState();
 }
 
-class _AuthPageState extends State<AuthPage>
-    with SingleTickerProviderStateMixin {
+class _AuthPageState extends State<AuthPage> {
   final _phoneController = TextEditingController(text: '+992 ');
   final _codeController = TextEditingController();
-  late final AnimationController _entrance = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 650),
-  )..forward();
 
   @override
   void dispose() {
     _phoneController.dispose();
     _codeController.dispose();
-    _entrance.dispose();
     super.dispose();
   }
 
@@ -42,23 +37,6 @@ class _AuthPageState extends State<AuthPage>
     _codeController.clear();
     context.read<OtpCubit>().editPhone();
     HapticFeedback.selectionClick();
-  }
-
-  Widget _reveal(int index, Widget child) {
-    final start = (index * 0.14).clamp(0.0, 0.6).toDouble();
-    final animation = CurvedAnimation(
-      parent: _entrance,
-      curve: Interval(start, (start + 0.55).clamp(0.0, 1.0).toDouble(),
-          curve: Curves.easeOutCubic),
-    );
-    return FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: Tween(begin: const Offset(0, 0.08), end: Offset.zero)
-            .animate(animation),
-        child: child,
-      ),
-    );
   }
 
   @override
@@ -90,23 +68,13 @@ class _AuthPageState extends State<AuthPage>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
                 children: [
-                  _reveal(0, const _BrandHero()),
+                  const FadeSlideIn(
+                    duration: AppMotion.revealItem,
+                    child: _BrandHero(),
+                  ),
                   const SizedBox(height: 24),
                   const DemoNoticeBar(),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeIn,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween(
-                          begin: const Offset(0.05, 0),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
-                    ),
+                  AppStateSwitcher(
                     child: state.step == OtpStep.phone
                         ? _PhoneStep(
                             key: const ValueKey('phone-step'),
@@ -213,12 +181,16 @@ class _PhoneStep extends StatelessWidget {
         const SizedBox(height: 20),
         FilledButton(
           onPressed: state.sending ? null : cubit.sendCode,
-          child: state.sending
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(l10n.sendCode),
+          // Отправка идёт: кнопка меняет состояние, а не прыгает.
+          child: AppStateSwitcher(
+            child: state.sending
+                ? const SizedBox(
+                    key: ValueKey('busy'),
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(l10n.sendCode, key: const ValueKey('idle')),
+          ),
         ),
         const SizedBox(height: 20),
         Wrap(
@@ -397,12 +369,16 @@ class _CodeStep extends StatelessWidget {
         FilledButton(
           onPressed:
               state.verifying ? null : () => cubit.verify(controller.text),
-          child: state.verifying
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(l10n.verifyCode),
+          // Проверка идёт: кнопка меняет состояние, а не прыгает.
+          child: AppStateSwitcher(
+            child: state.verifying
+                ? const SizedBox(
+                    key: ValueKey('busy'),
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(l10n.verifyCode, key: const ValueKey('idle')),
+          ),
         ),
         const SizedBox(height: 8),
         Center(

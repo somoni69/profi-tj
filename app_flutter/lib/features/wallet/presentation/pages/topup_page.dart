@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/wallet_repository.dart';
@@ -122,13 +123,16 @@ class _TopupViewState extends State<_TopupView> {
                           final amount = parseMoney(_amountController.text) ?? 0;
                           context.read<WalletCubit>().topup(amount, _provider);
                         },
-                  child: state.toppingUp
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.topupPay),
+                  child: AppStateSwitcher(
+                    child: state.toppingUp
+                        ? const SizedBox(
+                            key: ValueKey('busy'),
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.topupPay, key: const ValueKey('idle')),
+                  ),
                 ),
               ],
             );

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/secure_screen.dart';
@@ -74,104 +75,129 @@ class _VerificationView extends StatelessWidget {
           appBar: AppBar(title: Text(l10n.verificationTitle)),
           body: BlocBuilder<VerificationCubit, VerificationState>(
             builder: (context, state) {
-              if (state.loading) return const LoadingView();
+              if (state.loading) {
+                return const AppStateSwitcher(
+                  child: LoadingView(key: ValueKey('verification-loading')),
+                );
+              }
               final cubit = context.read<VerificationCubit>();
               final status = state.info.status;
               final color = _statusColor(status);
               final canUpload =
                   status == VerificationStatus.none ||
                   status == VerificationStatus.rejected;
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  const DemoNoticeBar(),
-                  Container(
-                    key: const Key('verification_status_card'),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.verified_user_outlined, color: color),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                verificationStatusLabel(l10n, status),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: color,
-                                ),
-                              ),
-                              if (status == VerificationStatus.rejected &&
-                                  state.info.rejectionReason != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  l10n.rejectionReason(
-                                    state.info.rejectionReason!,
+              return AppStateSwitcher(
+                child: ListView(
+                  key: const ValueKey('verification-content'),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const DemoNoticeBar(),
+                    Container(
+                      key: const Key('verification_status_card'),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.verified_user_outlined, color: color),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Статус верификации меняется — показываем переход.
+                                AnimatedSwitcher(
+                                  duration: AppMotion.duration(
+                                    context,
+                                    AppMotion.standard,
+                                  ),
+                                  switchInCurve: AppMotion.enter,
+                                  switchOutCurve: AppMotion.exit,
+                                  child: Text(
+                                    verificationStatusLabel(l10n, status),
+                                    key: ValueKey('verification_status_$status'),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: color,
+                                    ),
                                   ),
                                 ),
+                                if (status == VerificationStatus.rejected &&
+                                    state.info.rejectionReason != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    l10n.rejectionReason(
+                                      state.info.rejectionReason!,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(l10n.verificationIntro),
+                    if (canUpload) ...[
+                      SectionTitle(l10n.passportPhoto),
+                      _PhotoPicker(
+                        keyPrefix: 'passport',
+                        path: state.passportPath,
+                        onGallery: () => _pick(
+                          context,
+                          passport: true,
+                          source: ImageSource.gallery,
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(l10n.verificationIntro),
-                  if (canUpload) ...[
-                    SectionTitle(l10n.passportPhoto),
-                    _PhotoPicker(
-                      keyPrefix: 'passport',
-                      path: state.passportPath,
-                      onGallery: () => _pick(
-                        context,
-                        passport: true,
-                        source: ImageSource.gallery,
+                        onCamera: () => _pick(
+                          context,
+                          passport: true,
+                          source: ImageSource.camera,
+                        ),
                       ),
-                      onCamera: () => _pick(
-                        context,
-                        passport: true,
-                        source: ImageSource.camera,
+                      SectionTitle(l10n.selfiePhoto),
+                      _PhotoPicker(
+                        keyPrefix: 'selfie',
+                        path: state.selfiePath,
+                        onGallery: () => _pick(
+                          context,
+                          passport: false,
+                          source: ImageSource.gallery,
+                        ),
+                        onCamera: () => _pick(
+                          context,
+                          passport: false,
+                          source: ImageSource.camera,
+                        ),
                       ),
-                    ),
-                    SectionTitle(l10n.selfiePhoto),
-                    _PhotoPicker(
-                      keyPrefix: 'selfie',
-                      path: state.selfiePath,
-                      onGallery: () => _pick(
-                        context,
-                        passport: false,
-                        source: ImageSource.gallery,
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        key: const Key('submit_verification_button'),
+                        onPressed: state.submitting || !state.canSubmit
+                            ? null
+                            : cubit.submit,
+                        // Отправка идёт: кнопка меняет состояние, а не прыгает.
+                        child: AppStateSwitcher(
+                          child: state.submitting
+                              ? const SizedBox(
+                                  key: ValueKey('busy'),
+                                  width: 20,
+                                  height: 20,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Text(
+                                  l10n.submitVerification,
+                                  key: const ValueKey('idle'),
+                                ),
+                        ),
                       ),
-                      onCamera: () => _pick(
-                        context,
-                        passport: false,
-                        source: ImageSource.camera,
-                      ),
-                    ),
+                    ],
                     const SizedBox(height: 24),
-                    FilledButton(
-                      key: const Key('submit_verification_button'),
-                      onPressed: state.submitting || !state.canSubmit
-                          ? null
-                          : cubit.submit,
-                      child: state.submitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(l10n.submitVerification),
-                    ),
                   ],
-                  const SizedBox(height: 24),
-                ],
+                ),
               );
             },
           ),

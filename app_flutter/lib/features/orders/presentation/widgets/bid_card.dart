@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/utils/phone_launcher.dart';
@@ -80,7 +81,21 @@ class BidCardWidget extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Chip(label: Text(bidStatusLabel(l10n, bid.status))),
+                // Смена статуса отклика: старый статус уходит, новый появляется.
+                AnimatedSwitcher(
+                  duration: AppMotion.duration(context, AppMotion.standard),
+                  switchInCurve: AppMotion.enter,
+                  switchOutCurve: AppMotion.exit,
+                  // Чипы разной ширины не должны прыгать по центру.
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [...previous, ?current],
+                  ),
+                  child: Chip(
+                    key: ValueKey(bid.status),
+                    label: Text(bidStatusLabel(l10n, bid.status)),
+                  ),
+                ),
                 const Spacer(),
                 Text(
                   formatDate(bid.createdAt, Localizations.localeOf(context).languageCode),
@@ -90,24 +105,27 @@ class BidCardWidget extends StatelessWidget {
             ),
             if (_phoneRevealed) ...[
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(Icons.phone_outlined, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      bid.specialistPhone!,
-                      key: Key('bid_phone_${bid.id}'),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+              // Контакты открылись — телефон появляется мягко, без скачка.
+              FadeSlideIn(
+                child: Row(
+                  children: [
+                    const Icon(Icons.phone_outlined, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        bid.specialistPhone!,
+                        key: Key('bid_phone_${bid.id}'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                  ),
-                  FilledButton.icon(
-                    key: Key('call_bid_${bid.id}'),
-                    onPressed: () => callPhone(context, bid.specialistPhone!),
-                    icon: const Icon(Icons.call, size: 18),
-                    label: Text(l10n.callAction),
-                  ),
-                ],
+                    FilledButton.icon(
+                      key: Key('call_bid_${bid.id}'),
+                      onPressed: () => callPhone(context, bid.specialistPhone!),
+                      icon: const Icon(Icons.call, size: 18),
+                      label: Text(l10n.callAction),
+                    ),
+                  ],
+                ),
               ),
             ],
             if (onOpenContact != null && !_phoneRevealed) ...[

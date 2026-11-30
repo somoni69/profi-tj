@@ -35,10 +35,15 @@ class AppTheme {
       visualDensity: VisualDensity.adaptivePlatformDensity,
       splashFactory: InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
+        // Material 3-переходы (300 мс, fade forwards) вместо шаблонных
+        // Material 2 FadeUpwards (450 мс). PredictiveBack даёт системный
+        // жест «назад» на Android 14+. iOS/macOS — штатный купольный переход.
         builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
         },
       ),
       appBarTheme: AppBarTheme(

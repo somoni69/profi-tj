@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -42,6 +43,15 @@ class _ChatViewState extends State<_ChatView> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
 
+  /// id сообщений, которые уже показаны: история при перезагрузке не анимируется.
+  final Set<String> _seenIds = {};
+
+  /// id сообщений, которые сейчас «прилетают» (мы отправили их только что).
+  final Set<String> _enteringIds = {};
+
+  /// Пользователь нажал «Отправить» — ждём эхо сервера.
+  bool _awaitingSent = false;
+
   @override
   void initState() {
     super.initState();
@@ -59,8 +69,36 @@ class _ChatViewState extends State<_ChatView> {
   void _send() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    // Эхо сервера появится в списке — именно его и покажем с анимацией.
+    _awaitingSent = true;
     context.read<ChatCubit>().send(text);
     _controller.clear();
+  }
+
+  /// Отмечаем новое сообщение: анимируем только то, что отправили сами.
+  void _trackNewMessage(BuildContext context, ChatState state) {
+    final fresh = state.messages
+        .where((m) => !_seenIds.contains(m.id))
+        .toList();
+    _seenIds.addAll(fresh.map((m) => m.id));
+    if (fresh.isEmpty || !_awaitingSent) return;
+    final mine = fresh.where(
+      (m) => m.senderId == context.read<ChatCubit>().currentUserId,
+    );
+    if (mine.isEmpty) return;
+    _awaitingSent = false;
+    if (!mounted) return;
+    setState(() {
+      _enteringIds.add(mine.last.id);
+    });
+  }
+
+  /// Появление закончилось — снимаем обёртку, чтобы анимация не повторялась.
+  void _finishEnter(String id) {
+    if (!mounted || !_enteringIds.contains(id)) return;
+    setState(() {
+      _enteringIds.remove(id);
+    });
   }
 
   void _scrollToBottom() {
@@ -73,6 +111,80 @@ class _ChatViewState extends State<_ChatView> {
         );
       }
     });
+  }
+
+  /// Список сообщений. Вынесен отдельным методом: переключатель состояния
+  /// не должен тянуть за собой глубокую вложенность разметки.
+  Widget _messagesList(
+    BuildContext context,
+    ChatState state,
+    ChatCubit cubit,
+    String locale,
+  ) {
+    return ListView.builder(
+      key: const ValueKey('chat-content'),
+      controller: _scrollController,
+      padding: const EdgeInsets.all(16),
+      itemCount: state.messages.length,
+      itemBuilder: (context, index) {
+        final message = state.messages[index];
+        final mine = message.senderId == cubit.currentUserId;
+        final bubble = Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 10,
+            ),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.of(context).size.width * 0.75,
+            ),
+            decoration: BoxDecoration(
+              color: mine
+                  ? AppColors.primary
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.only(
+                topLeft: const Radius.circular(16),
+                topRight: const Radius.circular(16),
+                bottomLeft: Radius.circular(mine ? 16 : 4),
+                bottomRight: Radius.circular(mine ? 4 : 16),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  message.body,
+                  style: TextStyle(
+                    color: mine
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  formatDateTime(message.createdAt, locale),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: mine
+                        ? Colors.white70
+                        : Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        // Только что отправленное сообщение «прилетает» снизу.
+        if (!_enteringIds.contains(message.id)) return bubble;
+        return _MessageEnter(
+          key: ValueKey('enter_${message.id}'),
+          onEnd: () => _finishEnter(message.id),
+          child: bubble,
+        );
+      },
+    );
   }
 
   @override
@@ -92,71 +204,25 @@ class _ChatViewState extends State<_ChatView> {
             child: BlocConsumer<ChatCubit, ChatState>(
               listener: (context, state) {
                 if (state.error != null) {
+                  _awaitingSent = false;
                   showAppSnackBar(context, state.error!.localized(l10n));
                 } else {
                   _scrollToBottom();
                 }
+                _trackNewMessage(context, state);
               },
               builder: (context, state) {
-                if (state.loading) return const LoadingView();
-                if (state.messages.isEmpty) {
-                  return EmptyView(
-                    message: l10n.messageHint,
-                    icon: Icons.chat_bubble_outline,
-                  );
-                }
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: state.messages.length,
-                  itemBuilder: (context, index) {
-                    final message = state.messages[index];
-                    final mine = message.senderId == cubit.currentUserId;
-                    return Align(
-                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.75,
-                        ),
-                        decoration: BoxDecoration(
-                          color: mine
-                              ? AppColors.primary
-                              : Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.only(
-                            topLeft: const Radius.circular(16),
-                            topRight: const Radius.circular(16),
-                            bottomLeft: Radius.circular(mine ? 16 : 4),
-                            bottomRight: Radius.circular(mine ? 4 : 16),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              message.body,
-                              style: TextStyle(
-                                color: mine
-                                    ? Colors.white
-                                    : Theme.of(context).colorScheme.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              formatDateTime(message.createdAt, locale),
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: mine
-                                    ? Colors.white70
-                                    : Theme.of(context).textTheme.bodySmall?.color,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                // Смена состояния (спиннер → переписка) — плавным затуханием.
+                return AppStateSwitcher(
+                  child: state.loading
+                      ? const LoadingView(key: ValueKey('chat-loading'))
+                      : state.messages.isEmpty
+                          ? EmptyView(
+                              key: const ValueKey('chat-empty'),
+                              message: l10n.messageHint,
+                              icon: Icons.chat_bubble_outline,
+                            )
+                          : _messagesList(context, state, cubit, locale),
                 );
               },
             ),
@@ -191,6 +257,87 @@ class _ChatViewState extends State<_ChatView> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Появление только что отправленного сообщения: прозрачность + сдвиг снизу.
+///
+/// Цель — подтвердить действие пользователя («сообщение ушло») и показать, что
+/// оно прилетело снизу. Одноразовая: по окончании анимации родитель убирает
+/// обёртку, поэтому при прокрутке история не переигрывается.
+class _MessageEnter extends StatefulWidget {
+  const _MessageEnter({super.key, required this.child, required this.onEnd});
+
+  final Widget child;
+  final VoidCallback onEnd;
+
+  @override
+  State<_MessageEnter> createState() => _MessageEnterState();
+}
+
+class _MessageEnterState extends State<_MessageEnter>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.standard,
+  );
+
+  /// Анимация появления уже запущена — повторно не переигрываем.
+  bool _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    // Отложенно: onEnd зовёт setState у родителя, во время build это нельзя.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onEnd();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Системное «уменьшение движения» — показываем сразу.
+    if (AppMotion.disabled(context)) {
+      _controller.value = 1;
+      return;
+    }
+    // Запускаем один раз: смена темы или локали не должна переигрывать
+    // появление сообщения.
+    if (_started) return;
+    _started = true;
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeStatusListener(_handleStatus)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = AppMotion.enter.transform(_controller.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, AppMotion.listOffsetPx * (1 - t)),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

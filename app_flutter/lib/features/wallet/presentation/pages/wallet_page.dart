@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
@@ -47,107 +48,118 @@ class _WalletView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
     return BlocBuilder<WalletCubit, WalletState>(
       builder: (context, state) {
-        if (state.loading) return const LoadingView();
-        if (state.error != null && state.wallet == null) {
-          return ErrorView(
-            failure: state.error!,
-            onRetry: () => context.read<WalletCubit>().load(),
-          );
-        }
-        final wallet = state.wallet!;
-        return RefreshIndicator(
-          onRefresh: () => context.read<WalletCubit>().load(),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: _BalanceCard(
-                      key: const Key('real_balance_card'),
-                      title: l10n.realBalance,
-                      amount: wallet.balance,
-                      color: AppColors.primary,
-                      icon: Icons.account_balance_wallet_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _BalanceCard(
-                      key: const Key('bonus_balance_card'),
-                      title: l10n.bonusBalance,
-                      amount: wallet.bonusBalance,
-                      color: AppColors.accent,
-                      icon: Icons.card_giftcard_outlined,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(Icons.info_outline, size: 18, color: AppColors.accent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.bonusFirstNotice,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  key: const Key('wallet_topup_button'),
-                  onPressed: () async {
-                    await context.push('/wallet/topup');
-                    if (context.mounted) context.read<WalletCubit>().load();
-                  },
-                  icon: const Icon(Icons.add_card),
-                  label: Text(l10n.topupAction),
-                ),
-              ),
-              SectionTitle(l10n.transactionsTitle),
-              if (wallet.transactions.isEmpty)
-                Text(l10n.noTransactions, style: Theme.of(context).textTheme.bodySmall)
-              else
-                for (final tx in wallet.transactions)
-                  ListTile(
-                    key: Key('transaction_${tx.id}'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: (tx.amount >= 0 ? AppColors.success : AppColors.danger)
-                          .withValues(alpha: 0.12),
-                      child: Icon(
-                        tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
-                        color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(transactionTypeLabel(l10n, tx.type)),
-                    subtitle: Text(
-                      '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance}'
-                      ' • ${formatDateTime(tx.createdAt, locale)}',
-                    ),
-                    trailing: Text(
-                      '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
-                      ),
-                    ),
-                  ),
-              const SizedBox(height: 24),
-            ],
-          ),
-        );
+        // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+        return AppStateSwitcher(child: _content(context, state));
       },
+    );
+  }
+
+  /// Содержимое кошелька: балансы и история с каскадным появлением.
+  Widget _content(BuildContext context, WalletState state) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    if (state.loading) return const LoadingView(key: ValueKey('wallet-loading'));
+    if (state.error != null && state.wallet == null) {
+      return ErrorView(
+        key: const ValueKey('wallet-error'),
+        failure: state.error!,
+        onRetry: () => context.read<WalletCubit>().load(),
+      );
+    }
+    final wallet = state.wallet!;
+    final children = <Widget>[
+      Row(
+        children: [
+          Expanded(
+            child: _BalanceCard(
+              key: const Key('real_balance_card'),
+              title: l10n.realBalance,
+              amount: wallet.balance,
+              color: AppColors.primary,
+              icon: Icons.account_balance_wallet_outlined,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _BalanceCard(
+              key: const Key('bonus_balance_card'),
+              title: l10n.bonusBalance,
+              amount: wallet.bonusBalance,
+              color: AppColors.accent,
+              icon: Icons.card_giftcard_outlined,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          const Icon(Icons.info_outline, size: 18, color: AppColors.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              l10n.bonusFirstNotice,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const Key('wallet_topup_button'),
+          onPressed: () async {
+            await context.push('/wallet/topup');
+            if (context.mounted) context.read<WalletCubit>().load();
+          },
+          icon: const Icon(Icons.add_card),
+          label: Text(l10n.topupAction),
+        ),
+      ),
+      SectionTitle(l10n.transactionsTitle),
+      if (wallet.transactions.isEmpty)
+        Text(l10n.noTransactions, style: Theme.of(context).textTheme.bodySmall)
+      else
+        for (final tx in wallet.transactions)
+          ListTile(
+            key: Key('transaction_${tx.id}'),
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(
+              backgroundColor: (tx.amount >= 0 ? AppColors.success : AppColors.danger)
+                  .withValues(alpha: 0.12),
+              child: Icon(
+                tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
+                color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
+                size: 20,
+              ),
+            ),
+            title: Text(transactionTypeLabel(l10n, tx.type)),
+            subtitle: Text(
+              '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance}'
+              ' • ${formatDateTime(tx.createdAt, locale)}',
+            ),
+            trailing: Text(
+              '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
+              ),
+            ),
+          ),
+      const SizedBox(height: 24),
+    ];
+
+    return RefreshIndicator(
+      key: const ValueKey('wallet-list'),
+      onRefresh: () => context.read<WalletCubit>().load(),
+      child: RevealList(
+        padding: const EdgeInsets.all(16),
+        itemCount: children.length,
+        itemBuilder: (context, index) => children[index],
+      ),
     );
   }
 }

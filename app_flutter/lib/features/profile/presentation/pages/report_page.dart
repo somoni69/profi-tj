@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/reports_repository.dart';
@@ -83,13 +84,17 @@ class _ReportView extends StatelessWidget {
                 FilledButton(
                   key: const Key('report_submit_button'),
                   onPressed: state.submitting ? null : cubit.submit,
-                  child: state.submitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.reportSubmit),
+                  // Отправка идёт: кнопка меняет состояние, а не прыгает.
+                  child: AppStateSwitcher(
+                    child: state.submitting
+                        ? const SizedBox(
+                            key: ValueKey('busy'),
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.reportSubmit, key: const ValueKey('idle')),
+                  ),
                 ),
               ],
             );

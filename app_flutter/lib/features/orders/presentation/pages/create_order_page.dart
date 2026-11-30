@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
@@ -101,6 +102,15 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     if (picked != null) cubit.updatePlace(desiredDate: picked);
   }
 
+  /// Переход на шаг мастера.
+  ///
+  /// Фокус снимаем сразу: иначе клавиатура остаётся висеть поверх уже
+  /// сменившегося шага, пока уходит предыдущий.
+  void _setStep(int step) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.read<OrderDraftCubit>().setStep(step);
+  }
+
   void _next() {
     final cubit = context.read<OrderDraftCubit>();
     final state = cubit.state;
@@ -113,7 +123,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
       showAppSnackBar(context, context.l10n.fillRequiredFields);
       return;
     }
-    cubit.setStep(state.step + 1);
+    _setStep(state.step + 1);
   }
 
   @override
@@ -143,8 +153,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                 ? null
                 : IconButton(
                     icon: const Icon(Icons.arrow_back),
-                    onPressed: () =>
-                        context.read<OrderDraftCubit>().setStep(state.step - 1),
+                    onPressed: () => _setStep(state.step - 1),
                   ),
           ),
           body: Column(
@@ -158,15 +167,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                       Expanded(
                         child: Column(
                           children: [
-                            Icon(
-                              i <= state.step
-                                  ? Icons.check_circle
-                                  : Icons.radio_button_unchecked,
-                              color: i <= state.step
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).disabledColor,
-                              size: 20,
-                            ),
+                            _stepIcon(context, i, state.step),
                             const SizedBox(height: 2),
                             Text(
                               stepTitles[i],
@@ -183,29 +184,11 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
               Expanded(
                 child: BlocBuilder<CatalogCubit, CatalogState>(
                   builder: (context, catalog) {
-                    if (catalog.loading) return const LoadingView();
-                    if (catalog.error != null) {
-                      return ErrorView(
-                        failure: catalog.error!,
-                        onRetry: () => context.read<CatalogCubit>().load(),
-                      );
-                    }
-                    return switch (state.step) {
-                      0 => _CategoryStep(categories: catalog.categories, state: state),
-                      1 => _DetailsStep(
-                          state: state,
-                          titleController: _titleController,
-                          descriptionController: _descriptionController,
-                          onAddPhoto: _addPhoto,
-                        ),
-                      _ => _PlaceStep(
-                          state: state,
-                          cities: catalog.cities,
-                          addressController: _addressController,
-                          budgetController: _budgetController,
-                          onPickDate: _pickDate,
-                        ),
-                    };
+                    // Смена состояния каталога (спиннер → данные) — плавным
+                    // перекрёстным затуханием, а не скачком.
+                    return AppStateSwitcher(
+                      child: _catalogBody(context, catalog, state),
+                    );
                   },
                 ),
               ),
@@ -219,15 +202,23 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                       onPressed: state.publishing
                           ? null
                           : (state.step == 2
-                              ? () => context.read<OrderDraftCubit>().publish()
-                              : _next),
-                      child: state.publishing
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(state.step == 2 ? l10n.publishOrder : l10n.next),
+                                ? () => context.read<OrderDraftCubit>().publish()
+                                : _next),
+                      // Публикация меняет содержимое кнопки — перекрёстным
+                      // затуханием, а не мгновенным скачком «текст → спиннер».
+                      child: AppStateSwitcher(
+                        child: state.publishing
+                            ? const SizedBox(
+                                key: ValueKey('publishing'),
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(
+                                state.step == 2 ? l10n.publishOrder : l10n.next,
+                                key: const ValueKey('idle'),
+                              ),
+                      ),
                     ),
                   ),
                 ),
@@ -238,6 +229,222 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
       },
     );
   }
+
+  /// Область шага: загрузка каталога, ошибка или сам шаг мастера.
+  ///
+  /// Ключи разные — иначе [AppStateSwitcher] не заметит смену состояния.
+  Widget _catalogBody(
+    BuildContext context,
+    CatalogState catalog,
+    OrderDraftState state,
+  ) {
+    if (catalog.loading) {
+      return const LoadingView(key: ValueKey('catalog-loading'));
+    }
+    if (catalog.error != null) {
+      return ErrorView(
+        key: const ValueKey('catalog-error'),
+        failure: catalog.error!,
+        onRetry: () => context.read<CatalogCubit>().load(),
+      );
+    }
+    return _StepTransition(
+      key: const ValueKey('catalog-content'),
+      step: state.step,
+      builder: (context, step) => _buildStep(context, step, catalog, state),
+    );
+  }
+
+  /// Содержимое шага мастера.
+  Widget _buildStep(
+    BuildContext context,
+    int step,
+    CatalogState catalog,
+    OrderDraftState state,
+  ) {
+    return switch (step) {
+      0 => _CategoryStep(categories: catalog.categories, state: state),
+      1 => _DetailsStep(
+          state: state,
+          titleController: _titleController,
+          descriptionController: _descriptionController,
+          onAddPhoto: _addPhoto,
+        ),
+      _ => _PlaceStep(
+          state: state,
+          cities: catalog.cities,
+          addressController: _addressController,
+          budgetController: _budgetController,
+          onPickDate: _pickDate,
+        ),
+    };
+  }
+
+  /// Иконка шага: смена «не сделан ↔ сделан» перекрёстным затуханием.
+  ///
+  /// Размер зафиксирован, иначе анимация дёргает высоту строки индикатора.
+  Widget _stepIcon(BuildContext context, int index, int currentStep) {
+    final done = index <= currentStep;
+    final icon = Icon(
+      done ? Icons.check_circle : Icons.radio_button_unchecked,
+      key: ValueKey('step_icon_${index}_${done ? 'done' : 'todo'}'),
+      color: done
+          ? Theme.of(context).colorScheme.primary
+          : Theme.of(context).disabledColor,
+      size: 20,
+    );
+
+    // Система просит не двигать — иконка меняется сразу.
+    if (AppMotion.disabled(context)) return icon;
+
+    return SizedBox(
+      width: 20,
+      height: 20,
+      child: AnimatedSwitcher(
+        duration: AppMotion.fast,
+        switchInCurve: AppMotion.enter,
+        switchOutCurve: AppMotion.exit,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.85, end: 1).animate(animation),
+            child: child,
+          ),
+        ),
+        child: icon,
+      ),
+    );
+  }
+}
+
+/// Переход между шагами мастера.
+///
+/// Направление зависит от хода пользователя: вперёд — новый шаг приходит
+/// справа, назад — слева. Так видно, в какую сторону движется мастер.
+/// Анимируются только прозрачность и сдвиг: пересчёта layout не происходит.
+class _StepTransition extends StatefulWidget {
+  const _StepTransition({required this.step, required this.builder, super.key});
+
+  /// Текущий шаг мастера.
+  final int step;
+
+  /// Содержимое шага по его номеру.
+  final Widget Function(BuildContext context, int step) builder;
+
+  @override
+  State<_StepTransition> createState() => _StepTransitionState();
+}
+
+class _StepTransitionState extends State<_StepTransition>
+    with SingleTickerProviderStateMixin {
+  /// Стандартное движение motion-системы (220 мс) — смена состояния.
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.standard,
+  );
+
+  /// Шаг, который уходит с экрана.
+  int _fromStep = 0;
+
+  /// 1 — движение вперёд, -1 — назад.
+  int _direction = 1;
+
+  /// Зафиксировано ли системное «уменьшение движения».
+  bool _reducedMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fromStep = widget.step;
+    // Перехода ещё не было — текущий шаг показан целиком.
+    _controller.value = 1.0;
+  }
+
+  @override
+  void didUpdateWidget(covariant _StepTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.step == widget.step) return;
+    _fromStep = oldWidget.step;
+    _direction = widget.step > oldWidget.step ? 1 : -1;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = AppMotion.disabled(context);
+    if (reduced == _reducedMotion) return;
+    _reducedMotion = reduced;
+    if (reduced) {
+      _controller.stop();
+    } else {
+      // Настройку вернули — показываем шаг целиком, без остатка перехода.
+      _controller.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Система просит не двигать — шаг появляется сразу.
+    if (_reducedMotion) return widget.builder(context, widget.step);
+
+    // Каждый кадр анимации — отдельная сборка: значение контроллера читаем
+    // здесь, без него шаг остался бы на нулевой прозрачности.
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        final entering = AppMotion.enter.transform(t);
+        final leaving = AppMotion.exit.transform(t);
+        final shift = AppMotion.blockOffsetPx;
+
+        final current = widget.builder(context, widget.step);
+        // Предыдущий шаг держим в дереве только пока идёт переход.
+        final previous = t < 1.0 && _fromStep != widget.step
+            ? widget.builder(context, _fromStep)
+            : null;
+
+        return Stack(
+          children: [
+            if (previous != null)
+              // Уходящий шаг не принимает нажатий и прокрутки.
+              IgnorePointer(
+                key: ValueKey('order_step_$_fromStep'),
+                child: _slide(
+                  opacity: 1 - leaving,
+                  dx: -shift * leaving * _direction,
+                  child: previous,
+                ),
+              ),
+            _slide(
+              key: ValueKey('order_step_${widget.step}'),
+              opacity: entering,
+              dx: shift * (1 - entering) * _direction,
+              child: current,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Прозрачность + сдвиг: только композитёрные свойства, без пересчёта layout.
+  Widget _slide({
+    Key? key,
+    required double opacity,
+    required double dx,
+    required Widget child,
+  }) => Opacity(
+    key: key,
+    opacity: opacity,
+    child: Transform.translate(offset: Offset(dx, 0), child: child),
+  );
 }
 
 class _CategoryStep extends StatelessWidget {
