@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { DEMO_TODAY, deskStats } from "@/lib/demo";
+import { useState } from "react";
+import { DEMO_TODAY, deskStats, matchesQuery } from "@/lib/demo";
 import {
   invoiceStatusLabel,
   kycStatusLabel,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/labels";
 import { adminActions, useAdminData } from "@/lib/store";
 import type { InvoiceStatus, KycStatus, OrderStatus, ReportStatus, UserStatus } from "@/lib/types";
-import { Badge, Button, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Badge, Button, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 function toneForUser(status: UserStatus) {
   return status === "active" ? "success" : "danger";
@@ -57,7 +58,11 @@ export function DashboardView() {
       <PageHeader title="Обзор" hint="Счётчики как на дашборде Filament. Цифры из демо-среза 30 ноября 2026." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <Link key={card.href} href={card.href} className="rounded-2xl bg-white p-5 ring-1 ring-line">
+          <Link
+            key={card.href}
+            href={card.href}
+            className="rounded-2xl bg-white p-5 ring-1 ring-line transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-light"
+          >
             <p className="text-sm text-muted">{card.label}</p>
             <p className="mt-2 text-3xl font-semibold tracking-tight text-navy">{card.value}</p>
             <p className="mt-2 text-sm text-muted">{card.hint}</p>
@@ -70,9 +75,12 @@ export function DashboardView() {
 
 export function UsersView() {
   const { users } = useAdminData();
+  const [query, setQuery] = useState("");
+  const rows = users.filter((user) => matchesQuery([user.name, user.phone, user.city, user.role], query));
   return (
     <>
       <PageHeader title="Пользователи" hint="Блокировка снимает доступ к API. Админа заблокировать из этой таблицы нельзя." />
+      <SearchBox label="Найти по имени, телефону или городу" value={query} onChange={setQuery} />
       <Panel>
         <Table>
           <thead>
@@ -86,17 +94,22 @@ export function UsersView() {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
+            {rows.length === 0 ? (
+              <tr>
+                <Td label="Результат">Никого не нашли. Измените запрос.</Td>
+              </tr>
+            ) : null}
+            {rows.map((user) => (
               <tr key={user.id}>
-                <Td>
+                <Td label="Имя">
                   {user.name}
                   {user.verified ? <span className="ml-2"><Badge tone="success">Паспорт проверен</Badge></span> : null}
                 </Td>
-                <Td>{user.phone}</Td>
-                <Td>{roleLabel[user.role]}</Td>
-                <Td>{user.city}</Td>
-                <Td><Badge tone={toneForUser(user.status)}>{userStatusLabel[user.status]}</Badge></Td>
-                <Td>
+                <Td label="Телефон">{user.phone}</Td>
+                <Td label="Роль">{roleLabel[user.role]}</Td>
+                <Td label="Город">{user.city}</Td>
+                <Td label="Статус"><Badge tone={toneForUser(user.status)}>{userStatusLabel[user.status]}</Badge></Td>
+                <Td label="Действие">
                   {user.isAdmin ? (
                     <span className="text-muted">Администратор</span>
                   ) : user.status === "active" ? (
@@ -134,12 +147,12 @@ export function CategoriesView() {
           <tbody>
             {categories.map((row) => (
               <tr key={row.id}>
-                <Td>{row.nameRu}</Td>
-                <Td>{row.nameTg}</Td>
-                <Td>{row.slug}</Td>
-                <Td>{row.leadPrice}</Td>
-                <Td>{row.contactPrice}</Td>
-                <Td>
+                <Td label="Русский">{row.nameRu}</Td>
+                <Td label="Тоҷикӣ">{row.nameTg}</Td>
+                <Td label="Слаг">{row.slug}</Td>
+                <Td label="Отклик">{row.leadPrice}</Td>
+                <Td label="Контакт">{row.contactPrice}</Td>
+                <Td label="Статус">
                   <Button
                     tone={row.active ? "ghost" : "primary"}
                     onClick={() => adminActions.toggleCategory(row.id, !row.active)}
@@ -158,9 +171,12 @@ export function CategoriesView() {
 
 export function OrdersView() {
   const { orders } = useAdminData();
+  const [query, setQuery] = useState("");
+  const rows = orders.filter((row) => matchesQuery([row.title, row.clientName, row.city, row.category], query));
   return (
     <>
       <PageHeader title="Заказы" hint="Отмена в боевой админке идёт через сервис заказов и возвращает деньги мастерам. Здесь меняется только статус демо-строки." />
+      <SearchBox label="Найти заказ, клиента или город" value={query} onChange={setQuery} />
       <Panel>
         <Table>
           <thead>
@@ -175,15 +191,15 @@ export function OrdersView() {
             </tr>
           </thead>
           <tbody>
-            {orders.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
-                <Td>{row.title}</Td>
-                <Td>{row.clientName}</Td>
-                <Td>{row.category}</Td>
-                <Td>{row.city}</Td>
-                <Td>{row.budget ?? "Договорная"}</Td>
-                <Td><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
-                <Td>
+                <Td label="Заказ">{row.title}</Td>
+                <Td label="Клиент">{row.clientName}</Td>
+                <Td label="Категория">{row.category}</Td>
+                <Td label="Город">{row.city}</Td>
+                <Td label="Бюджет">{row.budget ?? "Договорная"}</Td>
+                <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
+                <Td label="Действие">
                   {row.status === "published" || row.status === "in_progress" ? (
                     <Button tone="danger" onClick={() => adminActions.cancelOrder(row.id)}>Отменить</Button>
                   ) : (
@@ -196,6 +212,41 @@ export function OrdersView() {
         </Table>
       </Panel>
     </>
+  );
+}
+
+function KycDecision({ id }: { id: string }) {
+  const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
+
+  return (
+    <div className="flex w-full flex-col items-stretch gap-2 md:items-end">
+      <Button onClick={() => adminActions.approveKyc(id)}>Одобрить</Button>
+      <label className="block w-full text-left text-xs text-muted md:max-w-xs">
+        Причина отказа
+        <input
+          value={reason}
+          onChange={(event) => {
+            setReason(event.target.value);
+            setMissing(false);
+          }}
+          className="mt-1 w-full rounded-lg border border-line px-2 py-2 text-sm text-navy"
+        />
+      </label>
+      <Button
+        tone="danger"
+        onClick={() => {
+          if (!reason.trim()) {
+            setMissing(true);
+            return;
+          }
+          adminActions.rejectKyc(id, reason);
+        }}
+      >
+        Отклонить
+      </Button>
+      {missing ? <p className="text-xs text-danger">Напишите причину отказа.</p> : null}
+    </div>
   );
 }
 
@@ -218,21 +269,16 @@ export function VerificationsView() {
           <tbody>
             {verifications.map((row) => (
               <tr key={row.id}>
-                <Td>{row.userName}</Td>
-                <Td>{row.phone}</Td>
-                <Td>{row.submittedOn}</Td>
-                <Td>
+                <Td label="Мастер">{row.userName}</Td>
+                <Td label="Телефон">{row.phone}</Td>
+                <Td label="Подана">{row.submittedOn}</Td>
+                <Td label="Статус">
                   <Badge tone={toneForKyc(row.status)}>{kycStatusLabel[row.status]}</Badge>
                   {row.reason ? <p className="mt-1 text-xs text-muted">{row.reason}</p> : null}
                 </Td>
-                <Td>
+                <Td label="Решение">
                   {row.status === "pending" ? (
-                    <div className="flex gap-2">
-                      <Button onClick={() => adminActions.approveKyc(row.id)}>Одобрить</Button>
-                      <Button tone="danger" onClick={() => adminActions.rejectKyc(row.id, "Фото нечитаемо")}>
-                        Отклонить
-                      </Button>
-                    </div>
+                    <KycDecision id={row.id} />
                   ) : (
                     <span className="text-muted">Решение принято</span>
                   )}
@@ -265,13 +311,13 @@ export function ReportsView() {
           <tbody>
             {reports.map((row) => (
               <tr key={row.id}>
-                <Td>{row.target}</Td>
-                <Td>{reasonLabel[row.reason]}</Td>
-                <Td>{row.comment}</Td>
-                <Td><Badge tone={toneForReport(row.status)}>{reportStatusLabel[row.status]}</Badge></Td>
-                <Td>
+                <Td label="Объект">{row.target}</Td>
+                <Td label="Причина">{reasonLabel[row.reason]}</Td>
+                <Td label="Комментарий">{row.comment}</Td>
+                <Td label="Статус"><Badge tone={toneForReport(row.status)}>{reportStatusLabel[row.status]}</Badge></Td>
+                <Td label="Действие">
                   {row.status === "pending" ? (
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       <Button onClick={() => adminActions.resolveReport(row.id)}>Решить</Button>
                       <Button tone="ghost" onClick={() => adminActions.dismissReport(row.id)}>Отклонить</Button>
                     </div>
@@ -308,12 +354,12 @@ export function LeadsView() {
           <tbody>
             {leads.map((row) => (
               <tr key={row.id}>
-                <Td>{row.name}</Td>
-                <Td>{row.phone}</Td>
-                <Td>{row.city}</Td>
-                <Td>{row.category}</Td>
-                <Td><Badge tone={row.status === "new" ? "warning" : "success"}>{leadStatusLabel[row.status]}</Badge></Td>
-                <Td>
+                <Td label="Имя">{row.name}</Td>
+                <Td label="Телефон">{row.phone}</Td>
+                <Td label="Город">{row.city}</Td>
+                <Td label="Категория">{row.category}</Td>
+                <Td label="Статус"><Badge tone={row.status === "new" ? "warning" : "success"}>{leadStatusLabel[row.status]}</Badge></Td>
+                <Td label="Действие">
                   {row.status === "new" ? (
                     <Button onClick={() => adminActions.contactLead(row.id)}>Связались</Button>
                   ) : (
@@ -348,11 +394,11 @@ export function InvoicesView() {
           <tbody>
             {invoices.map((row) => (
               <tr key={row.id}>
-                <Td>{row.userName}</Td>
-                <Td>{row.provider}</Td>
-                <Td>{row.amount} TJS</Td>
-                <Td><Badge tone={toneForInvoice(row.status)}>{invoiceStatusLabel[row.status]}</Badge></Td>
-                <Td>{row.paidOn ?? "—"}</Td>
+                <Td label="Мастер">{row.userName}</Td>
+                <Td label="Провайдер">{row.provider}</Td>
+                <Td label="Сумма">{row.amount} TJS</Td>
+                <Td label="Статус"><Badge tone={toneForInvoice(row.status)}>{invoiceStatusLabel[row.status]}</Badge></Td>
+                <Td label="Оплачен">{row.paidOn ?? "—"}</Td>
               </tr>
             ))}
           </tbody>
@@ -382,12 +428,12 @@ export function LedgerView() {
           <tbody>
             {ledger.map((row) => (
               <tr key={row.id}>
-                <Td>{row.userName}</Td>
-                <Td>{ledgerTypeLabel[row.type]}</Td>
-                <Td>{row.amount}</Td>
-                <Td>{row.balanceType === "bonus" ? "Бонус" : "Основной"}</Td>
-                <Td>{row.balanceAfter}</Td>
-                <Td>{row.description}</Td>
+                <Td label="Мастер">{row.userName}</Td>
+                <Td label="Тип">{ledgerTypeLabel[row.type]}</Td>
+                <Td label="Сумма">{row.amount}</Td>
+                <Td label="Баланс">{row.balanceType === "bonus" ? "Бонус" : "Основной"}</Td>
+                <Td label="После">{row.balanceAfter}</Td>
+                <Td label="Описание">{row.description}</Td>
               </tr>
             ))}
           </tbody>

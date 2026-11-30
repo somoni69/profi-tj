@@ -16,7 +16,7 @@ export function Badge({
   tone?: keyof typeof tones;
 }) {
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -35,36 +35,58 @@ export function Button({
 }) {
   const look = {
     primary: "bg-primary text-white hover:bg-primary-dark",
-    ghost: "bg-white text-navy ring-1 ring-line hover:bg-slate-50",
-    danger: "bg-white text-danger ring-1 ring-red-200 hover:bg-danger-light",
+    ghost: "border border-line bg-white text-navy hover:bg-primary-light hover:text-primary",
+    danger: "border border-red-200 bg-white text-danger hover:bg-danger-light",
   }[tone];
 
   return (
     <button
       type={type}
       onClick={onClick}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${look}`}
+      className={`pressable min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] md:min-h-0 md:py-1.5 ${look}`}
     >
       {children}
     </button>
   );
 }
 
+export function SearchBox({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  return (
+    <label className="mb-4 block text-sm font-medium text-navy">
+      {label}
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        type="search"
+        className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base text-navy transition-colors duration-150 focus:border-primary md:max-w-sm"
+      />
+    </label>
+  );
+}
+
 export function PageHeader({ title, hint }: { title: string; hint: string }) {
   return (
     <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight text-navy">{title}</h1>
+      <h1 className="text-xl font-semibold tracking-tight text-navy md:text-2xl">{title}</h1>
       <p className="mt-1 text-sm text-muted">{hint}</p>
     </header>
   );
 }
 
 export function Panel({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-line">{children}</div>;
+  return <div className="rounded-2xl bg-white ring-1 ring-line md:overflow-x-auto">{children}</div>;
 }
 
 export function Table({ children }: { children: ReactNode }) {
-  return <table className="w-full min-w-[720px] border-collapse text-left text-sm">{children}</table>;
+  return <table className="data-table w-full border-collapse text-left text-sm md:min-w-[720px]">{children}</table>;
 }
 
 export function Th({ children }: { children: ReactNode }) {
@@ -75,6 +97,10 @@ export function Th({ children }: { children: ReactNode }) {
   );
 }
 
-export function Td({ children }: { children: ReactNode }) {
-  return <td className="border-b border-line px-4 py-3 align-middle text-navy">{children}</td>;
+export function Td({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <td data-label={label} className="border-b border-line px-4 py-3 align-middle text-navy md:border-b">
+      <span className="min-w-0">{children}</span>
+    </td>
+  );
 }

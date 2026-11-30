@@ -14,12 +14,67 @@
   --color-muted: #475569;
   --color-line: #e2e8f0;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
-  background: #f8fafc;
+  background: #ffffff;
   color: var(--color-navy);
   font-family: var(--font-sans);
+}
+
+.bg-blueprint {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M0 .5H40M.5 0V40' fill='none' stroke='%232563eb' stroke-opacity='0.07'/%3E%3C/svg%3E");
+}
+
+.page-enter {
+  animation: page-in 160ms var(--ease-out);
+}
+
+.nav-drawer {
+  transition: transform 220ms var(--ease-drawer);
+}
+
+.nav-backdrop {
+  transition: opacity 160ms var(--ease-out);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pressable:active {
+    transform: scale(0.98);
+  }
+
+  .data-table tbody tr {
+    transition: background-color 120ms var(--ease-out);
+  }
+
+  .data-table tbody tr:hover {
+    background: var(--color-primary-light);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+
+  .nav-drawer,
+  .nav-backdrop,
+  .pressable {
+    transition: none;
+  }
 }
 
 :focus-visible {
@@ -30,4 +85,47 @@ body {
 ::selection {
   background: var(--color-primary);
   color: #ffffff;
+}
+
+@media (max-width: 767px) {
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .data-table tr {
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.75rem 0;
+  }
+
+  .data-table td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border: 0;
+    padding: 0.35rem 1rem;
+    text-align: right;
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    flex: 0 0 42%;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: left;
+  }
 }

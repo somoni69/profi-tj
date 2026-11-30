@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { clearSession, readSession, type AdminSession } from "@/lib/session";
+import { useAdminNotice } from "@/lib/store";
+import { Logo } from "./Logo";
 
 const NAV = [
   { href: "/", label: "Обзор" },
@@ -21,6 +23,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<AdminSession | null | undefined>(undefined);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const notice = useAdminNotice();
 
   useEffect(() => {
     setSession(readSession());
@@ -30,53 +34,115 @@ export function DeskShell({ children }: { children: ReactNode }) {
     if (session === null) router.replace("/login");
   }, [session, router]);
 
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  function logout() {
+    clearSession();
+    router.replace("/login");
+  }
+
   if (!session) {
-    return <div className="min-h-screen bg-slate-50" />;
+    return <div className="min-h-screen bg-white" />;
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="bg-navy text-white lg:min-h-screen">
-        <div className="flex items-center justify-between px-5 py-5 lg:block">
-          <div>
-            <p className="text-xs tracking-[0.18em] text-blue-200 uppercase">Profi TJ</p>
-            <p className="mt-1 text-lg font-semibold">Админка</p>
-          </div>
+    <div className="min-h-screen bg-slate-50 md:grid md:grid-cols-[240px_1fr]">
+      <header className="sticky top-0 z-40 border-b border-line bg-white md:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <Logo className="h-8 w-auto" />
+          <button
+            type="button"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line text-navy"
+            aria-expanded={menuOpen}
+            aria-controls="admin-nav"
+            aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              className="h-6 w-6"
+            >
+              {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-4 lg:block lg:space-y-1 lg:px-3">
+      </header>
+
+      <button
+        type="button"
+        className={`nav-backdrop fixed inset-x-0 top-16 bottom-0 z-30 bg-navy/40 md:hidden ${
+          menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        aria-label="Закрыть меню"
+        onClick={() => setMenuOpen(false)}
+      />
+
+      <aside
+        id="admin-nav"
+        className={`nav-drawer fixed top-16 bottom-0 left-0 z-40 w-72 overflow-y-auto border-r border-line bg-white md:static md:top-auto md:translate-x-0 ${
+          menuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="hidden px-5 py-5 md:block">
+          <Logo className="h-9 w-auto" />
+          <p className="mt-3 text-xs font-medium tracking-[0.16em] text-muted uppercase">Админка</p>
+        </div>
+        <nav aria-label="Разделы админки" className="space-y-1 px-3 py-3 md:pt-0">
           {NAV.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`block shrink-0 rounded-lg px-3 py-2 text-sm ${
-                  active ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+                className={`block rounded-lg px-3 py-3 text-sm font-medium transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] md:py-2 ${
+                  active ? "bg-primary-light text-primary" : "text-navy hover:text-primary"
                 }`}
               >
                 {item.label}
               </Link>
             );
           })}
+          <button
+            type="button"
+            className="mt-2 w-full rounded-lg px-3 py-3 text-left text-sm font-medium text-navy hover:text-primary md:hidden"
+            onClick={logout}
+          >
+            Выйти
+          </button>
         </nav>
       </aside>
+
       <div className="min-w-0">
-        <div className="flex items-center justify-between border-b border-line bg-white px-6 py-3">
-          <p className="text-sm text-muted">
-            Демо-режим · код входа 1111 · боевая модерация на сервере остаётся в Filament
+        <div className="hidden items-center justify-between border-b border-line bg-white px-6 py-3 md:flex">
+          <p className="rounded-lg border border-amber-200 bg-accent-light px-3 py-1.5 text-sm font-medium text-amber-800">
+            Демо-режим · код входа 1111
           </p>
           <button
             type="button"
-            className="text-sm font-medium text-navy"
-            onClick={() => {
-              clearSession();
-              router.replace("/login");
-            }}
+            className="text-sm font-medium text-navy transition-colors duration-150 hover:text-primary"
+            onClick={logout}
           >
             Выйти · {session.name}
           </button>
         </div>
-        <main className="px-6 py-6">{children}</main>
+        <p className="border-b border-amber-200 bg-accent-light px-4 py-2 text-sm font-medium text-amber-800 md:hidden">
+          Демо-режим. Код входа 1111.
+        </p>
+        {notice ? (
+          <p role="status" className="border-b border-line bg-success-light px-4 py-2 text-sm font-medium text-success md:px-6">
+            {notice}
+          </p>
+        ) : null}
+        <main key={pathname} className="page-enter px-4 py-4 md:px-6 md:py-6">
+          {children}
+        </main>
       </div>
     </div>
   );

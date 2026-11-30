@@ -1,15 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DEMO_ADMIN, matchDemoAdmin } from "@/lib/demo";
-import { writeSession } from "@/lib/session";
+import { readSession, writeSession } from "@/lib/session";
 
 export function LoginForm() {
   const router = useRouter();
   const [phone, setPhone] = useState<string>(DEMO_ADMIN.phone);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (readSession()) router.replace("/");
+  }, [router]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -30,7 +34,7 @@ export function LoginForm() {
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           autoComplete="tel"
-          className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-base"
+          className="mt-1 w-full rounded-lg border border-line px-3 py-2.5 text-base transition-colors duration-150 focus:border-primary"
         />
       </label>
       <label className="block text-sm font-medium text-navy">
@@ -41,7 +45,7 @@ export function LoginForm() {
           onChange={(event) => setCode(event.target.value)}
           inputMode="numeric"
           autoComplete="one-time-code"
-          className="mt-1 w-full rounded-xl border border-line px-3 py-2.5 text-base tracking-[0.3em]"
+          className="mt-1 w-full rounded-lg border border-line px-3 py-2.5 text-base tracking-[0.3em] transition-colors duration-150 focus:border-primary"
         />
       </label>
       {error ? (
@@ -49,7 +53,10 @@ export function LoginForm() {
           {error}
         </p>
       ) : null}
-      <button type="submit" className="w-full rounded-xl bg-primary px-4 py-2.5 font-medium text-white">
+      <button
+        type="submit"
+        className="pressable w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-white transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-dark"
+      >
         Войти
       </button>
     </form>

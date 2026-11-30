@@ -4,11 +4,18 @@ import {
   decideKyc,
   deskStats,
   matchDemoAdmin,
+  matchesQuery,
   setOrderStatus,
   setUserStatus,
 } from "./demo";
 
 describe("demo admin", () => {
+  it("finds a row by a piece of the name and ignores blank search", () => {
+    expect(matchesQuery(["Усто Джамшед", "+992918880334"], "джам")).toBe(true);
+    expect(matchesQuery(["Усто Джамшед"], "фарид")).toBe(false);
+    expect(matchesQuery(["Усто Джамшед"], "  ")).toBe(true);
+  });
+
   it("accepts only the demo admin code", () => {
     expect(matchDemoAdmin("+992900000001", "1111")).toBe(true);
     expect(matchDemoAdmin("992900000001", "1111")).toBe(true);
