@@ -1,0 +1,111 @@
+export type UserStatus = "active" | "blocked";
+export type UserRole = "client" | "specialist";
+export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled";
+export type KycStatus = "pending" | "approved" | "rejected";
+export type ReportStatus = "pending" | "resolved" | "dismissed";
+export type LeadStatus = "new" | "contacted";
+export type InvoiceStatus = "pending" | "paid" | "failed" | "cancelled";
+export type LedgerType =
+  | "topup"
+  | "welcome_bonus"
+  | "bid_charge"
+  | "bid_refund"
+  | "account_closure";
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  phone: string;
+  role: UserRole;
+  status: UserStatus;
+  city: string;
+  verified: boolean;
+  isAdmin: boolean;
+}
+
+export interface CategoryRow {
+  id: string;
+  nameRu: string;
+  nameTg: string;
+  slug: string;
+  leadPrice: string;
+  contactPrice: string;
+  active: boolean;
+}
+
+export interface OrderRow {
+  id: string;
+  title: string;
+  clientName: string;
+  category: string;
+  city: string;
+  status: OrderStatus;
+  budget: string | null;
+  createdOn: string;
+}
+
+export interface KycRow {
+  id: string;
+  userName: string;
+  phone: string;
+  status: KycStatus;
+  submittedOn: string;
+  reason: string | null;
+}
+
+export interface ReportRow {
+  id: string;
+  target: string;
+  reason: "spam" | "fraud" | "abuse" | "other";
+  status: ReportStatus;
+  comment: string;
+  createdOn: string;
+}
+
+export interface LeadRow {
+  id: string;
+  name: string;
+  phone: string;
+  city: string;
+  category: string;
+  status: LeadStatus;
+  createdOn: string;
+}
+
+export interface InvoiceRow {
+  id: string;
+  userName: string;
+  provider: "smartpay" | "alif" | "dcnext" | "eskhata";
+  amount: string;
+  status: InvoiceStatus;
+  paidOn: string | null;
+}
+
+export interface LedgerRow {
+  id: string;
+  userName: string;
+  type: LedgerType;
+  amount: string;
+  balanceType: "real" | "bonus";
+  balanceAfter: string;
+  description: string;
+  createdOn: string;
+}
+
+export interface AdminData {
+  users: AdminUser[];
+  categories: CategoryRow[];
+  orders: OrderRow[];
+  verifications: KycRow[];
+  reports: ReportRow[];
+  leads: LeadRow[];
+  invoices: InvoiceRow[];
+  ledger: LedgerRow[];
+}
+
+export interface DeskStats {
+  pendingKyc: number;
+  ordersToday: number;
+  topupsToday: string;
+  openReports: number;
+}

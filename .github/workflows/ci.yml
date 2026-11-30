@@ -42,6 +42,23 @@ jobs:
       - run: npx vitest run
       - run: npm run build
 
+  admin:
+    name: Admin panel (Next.js, vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build
+
   flutter:
     name: Flutter (analyze, tests)
     runs-on: ubuntu-latest
