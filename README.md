@@ -67,8 +67,9 @@ php artisan test              # тесты на SQLite :memory: (PostGIS guarded
 Тесты не требуют PostgreSQL/Redis: `phpunit.xml` использует SQLite `:memory:`,
 `ST_*`-запросы и PostGIS-колонки защищены проверкой драйвера (`pgsql` → PostGIS, иначе Haversine/PHP-fallback).
 
-Прод-деплой: `Dockerfile` (FrankenPHP + Octane) из [ROADMAP.md](ROADMAP.md) → Railway;
-очередь и планировщик — отдельные worker/scheduler-процессы.
+Прод-деплой: [docs/railway-backend.md](docs/railway-backend.md). Образ — `php_backend/Dockerfile`
+(FrankenPHP + Octane). Очередь и планировщик — отдельные сервисы того же образа.
+Фрагмент Dockerfile в [ROADMAP.md](ROADMAP.md) §6 устарел, по нему не собирать.
 
 ### Web (`web_landing/`)
 

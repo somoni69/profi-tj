@@ -91,16 +91,14 @@ php artisan migrate:fresh --seed   # каталог РТ: 6 городов, ра
 Wave-1 тесты: `tests/Feature/Core/` — миграции, сидер (идемпотентность),
 UUID v7, relations, immutable ledger.
 
-## Деплой на Railway (4 сервиса)
+## Деплой на Railway
 
-1. **PostgreSQL 16** — включить расширение PostGIS (`CREATE EXTENSION postgis;`).
-2. **Redis 7** — кэш, очереди, rate limiting.
-3. **api-core** — этот репозиторий, Dockerfile (`dunglas/frankenphp:1-php8.4-alpine`,
-   Octane FrankenPHP, 4 воркера). Env — по `.env.example`
-   (`DB_CONNECTION=pgsql`, `REDIS_*`, `OCTANE_SERVER=frankenphp`, R2/платежи/FCM).
-   Старт: `migrate --force && config:cache && route:cache && octane:frankenphp`.
-4. **queue-worker** — тот же образ, Start Command:
-   `php artisan queue:work redis --sleep=3 --tries=3`.
+Пошаговая инструкция для агента, по текущим `Dockerfile` и `docker/start-*.sh`:
+[docs/railway-backend.md](../docs/railway-backend.md).
+
+Кратко: один проект, пять сервисов — PostGIS (не обычный Postgres), Redis,
+`api-core`, `queue-worker`, `scheduler`. Корень сборки — `/php_backend`.
+Каталог `docker/FrankenPHP/Caddyfile` в репозитории нет, свой Caddyfile не подкладывать.
 
 Файлы пользователей — только в Cloudflare R2: `public_media` (аватарки,
 портфолио, фото заказов) и `private_kyc` (паспорта; доступ из админки через

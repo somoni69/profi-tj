@@ -53,7 +53,7 @@ return [
     |
     */
 
-    'https' => env('OCTANE_HTTPS', false),
+    'https' => filter_var(env('OCTANE_HTTPS', false), FILTER_VALIDATE_BOOLEAN),
 
     /*
     |--------------------------------------------------------------------------
@@ -255,6 +255,34 @@ return [
     'roadrunner' => [
         'command' => env('OCTANE_ROADRUNNER_COMMAND', 'vendor/bin/roadrunner-worker'),
         'http_middleware' => env('OCTANE_ROADRUNNER_HTTP_MIDDLEWARE', 'static'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | FrankenPHP / Caddy за прокси Railway
+    |--------------------------------------------------------------------------
+    |
+    | StartFrankenPhpCommand подставляет CADDY_GLOBAL_OPTIONS сам и затирает
+    | переменную окружения. Ключ caddy.env идёт в массиве процесса последним
+    | и поэтому побеждает. auto_https обязателен: без него Caddy полезет
+    | за сертификатом на внутренний HTTP-порт.
+    |
+    | trusted_proxies нужен, чтобы Caddy не выбросил X-Forwarded-Proto / For,
+    | которые прислал балансировщик Railway. Иначе Laravel видит http,
+    | Livewire подписывает URL на другую схему и Filament отвечает 419/403.
+    | До контейнера доходит только сеть Railway, она в private range.
+    |
+    */
+
+    'caddy' => [
+        'env' => [
+            'CADDY_GLOBAL_OPTIONS' => implode("\n", [
+                'auto_https disable_redirects',
+                'servers {',
+                '	trusted_proxies static private_ranges',
+                '}',
+            ]),
+        ],
     ],
 
 ];

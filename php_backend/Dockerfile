@@ -27,19 +27,19 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist
 COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
-# Кэширование статики Filament и прав доступа
+# Статика Filament. Свой Caddyfile не копируем: его нет в репозитории,
+# а octane:frankenphp пишет конфиг сам. /data и /config — каталоги Caddy;
+# без chown процесс www-data падает на permission denied.
 RUN php artisan filament:assets \
-    && chown -R www-data:www-data /app/storage /app/bootstrap/cache
-
-# Caddyfile FrankenPHP (worker-режим Octane)
-COPY docker/FrankenPHP/Caddyfile /etc/caddy/Caddyfile
+    && mkdir -p /data/caddy /config/caddy \
+    && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data /config
 
 ENV OCTANE_SERVER=frankenphp
 EXPOSE 8000
 
-# Не root (аудит M19) + healthcheck для оркестратора.
+# Не root (аудит M19). start-period длинный: первый migrate идёт до listen.
 USER www-data
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
     CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/up" || exit 1
 
 # Один образ — три Railway-сервиса (ROADMAP §2: api-core, queue-worker + scheduler):

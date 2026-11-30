@@ -274,7 +274,11 @@ profi-tj-backend/
 
 ## 6. Готовый `Dockerfile` для деплоя Laravel Octane на Railway
 
-Создай этот файл в корне бэкенд-репозитория, чтобы [Railway](https://railway.com/guides/deploy-scale-docker-containers-railway) автоматически поднял высокопроизводительный сервер FrankenPHP:
+Фрагмент ниже — черновик спринта 1. Рабочий файл уже лежит в `php_backend/Dockerfile`,
+старт — в `php_backend/docker/start-api.sh`, `start-worker.sh`, `start-scheduler.sh`.
+Сборка на Railway описана в [docs/railway-backend.md](docs/railway-backend.md).
+Этот блок не копировать: в нём нет планировщика, `route:cache` падает на замыканиях
+в `routes/api.php` и `routes/web.php`, а `docker/FrankenPHP/Caddyfile` в репозитории нет.
 
 ```dockerfile
 FROM dunglas/frankenphp:1-php8.4-alpine

@@ -14,8 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Лендинг проксирует заявки с сервера Next: без доверия X-Forwarded-For
-        // rate-limit лидов считался бы на IP веб-сервера (5 заявок на весь сайт).
+        // Доверяем только IP, который непосредственно открыл соединение
+        // (в Laravel 12 '*' = REMOTE_ADDR, не вся цепочка X-Forwarded-For).
+        // Это балансировщик Railway: он терминирует HTTPS и шлёт HTTP в контейнер.
+        // Без этой строки $request->secure() остаётся false, cookie сессии Filament
+        // и подписанные URL Livewire (загрузка файлов) расходятся со схемой — 419/403.
+        // Тот же доверенный hop нужен лендингу: иначе rate-limit лидов считался бы
+        // на один IP веб-сервера Next.
         $middleware->trustProxies(at: '*');
 
         $middleware->appendToGroup('api', EnsureUserIsActive::class);

@@ -5,11 +5,15 @@ set -e
 export APP_ENV="${APP_ENV:-production}"
 export APP_DEBUG="${APP_DEBUG:-false}"
 
+# shellcheck disable=SC1091
+. docker/prepare-runtime.sh
+
 # --isolated: миграции выполняет только одна реплика (аудит M19),
 # остальные ждут снятия блокировки.
 php artisan migrate --force --isolated
 php artisan config:cache
-php artisan route:cache
+# route:cache здесь нельзя: routes/api.php и routes/web.php — замыкания,
+# artisan завершится до запуска Octane.
 
 exec php artisan octane:frankenphp \
     --host=0.0.0.0 \
