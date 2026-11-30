@@ -27,7 +27,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP.
 - `GET /specialists` public — фильтры `category_id, city_id, district_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,slug,name_ru,name_tg}|null, services: [{category_id, category_slug, price_from_tjs, price_unit}], distance_km?}`.
-- `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews.
+- `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews. `base_latitude`/`base_longitude` в публичном ответе нет (дом мастера). Свои координаты — только `GET /specialist/profile`. `distance_km` в списке — целые километры.
 - `GET /specialist/profile` (specialist) → свой профиль.
 - `PUT /specialist/profile` — `{bio, experience_years, base_latitude, base_longitude, service_radius_km, is_available, city_id}` → профиль.
 - `POST /specialist/services` — `{category_id, price_from_tjs, price_unit: project|hour|m2|item, comment?}`; `DELETE /specialist/services/{id}`.
@@ -43,7 +43,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /orders` (client) — `{category_id, city_id, district_id?, title ≤200, description, budget_tjs?, address_text?, latitude?, longitude?, desired_date?, urgency: urgent|today|flexible, attachments?: multipart photos[] до 5}` → OrderResource, status=published. Событие OrderPublished → job матчинга (category+city, гео-радиус) → push мастерам.
 - `GET /orders/my` (client) → пагинация своих заказов.
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
-- `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена).
+- `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена). Специалист без своего отклика видит только опубликованный заказ своей категории, иначе 404.
 - `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают тот же отклик (`Idempotent-Replay: true`); другой заказ, текст или цена — 422.
 - `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
 - `GET /bids/my` (specialist) → свои отклики с заказом.
@@ -51,7 +51,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /orders/{id}/complete` (client) → completed, completed_orders_count++ мастера.
 - `POST /orders/{id}/cancel` (client) → cancelled; не открытые контакты bids → refund job (48 ч правило: возврат сразу при cancel, если контакты не открыты; крон добивает зависшие).
 
-`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, client_id, attachments: [{id,url}], location, bids_count`. `client_id` — UUID владельца, чтобы клиент распознал свой заказ.
+`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, client_id, attachments: [{id,url}], location, bids_count`. `client_id` — UUID владельца, чтобы клиент распознал свой заказ. `location` (точка) — только владельцу и мастеру после обмена контактами.
 
 ## Billing
 

@@ -60,6 +60,9 @@ it('shows a public specialist profile with services, portfolio and reviews', fun
         ->assertJsonPath('data.reviews.0.rating', 5)
         ->assertJsonPath('data.reviews.0.comment', 'Отличный мастер!')
         ->assertJsonPath('data.reviews.0.client_name', $review->client->name);
+
+    expect($response->json('data'))->not->toHaveKey('base_latitude')
+        ->and($response->json('data'))->not->toHaveKey('base_longitude');
 });
 
 it('returns 404 for unknown or non-activated specialists', function () {

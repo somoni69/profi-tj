@@ -44,15 +44,18 @@ class OrderResource extends JsonResource
             'url' => Storage::disk('public_media')->url($attachment->s3_key),
         ])->values()->all();
 
-        $data['location'] = ($this->location_latitude !== null && $this->location_longitude !== null)
-            ? [
-                'latitude' => (float) $this->location_latitude,
-                'longitude' => (float) $this->location_longitude,
-            ]
-            : null;
+        // Точные координаты и телефон — владельцу заказа и мастеру после обмена контактами.
+        // До обмена мастер видит адрес текстом (как в ленте), но не точку на карте.
+        $viewerId = $request->user()?->id;
+        $isOwner = $viewerId !== null && $viewerId === $this->client_id;
 
-        // Телефон клиента: владельцу всегда, мастеру — после обмена контактами.
-        if ($this->ownerView || $this->contactsExchanged) {
+        if ($isOwner || $this->ownerView || $this->contactsExchanged) {
+            $data['location'] = ($this->location_latitude !== null && $this->location_longitude !== null)
+                ? [
+                    'latitude' => (float) $this->location_latitude,
+                    'longitude' => (float) $this->location_longitude,
+                ]
+                : null;
             $data['client']['phone'] = $this->client?->phone;
         }
 

@@ -143,7 +143,7 @@ it('filters by geo radius using haversine fallback and returns distance_km', fun
         ->assertJsonPath('data.0.id', $near->user_id);
 
     $distance = $response->json('data.0.distance_km');
-    expect($distance)->toBeFloat()->toBeLessThan(1.0);
+    expect($distance)->toBeNumeric()->toBeLessThan(1);
 
     // Радиус по умолчанию (15 км из config/profi.php) — тот же результат.
     $this->getJson('/api/v1/specialists?lat=38.5598&lng=68.7870')

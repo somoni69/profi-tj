@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Enums\BidStatus;
+use App\Enums\OrderStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
@@ -93,7 +95,8 @@ it('hides client contacts from specialist until contacts exchanged', function ()
         ->assertJsonPath('data.client.name', 'Клиент Фаррух');
 
     expect($response->json('data.client'))->not->toHaveKey('phone');
-    expect($response->json('data'))->not->toHaveKey('bids');
+    expect($response->json('data'))->not->toHaveKey('bids')
+        ->and($response->json('data'))->not->toHaveKey('location');
 });
 
 it('reveals client phone to specialist after contacts_exchanged', function () {
@@ -106,7 +109,8 @@ it('reveals client phone to specialist after contacts_exchanged', function () {
     $this->actingAs($this->master, 'sanctum')
         ->getJson('/api/v1/orders/'.$this->order->id)
         ->assertOk()
-        ->assertJsonPath('data.client.phone', '+992901112233');
+        ->assertJsonPath('data.client.phone', '+992901112233')
+        ->assertJsonPath('data.location.latitude', 38.5598);
 });
 
 it('reveals client phone to accepted specialist', function () {
@@ -122,12 +126,34 @@ it('reveals client phone to accepted specialist', function () {
         ->assertJsonPath('data.client.phone', '+992901112233');
 });
 
-it('allows specialist without bid to view order but without contacts', function () {
+it('allows a matching specialist to view a published order without contacts', function () {
+    SpecialistService::factory()->create([
+        'user_id' => $this->master->id,
+        'category_id' => $this->order->category_id,
+    ]);
+
     $response = $this->actingAs($this->master, 'sanctum')
         ->getJson('/api/v1/orders/'.$this->order->id);
 
     $response->assertOk();
-    expect($response->json('data.client'))->not->toHaveKey('phone');
+    expect($response->json('data.client'))->not->toHaveKey('phone')
+        ->and($response->json('data'))->not->toHaveKey('location');
+});
+
+it('hides orders from a specialist who does not match and has no bid', function () {
+    $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertNotFound();
+
+    SpecialistService::factory()->create([
+        'user_id' => $this->master->id,
+        'category_id' => $this->order->category_id,
+    ]);
+    $this->order->forceFill(['status' => OrderStatus::Cancelled])->save();
+
+    $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertNotFound();
 });
 
 it('forbids foreign clients and guests', function () {
@@ -144,6 +170,11 @@ it('shows fallback client name for deleted accounts', function () {
     // users.phone NOT NULL в текущей миграции ядра — анонимизация телефона в null невозможна (см. отчёт интегратору)
     $this->client->forceFill(['name' => 'Удалённый аккаунт'])->save();
     $this->client->delete(); // softDelete как в Auth AccountDeleted
+
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+    ]);
 
     $this->actingAs($this->master, 'sanctum')
         ->getJson('/api/v1/orders/'.$this->order->id)

@@ -51,7 +51,8 @@ class SpecialistCardResource extends JsonResource
 
         // distance_km — только когда запрос был с lat/lng (гео-фильтр).
         if ($this->resource->distance_km !== null) {
-            $data['distance_km'] = round((float) $this->resource->distance_km, 2);
+            // Целые километры: точность до 10 м позволяет вычислить дом сеткой запросов.
+            $data['distance_km'] = (int) round((float) $this->resource->distance_km);
         }
 
         return $data;
@@ -61,7 +62,7 @@ class SpecialistCardResource extends JsonResource
      * Подгрузить услуги мастеров одним запросом (у SpecialistProfile нет
      * relation services — модель ядра, связь через user_id).
      *
-     * @param Collection<int, SpecialistProfile> $profiles
+     * @param  Collection<int, SpecialistProfile>  $profiles
      */
     public static function attachServices(Collection $profiles): void
     {

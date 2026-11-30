@@ -28,9 +28,14 @@ class SpecialistProfileResource extends JsonResource
             $this->resource->relationLoaded('services') ? $this->resource->services : collect()
         )->resolve($request);
 
-        $card['base_latitude'] = $this->resource->base_latitude !== null ? (float) $this->resource->base_latitude : null;
-        $card['base_longitude'] = $this->resource->base_longitude !== null ? (float) $this->resource->base_longitude : null;
         $card['service_radius_km'] = $this->resource->service_radius_km;
+
+        // Точка выезда — дом мастера. Публичная витрина её не отдаёт:
+        // по lat/lng можно найти адрес. Свои координаты видит только владелец.
+        if ($request->user()?->id === $this->resource->user_id) {
+            $card['base_latitude'] = $this->resource->base_latitude !== null ? (float) $this->resource->base_latitude : null;
+            $card['base_longitude'] = $this->resource->base_longitude !== null ? (float) $this->resource->base_longitude : null;
+        }
 
         $card['portfolio'] = collect(
             $this->resource->relationLoaded('portfolio') ? $this->resource->portfolio : []

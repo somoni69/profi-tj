@@ -125,6 +125,14 @@ class OrderController
             ->where('specialist_id', $user->id)
             ->first();
 
+        // Чужой UUID не открывает адрес: только свой отклик или живой заказ
+        // из ленты (опубликован и подходит по услугам мастера).
+        $inFeed = $bid === null
+            && $order->status === OrderStatus::Published
+            && in_array($order->category_id, $this->matchingCategoryIds($user->id), true);
+
+        abort_unless($bid !== null || $inFeed, 404, 'Заказ не найден.');
+
         $exchanged = $bid !== null
             && in_array($bid->status, [BidStatus::ContactsExchanged, BidStatus::Accepted], true);
 
