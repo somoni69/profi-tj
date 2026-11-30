@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\BidStatus;
+use App\Enums\OrderStatus;
+use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Models\Wallet;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Support\Facades\Queue;
+use Tests\Feature\Specialist\Support\CreatesMasters;
+
+/*
+| Денежные инварианты заказов на реальном WalletService (не фейке):
+| открытый контакт не превращается в rejected и не возвращается при отмене.
+*/
+
+beforeEach(function () {
+    Queue::fake();
+
+    $this->client = User::factory()->create();
+    $this->category = Category::factory()->create([
+        'lead_price_tjs' => '5.00',
+        'contact_open_price_tjs' => '10.00',
+    ]);
+    $this->city = City::factory()->create();
+    $this->order = Order::factory()->create([
+        'client_id' => $this->client->id,
+        'category_id' => $this->category->id,
+        'city_id' => $this->city->id,
+        'title' => 'Установить кондиционер',
+        'status' => OrderStatus::Published,
+    ]);
+
+    $this->wallets = app(WalletServiceInterface::class);
+});
+
+it('does not refund a master whose contacts were opened when the client picks someone else', function () {
+    $opened = CreatesMasters::make()->user;
+    $chosen = CreatesMasters::make()->user;
+    $this->wallets->creditWelcomeBonus($opened);
+    $this->wallets->creditWelcomeBonus($chosen);
+
+    $openedBidId = $this->actingAs($opened, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Могу сегодня'])
+        ->assertCreated()
+        ->json('data.id');
+
+    $chosenBidId = $this->actingAs($chosen, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Завтра утром'])
+        ->assertCreated()
+        ->json('data.id');
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $openedBidId])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'contacts_exchanged');
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/choose', ['bid_id' => $chosenBidId])
+        ->assertOk();
+
+    expect(OrderBid::query()->find($openedBidId)->status)->toBe(BidStatus::ContactsExchanged)
+        ->and(OrderBid::query()->find($chosenBidId)->status)->toBe(BidStatus::Accepted);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/cancel')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelled');
+
+    expect(OrderBid::query()->find($openedBidId)->status)->toBe(BidStatus::ContactsExchanged)
+        ->and(OrderBid::query()->find($chosenBidId)->status)->toBe(BidStatus::Accepted)
+        ->and(Wallet::query()->where('user_id', $opened->id)->first()->bonus_balance_tjs)->toBe('85.00')
+        ->and(Wallet::query()->where('user_id', $chosen->id)->first()->bonus_balance_tjs)->toBe('95.00');
+});
+
+it('cancels an order without refunding a rejected bid that already paid for contacts', function () {
+    $master = CreatesMasters::make()->user;
+    $this->wallets->creditWelcomeBonus($master);
+
+    $bidId = $this->actingAs($master, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Выезд в Сино'])
+        ->assertCreated()
+        ->json('data.id');
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $bidId])
+        ->assertOk();
+
+    OrderBid::query()->whereKey($bidId)->update(['status' => BidStatus::Rejected->value]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/cancel')
+        ->assertOk();
+
+    expect(Order::query()->find($this->order->id)->status)->toBe(OrderStatus::Cancelled)
+        ->and(OrderBid::query()->find($bidId)->status)->toBe(BidStatus::Rejected)
+        ->and(Wallet::query()->where('user_id', $master->id)->first()->bonus_balance_tjs)->toBe('85.00');
+});

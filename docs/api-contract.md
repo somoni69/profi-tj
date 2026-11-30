@@ -44,7 +44,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /orders/my` (client) → пагинация своих заказов.
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
 - `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена).
-- `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту.
+- `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают тот же отклик (`Idempotent-Replay: true`); другой заказ, текст или цена — 422.
 - `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
 - `GET /bids/my` (specialist) → свои отклики с заказом.
 - `POST /orders/{id}/choose` (client) — `{bid_id}` → заказ in_progress, chosen_specialist_id, bid accepted, остальные rejected (без возврата — услуга оказана), пуш мастеру.
@@ -56,15 +56,15 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 ## Billing
 
 - `GET /wallet` → `{balance_tjs, bonus_balance_tjs, transactions: пагинация [{id, type, amount_tjs, balance_type, balance_after_tjs, description, created_at}]}`.
-- `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`.
-- `POST /webhooks/payments/{provider}` public — HMAC-подпись в заголовке `X-Signature` (sha256 hex от raw body с секретом провайдера), идемпотентность по provider_invoice_id. Успех → creditTopup (real), invoice paid.
+- `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`. Заголовок `Idempotency-Key` (8–80 символов `[A-Za-z0-9._:-]`, необязательный): тот же ключ и те же сумма+провайдер возвращают тот же инвойс; тот же ключ с другим телом — 422.
+- `POST /webhooks/payments/{provider}` public — HMAC-подпись в заголовке `X-Signature` (sha256 hex от raw body с секретом провайдера) проверяется до разбора JSON. Валидное тело сохраняется и зачисляется очередью (`creditTopup` на real, invoice paid). Повтор того же тела и тот же `provider_invoice_id` не зачисляют дважды. Статус инвойса меняется только из допустимого перехода (`pending|failed|cancelled` → `paid`, `pending` → `failed|cancelled`).
 
 ## Chat
 
 - `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`.
 - `GET /chats/{id}/messages` → пагинация `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read.
 - `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
-- Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
+- Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
 
 ## Reviews / Reports
 

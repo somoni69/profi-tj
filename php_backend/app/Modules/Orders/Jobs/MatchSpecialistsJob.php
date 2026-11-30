@@ -28,6 +28,13 @@ class MatchSpecialistsJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30, 60];
+
+    public int $timeout = 30;
+
     public function __construct(public Order $order) {}
 
     public function handle(): void

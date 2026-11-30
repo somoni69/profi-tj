@@ -6,13 +6,17 @@ use App\Enums\BalanceType;
 use App\Enums\BidStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Services\AccountService;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Exceptions\InsufficientBalanceException;
+use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Support\PhoneBonusReference;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->service = app(WalletServiceInterface::class);
@@ -206,7 +210,7 @@ it('refundBid is idempotent (no second refund, same transaction returned)', func
 
 it('credits a topup to real balance idempotently by referenceId', function () {
     $this->service->createWallet($this->specialist);
-    $reference = (string) Illuminate\Support\Str::uuid7();
+    $reference = (string) Str::uuid7();
 
     $first = $this->service->creditTopup($this->specialist, '50.00', $reference, 'smartpay');
     $second = $this->service->creditTopup($this->specialist, '50.00', $reference, 'smartpay');
@@ -225,7 +229,7 @@ it('credits a topup to real balance idempotently by referenceId', function () {
         ->and(WalletTransaction::query()->where('user_id', $this->specialist->id)->count())->toBe(1);
 
     // Другой referenceId — новое зачисление.
-    $this->service->creditTopup($this->specialist, '10.00', (string) Illuminate\Support\Str::uuid7(), 'alif');
+    $this->service->creditTopup($this->specialist, '10.00', (string) Str::uuid7(), 'alif');
     expect(Wallet::query()->where('user_id', $this->specialist->id)->first()->balance_tjs)->toBe('60.00');
 });
 
@@ -237,6 +241,10 @@ it('credits the welcome bonus exactly once', function () {
         ->and($first->amount_tjs)->toBe('100.00')
         ->and($first->balance_type)->toBe(BalanceType::Bonus)
         ->and($first->balance_after_tjs)->toBe('100.00')
+        ->and($first->reference_type)->toBe('phone_hash')
+        ->and($first->reference_id)->toBe(PhoneBonusReference::id($this->specialist->phone))
+        ->and(Str::isUuid((string) $first->reference_id))->toBeTrue()
+        ->and(strlen((string) $first->reference_id))->toBe(36)
         ->and($second->id)->toBe($first->id)
         ->and(WalletTransaction::query()->where('user_id', $this->specialist->id)->count())->toBe(1);
 
@@ -251,7 +259,7 @@ it('does not farm the welcome bonus via delete-account + re-register on the same
     $this->service->creditWelcomeBonus($first);
 
     // Удаление аккаунта освобождает номер (phone → null), но ledger остаётся.
-    app(App\Modules\Auth\Services\AccountService::class)->deleteAccount($first);
+    app(AccountService::class)->deleteAccount($first);
     expect($first->fresh()->phone)->toBeNull();
 
     // Повторная регистрация на тот же номер — новый user, бонус не выдаётся.
@@ -339,4 +347,36 @@ it('auto-creates a missing wallet on first movement', function () {
     $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
     expect($wallet)->not->toBeNull()
         ->and($wallet->bonus_balance_tjs)->toBe('100.00');
+});
+
+it('refuses to refund a bid after contacts were opened', function () {
+    ($this->makeWallet)('0.00', '100.00');
+    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $bid = ($this->makeBid)($charge);
+    $this->service->chargeForContactOpen($this->specialist, $this->order, $bid);
+
+    // choose() раньше переписывал contacts_exchanged в rejected, и cancel возвращал лид.
+    $bid->forceFill(['status' => BidStatus::Rejected])->save();
+
+    expect(fn () => $this->service->refundBid($bid->fresh()))
+        ->toThrow(RefundNotAllowedException::class);
+
+    $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
+    expect($wallet->bonus_balance_tjs)->toBe('85.00')
+        ->and($bid->fresh()->status)->toBe(BidStatus::Rejected)
+        ->and(WalletTransaction::query()
+            ->where('user_id', $this->specialist->id)
+            ->where('type', WalletTransactionType::BidRefund)
+            ->count())->toBe(0);
+});
+
+it('refuses to refund an accepted bid', function () {
+    ($this->makeWallet)('0.00', '100.00');
+    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $bid = ($this->makeBid)($charge, 'accepted');
+
+    expect(fn () => $this->service->refundBid($bid))
+        ->toThrow(RefundNotAllowedException::class);
+
+    expect(Wallet::query()->where('user_id', $this->specialist->id)->first()->bonus_balance_tjs)->toBe('95.00');
 });

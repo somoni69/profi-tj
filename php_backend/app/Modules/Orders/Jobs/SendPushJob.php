@@ -22,8 +22,15 @@ class SendPushJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30, 60];
+
+    public int $timeout = 15;
+
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function __construct(
         public User $user,

@@ -6,8 +6,8 @@ namespace App\Modules\Billing\Models;
 
 use App\Enums\InvoiceStatus;
 use App\Modules\Auth\Models\User;
-use Database\Factories\PaymentInvoiceFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\PaymentInvoiceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +20,7 @@ class PaymentInvoice extends Model
 {
     /** @use HasFactory<PaymentInvoiceFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [
@@ -30,6 +31,8 @@ class PaymentInvoice extends Model
         'status',
         'checkout_url',
         'paid_at',
+        'idempotency_key',
+        'idempotency_fingerprint',
     ];
 
     protected function casts(): array

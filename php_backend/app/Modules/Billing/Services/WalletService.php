@@ -10,14 +10,17 @@ use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Exceptions\InsufficientBalanceException;
+use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Support\Money;
+use App\Modules\Billing\Support\PhoneBonusReference;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -43,8 +46,8 @@ use RuntimeException;
  * - refundBid:           reference_type='order_bid',    reference_id=bid->id
  *   (возврат ссылается на конкретный отклик);
  * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id;
- * - creditWelcomeBonus:  reference_type='phone_hash', reference_id=sha256(phone)
- *   (один бонус на номер; переживает удаление аккаунта).
+ * - creditWelcomeBonus:  reference_type='phone_hash', reference_id=UUIDv5(phone)
+ *   (один бонус на номер; UUID, потому что колонка reference_id — uuid).
  */
 class WalletService implements WalletServiceInterface
 {
@@ -94,7 +97,7 @@ class WalletService implements WalletServiceInterface
                 $order->id,
                 "Отклик на заказ «{$order->title}» ({$price} TJS)",
             );
-        });
+        }, 3);
     }
 
     public function chargeForContactOpen(User $specialist, Order $order, OrderBid $bid): WalletTransaction
@@ -152,6 +155,13 @@ class WalletService implements WalletServiceInterface
                 }
 
                 return $existing;
+            }
+
+            // Контакты уже открыты или мастер выбран — лид оказан, деньги не возвращаем.
+            // Статус Rejected после choose() не стирает факт contact_open в ledger.
+            if (in_array($bid->status, [BidStatus::ContactsExchanged, BidStatus::Accepted], true)
+                || $this->contactsWereOpened($bid)) {
+                throw new RefundNotAllowedException($bid->id);
             }
 
             // Строки списания за отклик (могут быть ДВЕ: bonus + real).
@@ -227,29 +237,28 @@ class WalletService implements WalletServiceInterface
                 $referenceId,
                 "Пополнение баланса через {$provider}",
             );
-        });
+        }, 3);
     }
 
     public function creditWelcomeBonus(User $user): WalletTransaction
     {
         return DB::transaction(function () use ($user): WalletTransaction {
-            // Welcome-бонус — ровно один раз на пользователя И на номер телефона:
-            // удаление аккаунта освобождает номер для повторной регистрации,
-            // но не даёт добыть бонус заново (ledger неизменяем и переживает
-            // удаление аккаунта, поэтому hash номера — вечный маркер выдачи).
-            $phoneHash = $user->phone !== null ? hash('sha256', $user->phone) : null;
+            // Welcome-бонус — ровно один раз на пользователя И на номер телефона.
+            // reference_id — UUID v5 номера (колонка uuid). SHA-256 hex PostgreSQL
+            // не принимает, и начисление на проде падало бы.
+            $phoneRef = PhoneBonusReference::id($user->phone);
 
             $wallet = $this->lockedWallet($user->id);
 
             $existing = WalletTransaction::query()
                 ->where('type', WalletTransactionType::WelcomeBonus)
-                ->where(function (Builder $query) use ($user, $phoneHash): void {
+                ->where(function (Builder $query) use ($user, $phoneRef): void {
                     $query->where('user_id', $user->id);
 
-                    if ($phoneHash !== null) {
-                        $query->orWhere(function (Builder $sub) use ($phoneHash): void {
+                    if ($phoneRef !== null) {
+                        $query->orWhere(function (Builder $sub) use ($phoneRef): void {
                             $sub->where('reference_type', 'phone_hash')
-                                ->where('reference_id', $phoneHash);
+                                ->where('reference_id', $phoneRef);
                         });
                     }
                 })
@@ -266,11 +275,11 @@ class WalletService implements WalletServiceInterface
                 Money::toCents($amount),
                 WalletTransactionType::WelcomeBonus,
                 BalanceType::Bonus,
-                $phoneHash !== null ? 'phone_hash' : null,
-                $phoneHash,
+                $phoneRef !== null ? 'phone_hash' : null,
+                $phoneRef,
                 'Приветственный бонус за активацию профиля мастера',
             );
-        });
+        }, 3);
     }
 
     public function closeAccount(User $user): void
@@ -292,22 +301,42 @@ class WalletService implements WalletServiceInterface
                 $user->id,
                 'Списание остатка баланса при удалении аккаунта',
             );
-        });
+        }, 3);
     }
 
     /**
      * Кошелёк под блокировкой строки. Вызывать ТОЛЬКО внутри DB::transaction.
+     * Создание отсутствующего кошелька — во вложенном savepoint: unique-конфликт
+     * на PostgreSQL иначе абортит всю внешнюю транзакцию.
      */
     private function lockedWallet(string $userId): Wallet
     {
         $wallet = Wallet::query()->where('user_id', $userId)->lockForUpdate()->first();
 
-        if ($wallet === null) {
-            $wallet = new Wallet(['user_id' => $userId]);
-            $wallet->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
+        if ($wallet !== null) {
+            return $wallet;
         }
 
-        return $wallet;
+        try {
+            DB::transaction(function () use ($userId): void {
+                $created = new Wallet(['user_id' => $userId]);
+                $created->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Параллельный запрос уже создал кошелёк.
+        }
+
+        return Wallet::query()->where('user_id', $userId)->lockForUpdate()->firstOrFail();
+    }
+
+    private function contactsWereOpened(OrderBid $bid): bool
+    {
+        return WalletTransaction::query()
+            ->where('user_id', $bid->specialist_id)
+            ->where('type', WalletTransactionType::BidCharge)
+            ->where('reference_type', 'contact_open')
+            ->where('reference_id', $bid->id)
+            ->exists();
     }
 
     /**
@@ -406,6 +435,10 @@ class WalletService implements WalletServiceInterface
         ?string $referenceId,
         string $description,
     ): WalletTransaction {
+        if ($referenceId !== null && ! Str::isUuid($referenceId)) {
+            throw new RuntimeException('wallet reference_id must be a UUID.');
+        }
+
         return WalletTransaction::create([
             'user_id' => $wallet->user_id,
             'type' => $type,

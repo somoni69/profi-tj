@@ -23,6 +23,11 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  */
 class DeleteKycPhotosOnAccountDeleted implements ShouldQueue
 {
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [30, 120];
+
     public function __construct(
         private readonly PassportVerificationService $verifications,
     ) {}

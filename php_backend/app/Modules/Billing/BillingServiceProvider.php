@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Billing\Console\ReconcilePendingInvoicesCommand;
 use App\Modules\Billing\Console\RefundExpiredBidsCommand;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Listeners\CloseWalletOnAccountDeleted;
@@ -39,10 +40,17 @@ class BillingServiceProvider extends ServiceProvider
             ->group(__DIR__.'/routes/api.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RefundExpiredBidsCommand::class]);
+            $this->commands([
+                RefundExpiredBidsCommand::class,
+                ReconcilePendingInvoicesCommand::class,
+            ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
                 $schedule->command('billing:refund-expired-bids')
+                    ->hourly()
+                    ->withoutOverlapping();
+
+                $schedule->command('billing:reconcile-pending-invoices')
                     ->hourly()
                     ->withoutOverlapping();
             });

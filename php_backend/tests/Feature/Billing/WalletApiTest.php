@@ -153,6 +153,44 @@ it('rejects unknown providers and missing fields', function () {
         ->assertJsonValidationErrors(['provider']);
 });
 
+it('replays a topup with the same Idempotency-Key and rejects a different payload', function () {
+    Sanctum::actingAs($this->user);
+
+    $headers = ['Idempotency-Key' => 'topup-key-01'];
+    $first = $this->postJson('/api/v1/wallet/topup', [
+        'amount_tjs' => '50.00',
+        'provider' => 'smartpay',
+    ], $headers)->assertCreated();
+
+    $second = $this->postJson('/api/v1/wallet/topup', [
+        'amount_tjs' => '50.00',
+        'provider' => 'smartpay',
+    ], $headers)->assertCreated();
+
+    expect($second->json('data.invoice_id'))->toBe($first->json('data.invoice_id'))
+        ->and(PaymentInvoice::query()->count())->toBe(1);
+
+    $this->postJson('/api/v1/wallet/topup', [
+        'amount_tjs' => '80.00',
+        'provider' => 'smartpay',
+    ], $headers)->assertStatus(422)
+        ->assertJsonValidationErrors(['Idempotency-Key']);
+
+    expect(PaymentInvoice::query()->count())->toBe(1);
+});
+
+it('rejects a malformed Idempotency-Key', function () {
+    Sanctum::actingAs($this->user);
+
+    $this->postJson('/api/v1/wallet/topup', [
+        'amount_tjs' => '50.00',
+        'provider' => 'smartpay',
+    ], ['Idempotency-Key' => 'short'])->assertStatus(422)
+        ->assertJsonValidationErrors(['idempotency_key']);
+
+    expect(PaymentInvoice::query()->count())->toBe(0);
+});
+
 it('rejects topup above the decimal(10,2) limit (M4)', function () {
     Sanctum::actingAs($this->user);
 

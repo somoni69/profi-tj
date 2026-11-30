@@ -50,7 +50,14 @@ abstract class AbstractPaymentAdapter implements PaymentProviderInterface
             return false;
         }
 
-        return hash_equals(hash_hmac('sha256', $rawBody, $secret), $signature);
+        $expected = hash_hmac('sha256', $rawBody, $secret);
+
+        // hash_equals в PHP 8 предупреждает при разной длине строк.
+        if (strlen($signature) !== strlen($expected)) {
+            return false;
+        }
+
+        return hash_equals($expected, $signature);
     }
 
     /**

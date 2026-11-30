@@ -6,10 +6,12 @@ use App\Enums\InvoiceStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Jobs\ProcessPaymentWebhookJob;
+use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Services\PaymentService;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
 beforeEach(function () {
@@ -187,4 +189,59 @@ it('rejects malformed payloads with 422', function () {
         'HTTP_ACCEPT' => 'application/json',
         'HTTP_X_SIGNATURE' => hash_hmac('sha256', $body, 'webhook-secret'),
     ], $body)->assertStatus(422);
+});
+
+it('stores a signed webhook and credits the wallet when the job runs', function () {
+    Queue::fake();
+
+    ($this->sendWebhook)(($this->payload)())
+        ->assertOk()
+        ->assertJsonPath('data.status', 'pending');
+
+    expect(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('0.00')
+        ->and(PaymentWebhookEvent::query()->count())->toBe(1);
+
+    $job = Queue::pushed(ProcessPaymentWebhookJob::class)->first();
+    expect($job)->toBeInstanceOf(ProcessPaymentWebhookJob::class);
+
+    $job->handle(app(PaymentService::class));
+    $job->handle(app(PaymentService::class));
+
+    expect($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('50.00')
+        ->and(WalletTransaction::query()->count())->toBe(1);
+});
+
+it('rejects an unsigned malformed body with 403 before parsing', function () {
+    $this->call('POST', '/api/v1/webhooks/payments/smartpay', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+    ], '{not json')->assertForbidden();
+
+    expect($this->invoice->fresh()->status)->toBe(InvoiceStatus::Pending)
+        ->and(WalletTransaction::query()->count())->toBe(0);
+});
+
+it('credits a success webhook after a failed attempt on the same invoice', function () {
+    ($this->sendWebhook)(($this->payload)(['status' => 'failed', 'provider_invoice_id' => 'SP-FAIL']))
+        ->assertOk();
+
+    ($this->sendWebhook)(($this->payload)(['status' => 'paid', 'provider_invoice_id' => 'SP-OK']))
+        ->assertOk();
+
+    expect($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and($this->invoice->fresh()->provider_invoice_id)->toBe('SP-OK')
+        ->and(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('50.00')
+        ->and(WalletTransaction::query()->count())->toBe(1);
+});
+
+it('does not revert a paid invoice when a later webhook says failed', function () {
+    ($this->sendWebhook)(($this->payload)(['provider_invoice_id' => 'SP-OK']))->assertOk();
+    ($this->sendWebhook)(($this->payload)([
+        'status' => 'failed',
+        'provider_invoice_id' => 'SP-OK',
+    ]))->assertOk();
+
+    expect($this->invoice->fresh()->status)->toBe(InvoiceStatus::Paid)
+        ->and(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('50.00');
 });

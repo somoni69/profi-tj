@@ -19,10 +19,13 @@ class TopupController
      */
     public function store(TopupRequest $request): JsonResponse
     {
+        $validated = $request->validated();
+
         $invoice = $this->payments->createTopupInvoice(
             $request->user(),
-            (string) $request->validated('amount_tjs'),
-            (string) $request->validated('provider'),
+            (string) $validated['amount_tjs'],
+            (string) $validated['provider'],
+            isset($validated['idempotency_key']) ? (string) $validated['idempotency_key'] : null,
         );
 
         return response()->json([

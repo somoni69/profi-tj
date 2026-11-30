@@ -33,6 +33,7 @@ return [
         'welcome_bonus_tjs' => '100.00',
         'bid_refund_after_hours' => 48,
         'min_topup_tjs' => '10.00',
+        'pending_invoice_after_hours' => 24,
     ],
 
     'payments' => [

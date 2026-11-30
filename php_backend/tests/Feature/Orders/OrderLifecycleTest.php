@@ -12,8 +12,10 @@ use App\Modules\Chat\Contracts\ChatServiceInterface;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Tests\Feature\Orders\Support\FakeChatService;
 use Tests\Feature\Orders\Support\FakeWalletService;
 use Tests\Feature\Specialist\Support\CreatesMasters;
@@ -67,7 +69,7 @@ it('chooses a master: in_progress, accepted bid, others rejected, push', functio
         ->and($this->bid->refresh()->status)->toBe(BidStatus::Accepted)
         ->and($otherBid->refresh()->status)->toBe(BidStatus::Rejected);
 
-    //Rejected без возврата (услуга лида оказана).
+    // Rejected без возврата (услуга лида оказана).
     expect($this->wallet->callsOf('refundBid'))->toBe([]);
 
     Queue::assertPushed(SendPushJob::class, function (SendPushJob $job): bool {
@@ -102,12 +104,12 @@ it('re-checks order status under lock inside choose transaction (H3)', function 
     $staleOrder = $this->order;
     Order::query()->whereKey($this->order->id)->update(['status' => OrderStatus::Cancelled]);
 
-    $service = app(App\Modules\Orders\Services\OrderService::class);
+    $service = app(OrderService::class);
 
     try {
         $service->choose($this->client, $staleOrder, $this->bid->id);
         $this->fail('Expected ValidationException was not thrown.');
-    } catch (Illuminate\Validation\ValidationException $e) {
+    } catch (ValidationException $e) {
         expect(array_key_exists('order', $e->errors()))->toBeTrue();
     }
 
@@ -286,4 +288,60 @@ it('keeps specialist profile counters intact when master has no profile yet', fu
         ->assertOk();
 
     expect(SpecialistProfile::query()->whereKey($profileLess->id)->first()->completed_orders_count)->toBe(1);
+});
+
+it('does not increment completed count when the order left in_progress before the lock', function () {
+    $this->order->forceFill([
+        'status' => OrderStatus::InProgress,
+        'chosen_specialist_id' => $this->master->id,
+    ])->save();
+
+    $stale = $this->order;
+    Order::query()->whereKey($this->order->id)->update(['status' => OrderStatus::Completed]);
+
+    $service = app(OrderService::class);
+
+    try {
+        $service->complete($this->client, $stale);
+        $this->fail('Expected ValidationException was not thrown.');
+    } catch (ValidationException $e) {
+        expect(array_key_exists('order', $e->errors()))->toBeTrue();
+    }
+
+    expect($this->masterProfile->refresh()->completed_orders_count)->toBe(0)
+        ->and(Order::query()->find($this->order->id)->status)->toBe(OrderStatus::Completed);
+});
+
+it('does not charge contact open when the order was cancelled before the lock', function () {
+    $stale = $this->order;
+    Order::query()->whereKey($this->order->id)->update(['status' => OrderStatus::Cancelled]);
+
+    $service = app(OrderService::class);
+
+    try {
+        $service->openContact($this->client, $stale, $this->bid->id);
+        $this->fail('Expected ValidationException was not thrown.');
+    } catch (ValidationException $e) {
+        expect(array_key_exists('order', $e->errors()))->toBeTrue();
+    }
+
+    expect($this->wallet->callsOf('chargeForContactOpen'))->toBe([])
+        ->and($this->bid->refresh()->status)->toBe(BidStatus::Sent);
+});
+
+it('keeps an already opened contact when another master is chosen', function () {
+    $openedMaster = CreatesMasters::make()->user;
+    $openedBid = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $openedMaster->id,
+        'status' => BidStatus::ContactsExchanged,
+    ]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/choose', ['bid_id' => $this->bid->id])
+        ->assertOk();
+
+    expect($openedBid->refresh()->status)->toBe(BidStatus::ContactsExchanged)
+        ->and($this->bid->refresh()->status)->toBe(BidStatus::Accepted)
+        ->and($this->wallet->callsOf('refundBid'))->toBe([]);
 });

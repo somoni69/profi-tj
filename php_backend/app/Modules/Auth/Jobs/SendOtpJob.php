@@ -38,7 +38,9 @@ class SendOtpJob implements ShouldQueue
         $result = $sender->send($this->phone, $this->code);
 
         if (! $result->success) {
-            Log::warning('[Auth] OsonSMS fallback не доставил OTP', ['phone' => $this->phone]);
+            Log::warning('[Auth] OsonSMS fallback не доставил OTP', [
+                'phone_tail' => substr($this->phone, -4),
+            ]);
 
             // Бросаем, чтобы $tries реально ретраил (аудит M12): иначе API
             // уже отчитался «SMS отправлено», а код не доставлен.

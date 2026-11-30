@@ -7,13 +7,17 @@ namespace App\Modules\Billing\Services;
 use App\Enums\InvoiceStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Jobs\ProcessPaymentWebhookJob;
 use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Support\Money;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -39,34 +43,69 @@ class PaymentService
     /**
      * Создать pending-инвойс и checkout_url провайдера.
      * Минимальная сумма и допустимые провайдеры валидируются в TopupRequest.
+     * Idempotency-Key: тот же ключ и тот же payload возвращают тот же инвойс;
+     * тот же ключ с другой суммой или провайдером — 422.
      */
-    public function createTopupInvoice(User $user, string $amountTjs, string $provider): PaymentInvoice
+    public function createTopupInvoice(User $user, string $amountTjs, string $provider, ?string $idempotencyKey = null): PaymentInvoice
     {
         $amount = Money::format(Money::toCents($amountTjs));
+        $key = $idempotencyKey !== null && $idempotencyKey !== '' ? $idempotencyKey : null;
+        $fingerprint = hash('sha256', $provider.'|'.$amount);
 
-        $invoice = PaymentInvoice::create([
-            'user_id' => $user->id,
-            'provider' => $provider,
-            'amount_tjs' => $amount,
-            'status' => InvoiceStatus::Pending,
-        ]);
+        try {
+            return DB::transaction(function () use ($user, $amount, $provider, $key, $fingerprint): PaymentInvoice {
+                if ($key !== null) {
+                    $existing = PaymentInvoice::query()
+                        ->where('user_id', $user->id)
+                        ->where('idempotency_key', $key)
+                        ->lockForUpdate()
+                        ->first();
 
-        $invoice->update([
-            'checkout_url' => $this->providers->make($provider)->checkoutUrl($invoice),
-        ]);
+                    if ($existing !== null) {
+                        $this->assertSameTopupFingerprint($existing, $fingerprint);
 
-        return $invoice;
+                        return $existing;
+                    }
+                }
+
+                $invoice = PaymentInvoice::query()->create([
+                    'user_id' => $user->id,
+                    'provider' => $provider,
+                    'amount_tjs' => $amount,
+                    'status' => InvoiceStatus::Pending,
+                    'idempotency_key' => $key,
+                    'idempotency_fingerprint' => $key !== null ? $fingerprint : null,
+                ]);
+
+                $invoice->update([
+                    'checkout_url' => $this->providers->make($provider)->checkoutUrl($invoice),
+                ]);
+
+                return $invoice;
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            if ($key === null) {
+                throw new RuntimeException('Не удалось создать инвойс пополнения.');
+            }
+
+            $existing = PaymentInvoice::query()
+                ->where('user_id', $user->id)
+                ->where('idempotency_key', $key)
+                ->firstOrFail();
+
+            $this->assertSameTopupFingerprint($existing, $fingerprint);
+
+            return $existing;
+        }
     }
 
     /**
      * Обработать вебхук провайдера. Подпись проверяется ДО разбора тела.
      *
-     * @param  array<string, mixed>  $payload  {invoice_id, provider_invoice_id, amount_tjs, status}
-     *
      * @throws HttpException 403 — невалидная подпись; 404 — неизвестный инвойс/провайдер
      * @throws ValidationException 422 — сумма не совпадает / неизвестный статус
      */
-    public function handleWebhook(string $provider, string $rawBody, ?string $signature, array $payload): PaymentInvoice
+    public function handleWebhook(string $provider, string $rawBody, ?string $signature): PaymentInvoice
     {
         if (! $this->providers->has($provider)) {
             abort(404, 'Неизвестный платёжный провайдер.');
@@ -76,6 +115,25 @@ class PaymentService
 
         if (! $adapter->verifyWebhookSignature($rawBody, $signature)) {
             abort(403, 'Невалидная подпись вебхука.');
+        }
+
+        $decoded = json_decode($rawBody, true);
+
+        if (! is_array($decoded)) {
+            throw ValidationException::withMessages([
+                'body' => ['Тело вебхука должно быть JSON-объектом.'],
+            ]);
+        }
+
+        /** @var array<string, mixed> $payload */
+        $payload = $decoded;
+
+        foreach (['invoice_id', 'provider_invoice_id', 'amount_tjs', 'status'] as $field) {
+            if (! isset($payload[$field]) || ! is_scalar($payload[$field])) {
+                throw ValidationException::withMessages([
+                    $field => ["Поле {$field} обязательно."],
+                ]);
+            }
         }
 
         // Replay-защита (аудит M3): если провайдер шлёт timestamp, он должен
@@ -137,7 +195,61 @@ class PaymentService
             ]);
         }
 
-        return DB::transaction(function () use ($invoice, $status, $providerInvoiceId, $provider, $rawBody): PaymentInvoice {
+        $event = $this->rememberWebhook($provider, $rawBody, $invoice->id);
+
+        if ($event->processed_at === null) {
+            ProcessPaymentWebhookJob::dispatch($event->id);
+        }
+
+        return $invoice->fresh();
+    }
+
+    /**
+     * Зачисление по сохранённому событию. Безопасно вызывать повторно.
+     */
+    public function applyStoredWebhook(string $eventId): void
+    {
+        DB::transaction(function () use ($eventId): void {
+            $event = PaymentWebhookEvent::query()->whereKey($eventId)->lockForUpdate()->first();
+
+            if ($event === null || $event->processed_at !== null) {
+                return;
+            }
+
+            $payload = json_decode($event->raw_body, true);
+
+            if (! is_array($payload)) {
+                $event->forceFill(['processed_at' => now()])->save();
+                Log::warning('payment.webhook_event_unreadable', ['event_id' => $event->id]);
+
+                return;
+            }
+
+            $this->settleInvoice($event->provider, $event->raw_body, $payload);
+            $event->forceFill(['processed_at' => now()])->save();
+        }, 3);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function settleInvoice(string $provider, string $rawBody, array $payload): void
+    {
+        $status = strtolower(trim((string) ($payload['status'] ?? '')));
+        $providerInvoiceId = (string) ($payload['provider_invoice_id'] ?? '');
+        $invoiceId = (string) ($payload['invoice_id'] ?? '');
+
+        DB::transaction(function () use ($invoiceId, $status, $providerInvoiceId, $provider, $rawBody): void {
+            $invoice = PaymentInvoice::query()
+                ->whereKey($invoiceId)
+                ->where('provider', $provider)
+                ->lockForUpdate()
+                ->first();
+
+            if ($invoice === null) {
+                return;
+            }
+
             // Блокировка строки инвойса: параллельные вебхуки не зачислят дважды.
             $invoice = PaymentInvoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
@@ -155,7 +267,7 @@ class PaymentService
                     );
                 }
 
-                return $invoice;
+                return;
             }
 
             // Идемпотентность по provider_invoice_id (unique): тот же платёж
@@ -173,15 +285,31 @@ class PaymentService
                     'provider_invoice_id' => $providerInvoiceId,
                 ]);
 
-                return $duplicate->status === InvoiceStatus::Paid ? $duplicate : $invoice;
+                return;
             }
 
+            // pending → paid|failed|cancelled. failed/cancelled → paid
+            // (повторная успешная оплата того же инвойса). Из paid не выходим.
+            // Повторный failed/cancelled по уже закрытому инвойсу — no-op.
             if (in_array($status, self::SUCCESS_STATUSES, true)) {
-                $invoice->update([
-                    'provider_invoice_id' => $providerInvoiceId,
-                    'status' => InvoiceStatus::Paid,
-                    'paid_at' => now(),
-                ]);
+                $updated = PaymentInvoice::query()
+                    ->whereKey($invoice->id)
+                    ->whereIn('status', [
+                        InvoiceStatus::Pending->value,
+                        InvoiceStatus::Failed->value,
+                        InvoiceStatus::Cancelled->value,
+                    ])
+                    ->update([
+                        'provider_invoice_id' => $providerInvoiceId,
+                        'status' => InvoiceStatus::Paid->value,
+                        'paid_at' => now(),
+                    ]);
+
+                if ($updated === 0) {
+                    return;
+                }
+
+                $invoice->refresh();
 
                 $this->wallets->creditTopup(
                     $invoice->user,
@@ -190,29 +318,66 @@ class PaymentService
                     $provider,
                 );
 
-                return $invoice;
+                return;
+            }
+
+            if ($invoice->status !== InvoiceStatus::Pending) {
+                return;
             }
 
             if (in_array($status, self::FAILED_STATUSES, true)) {
-                $invoice->update([
-                    'provider_invoice_id' => $providerInvoiceId,
-                    'status' => InvoiceStatus::Failed,
-                ]);
+                PaymentInvoice::query()
+                    ->whereKey($invoice->id)
+                    ->where('status', InvoiceStatus::Pending->value)
+                    ->update([
+                        'provider_invoice_id' => $providerInvoiceId,
+                        'status' => InvoiceStatus::Failed->value,
+                    ]);
 
-                return $invoice;
+                return;
             }
 
             if (in_array($status, self::CANCELLED_STATUSES, true)) {
-                $invoice->update([
-                    'provider_invoice_id' => $providerInvoiceId,
-                    'status' => InvoiceStatus::Cancelled,
-                ]);
-
-                return $invoice;
+                PaymentInvoice::query()
+                    ->whereKey($invoice->id)
+                    ->where('status', InvoiceStatus::Pending->value)
+                    ->update([
+                        'provider_invoice_id' => $providerInvoiceId,
+                        'status' => InvoiceStatus::Cancelled->value,
+                    ]);
             }
-
-            return $invoice;
         });
+    }
+
+    private function rememberWebhook(string $provider, string $rawBody, string $invoiceId): PaymentWebhookEvent
+    {
+        $hash = hash('sha256', $rawBody);
+
+        try {
+            return PaymentWebhookEvent::query()->create([
+                'provider' => $provider,
+                'body_hash' => $hash,
+                'invoice_id' => $invoiceId,
+                'raw_body' => $rawBody,
+                'created_at' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return PaymentWebhookEvent::query()
+                ->where('provider', $provider)
+                ->where('body_hash', $hash)
+                ->firstOrFail();
+        }
+    }
+
+    private function assertSameTopupFingerprint(PaymentInvoice $invoice, string $fingerprint): void
+    {
+        $stored = (string) ($invoice->idempotency_fingerprint ?? '');
+
+        if ($stored === '' || strlen($stored) !== strlen($fingerprint) || ! hash_equals($stored, $fingerprint)) {
+            throw ValidationException::withMessages([
+                'Idempotency-Key' => ['Ключ уже использован с другими параметрами.'],
+            ]);
+        }
     }
 
     /**

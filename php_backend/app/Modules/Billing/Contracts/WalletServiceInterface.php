@@ -43,6 +43,7 @@ interface WalletServiceInterface
     /**
      * Вернуть оплату отклика (контакты не открыты в течение 48 ч / отмена заказа).
      * Идемпотентно: повторный вызов не должен создавать второй возврат.
+     * RefundNotAllowedException — контакты уже открыты или мастер выбран.
      */
     public function refundBid(OrderBid $bid): WalletTransaction;
 

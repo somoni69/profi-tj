@@ -9,6 +9,7 @@ use App\Modules\Orders\Http\Requests\StoreBidRequest;
 use App\Modules\Orders\Http\Resources\BidResource;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use Illuminate\Http\JsonResponse;
@@ -20,18 +21,87 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class OrderBidController
 {
-    public function __construct(private readonly OrderService $orders) {}
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly IdempotencyStore $idempotency,
+    ) {}
 
     public function store(StoreBidRequest $request, Order $order): JsonResponse
     {
-        $bid = $this->orders->placeBid($request->user(), $order, $request->validated());
+        $validated = $request->validated();
+        $attributes = [
+            'message' => $validated['message'],
+            'proposed_price_tjs' => $validated['proposed_price_tjs'] ?? null,
+        ];
+        $key = $this->idempotencyKey($validated);
 
+        if ($key === null) {
+            $bid = $this->orders->placeBid($request->user(), $order, $attributes);
+
+            return $this->bidJson($bid, 201, false);
+        }
+
+        $price = $attributes['proposed_price_tjs'];
+        $fingerprint = IdempotencyStore::fingerprint('orders.bids.store', [
+            'order_id' => $order->id,
+            'message' => (string) $attributes['message'],
+            'proposed_price_tjs' => $price === null || $price === ''
+                ? null
+                : number_format((float) $price, 2, '.', ''),
+        ]);
+
+        $outcome = $this->idempotency->once(
+            $request->user(),
+            $key,
+            $fingerprint,
+            function () use ($request, $order, $attributes): array {
+                $bid = $this->orders->createBid($request->user(), $order, $attributes);
+                $this->prepareBid($bid);
+
+                return [
+                    'status' => 201,
+                    'body' => ['data' => (new BidResource($bid))->resolve($request)],
+                ];
+            },
+        );
+
+        $bid = OrderBid::query()->findOrFail($outcome->body['data']['id']);
+        $this->orders->openBidChat($bid);
+
+        if (! $outcome->replay) {
+            $this->orders->notifyClientOfBid($bid, $request->user(), $order);
+        }
+
+        return response()->json($outcome->body, $outcome->status)
+            ->header('Idempotent-Replay', $outcome->replay ? 'true' : 'false');
+    }
+
+    private function bidJson(OrderBid $bid, int $status, bool $replay): JsonResponse
+    {
+        $this->prepareBid($bid);
+
+        return (new BidResource($bid))->response()
+            ->setStatusCode($status)
+            ->header('Idempotent-Replay', $replay ? 'true' : 'false');
+    }
+
+    private function prepareBid(OrderBid $bid): void
+    {
         $bid->load('specialist.specialistProfile.user.city');
+
         if ($bid->specialist?->specialistProfile !== null) {
             SpecialistCardResource::attachServices(collect([$bid->specialist->specialistProfile]));
         }
+    }
 
-        return (new BidResource($bid))->response()->setStatusCode(201);
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function idempotencyKey(array $validated): ?string
+    {
+        $key = $validated['idempotency_key'] ?? null;
+
+        return is_string($key) && $key !== '' ? $key : null;
     }
 
     public function index(Request $request, Order $order): AnonymousResourceCollection

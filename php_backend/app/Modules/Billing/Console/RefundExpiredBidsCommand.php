@@ -7,6 +7,7 @@ namespace App\Modules\Billing\Console;
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Orders\Models\OrderBid;
 use Illuminate\Console\Command;
 use Throwable;
@@ -42,6 +43,8 @@ class RefundExpiredBidsCommand extends Command
                     try {
                         $wallets->refundBid($bid);
                         $refunded++;
+                    } catch (RefundNotAllowedException $e) {
+                        $this->warn($e->getMessage());
                     } catch (Throwable $e) {
                         $failed++;
                         $this->error("bid {$bid->id}: {$e->getMessage()}");

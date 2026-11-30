@@ -8,6 +8,8 @@ use App\Modules\Orders\Http\Requests\ChooseBidRequest;
 use App\Modules\Orders\Http\Resources\BidResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,10 @@ use Illuminate\Http\Request;
  */
 class OrderActionController
 {
-    public function __construct(private readonly OrderService $orders) {}
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly IdempotencyStore $idempotency,
+    ) {}
 
     public function choose(ChooseBidRequest $request, Order $order): JsonResponse
     {
@@ -30,11 +35,48 @@ class OrderActionController
 
     public function openContact(ChooseBidRequest $request, Order $order): JsonResponse
     {
-        $bid = $this->orders->openContact($request->user(), $order, $request->validated('bid_id'));
+        $validated = $request->validated();
+        $bidId = (string) $validated['bid_id'];
+        $key = $validated['idempotency_key'] ?? null;
+        $key = is_string($key) && $key !== '' ? $key : null;
 
-        $bid->load('specialist.specialistProfile.user.city');
+        if ($key === null) {
+            $bid = $this->orders->openContact($request->user(), $order, $bidId);
+            $bid->load('specialist.specialistProfile.user.city');
 
-        return (new BidResource($bid, forClient: true))->response();
+            return (new BidResource($bid, forClient: true))->response()
+                ->header('Idempotent-Replay', 'false');
+        }
+
+        $changed = false;
+        $fingerprint = IdempotencyStore::fingerprint('orders.open-contact', [
+            'order_id' => $order->id,
+            'bid_id' => $bidId,
+        ]);
+
+        $outcome = $this->idempotency->once(
+            $request->user(),
+            $key,
+            $fingerprint,
+            function () use ($request, $order, $bidId, &$changed): array {
+                $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
+                $changed = $exchange['changed'];
+                $exchange['bid']->load('specialist.specialistProfile.user.city');
+
+                return [
+                    'status' => 200,
+                    'body' => ['data' => (new BidResource($exchange['bid'], forClient: true))->resolve($request)],
+                ];
+            },
+        );
+
+        if (! $outcome->replay && $changed) {
+            $bid = OrderBid::query()->findOrFail($outcome->body['data']['id']);
+            $this->orders->notifyContactOpened($bid, $order);
+        }
+
+        return response()->json($outcome->body, $outcome->status)
+            ->header('Idempotent-Replay', $outcome->replay ? 'true' : 'false');
     }
 
     public function complete(Request $request, Order $order): JsonResponse
