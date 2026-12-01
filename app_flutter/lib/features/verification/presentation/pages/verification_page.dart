@@ -1,13 +1,15 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/secure_screen.dart';
 import '../../../../core/utils/labels.dart';
@@ -47,11 +49,26 @@ class _VerificationView extends StatelessWidget {
     }
   }
 
-  Color _statusColor(VerificationStatus status) => switch (status) {
-    VerificationStatus.approved => AppColors.success,
-    VerificationStatus.rejected => AppColors.danger,
-    VerificationStatus.pending => AppColors.accent,
-    VerificationStatus.none => AppColors.primary,
+  ({Color background, Color foreground}) _statusColors(
+    ColorScheme scheme,
+    VerificationStatus status,
+  ) => switch (status) {
+    VerificationStatus.approved => (
+      background: scheme.tertiaryContainer,
+      foreground: scheme.onTertiaryContainer,
+    ),
+    VerificationStatus.rejected => (
+      background: scheme.errorContainer,
+      foreground: scheme.onErrorContainer,
+    ),
+    VerificationStatus.pending => (
+      background: scheme.secondaryContainer,
+      foreground: scheme.onSecondaryContainer,
+    ),
+    VerificationStatus.none => (
+      background: scheme.primaryContainer,
+      foreground: scheme.onPrimaryContainer,
+    ),
   };
 
   @override
@@ -72,7 +89,8 @@ class _VerificationView extends StatelessWidget {
           }
         },
         child: Scaffold(
-          appBar: AppBar(title: Text(l10n.verificationTitle)),
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(title: Text(l10n.verificationTitle)),
           body: BlocBuilder<VerificationCubit, VerificationState>(
             builder: (context, state) {
               if (state.loading) {
@@ -82,26 +100,32 @@ class _VerificationView extends StatelessWidget {
               }
               final cubit = context.read<VerificationCubit>();
               final status = state.info.status;
-              final color = _statusColor(status);
+              final statusColors = _statusColors(
+                Theme.of(context).colorScheme,
+                status,
+              );
               final canUpload =
                   status == VerificationStatus.none ||
                   status == VerificationStatus.rejected;
               return AppStateSwitcher(
                 child: ListView(
                   key: const ValueKey('verification-content'),
-                  padding: const EdgeInsets.all(16),
+                  padding: LiquidGlassInsets.content(context),
                   children: [
                     const DemoNoticeBar(),
                     Container(
                       key: const Key('verification_status_card'),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.1),
+                        color: statusColors.background,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.verified_user_outlined, color: color),
+                          Icon(
+                            Icons.verified_user_outlined,
+                            color: statusColors.foreground,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -117,10 +141,12 @@ class _VerificationView extends StatelessWidget {
                                   switchOutCurve: AppMotion.exit,
                                   child: Text(
                                     verificationStatusLabel(l10n, status),
-                                    key: ValueKey('verification_status_$status'),
+                                    key: ValueKey(
+                                      'verification_status_$status',
+                                    ),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      color: color,
+                                      color: statusColors.foreground,
                                     ),
                                   ),
                                 ),
@@ -185,8 +211,9 @@ class _VerificationView extends StatelessWidget {
                                   key: ValueKey('busy'),
                                   width: 20,
                                   height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Text(
                                   l10n.submitVerification,

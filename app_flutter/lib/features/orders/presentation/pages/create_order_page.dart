@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +41,8 @@ class CreateOrderPage extends StatelessWidget {
               getIt<AuthCubit>(),
               getIt<SharedPreferences>(),
             )..restore();
-            if (initialCategoryId != null) cubit.setCategory(initialCategoryId!);
+            if (initialCategoryId != null)
+              cubit.setCategory(initialCategoryId!);
             return cubit;
           },
         ),
@@ -93,7 +97,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
   Future<void> _pickDate() async {
     final cubit = context.read<OrderDraftCubit>();
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await GlassDatePicker.show(
       context: context,
       initialDate: cubit.state.desiredDate ?? now,
       firstDate: now,
@@ -129,13 +133,19 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final stepTitles = [l10n.stepCategory, l10n.stepDetails, l10n.stepPlaceTime];
+    final stepTitles = [
+      l10n.stepCategory,
+      l10n.stepDetails,
+      l10n.stepPlaceTime,
+    ];
     return BlocConsumer<OrderDraftCubit, OrderDraftState>(
       listener: (context, state) {
         if (state.authRequired) {
           context.read<OrderDraftCubit>().clearAuthRequired();
           showAppSnackBar(context, l10n.publishRequiresAuth);
-          context.push('/auth?returnTo=${Uri.encodeComponent('/order/create')}');
+          context.push(
+            '/auth?returnTo=${Uri.encodeComponent('/order/create')}',
+          );
         } else if (state.publishedOrder != null) {
           showAppSnackBar(context, l10n.orderPublished);
           context.go('/order/${state.publishedOrder!.id}');
@@ -147,7 +157,8 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
       },
       builder: (context, state) {
         return Scaffold(
-          appBar: AppBar(
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
             title: Text(l10n.newOrderTitle),
             leading: state.step == 0
                 ? null
@@ -158,9 +169,13 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           ),
           body: Column(
             children: [
+              SizedBox(height: LiquidGlassInsets.top(context)),
               const DemoNoticeBar(),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
                     for (var i = 0; i < 3; i++) ...[
@@ -193,16 +208,27 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                 ),
               ),
               SafeArea(
-                child: Padding(
+                top: false,
+                child: LiquidGlassSurface(
+                  sigma: LiquidGlassTokens.blurMd,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                  ),
+                  showShadow: false,
                   padding: const EdgeInsets.all(16),
                   child: SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      key: Key(state.step == 2 ? 'publish_order_button' : 'next_step_button'),
+                      key: Key(
+                        state.step == 2
+                            ? 'publish_order_button'
+                            : 'next_step_button',
+                      ),
                       onPressed: state.publishing
                           ? null
                           : (state.step == 2
-                                ? () => context.read<OrderDraftCubit>().publish()
+                                ? () =>
+                                      context.read<OrderDraftCubit>().publish()
                                 : _next),
                       // Публикация меняет содержимое кнопки — перекрёстным
                       // затуханием, а не мгновенным скачком «текст → спиннер».
@@ -212,7 +238,9 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                                 key: ValueKey('publishing'),
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Text(
                                 state.step == 2 ? l10n.publishOrder : l10n.next,
@@ -265,18 +293,18 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     return switch (step) {
       0 => _CategoryStep(categories: catalog.categories, state: state),
       1 => _DetailsStep(
-          state: state,
-          titleController: _titleController,
-          descriptionController: _descriptionController,
-          onAddPhoto: _addPhoto,
-        ),
+        state: state,
+        titleController: _titleController,
+        descriptionController: _descriptionController,
+        onAddPhoto: _addPhoto,
+      ),
       _ => _PlaceStep(
-          state: state,
-          cities: catalog.cities,
-          addressController: _addressController,
-          budgetController: _budgetController,
-          onPickDate: _pickDate,
-        ),
+        state: state,
+        cities: catalog.cities,
+        addressController: _addressController,
+        budgetController: _budgetController,
+        onPickDate: _pickDate,
+      ),
     };
   }
 
@@ -463,13 +491,15 @@ class _CategoryStep extends StatelessWidget {
           ExpansionTile(
             key: Key('draft_category_${category.id}'),
             title: Text(category.nameFor(locale)),
-            initiallyExpanded: category.children
-                .any((c) => c.id == state.categoryId),
+            initiallyExpanded: category.children.any(
+              (c) => c.id == state.categoryId,
+            ),
             children: [
               for (final sub in category.children)
                 ListTile(
                   key: Key('draft_subcategory_${sub.id}'),
-                  onTap: () => context.read<OrderDraftCubit>().setCategory(sub.id),
+                  onTap: () =>
+                      context.read<OrderDraftCubit>().setCategory(sub.id),
                   title: Text(sub.nameFor(locale)),
                   subtitle: Text(
                     context.l10n.amountTjs(formatMoney(sub.leadPrice)),
@@ -554,7 +584,9 @@ class _DetailsStep extends StatelessWidget {
                       errorBuilder: (_, _, _) => Container(
                         width: 88,
                         height: 88,
-                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
                         child: const Icon(Icons.image_outlined),
                       ),
                     ),
@@ -582,7 +614,10 @@ class _DetailsStep extends StatelessWidget {
         ),
         if (state.photos.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(l10n.photoCompressed, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            l10n.photoCompressed,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ],
     );
@@ -613,25 +648,25 @@ class _PlaceStep extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        DropdownButtonFormField<String?>(
+        GlassPickerField<String?>(
           key: const Key('draft_city_dropdown'),
-          initialValue: state.cityId,
-          decoration: InputDecoration(labelText: l10n.cityLabel),
-          items: [
+          label: l10n.cityLabel,
+          value: state.cityId,
+          options: [
             for (final c in cities)
-              DropdownMenuItem(value: c.id, child: Text(c.nameFor(locale))),
+              GlassOption(value: c.id, label: c.nameFor(locale)),
           ],
           onChanged: (value) => cubit.updatePlace(cityId: value),
         ),
         const SizedBox(height: 12),
         if (city != null && city.districts.isNotEmpty)
-          DropdownButtonFormField<String?>(
+          GlassPickerField<String?>(
             key: const Key('draft_district_dropdown'),
-            initialValue: state.districtId,
-            decoration: InputDecoration(labelText: l10n.filterDistrict),
-            items: [
+            label: l10n.filterDistrict,
+            value: state.districtId,
+            options: [
               for (final d in city.districts)
-                DropdownMenuItem(value: d.id, child: Text(d.nameFor(locale))),
+                GlassOption(value: d.id, label: d.nameFor(locale)),
             ],
             onChanged: (value) => cubit.updatePlace(districtId: value),
           ),
@@ -657,15 +692,17 @@ class _PlaceStep extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         SectionTitle(l10n.urgencyLabel),
-        SegmentedButton<Urgency>(
+        LiquidGlassSegmentedControl<Urgency>(
           key: const Key('urgency_selector'),
           segments: [
             for (final urgency in Urgency.values)
-              ButtonSegment(value: urgency, label: Text(urgencyLabel(l10n, urgency))),
+              LiquidGlassSegment(
+                value: urgency,
+                label: Text(urgencyLabel(l10n, urgency)),
+              ),
           ],
-          selected: {state.urgency},
-          onSelectionChanged: (selection) =>
-              cubit.updatePlace(urgency: selection.first),
+          selected: state.urgency,
+          onChanged: (urgency) => cubit.updatePlace(urgency: urgency),
         ),
         const SizedBox(height: 12),
         TextField(

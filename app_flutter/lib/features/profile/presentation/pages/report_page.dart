@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,7 +16,11 @@ import '../cubit/report_cubit.dart';
 
 /// Жалоба: причина + комментарий.
 class ReportPage extends StatelessWidget {
-  const ReportPage({super.key, required this.reportableType, required this.reportableId});
+  const ReportPage({
+    super.key,
+    required this.reportableType,
+    required this.reportableId,
+  });
 
   final String reportableType;
   final String reportableId;
@@ -49,22 +56,23 @@ class _ReportView extends StatelessWidget {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.reportTitle)),
+        extendBodyBehindAppBar: true,
+        appBar: LiquidGlassAppBar(title: Text(l10n.reportTitle)),
         body: BlocBuilder<ReportCubit, ReportState>(
           builder: (context, state) {
             final cubit = context.read<ReportCubit>();
             return ListView(
-              padding: const EdgeInsets.all(16),
+              padding: LiquidGlassInsets.content(context),
               children: [
-                DropdownButtonFormField<String>(
+                GlassPickerField<String>(
                   key: const Key('report_reason_dropdown'),
-                  initialValue: state.reason,
-                  decoration: InputDecoration(labelText: l10n.reportReasonLabel),
-                  items: [
+                  label: l10n.reportReasonLabel,
+                  value: state.reason,
+                  options: [
                     for (final reason in ReportPage.reasons)
-                      DropdownMenuItem(
+                      GlassOption(
                         value: reason,
-                        child: Text(reportReasonLabel(l10n, reason)),
+                        label: reportReasonLabel(l10n, reason),
                       ),
                   ],
                   onChanged: (value) => cubit.update(reason: value),

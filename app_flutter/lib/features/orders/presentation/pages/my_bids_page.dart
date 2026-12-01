@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -22,7 +24,8 @@ class MyBidsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.myBidsTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -47,12 +50,27 @@ class MyBidsPage extends StatelessWidget {
 class _MyBidsList extends StatelessWidget {
   const _MyBidsList();
 
-  Color _statusColor(BidStatus status) => switch (status) {
-        BidStatus.accepted => AppColors.success,
-        BidStatus.rejected => AppColors.danger,
-        BidStatus.refunded => AppColors.accent,
-        _ => AppColors.primary,
-      };
+  ({Color background, Color foreground}) _statusColors(
+    ColorScheme scheme,
+    BidStatus status,
+  ) => switch (status) {
+    BidStatus.accepted => (
+      background: scheme.tertiaryContainer,
+      foreground: scheme.onTertiaryContainer,
+    ),
+    BidStatus.rejected => (
+      background: scheme.errorContainer,
+      foreground: scheme.onErrorContainer,
+    ),
+    BidStatus.refunded => (
+      background: scheme.secondaryContainer,
+      foreground: scheme.onSecondaryContainer,
+    ),
+    _ => (
+      background: scheme.primaryContainer,
+      foreground: scheme.onPrimaryContainer,
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +86,8 @@ class _MyBidsList extends StatelessWidget {
   Widget _content(BuildContext context, MyBidsState state) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) return const LoadingView(key: ValueKey('my-bids-loading'));
+    if (state.loading)
+      return const LoadingView(key: ValueKey('my-bids-loading'));
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('my-bids-error'),
@@ -85,9 +104,10 @@ class _MyBidsList extends StatelessWidget {
     }
     return RefreshIndicator(
       key: const ValueKey('my-bids-list'),
+      displacement: LiquidGlassInsets.top(context) + 40,
       onRefresh: () => context.read<MyBidsCubit>().load(),
       child: RevealList(
-        padding: const EdgeInsets.all(16),
+        padding: LiquidGlassInsets.content(context),
         itemCount: state.bids.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == state.bids.length) {
@@ -108,7 +128,10 @@ class _MyBidsList extends StatelessWidget {
             );
           }
           final bid = state.bids[index];
-          final color = _statusColor(bid.status);
+          final statusColors = _statusColors(
+            Theme.of(context).colorScheme,
+            bid.status,
+          );
           return Card(
             child: ListTile(
               key: Key('my_bid_${bid.id}'),
@@ -135,13 +158,13 @@ class _MyBidsList extends StatelessWidget {
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: statusColors.background,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   bidStatusLabel(l10n, bid.status),
                   style: TextStyle(
-                    color: color,
+                    color: statusColors.foreground,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),

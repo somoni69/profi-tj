@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/catalog_repository.dart';
@@ -30,7 +32,8 @@ class _CategoriesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Image.asset(
           Theme.of(context).brightness == Brightness.dark
               ? 'assets/brand/profi_tj_logo_dark.png'
@@ -38,7 +41,9 @@ class _CategoriesView extends StatelessWidget {
           height: 28,
           semanticLabel: 'Profi TJ',
         ),
-        actions: const [Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge())],
+        actions: const [
+          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
+        ],
       ),
       body: BlocBuilder<CatalogCubit, CatalogState>(
         builder: (context, state) {
@@ -51,7 +56,8 @@ class _CategoriesView extends StatelessWidget {
 
   /// Содержимое каталога: список с каскадным появлением.
   Widget _content(BuildContext context, CatalogState state) {
-    if (state.loading) return const LoadingView(key: ValueKey('catalog-loading'));
+    if (state.loading)
+      return const LoadingView(key: ValueKey('catalog-loading'));
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('catalog-error'),
@@ -60,6 +66,7 @@ class _CategoriesView extends StatelessWidget {
       );
     }
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
     final children = <Widget>[
       const DemoNoticeBar(),
@@ -85,14 +92,16 @@ class _CategoriesView extends StatelessWidget {
         ..._categoryTree(context, state, locale),
       const SizedBox(height: 16),
       Card(
-        color: AppColors.primary.withValues(alpha: 0.08),
+        color: scheme.primaryContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l10n.createOrderHint,
-                  style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                l10n.createOrderHint,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 key: const Key('create_order_button'),
@@ -108,16 +117,25 @@ class _CategoriesView extends StatelessWidget {
 
     return RevealList(
       key: const ValueKey('catalog-list'),
-      padding: const EdgeInsets.all(16),
+      padding: LiquidGlassInsets.content(context),
       itemCount: children.length,
       itemBuilder: (context, index) => children[index],
     );
   }
 
-  List<Widget> _searchResults(BuildContext context, CatalogState state, String locale) {
+  List<Widget> _searchResults(
+    BuildContext context,
+    CatalogState state,
+    String locale,
+  ) {
     final matches = state.searchMatches;
     if (matches.isEmpty) {
-      return [EmptyView(message: context.l10n.searchNothingFound, icon: Icons.search_off)];
+      return [
+        EmptyView(
+          message: context.l10n.searchNothingFound,
+          icon: Icons.search_off,
+        ),
+      ];
     }
     return [
       for (final category in matches)
@@ -133,17 +151,29 @@ class _CategoriesView extends StatelessWidget {
     ];
   }
 
-  List<Widget> _categoryTree(BuildContext context, CatalogState state, String locale) {
+  List<Widget> _categoryTree(
+    BuildContext context,
+    CatalogState state,
+    String locale,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
     return [
       for (final category in state.categories)
         Card(
           child: ExpansionTile(
             key: Key('category_${category.id}'),
             shape: const Border(),
-            leading: const Icon(Icons.home_repair_service_outlined, color: AppColors.primary),
-            title: Text(category.nameFor(locale),
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(context.l10n.priceFrom(formatMoney(category.leadPrice))),
+            leading: Icon(
+              Icons.home_repair_service_outlined,
+              color: scheme.primary,
+            ),
+            title: Text(
+              category.nameFor(locale),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              context.l10n.priceFrom(formatMoney(category.leadPrice)),
+            ),
             children: [
               for (final sub in category.children)
                 ListTile(

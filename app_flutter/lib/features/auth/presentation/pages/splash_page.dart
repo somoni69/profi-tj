@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -109,8 +112,11 @@ class _SplashPageState extends State<SplashPage>
                           color: scheme.primaryContainer,
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Icon(Icons.handyman_outlined,
-                            size: 36, color: scheme.onPrimaryContainer),
+                        child: Icon(
+                          Icons.handyman_outlined,
+                          size: 36,
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ),
@@ -121,7 +127,9 @@ class _SplashPageState extends State<SplashPage>
                       l10n.appName,
                       textAlign: TextAlign.center,
                       style: text.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800, color: scheme.primary),
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -139,8 +147,9 @@ class _SplashPageState extends State<SplashPage>
                     Text(
                       l10n.onboardingSubtitle,
                       textAlign: TextAlign.center,
-                      style: text.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -179,16 +188,19 @@ class _SplashPageState extends State<SplashPage>
                       children: [
                         Text(l10n.chooseLanguage, style: text.titleSmall),
                         const SizedBox(height: 8),
-                        SegmentedButton<String>(
+                        LiquidGlassSegmentedControl<String>(
                           segments: [
-                            ButtonSegment(
-                                value: 'ru', label: Text(l10n.languageRu)),
-                            ButtonSegment(
-                                value: 'tg', label: Text(l10n.languageTg)),
+                            LiquidGlassSegment(
+                              value: 'ru',
+                              label: Text(l10n.languageRu),
+                            ),
+                            LiquidGlassSegment(
+                              value: 'tg',
+                              label: Text(l10n.languageTg),
+                            ),
                           ],
-                          selected: {settings.locale.languageCode},
-                          onSelectionChanged: (selection) =>
-                              getIt<SettingsCubit>().setLocale(selection.first),
+                          selected: settings.locale.languageCode,
+                          onChanged: getIt<SettingsCubit>().setLocale,
                         ),
                         const SizedBox(height: 24),
                         FilledButton(
@@ -246,9 +258,7 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .labelLarge
+            style: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(color: scheme.onSurface),
           ),
         ],

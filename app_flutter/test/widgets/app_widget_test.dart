@@ -19,8 +19,9 @@ void main() {
   tearDown(tearDownDependencies);
 
   group('Guest-режим', () {
-    testWidgets('каталог доступен без входа, виден бейдж «Демо-режим»',
-        (tester) async {
+    testWidgets('каталог доступен без входа, виден бейдж «Демо-режим»', (
+      tester,
+    ) async {
       await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
       await tester.pumpWidget(const ProfiApp());
       await tester.pumpAndSettle();
@@ -36,22 +37,21 @@ void main() {
       );
       expect(find.byKey(const Key('create_order_button')), findsOneWidget);
       // Guest: нижняя навигация клиентская.
+      // Expanding label: подпись видна только у активной вкладки.
       expect(find.text('Поиск'), findsOneWidget);
-      expect(find.text('Мои заказы'), findsOneWidget);
-      expect(find.text('Чаты'), findsOneWidget);
-      expect(find.text('Профиль'), findsOneWidget);
+      expect(find.text('Мои заказы'), findsNothing);
+      expect(find.text('Чаты'), findsNothing);
+      expect(find.text('Профиль'), findsNothing);
     });
 
-    testWidgets('вкладка «Мои заказы» для guest → экран «Нужен вход»',
-        (tester) async {
+    testWidgets('вкладка «Мои заказы» для guest → экран «Нужен вход»', (
+      tester,
+    ) async {
       await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
       await tester.pumpWidget(const ProfiApp());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.descendant(
-        of: find.byKey(const Key('bottom_nav')),
-        matching: find.text('Мои заказы'),
-      ));
+      await tester.tap(find.byKey(const Key('nav_tab_1')));
       await tester.pumpAndSettle();
       expect(find.text('Нужен вход'), findsOneWidget);
     });
@@ -59,7 +59,9 @@ void main() {
     testWidgets('список мастеров рендерится без авторизации', (tester) async {
       await setupDemoDependencies();
       await tester.pumpWidget(
-        wrapWithL10n(const SpecialistsPage(categoryId: 'cat-plumbing-electric')),
+        wrapWithL10n(
+          const SpecialistsPage(categoryId: 'cat-plumbing-electric'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Мастера'), findsOneWidget);
@@ -79,9 +81,15 @@ void main() {
       await getIt<AuthCubit>().switchRole(UserRole.specialist);
       await tester.pumpAndSettle();
 
-      expect(find.text('Лента заказов'), findsWidgets);
-      expect(find.text('Мои отклики'), findsOneWidget);
-      expect(find.text('Кошелёк'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('bottom_nav')),
+          matching: find.text('Лента заказов'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Мои отклики'), findsNothing);
+      expect(find.text('Кошелёк'), findsNothing);
       expect(find.text('Поиск'), findsNothing);
       // Лента показывает демо-заказы.
       expect(find.text('Починить стиральную машину Samsung'), findsOneWidget);
@@ -89,7 +97,9 @@ void main() {
   });
 
   group('Локализация', () {
-    testWidgets('переключение ru → tg меняет строки интерфейса', (tester) async {
+    testWidgets('переключение ru → tg меняет строки интерфейса', (
+      tester,
+    ) async {
       await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
       await tester.pumpWidget(const ProfiApp());
       await tester.pumpAndSettle();
@@ -105,14 +115,17 @@ void main() {
   });
 
   group('Auth-экран', () {
-    testWidgets('demo-подсказка «код 1111» после отправки телефона',
-        (tester) async {
+    testWidgets('demo-подсказка «код 1111» после отправки телефона', (
+      tester,
+    ) async {
       await setupDemoDependencies();
       await tester.pumpWidget(wrapWithL10n(const AuthPage()));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byKey(const Key('phone_field')), '+992901234567');
+        find.byKey(const Key('phone_field')),
+        '+992901234567',
+      );
       await tester.tap(find.text('Получить код'));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
@@ -122,14 +135,17 @@ void main() {
       expect(find.text('Демо-режим: код 1111'), findsOneWidget);
     });
 
-    testWidgets('неверный PIN → ошибка; «Изменить номер» → шаг телефона',
-        (tester) async {
+    testWidgets('неверный PIN → ошибка; «Изменить номер» → шаг телефона', (
+      tester,
+    ) async {
       await setupDemoDependencies();
       await tester.pumpWidget(wrapWithL10n(const AuthPage()));
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byKey(const Key('phone_field')), '+992901234567');
+        find.byKey(const Key('phone_field')),
+        '+992901234567',
+      );
       await tester.tap(find.text('Получить код'));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
@@ -144,8 +160,9 @@ void main() {
       expect(find.byKey(const Key('phone_field')), findsOneWidget);
     });
 
-    testWidgets('PIN 1111 авто-отправка → вход и переход на главный',
-        (tester) async {
+    testWidgets('PIN 1111 авто-отправка → вход и переход на главный', (
+      tester,
+    ) async {
       await setupDemoDependencies();
       final router = GoRouter(
         routes: [
@@ -158,16 +175,20 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      await tester.pumpWidget(MaterialApp.router(
-        routerConfig: router,
-        locale: const Locale('ru'),
-        supportedLocales: AppL10n.supportedLocales,
-        localizationsDelegates: appLocalizationsDelegates,
-      ));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('ru'),
+          supportedLocales: AppL10n.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.byKey(const Key('phone_field')), '+992901234567');
+        find.byKey(const Key('phone_field')),
+        '+992901234567',
+      );
       await tester.tap(find.text('Получить код'));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
@@ -193,8 +214,9 @@ void main() {
   });
 
   group('Модалка отклика', () {
-    testWidgets('показывает списание цены лида с бонусного баланса',
-        (tester) async {
+    testWidgets('показывает списание цены лида с бонусного баланса', (
+      tester,
+    ) async {
       await setupDemoDependencies();
       final order = Order(
         id: 'order-test',

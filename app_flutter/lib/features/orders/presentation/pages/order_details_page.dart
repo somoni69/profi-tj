@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,7 +9,6 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/utils/phone_launcher.dart';
@@ -29,7 +31,8 @@ class OrderDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => OrderDetailsCubit(getIt<OrdersRepository>(), orderId)..load(),
+      create: (_) =>
+          OrderDetailsCubit(getIt<OrdersRepository>(), orderId)..load(),
       child: _OrderDetailsView(orderId: orderId),
     );
   }
@@ -40,10 +43,16 @@ class _OrderDetailsView extends StatelessWidget {
 
   final String orderId;
 
-  Future<void> _writeToSpecialist(BuildContext context, String specialistId, String name) async {
+  Future<void> _writeToSpecialist(
+    BuildContext context,
+    String specialistId,
+    String name,
+  ) async {
     final l10n = context.l10n;
     try {
-      final thread = await getIt<ChatRepository>().openWithSpecialist(specialistId);
+      final thread = await getIt<ChatRepository>().openWithSpecialist(
+        specialistId,
+      );
       if (context.mounted) {
         context.push('/chat/${thread.id}?title=${Uri.encodeComponent(name)}');
       }
@@ -54,9 +63,10 @@ class _OrderDetailsView extends StatelessWidget {
 
   Future<void> _cancel(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        insetPadding: EdgeInsets.zero,
         title: Text(l10n.cancelOrder),
         content: Text(l10n.cancelOrderConfirm),
         actions: [
@@ -96,13 +106,17 @@ class _OrderDetailsView extends StatelessWidget {
     final ok = await cubit.complete();
     if (!ok || !context.mounted) return;
     showAppSnackBar(context, l10n.orderCompleted);
-    final review = await showDialog<(int, String)>(
+    final review = await showGlassDialog<(int, String)>(
       context: context,
       builder: (_) => const _ReviewDialog(),
     );
     if (review != null) {
-      final sent = await cubit.leaveReview(review.$1, review.$2.isEmpty ? null : review.$2);
-      if (sent && context.mounted) showAppSnackBar(context, l10n.reviewSubmitted);
+      final sent = await cubit.leaveReview(
+        review.$1,
+        review.$2.isEmpty ? null : review.$2,
+      );
+      if (sent && context.mounted)
+        showAppSnackBar(context, l10n.reviewSubmitted);
     }
   }
 
@@ -111,7 +125,8 @@ class _OrderDetailsView extends StatelessWidget {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.myOrdersTitle),
         actions: [
           IconButton(
@@ -146,7 +161,7 @@ class _OrderDetailsView extends StatelessWidget {
           return AppStateSwitcher(
             child: ListView(
               key: const ValueKey('order-content'),
-              padding: const EdgeInsets.all(16),
+              padding: LiquidGlassInsets.content(context),
               children: [
                 const DemoNoticeBar(),
                 Text(
@@ -269,7 +284,10 @@ class _OrderDetailsView extends StatelessWidget {
                       key: const Key('cancel_order_button'),
                       onPressed: state.busy ? null : () => _cancel(context),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.danger,
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                       icon: const Icon(Icons.cancel_outlined),
                       label: Text(l10n.cancelOrder),
@@ -367,7 +385,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
+      insetPadding: EdgeInsets.zero,
       title: Text(l10n.leaveReview),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -381,7 +401,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                   key: Key('review_star_$i'),
                   icon: Icon(
                     i <= _rating ? Icons.star : Icons.star_border,
-                    color: AppColors.accent,
+                    color: scheme.secondary,
                   ),
                   onPressed: () => setState(() => _rating = i),
                 ),
@@ -403,7 +423,8 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         FilledButton(
           key: const Key('review_submit_button'),
           onPressed: () =>
-              Navigator.of(context).pop((_rating, _commentController.text.trim())),
+              Navigator.of(context)
+                  .pop((_rating, _commentController.text.trim())),
           child: Text(l10n.send),
         ),
       ],

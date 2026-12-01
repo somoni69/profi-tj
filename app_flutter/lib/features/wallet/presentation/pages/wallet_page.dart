@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -21,7 +23,8 @@ class WalletPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.walletTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -59,8 +62,10 @@ class _WalletView extends StatelessWidget {
   /// Содержимое кошелька: балансы и история с каскадным появлением.
   Widget _content(BuildContext context, WalletState state) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) return const LoadingView(key: ValueKey('wallet-loading'));
+    if (state.loading)
+      return const LoadingView(key: ValueKey('wallet-loading'));
     if (state.error != null && state.wallet == null) {
       return ErrorView(
         key: const ValueKey('wallet-error'),
@@ -77,7 +82,8 @@ class _WalletView extends StatelessWidget {
               key: const Key('real_balance_card'),
               title: l10n.realBalance,
               amount: wallet.balance,
-              color: AppColors.primary,
+              background: scheme.primaryContainer,
+              foreground: scheme.onPrimaryContainer,
               icon: Icons.account_balance_wallet_outlined,
             ),
           ),
@@ -87,7 +93,8 @@ class _WalletView extends StatelessWidget {
               key: const Key('bonus_balance_card'),
               title: l10n.bonusBalance,
               amount: wallet.bonusBalance,
-              color: AppColors.accent,
+              background: scheme.secondaryContainer,
+              foreground: scheme.onSecondaryContainer,
               icon: Icons.card_giftcard_outlined,
             ),
           ),
@@ -96,7 +103,7 @@ class _WalletView extends StatelessWidget {
       const SizedBox(height: 12),
       Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: AppColors.accent),
+          Icon(Icons.info_outline, size: 18, color: scheme.secondary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -128,11 +135,14 @@ class _WalletView extends StatelessWidget {
             key: Key('transaction_${tx.id}'),
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              backgroundColor: (tx.amount >= 0 ? AppColors.success : AppColors.danger)
-                  .withValues(alpha: 0.12),
+              backgroundColor: tx.amount >= 0
+                  ? scheme.tertiaryContainer
+                  : scheme.errorContainer,
               child: Icon(
                 tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
-                color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
+                color: tx.amount >= 0
+                    ? scheme.onTertiaryContainer
+                    : scheme.onErrorContainer,
                 size: 20,
               ),
             ),
@@ -145,7 +155,7 @@ class _WalletView extends StatelessWidget {
               '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: tx.amount >= 0 ? AppColors.success : AppColors.danger,
+                color: tx.amount >= 0 ? scheme.tertiary : scheme.error,
               ),
             ),
           ),
@@ -154,9 +164,10 @@ class _WalletView extends StatelessWidget {
 
     return RefreshIndicator(
       key: const ValueKey('wallet-list'),
+      displacement: LiquidGlassInsets.top(context) + 40,
       onRefresh: () => context.read<WalletCubit>().load(),
       child: RevealList(
-        padding: const EdgeInsets.all(16),
+        padding: LiquidGlassInsets.content(context),
         itemCount: children.length,
         itemBuilder: (context, index) => children[index],
       ),
@@ -169,13 +180,15 @@ class _BalanceCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.amount,
-    required this.color,
+    required this.background,
+    required this.foreground,
     required this.icon,
   });
 
   final String title;
   final double amount;
-  final Color color;
+  final Color background;
+  final Color foreground;
   final IconData icon;
 
   @override
@@ -183,22 +196,20 @@ class _BalanceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: background,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color),
+          Icon(icon, color: foreground),
           const SizedBox(height: 8),
           Text(title, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
           Text(
             context.l10n.amountTjs(formatMoney(amount)),
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800, color: color),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800, color: foreground),
           ),
         ],
       ),

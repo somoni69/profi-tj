@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -44,11 +47,11 @@ class _TopupViewState extends State<_TopupView> {
   }
 
   String _providerLabel(AppL10n l10n, String provider) => switch (provider) {
-        'alif' => l10n.providerAlif,
-        'dcnext' => l10n.providerDcnext,
-        'eskhata' => l10n.providerEskhata,
-        _ => l10n.providerSmartpay,
-      };
+    'alif' => l10n.providerAlif,
+    'dcnext' => l10n.providerDcnext,
+    'eskhata' => l10n.providerEskhata,
+    _ => l10n.providerSmartpay,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -62,10 +65,11 @@ class _TopupViewState extends State<_TopupView> {
           await launchUrl(url, mode: LaunchMode.externalApplication);
         } else if (state.demoTopup) {
           cubit.acknowledgeInvoice();
-          await showDialog<void>(
+          await showGlassDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               key: const Key('demo_topup_dialog'),
+              insetPadding: EdgeInsets.zero,
               title: Text(l10n.topupTitle),
               content: Text(l10n.topupDemoNotice),
               actions: [
@@ -79,40 +83,46 @@ class _TopupViewState extends State<_TopupView> {
         } else if (state.error != null) {
           showAppSnackBar(
             context,
-            state.error is ValidationFailure ? l10n.topupMinAmount : state.error!.localized(l10n),
+            state.error is ValidationFailure
+                ? l10n.topupMinAmount
+                : state.error!.localized(l10n),
           );
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(l10n.topupTitle)),
+        extendBodyBehindAppBar: true,
+        appBar: LiquidGlassAppBar(title: Text(l10n.topupTitle)),
         body: BlocBuilder<WalletCubit, WalletState>(
           builder: (context, state) {
             return ListView(
-              padding: const EdgeInsets.all(16),
+              padding: LiquidGlassInsets.content(context),
               children: [
                 const DemoNoticeBar(),
                 TextField(
                   key: const Key('topup_amount_field'),
                   controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: l10n.topupAmountLabel,
                     helperText: l10n.topupMinAmount,
                   ),
                 ),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                GlassPickerField<String>(
                   key: const Key('topup_provider_dropdown'),
-                  initialValue: _provider,
-                  decoration: InputDecoration(labelText: l10n.topupProviderLabel),
-                  items: [
+                  label: l10n.topupProviderLabel,
+                  value: _provider,
+                  options: [
                     for (final provider in _providers)
-                      DropdownMenuItem(
+                      GlassOption(
                         value: provider,
-                        child: Text(_providerLabel(l10n, provider)),
+                        label: _providerLabel(l10n, provider),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _provider = value ?? 'smartpay'),
+                  onChanged: (value) =>
+                      setState(() => _provider = value ?? 'smartpay'),
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
@@ -120,7 +130,8 @@ class _TopupViewState extends State<_TopupView> {
                   onPressed: state.toppingUp
                       ? null
                       : () {
-                          final amount = parseMoney(_amountController.text) ?? 0;
+                          final amount =
+                              parseMoney(_amountController.text) ?? 0;
                           context.read<WalletCubit>().topup(amount, _provider);
                         },
                   child: AppStateSwitcher(

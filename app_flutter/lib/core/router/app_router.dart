@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,6 +25,7 @@ import '../../features/specialist/presentation/pages/specialists_page.dart';
 import '../../features/verification/presentation/pages/verification_page.dart';
 import '../../features/wallet/presentation/pages/topup_page.dart';
 import '../../features/wallet/presentation/pages/wallet_page.dart';
+import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
 import '../settings/settings_cubit.dart';
@@ -64,7 +64,10 @@ bool _isProtected(String path) {
 GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
   return GoRouter(
     initialLocation: '/splash',
-    refreshListenable: GoRouterRefreshStream([authCubit.stream, settingsCubit.stream]),
+    refreshListenable: GoRouterRefreshStream([
+      authCubit.stream,
+      settingsCubit.stream,
+    ]),
     redirect: (context, state) {
       final settings = settingsCubit.state;
       final auth = authCubit.state;
@@ -144,7 +147,10 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/home/profile', builder: (_, _) => const ProfilePage()),
+              GoRoute(
+                path: '/home/profile',
+                builder: (_, _) => const ProfilePage(),
+              ),
             ],
           ),
         ],
@@ -156,7 +162,8 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/specialist/:id',
-        builder: (_, state) => SpecialistPage(specialistId: state.pathParameters['id']!),
+        builder: (_, state) =>
+            SpecialistPage(specialistId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/order/create',
@@ -166,9 +173,13 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/order/:id',
-        builder: (_, state) => OrderDetailsPage(orderId: state.pathParameters['id']!),
+        builder: (_, state) =>
+            OrderDetailsPage(orderId: state.pathParameters['id']!),
       ),
-      GoRoute(path: '/verification', builder: (_, _) => const VerificationPage()),
+      GoRoute(
+        path: '/verification',
+        builder: (_, _) => const VerificationPage(),
+      ),
       GoRoute(path: '/wallet/topup', builder: (_, _) => const TopupPage()),
       GoRoute(
         path: '/chat/:id',
@@ -178,7 +189,10 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
         ),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
-      GoRoute(path: '/profile/edit', builder: (_, _) => const ProfileEditPage()),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (_, _) => const ProfileEditPage(),
+      ),
       GoRoute(
         path: '/report/:type/:id',
         builder: (_, state) => ReportPage(
@@ -192,7 +206,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
 
 /// Нижняя навигация: 4 вкладки, состав зависит от роли.
 class HomeShell extends StatelessWidget {
-  const HomeShell({super.key, required this.navigationShell, required this.authCubit});
+  const HomeShell({
+    super.key,
+    required this.navigationShell,
+    required this.authCubit,
+  });
 
   final StatefulNavigationShell navigationShell;
   final AuthCubit authCubit;
@@ -205,49 +223,49 @@ class HomeShell extends StatelessWidget {
       builder: (context, auth) {
         final isSpecialist = auth.role == UserRole.specialist;
         return Scaffold(
+          extendBody: true,
           body: navigationShell,
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          bottomNavigationBar: LiquidGlassSplitBottomBar(
+            key: const Key('bottom_nav'),
+            selectedIndex: navigationShell.currentIndex,
+            onTabSelected: (index) {
+              navigationShell.goBranch(
+                index,
+                initialLocation: index == navigationShell.currentIndex,
+              );
+            },
+            onActionPressed: isSpecialist
+                ? null
+                : () => context.push('/order/create'),
+            actionIcon: Icons.add,
+            items: [
+              LiquidTabItem(
+                icon: isSpecialist ? Icons.assignment_outlined : Icons.search,
+                activeIcon: isSpecialist ? Icons.assignment : Icons.search,
+                title: isSpecialist ? l10n.tabFeed : l10n.tabSearch,
               ),
-            ),
-            child: NavigationBar(
-              key: const Key('bottom_nav'),
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: (index) {
-                HapticFeedback.selectionClick();
-                navigationShell.goBranch(
-                  index,
-                  initialLocation: index == navigationShell.currentIndex,
-                );
-              },
-              destinations: [
-                NavigationDestination(
-                  icon: Icon(isSpecialist ? Icons.assignment_outlined : Icons.search),
-                  selectedIcon: Icon(isSpecialist ? Icons.assignment : Icons.search),
-                  label: isSpecialist ? l10n.tabFeed : l10n.tabSearch,
-                ),
-                NavigationDestination(
-                  icon: Icon(isSpecialist ? Icons.send_outlined : Icons.receipt_long_outlined),
-                  selectedIcon: Icon(isSpecialist ? Icons.send : Icons.receipt_long),
-                  label: isSpecialist ? l10n.tabMyBids : l10n.tabMyOrders,
-                ),
-                NavigationDestination(
-                  icon: Icon(isSpecialist
-                      ? Icons.account_balance_wallet_outlined
-                      : Icons.chat_bubble_outline),
-                  selectedIcon: Icon(
-                      isSpecialist ? Icons.account_balance_wallet : Icons.chat_bubble),
-                  label: isSpecialist ? l10n.tabWallet : l10n.tabChats,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.person_outline),
-                  selectedIcon: const Icon(Icons.person),
-                  label: l10n.tabProfile,
-                ),
-              ],
-            ),
+              LiquidTabItem(
+                icon: isSpecialist
+                    ? Icons.send_outlined
+                    : Icons.receipt_long_outlined,
+                activeIcon: isSpecialist ? Icons.send : Icons.receipt_long,
+                title: isSpecialist ? l10n.tabMyBids : l10n.tabMyOrders,
+              ),
+              LiquidTabItem(
+                icon: isSpecialist
+                    ? Icons.account_balance_wallet_outlined
+                    : Icons.chat_bubble_outline,
+                activeIcon: isSpecialist
+                    ? Icons.account_balance_wallet
+                    : Icons.chat_bubble,
+                title: isSpecialist ? l10n.tabWallet : l10n.tabChats,
+              ),
+              LiquidTabItem(
+                icon: Icons.person_outline,
+                activeIcon: Icons.person,
+                title: l10n.tabProfile,
+              ),
+            ],
           ),
         );
       },
@@ -271,20 +289,20 @@ class _RoleContentSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: AppMotion.duration(context, AppMotion.standard),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: AnimatedBuilder(
-            animation: animation,
-            child: child,
-            builder: (context, child) => Transform.translate(
-              offset: Offset(0, AppMotion.blockOffsetPx * (1 - animation.value)),
-              child: child,
-            ),
-          ),
-        ),
+    duration: AppMotion.duration(context, AppMotion.standard),
+    switchInCurve: AppMotion.enter,
+    switchOutCurve: AppMotion.exit,
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: AnimatedBuilder(
+        animation: animation,
         child: child,
-      );
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, AppMotion.blockOffsetPx * (1 - animation.value)),
+          child: child,
+        ),
+      ),
+    ),
+    child: child,
+  );
 }

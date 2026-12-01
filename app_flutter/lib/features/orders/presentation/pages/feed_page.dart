@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,7 +25,8 @@ class FeedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.feedTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -36,7 +40,8 @@ class FeedPage extends StatelessWidget {
           }
           return BlocProvider(
             create: (_) =>
-                FeedCubit(getIt<OrdersRepository>(), getIt<CatalogRepository>())..load(),
+                FeedCubit(getIt<OrdersRepository>(), getIt<CatalogRepository>())
+                  ..load(),
             child: const _FeedView(),
           );
         },
@@ -59,20 +64,26 @@ class _FeedView extends StatelessWidget {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8 + LiquidGlassInsets.top(context),
+                16,
+                0,
+              ),
               child: Column(
                 children: [
-                  DropdownButtonFormField<String?>(
+                  GlassPickerField<String?>(
                     key: const Key('feed_category_filter'),
-                    initialValue: state.categoryId,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l10n.filterCategory),
-                    items: [
-                      DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
-                      for (final category in flatCategories.where((c) => c.parentId != null))
-                        DropdownMenuItem(
+                    label: l10n.filterCategory,
+                    value: state.categoryId,
+                    options: [
+                      GlassOption(value: null, label: l10n.filterAll),
+                      for (final category in flatCategories.where(
+                        (c) => c.parentId != null,
+                      ))
+                        GlassOption(
                           value: category.id,
-                          child: Text(category.nameFor(locale), overflow: TextOverflow.ellipsis),
+                          label: category.nameFor(locale),
                         ),
                     ],
                     onChanged: (value) => cubit.applyFilters(
@@ -85,17 +96,16 @@ class _FeedView extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: DropdownButtonFormField<String?>(
+                        child: GlassPickerField<String?>(
                           key: const Key('feed_city_filter'),
-                          initialValue: state.cityId,
-                          isExpanded: true,
-                          decoration: InputDecoration(labelText: l10n.filterCity),
-                          items: [
-                            DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                          label: l10n.filterCity,
+                          value: state.cityId,
+                          options: [
+                            GlassOption(value: null, label: l10n.filterAll),
                             for (final city in state.cities)
-                              DropdownMenuItem(
+                              GlassOption(
                                 value: city.id,
-                                child: Text(city.nameFor(locale), overflow: TextOverflow.ellipsis),
+                                label: city.nameFor(locale),
                               ),
                           ],
                           onChanged: (value) => cubit.applyFilters(
@@ -107,18 +117,16 @@ class _FeedView extends StatelessWidget {
                       if (state.districts.isNotEmpty) ...[
                         const SizedBox(width: 8),
                         Expanded(
-                          child: DropdownButtonFormField<String?>(
+                          child: GlassPickerField<String?>(
                             key: const Key('feed_district_filter'),
-                            initialValue: state.districtId,
-                            isExpanded: true,
-                            decoration: InputDecoration(labelText: l10n.filterDistrict),
-                            items: [
-                              DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                            label: l10n.filterDistrict,
+                            value: state.districtId,
+                            options: [
+                              GlassOption(value: null, label: l10n.filterAll),
                               for (final district in state.districts)
-                                DropdownMenuItem(
+                                GlassOption(
                                   value: district.id,
-                                  child: Text(district.nameFor(locale),
-                                      overflow: TextOverflow.ellipsis),
+                                  label: district.nameFor(locale),
                                 ),
                             ],
                             onChanged: (value) => cubit.applyFilters(
@@ -138,7 +146,9 @@ class _FeedView extends StatelessWidget {
               child: Builder(
                 builder: (context) {
                   // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-                  return AppStateSwitcher(child: _content(context, state, cubit));
+                  return AppStateSwitcher(
+                    child: _content(context, state, cubit),
+                  );
                 },
               ),
             ),
@@ -170,7 +180,7 @@ class _FeedView extends StatelessWidget {
       key: const ValueKey('feed-list'),
       onRefresh: cubit.load,
       child: RevealList(
-        padding: const EdgeInsets.all(16),
+        padding: LiquidGlassInsets.content(context),
         itemCount: state.orders.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == state.orders.length) {

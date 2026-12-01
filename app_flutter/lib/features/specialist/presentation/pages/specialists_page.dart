@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
@@ -36,9 +39,12 @@ class _SpecialistsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.specialistsTitle),
-        actions: const [Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge())],
+        actions: const [
+          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
+        ],
       ),
       body: BlocBuilder<SpecialistListCubit, SpecialistListState>(
         builder: (context, state) {
@@ -71,44 +77,49 @@ class _SpecialistsView extends StatelessWidget {
       key: const ValueKey('specialists-content'),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8 + LiquidGlassInsets.top(context),
+            16,
+            0,
+          ),
           child: Row(
             children: [
               Expanded(
-                child: DropdownButtonFormField<String?>(
+                child: GlassPickerField<String?>(
                   key: const Key('city_filter'),
-                  initialValue: state.cityId,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.filterCity),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                  label: l10n.filterCity,
+                  value: state.cityId,
+                  options: [
+                    GlassOption(value: null, label: l10n.filterAll),
                     for (final city in state.cities)
-                      DropdownMenuItem(value: city.id, child: Text(city.nameFor(locale))),
+                      GlassOption(value: city.id, label: city.nameFor(locale)),
                   ],
                   onChanged: (value) => cubit.applyFilters(cityId: value),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: DropdownButtonFormField<String?>(
+                child: GlassPickerField<String?>(
                   key: const Key('district_filter'),
-                  initialValue: state.districts.any((d) => d.id == state.districtId)
+                  label: l10n.filterDistrict,
+                  value:
+                      state.districts.any((d) => d.id == state.districtId)
                       ? state.districtId
                       : null,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.filterDistrict),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text(l10n.filterAll)),
+                  enabled: state.districts.isNotEmpty,
+                  options: [
+                    GlassOption(value: null, label: l10n.filterAll),
                     for (final district in state.districts)
-                      DropdownMenuItem(
-                          value: district.id, child: Text(district.nameFor(locale))),
+                      GlassOption(
+                        value: district.id,
+                        label: district.nameFor(locale),
+                      ),
                   ],
-                  onChanged: state.districts.isEmpty
-                      ? null
-                      : (value) => cubit.applyFilters(
-                            cityId: state.cityId,
-                            districtId: value,
-                          ),
+                  onChanged: (value) => cubit.applyFilters(
+                    cityId: state.cityId,
+                    districtId: value,
+                  ),
                 ),
               ),
             ],
@@ -127,7 +138,7 @@ class _SpecialistsView extends StatelessWidget {
                   )
                 : RevealList(
                     key: const ValueKey('specialists-list'),
-                    padding: const EdgeInsets.all(16),
+                    padding: LiquidGlassInsets.content(context),
                     itemCount:
                         state.specialists.length + (state.hasMore ? 1 : 0),
                     itemBuilder: (context, index) {
@@ -138,14 +149,15 @@ class _SpecialistsView extends StatelessWidget {
                             onPressed: state.loadingMore
                                 ? null
                                 : () => context
-                                    .read<SpecialistListCubit>()
-                                    .loadMore(),
+                                      .read<SpecialistListCubit>()
+                                      .loadMore(),
                             child: state.loadingMore
                                 ? const SizedBox(
                                     height: 18,
                                     width: 18,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : Text(l10n.loadMore),
                           ),

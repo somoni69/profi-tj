@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
@@ -49,9 +50,10 @@ class _BidSheetView extends StatelessWidget {
           Navigator.of(context).pop();
           showAppSnackBar(context, l10n.bidSent);
         } else if (state.insufficientBalance) {
-          final topup = await showDialog<bool>(
+          final topup = await showGlassDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
+              insetPadding: EdgeInsets.zero,
               title: Text(l10n.insufficientBalanceTitle),
               content: Text(l10n.insufficientBalanceMessage),
               actions: [
@@ -76,22 +78,35 @@ class _BidSheetView extends StatelessWidget {
         }
       },
       builder: (context, state) {
-        return Padding(
+        final scheme = Theme.of(context).colorScheme;
+        return LiquidGlassSurface(
+          sigma: LiquidGlassTokens.blurXl,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          showShadow: false,
           padding: EdgeInsets.only(
             left: 16,
             right: 16,
-            top: 16,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+            top: 10,
+            bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: scheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
               Text(
                 l10n.bidTitle,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
+                style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
@@ -108,7 +123,9 @@ class _BidSheetView extends StatelessWidget {
                     const Icon(Icons.info_outline, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(l10n.bidCostNotice(formatMoney(cubit.leadPrice))),
+                      child: Text(
+                        l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
+                      ),
                     ),
                   ],
                 ),
@@ -116,7 +133,9 @@ class _BidSheetView extends StatelessWidget {
               const SizedBox(height: 12),
               TextField(
                 key: const Key('bid_price_field'),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(labelText: l10n.bidPriceLabel),
                 onChanged: (value) => cubit.update(priceInput: value),
               ),

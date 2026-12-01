@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,7 +9,6 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -27,7 +29,8 @@ class SpecialistPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
-          SpecialistProfileCubit(getIt<SpecialistRepository>(), specialistId)..load(),
+          SpecialistProfileCubit(getIt<SpecialistRepository>(), specialistId)
+            ..load(),
       child: _SpecialistView(specialistId: specialistId),
     );
   }
@@ -40,7 +43,9 @@ class _SpecialistView extends StatelessWidget {
 
   bool _requireAuth(BuildContext context) {
     if (getIt<AuthCubit>().state.isAuthenticated) return true;
-    context.push('/auth?returnTo=${Uri.encodeComponent('/specialist/$specialistId')}');
+    context.push(
+      '/auth?returnTo=${Uri.encodeComponent('/specialist/$specialistId')}',
+    );
     return false;
   }
 
@@ -48,9 +53,13 @@ class _SpecialistView extends StatelessWidget {
     if (!_requireAuth(context)) return;
     final l10n = context.l10n;
     try {
-      final thread = await getIt<ChatRepository>().openWithSpecialist(specialistId);
+      final thread = await getIt<ChatRepository>().openWithSpecialist(
+        specialistId,
+      );
       if (context.mounted) {
-        context.push('/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}');
+        context.push(
+          '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+        );
       }
     } on Failure {
       if (context.mounted) showAppSnackBar(context, l10n.contactsRequireAuth);
@@ -68,7 +77,8 @@ class _SpecialistView extends StatelessWidget {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.specialistsTitle),
         actions: [
           IconButton(
@@ -100,12 +110,13 @@ class _SpecialistView extends StatelessWidget {
           }
           final profile = state.profile!;
           final card = profile.card;
+          final scheme = Theme.of(context).colorScheme;
           // Смена состояния (спиннер → анкета) — плавным перекрёстным
           // затуханием, а не скачком.
           return AppStateSwitcher(
             child: ListView(
               key: const ValueKey('specialist-content'),
-              padding: const EdgeInsets.all(16),
+              padding: LiquidGlassInsets.content(context),
               children: [
                 const DemoNoticeBar(),
                 Row(
@@ -146,7 +157,7 @@ class _SpecialistView extends StatelessWidget {
                               : Icons.pause_circle,
                           key: ValueKey(card.isAvailable),
                           size: 16,
-                          color: card.isAvailable ? AppColors.success : null,
+                          color: card.isAvailable ? scheme.tertiary : null,
                         ),
                       ),
                       label: Text(
@@ -231,10 +242,10 @@ class _SpecialistView extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.star,
                                   size: 16,
-                                  color: AppColors.accent,
+                                  color: scheme.secondary,
                                 ),
                                 const SizedBox(width: 4),
                                 Text('${review.rating}'),

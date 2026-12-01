@@ -1,0 +1,92 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+
+import 'liquid_glass_tokens.dart';
+
+/// Один слой стекла. Дочерние элементы должны быть сплошными:
+/// второе стекло поверх этого виджета не кладётся.
+class LiquidGlassSurface extends StatelessWidget {
+  const LiquidGlassSurface({
+    super.key,
+    required this.child,
+    this.sigma = LiquidGlassTokens.blurLg,
+    this.borderRadius = const BorderRadius.all(Radius.circular(28)),
+    this.padding = EdgeInsets.zero,
+    this.tint,
+    this.showShadow = true,
+    this.specular = true,
+  });
+
+  final Widget child;
+  final double sigma;
+  final BorderRadius borderRadius;
+  final EdgeInsetsGeometry padding;
+  final Color? tint;
+  final bool showShadow;
+
+  /// Градиентный блик на кромке. Для панелей на всю ширину (radius zero)
+  /// выключается — шов по краям экрана выглядит инородно.
+  final bool specular;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final solid = LiquidGlassTokens.reduceTransparency(context);
+    final color = tint ?? LiquidGlassTokens.fill(scheme, solid: solid);
+    const rimWidth = 1.2;
+    final useRim = specular && !solid && borderRadius != BorderRadius.zero;
+    final innerRadius = useRim
+        ? borderRadius - const BorderRadius.all(Radius.circular(rimWidth))
+        : borderRadius;
+
+    final content = Padding(padding: padding, child: child);
+    // sigma <= 0 — полупрозрачная заливка без blur (дешёвый frosted-вид).
+    final frosted = solid || sigma <= 0
+        ? ColoredBox(color: color, child: content)
+        : ClipRRect(
+            borderRadius: innerRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color),
+                child: content,
+              ),
+            ),
+          );
+
+    if (useRim) {
+      return RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            gradient: LiquidGlassTokens.specularBorder(),
+            boxShadow: showShadow
+                ? LiquidGlassTokens.depth(scheme.primary)
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(rimWidth),
+            child: frosted,
+          ),
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: showShadow && !solid
+              ? LiquidGlassTokens.depth(scheme.primary)
+              : null,
+          border: Border.all(
+            color: Colors.white.withValues(alpha: solid ? 0 : 0.65),
+            width: solid ? 0 : 1.2,
+          ),
+        ),
+        child: frosted,
+      ),
+    );
+  }
+}

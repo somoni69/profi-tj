@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,7 +23,8 @@ class MyOrdersPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.myOrdersTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -30,11 +34,17 @@ class MyOrdersPage extends StatelessWidget {
         bloc: getIt<AuthCubit>(),
         builder: (context, auth) {
           if (!auth.isAuthenticated) return const SizedBox.shrink();
-          return FloatingActionButton.extended(
-            key: const Key('my_orders_create_button'),
-            onPressed: () => context.push('/order/create'),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.createOrder),
+          // Слот FAB не знает о нижней капсуле (extendBody) — поднимаем вручную.
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: LiquidGlassInsets.bottomBarExtent(context),
+            ),
+            child: LiquidGlassFab(
+              key: const Key('my_orders_create_button'),
+              onPressed: () => context.push('/order/create'),
+              icon: Icons.add,
+              label: Text(l10n.createOrder),
+            ),
           );
         },
       ),
@@ -71,7 +81,8 @@ class _MyOrdersList extends StatelessWidget {
   Widget _content(BuildContext context, MyOrdersState state) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) return const LoadingView(key: ValueKey('my-orders-loading'));
+    if (state.loading)
+      return const LoadingView(key: ValueKey('my-orders-loading'));
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('my-orders-error'),
@@ -88,9 +99,10 @@ class _MyOrdersList extends StatelessWidget {
     }
     return RefreshIndicator(
       key: const ValueKey('my-orders-list'),
+      displacement: LiquidGlassInsets.top(context) + 40,
       onRefresh: () => context.read<MyOrdersCubit>().load(),
       child: RevealList(
-        padding: const EdgeInsets.all(16),
+        padding: LiquidGlassInsets.content(context),
         itemCount: state.orders.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index == state.orders.length) {

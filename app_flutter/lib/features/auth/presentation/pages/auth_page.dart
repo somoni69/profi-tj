@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -54,7 +57,8 @@ class _AuthPageState extends State<AuthPage> {
         builder: (context, state) {
           final l10n = context.l10n;
           return Scaffold(
-            appBar: AppBar(
+            extendBodyBehindAppBar: true,
+            appBar: LiquidGlassAppBar(
               title: Text(l10n.authTitle),
               leading: state.step == OtpStep.code
                   ? IconButton(
@@ -116,14 +120,19 @@ class _BrandHero extends StatelessWidget {
             color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Icon(Icons.handyman_outlined,
-              size: 28, color: scheme.onPrimaryContainer),
+          child: Icon(
+            Icons.handyman_outlined,
+            size: 28,
+            color: scheme.onPrimaryContainer,
+          ),
         ),
         const SizedBox(height: 16),
         Text(
           l10n.appName,
-          style: text.headlineMedium
-              ?.copyWith(fontWeight: FontWeight.w800, color: scheme.primary),
+          style: text.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: scheme.primary,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
@@ -175,8 +184,10 @@ class _PhoneStep extends StatelessWidget {
         ),
         if (state.error != null && state.error is! ValidationFailure) ...[
           const SizedBox(height: 8),
-          Text(state.error!.localized(l10n),
-              style: TextStyle(color: scheme.error)),
+          Text(
+            state.error!.localized(l10n),
+            style: TextStyle(color: scheme.error),
+          ),
         ],
         const SizedBox(height: 20),
         FilledButton(
@@ -188,7 +199,8 @@ class _PhoneStep extends StatelessWidget {
                     key: ValueKey('busy'),
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : Text(l10n.sendCode, key: const ValueKey('idle')),
           ),
         ),
@@ -254,9 +266,7 @@ class _TrustChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: Theme.of(context)
-                .textTheme
-                .labelLarge
+            style: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(color: scheme.onSurface),
           ),
         ],
@@ -294,7 +304,9 @@ class _CodeStep extends StatelessWidget {
             Expanded(
               child: Text(
                 l10n.otpSentTo(state.phone ?? ''),
-                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
             TextButton(
@@ -309,7 +321,9 @@ class _CodeStep extends StatelessWidget {
           Row(
             children: [
               Icon(
-                channel == 'telegram' ? Icons.send_outlined : Icons.sms_outlined,
+                channel == 'telegram'
+                    ? Icons.send_outlined
+                    : Icons.sms_outlined,
                 size: 16,
                 color: scheme.primary,
               ),
@@ -333,15 +347,19 @@ class _CodeStep extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.info_outline,
-                    size: 18, color: scheme.onSecondaryContainer),
+                Icon(
+                  Icons.info_outline,
+                  size: 18,
+                  color: scheme.onSecondaryContainer,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     l10n.otpDemoHint,
                     key: const Key('otp_demo_hint'),
-                    style: text.labelLarge
-                        ?.copyWith(color: scheme.onSecondaryContainer),
+                    style: text.labelLarge?.copyWith(
+                      color: scheme.onSecondaryContainer,
+                    ),
                   ),
                 ),
               ],
@@ -362,13 +380,16 @@ class _CodeStep extends StatelessWidget {
         ],
         if (state.error != null) ...[
           const SizedBox(height: 8),
-          Text(state.error!.localized(l10n),
-              style: TextStyle(color: scheme.error)),
+          Text(
+            state.error!.localized(l10n),
+            style: TextStyle(color: scheme.error),
+          ),
         ],
         const SizedBox(height: 20),
         FilledButton(
-          onPressed:
-              state.verifying ? null : () => cubit.verify(controller.text),
+          onPressed: state.verifying
+              ? null
+              : () => cubit.verify(controller.text),
           // Проверка идёт: кнопка меняет состояние, а не прыгает.
           child: AppStateSwitcher(
             child: state.verifying
@@ -376,15 +397,17 @@ class _CodeStep extends StatelessWidget {
                     key: ValueKey('busy'),
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : Text(l10n.verifyCode, key: const ValueKey('idle')),
           ),
         ),
         const SizedBox(height: 8),
         Center(
           child: TextButton(
-            onPressed:
-                state.resendSeconds > 0 || state.sending ? null : cubit.resend,
+            onPressed: state.resendSeconds > 0 || state.sending
+                ? null
+                : cubit.resend,
             child: Text(
               state.resendSeconds > 0
                   ? l10n.resendCode(state.resendSeconds)
@@ -443,8 +466,8 @@ class _PinInput extends StatelessWidget {
                               color: invalid
                                   ? scheme.error
                                   : (i <= value.length
-                                      ? scheme.primary
-                                      : scheme.outlineVariant),
+                                        ? scheme.primary
+                                        : scheme.outlineVariant),
                               width: i == value.length && !busy ? 1.8 : 1.2,
                             ),
                           ),

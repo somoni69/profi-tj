@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/utils/secure_screen.dart';
@@ -124,26 +126,23 @@ class _ChatViewState extends State<_ChatView> {
     return ListView.builder(
       key: const ValueKey('chat-content'),
       controller: _scrollController,
-      padding: const EdgeInsets.all(16),
+      // Нижний запас — чтобы последнее сообщение не пряталось за стеклом ввода.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: state.messages.length,
       itemBuilder: (context, index) {
         final message = state.messages[index];
         final mine = message.senderId == cubit.currentUserId;
+        final scheme = Theme.of(context).colorScheme;
         final bubble = Align(
           alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
             decoration: BoxDecoration(
-              color: mine
-                  ? AppColors.primary
-                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+              color: mine ? scheme.primary : scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(16),
                 topRight: const Radius.circular(16),
@@ -157,9 +156,7 @@ class _ChatViewState extends State<_ChatView> {
                 Text(
                   message.body,
                   style: TextStyle(
-                    color: mine
-                        ? Colors.white
-                        : Theme.of(context).colorScheme.onSurface,
+                    color: mine ? scheme.onPrimary : scheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -168,8 +165,8 @@ class _ChatViewState extends State<_ChatView> {
                   style: TextStyle(
                     fontSize: 10,
                     color: mine
-                        ? Colors.white70
-                        : Theme.of(context).textTheme.bodySmall?.color,
+                        ? scheme.onPrimary.withValues(alpha: 0.7)
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -193,65 +190,91 @@ class _ChatViewState extends State<_ChatView> {
     final locale = Localizations.localeOf(context).languageCode;
     final cubit = context.read<ChatCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title ?? l10n.chatsTitle)),
-      body: Column(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(title: Text(widget.title ?? l10n.chatsTitle)),
+      body: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: DemoNoticeBar(message: l10n.chatDemoNotice),
-          ),
-          Expanded(
-            child: BlocConsumer<ChatCubit, ChatState>(
-              listener: (context, state) {
-                if (state.error != null) {
-                  _awaitingSent = false;
-                  showAppSnackBar(context, state.error!.localized(l10n));
-                } else {
-                  _scrollToBottom();
-                }
-                _trackNewMessage(context, state);
-              },
-              builder: (context, state) {
-                // Смена состояния (спиннер → переписка) — плавным затуханием.
-                return AppStateSwitcher(
-                  child: state.loading
-                      ? const LoadingView(key: ValueKey('chat-loading'))
-                      : state.messages.isEmpty
-                          ? EmptyView(
-                              key: const ValueKey('chat-empty'),
-                              message: l10n.messageHint,
-                              icon: Icons.chat_bubble_outline,
-                            )
-                          : _messagesList(context, state, cubit, locale),
-                );
-              },
+          Positioned.fill(
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8 + LiquidGlassInsets.top(context),
+                    16,
+                    0,
+                  ),
+                  child: DemoNoticeBar(message: l10n.chatDemoNotice),
+                ),
+                Expanded(
+                  child: BlocConsumer<ChatCubit, ChatState>(
+                    listener: (context, state) {
+                      if (state.error != null) {
+                        _awaitingSent = false;
+                        showAppSnackBar(context, state.error!.localized(l10n));
+                      } else {
+                        _scrollToBottom();
+                      }
+                      _trackNewMessage(context, state);
+                    },
+                    builder: (context, state) {
+                      // Смена состояния (спиннер → переписка) — плавным затуханием.
+                      return AppStateSwitcher(
+                        child: state.loading
+                            ? const LoadingView(key: ValueKey('chat-loading'))
+                            : state.messages.isEmpty
+                            ? EmptyView(
+                                key: const ValueKey('chat-empty'),
+                                message: l10n.messageHint,
+                                icon: Icons.chat_bubble_outline,
+                              )
+                            : _messagesList(context, state, cubit, locale),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('chat_input_field'),
-                      controller: _controller,
-                      maxLength: 2000,
-                      maxLines: 3,
-                      minLines: 1,
-                      decoration: InputDecoration(
-                        hintText: l10n.messageHint,
-                        counterText: '',
+          // Стеклянная панель ввода поверх переписки.
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: LiquidGlassSurface(
+                  sigma: LiquidGlassTokens.blurMd,
+                  borderRadius: BorderRadius.circular(24),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('chat_input_field'),
+                          controller: _controller,
+                          maxLength: 2000,
+                          maxLines: 3,
+                          minLines: 1,
+                          decoration: InputDecoration(
+                            hintText: l10n.messageHint,
+                            counterText: '',
+                          ),
+                          onSubmitted: (_) => _send(),
+                        ),
                       ),
-                      onSubmitted: (_) => _send(),
-                    ),
+                      const SizedBox(width: 8),
+                      LiquidGlassFab(
+                        key: const Key('chat_send_button'),
+                        onPressed: _send,
+                        icon: Icons.send,
+                        semanticLabel: l10n.send,
+                      ),
+                    ],
                   ),
-                  IconButton.filled(
-                    key: const Key('chat_send_button'),
-                    onPressed: _send,
-                    icon: const Icon(Icons.send),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

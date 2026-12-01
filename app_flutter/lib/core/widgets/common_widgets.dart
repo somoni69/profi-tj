@@ -4,19 +4,19 @@ import 'package:go_router/go_router.dart';
 
 import '../di/injection.dart';
 import '../errors/failures.dart';
+import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
-import '../theme/app_theme.dart';
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
 
   @override
   Widget build(BuildContext context) => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator(),
-        ),
-      );
+    child: Padding(
+      padding: EdgeInsets.all(32),
+      child: CircularProgressIndicator(),
+    ),
+  );
 }
 
 class ErrorView extends StatelessWidget {
@@ -28,16 +28,19 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off, size: 48, color: AppColors.danger),
+            Icon(Icons.cloud_off, size: 48, color: scheme.error),
             const SizedBox(height: 12),
-            Text(l10n.errorTitle,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              l10n.errorTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(failure.localized(l10n), textAlign: TextAlign.center),
             if (onRetry != null) ...[
@@ -56,27 +59,33 @@ class ErrorView extends StatelessWidget {
 }
 
 class EmptyView extends StatelessWidget {
-  const EmptyView({super.key, required this.message, this.icon = Icons.inbox_outlined});
+  const EmptyView({
+    super.key,
+    required this.message,
+    this.icon = Icons.inbox_outlined,
+  });
 
   final String message;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
-              const SizedBox(height: 12),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 /// Guest-режим: телефон запрашивается только при действии (публикация/отклик).
@@ -88,16 +97,19 @@ class LoginRequiredView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.lock_outline, size: 48, color: AppColors.primary),
+            Icon(Icons.lock_outline, size: 48, color: scheme.primary),
             const SizedBox(height: 12),
-            Text(l10n.loginRequiredTitle,
-                style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              l10n.loginRequiredTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(l10n.loginRequiredMessage, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -120,17 +132,17 @@ class DemoBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isDemoMode) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.15),
+        color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         context.l10n.demoMode,
-        style: const TextStyle(
-          color: Color(0xFF92600A),
-          fontSize: 12,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: scheme.onSecondaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -146,17 +158,22 @@ class DemoNoticeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isDemoMode) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.12),
+        color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: AppColors.accent),
+          Icon(
+            Icons.info_outline,
+            size: 18,
+            color: scheme.onSecondaryContainer,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -181,13 +198,14 @@ class InitialsAvatar extends StatelessWidget {
     final initials = name.trim().isEmpty
         ? '?'
         : name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join();
+    final scheme = Theme.of(context).colorScheme;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+      backgroundColor: scheme.primaryContainer,
       child: Text(
         initials.toUpperCase(),
         style: TextStyle(
-          color: AppColors.primary,
+          color: scheme.onPrimaryContainer,
           fontWeight: FontWeight.w700,
           fontSize: radius * 0.7,
         ),
@@ -205,7 +223,8 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (url == null || url!.isEmpty) return InitialsAvatar(name: name, radius: radius);
+    if (url == null || url!.isEmpty)
+      return InitialsAvatar(name: name, radius: radius);
     return ClipOval(
       child: CachedNetworkImage(
         imageUrl: url!,
@@ -220,7 +239,11 @@ class AppAvatar extends StatelessWidget {
 }
 
 class AppNetworkImage extends StatelessWidget {
-  const AppNetworkImage({super.key, required this.url, this.fit = BoxFit.cover});
+  const AppNetworkImage({
+    super.key,
+    required this.url,
+    this.fit = BoxFit.cover,
+  });
 
   final String url;
   final BoxFit fit;
@@ -251,51 +274,67 @@ class PassportBadge extends StatelessWidget {
   const PassportBadge({super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.success.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.verified_user, size: 14, color: AppColors.success),
-            const SizedBox(width: 4),
-            Text(
-              context.l10n.passportVerified,
-              style: const TextStyle(
-                color: AppColors.success,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.verified_user,
+            size: 14,
+            color: scheme.onTertiaryContainer,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            context.l10n.passportVerified,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onTertiaryContainer,
+              fontWeight: FontWeight.w600,
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class RatingRow extends StatelessWidget {
-  const RatingRow({super.key, required this.rating, required this.reviewsCount});
+  const RatingRow({
+    super.key,
+    required this.rating,
+    required this.reviewsCount,
+  });
 
   final double rating;
   final int reviewsCount;
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.star, size: 16, color: AppColors.accent),
-          const SizedBox(width: 4),
-          Text(rating.toStringAsFixed(1),
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(width: 6),
-          Text(
-            context.l10n.reviewsCount(reviewsCount),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(
+        Icons.star,
+        size: 16,
+        color: Theme.of(context).colorScheme.secondary,
+      ),
+      const SizedBox(width: 4),
+      Text(
+        rating.toStringAsFixed(1),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(width: 6),
+      Text(
+        context.l10n.reviewsCount(reviewsCount),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ],
+  );
 }
 
 class SectionTitle extends StatelessWidget {
@@ -306,20 +345,35 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-            ),
-            ?trailing,
-          ],
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
-      );
+        ?trailing,
+      ],
+    ),
+  );
 }
 
 void showAppSnackBar(BuildContext context, String message) {
+  final scheme = Theme.of(context).colorScheme;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        clipBehavior: Clip.none,
+        content: LiquidGlassSurface(
+          sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
+          borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Text(message, style: TextStyle(color: scheme.onSurface)),
+        ),
+      ),
+    );
 }

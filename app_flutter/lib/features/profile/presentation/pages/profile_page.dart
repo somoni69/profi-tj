@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,7 +9,6 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -19,7 +21,8 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.profileTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -30,11 +33,16 @@ class ProfilePage extends StatelessWidget {
         listener: (context, state) async {
           if (state.specialistBonusGranted) {
             getIt<AuthCubit>().acknowledgeBonus();
-            await showDialog<void>(
+            await showGlassDialog<void>(
               context: context,
               builder: (dialogContext) => AlertDialog(
                 key: const Key('bonus_granted_dialog'),
-                icon: const Icon(Icons.card_giftcard, color: AppColors.accent, size: 40),
+                insetPadding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.card_giftcard,
+                  color: Theme.of(dialogContext).colorScheme.secondary,
+                  size: 40,
+                ),
                 title: Text(l10n.bonusGrantedTitle),
                 content: Text(l10n.bonusGrantedMessage),
                 actions: [
@@ -50,6 +58,7 @@ class ProfilePage extends StatelessWidget {
           }
         },
         builder: (context, state) {
+          final scheme = Theme.of(context).colorScheme;
           if (!state.isAuthenticated) {
             return Center(
               child: Padding(
@@ -57,10 +66,12 @@ class ProfilePage extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.person_outline, size: 56, color: AppColors.primary),
+                    Icon(Icons.person_outline, size: 56, color: scheme.primary),
                     const SizedBox(height: 12),
-                    Text(l10n.guestProfileTitle,
-                        style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      l10n.guestProfileTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 8),
                     Text(l10n.guestProfileMessage, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
@@ -85,11 +96,15 @@ class ProfilePage extends StatelessWidget {
           // После входа профиль появляется сразу целиком — смягчаем скачок.
           return FadeSlideIn(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: LiquidGlassInsets.content(context),
               children: [
                 Row(
                   children: [
-                    AppAvatar(name: user.name ?? '?', url: user.avatarUrl, radius: 32),
+                    AppAvatar(
+                      name: user.name ?? '?',
+                      url: user.avatarUrl,
+                      radius: 32,
+                    ),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -97,47 +112,61 @@ class ProfilePage extends StatelessWidget {
                         children: [
                           Text(
                             user.name ?? '',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           if (user.phone != null)
-                            Text(user.phone!,
-                                style: Theme.of(context).textTheme.bodySmall),
+                            Text(
+                              user.phone!,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                         ],
                       ),
                     ),
                   ],
                 ),
                 SectionTitle(l10n.switchRoleTitle),
-                SegmentedButton<UserRole>(
+                LiquidGlassSegmentedControl<UserRole>(
                   key: const Key('role_switch'),
                   segments: [
-                    ButtonSegment(
+                    LiquidGlassSegment(
                       value: UserRole.client,
-                      icon: const Icon(Icons.search),
-                      label: Text(l10n.roleClient),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.search),
+                          const SizedBox(width: 4),
+                          Text(l10n.roleClient),
+                        ],
+                      ),
                     ),
-                    ButtonSegment(
+                    LiquidGlassSegment(
                       value: UserRole.specialist,
-                      icon: const Icon(Icons.handyman_outlined),
-                      label: Text(l10n.roleSpecialist),
+                      label: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.handyman_outlined),
+                          const SizedBox(width: 4),
+                          Text(l10n.roleSpecialist),
+                        ],
+                      ),
                     ),
                   ],
-                  selected: {user.activeRole},
-                  onSelectionChanged: (selection) =>
-                      getIt<AuthCubit>().switchRole(selection.first),
+                  selected: user.activeRole,
+                  onChanged: getIt<AuthCubit>().switchRole,
                 ),
                 if (user.activeRole == UserRole.client) ...[
                   const SizedBox(height: 12),
                   Card(
-                    color: AppColors.accent.withValues(alpha: 0.1),
+                    color: scheme.secondaryContainer,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Icon(Icons.card_giftcard, color: AppColors.accent),
+                          Icon(
+                            Icons.card_giftcard,
+                            color: scheme.onSecondaryContainer,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(child: Text(l10n.becomeSpecialistPromo)),
                         ],
@@ -176,7 +205,10 @@ class ProfilePage extends StatelessWidget {
                     await getIt<AuthCubit>().logout();
                     if (context.mounted) context.go('/home/main');
                   },
-                  style: OutlinedButton.styleFrom(foregroundColor: AppColors.danger),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.error,
+                    side: BorderSide(color: scheme.error),
+                  ),
                   icon: const Icon(Icons.logout),
                   label: Text(l10n.logout),
                 ),

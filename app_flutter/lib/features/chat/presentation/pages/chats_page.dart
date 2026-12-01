@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -20,7 +22,8 @@ class ChatsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: true,
+      appBar: LiquidGlassAppBar(
         title: Text(l10n.chatsTitle),
         actions: const [
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
@@ -58,6 +61,7 @@ class _ChatsList extends StatelessWidget {
   /// Содержимое списка чатов: диалоги с каскадным появлением.
   Widget _content(BuildContext context, ChatListState state) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
     if (state.loading) return const LoadingView(key: ValueKey('chats-loading'));
     if (state.error != null) {
@@ -76,9 +80,13 @@ class _ChatsList extends StatelessWidget {
     }
     return RefreshIndicator(
       key: const ValueKey('chats-list'),
+      displacement: LiquidGlassInsets.top(context) + 40,
       onRefresh: () => context.read<ChatListCubit>().load(),
       child: RevealList(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: LiquidGlassInsets.content(
+          context,
+          base: const EdgeInsets.symmetric(vertical: 8),
+        ),
         itemCount: state.threads.length,
         itemBuilder: (context, index) {
           final thread = state.threads[index];
@@ -106,14 +114,18 @@ class _ChatsList extends StatelessWidget {
                 if (thread.unreadCount > 0)
                   Container(
                     margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: AppColors.primary,
+                      color: scheme.primary,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${thread.unreadCount}',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onPrimary),
                     ),
                   ),
               ],

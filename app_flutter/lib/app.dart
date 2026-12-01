@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/di/injection.dart';
+import 'core/glass/liquid_glass.dart';
 import 'core/l10n/l10n.dart';
 import 'core/router/app_router.dart';
 import 'core/settings/settings_cubit.dart';
@@ -49,6 +52,12 @@ class _ProfiAppState extends State<ProfiApp> {
               return const Locale('ru');
             },
             routerConfig: _router,
+            builder: (context, child) => LiquidGlassQuality(
+              reduced: Platform.isAndroid,
+              child: LiquidGlassBackdrop(
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
           );
         },
       ),

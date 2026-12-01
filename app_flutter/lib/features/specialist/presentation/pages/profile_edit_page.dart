@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../../core/glass/liquid_glass.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
@@ -47,7 +50,8 @@ class _ProfileEditView extends StatelessWidget {
       },
       builder: (context, state) {
         return Scaffold(
-          appBar: AppBar(title: Text(l10n.specialistProfileTitle)),
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(title: Text(l10n.specialistProfileTitle)),
           body: Builder(
             builder: (context) {
               // Смена состояния (спиннер → форма / ошибка) — плавным затуханием.
@@ -55,15 +59,15 @@ class _ProfileEditView extends StatelessWidget {
                 child: state.loading
                     ? const LoadingView(key: ValueKey('profile-edit-loading'))
                     : state.profile == null
-                        ? ErrorView(
-                            key: const ValueKey('profile-edit-error'),
-                            failure: state.error ?? const UnknownFailure(),
-                            onRetry: () => context.read<ProfileEditCubit>().load(),
-                          )
-                        : _ProfileForm(
-                            key: const ValueKey('profile-edit-form'),
-                            state: state,
-                          ),
+                    ? ErrorView(
+                        key: const ValueKey('profile-edit-error'),
+                        failure: state.error ?? const UnknownFailure(),
+                        onRetry: () => context.read<ProfileEditCubit>().load(),
+                      )
+                    : _ProfileForm(
+                        key: const ValueKey('profile-edit-form'),
+                        state: state,
+                      ),
               );
             },
           ),
@@ -94,9 +98,12 @@ class _ProfileFormState extends State<_ProfileForm> {
     super.initState();
     final profile = widget.state.profile!;
     _bioController = TextEditingController(text: profile.card.bio);
-    _experienceController =
-        TextEditingController(text: '${profile.card.experienceYears}');
-    _radiusController = TextEditingController(text: '${profile.serviceRadiusKm}');
+    _experienceController = TextEditingController(
+      text: '${profile.card.experienceYears}',
+    );
+    _radiusController = TextEditingController(
+      text: '${profile.serviceRadiusKm}',
+    );
     _cityId = profile.card.cityId;
     _isAvailable = profile.card.isAvailable;
   }
@@ -113,16 +120,18 @@ class _ProfileFormState extends State<_ProfileForm> {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
     final cubit = context.read<ProfileEditCubit>();
-    final leaves =
-        flattenCategories(widget.state.categories).where((c) => c.parentId != null).toList();
+    final leaves = flattenCategories(widget.state.categories)
+        .where((c) => c.parentId != null)
+        .toList();
     if (leaves.isEmpty) return;
     var categoryId = leaves.first.id;
     var unit = 'project';
     final priceController = TextEditingController();
-    final added = await showDialog<bool>(
+    final added = await showGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
+          insetPadding: EdgeInsets.zero,
           title: Text(l10n.addService),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -131,12 +140,21 @@ class _ProfileFormState extends State<_ProfileForm> {
                 key: const Key('service_category_dropdown'),
                 initialValue: categoryId,
                 isExpanded: true,
+                // Меню внутри стеклянного диалога — сплошное (без второго стекла).
+                dropdownColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                menuMaxHeight: 320,
                 decoration: InputDecoration(labelText: l10n.serviceCategory),
                 items: [
                   for (final category in leaves)
                     DropdownMenuItem(
                       value: category.id,
-                      child: Text(category.nameFor(locale), overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        category.nameFor(locale),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (value) =>
@@ -146,19 +164,30 @@ class _ProfileFormState extends State<_ProfileForm> {
               TextField(
                 key: const Key('service_price_field'),
                 controller: priceController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(labelText: l10n.servicePriceFrom),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: const Key('service_unit_dropdown'),
                 initialValue: unit,
+                dropdownColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                menuMaxHeight: 320,
                 decoration: InputDecoration(labelText: l10n.servicePriceFrom),
                 items: [
                   for (final u in const ['project', 'hour', 'm2', 'item'])
-                    DropdownMenuItem(value: u, child: Text(priceUnitLabel(l10n, u))),
+                    DropdownMenuItem(
+                      value: u,
+                      child: Text(priceUnitLabel(l10n, u)),
+                    ),
                 ],
-                onChanged: (value) => setDialogState(() => unit = value ?? unit),
+                onChanged: (value) =>
+                    setDialogState(() => unit = value ?? unit),
               ),
             ],
           ),
@@ -179,7 +208,11 @@ class _ProfileFormState extends State<_ProfileForm> {
     final price = parseMoney(priceController.text);
     priceController.dispose();
     if (added == true && price != null) {
-      await cubit.addService(categoryId: categoryId, priceFrom: price, priceUnit: unit);
+      await cubit.addService(
+        categoryId: categoryId,
+        priceFrom: price,
+        priceUnit: unit,
+      );
     }
   }
 
@@ -199,7 +232,7 @@ class _ProfileFormState extends State<_ProfileForm> {
     final cubit = context.read<ProfileEditCubit>();
     final flat = flattenCategories(state.categories);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: LiquidGlassInsets.content(context),
       children: [
         const DemoNoticeBar(),
         TextField(
@@ -207,7 +240,10 @@ class _ProfileFormState extends State<_ProfileForm> {
           controller: _bioController,
           maxLines: 4,
           maxLength: 1000,
-          decoration: InputDecoration(labelText: l10n.bioLabel, alignLabelWithHint: true),
+          decoration: InputDecoration(
+            labelText: l10n.bioLabel,
+            alignLabelWithHint: true,
+          ),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -217,13 +253,13 @@ class _ProfileFormState extends State<_ProfileForm> {
           decoration: InputDecoration(labelText: l10n.experienceLabel),
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String?>(
+        GlassPickerField<String?>(
           key: const Key('profile_city_dropdown'),
-          initialValue: _cityId,
-          decoration: InputDecoration(labelText: l10n.cityLabel),
-          items: [
+          label: l10n.cityLabel,
+          value: _cityId,
+          options: [
             for (final city in state.cities)
-              DropdownMenuItem(value: city.id, child: Text(city.nameFor(locale))),
+              GlassOption(value: city.id, label: city.nameFor(locale)),
           ],
           onChanged: (value) => setState(() => _cityId = value),
         ),
@@ -248,12 +284,12 @@ class _ProfileFormState extends State<_ProfileForm> {
           onPressed: state.saving
               ? null
               : () => cubit.save(
-                    bio: _bioController.text.trim(),
-                    experienceYears: int.tryParse(_experienceController.text),
-                    cityId: _cityId,
-                    serviceRadiusKm: int.tryParse(_radiusController.text),
-                    isAvailable: _isAvailable,
-                  ),
+                  bio: _bioController.text.trim(),
+                  experienceYears: int.tryParse(_experienceController.text),
+                  cityId: _cityId,
+                  serviceRadiusKm: int.tryParse(_radiusController.text),
+                  isAvailable: _isAvailable,
+                ),
           child: AppStateSwitcher(
             child: state.saving
                 ? const SizedBox(
@@ -277,7 +313,10 @@ class _ProfileFormState extends State<_ProfileForm> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
-              flat.where((c) => c.id == service.categoryId).firstOrNull?.nameFor(locale) ??
+              flat
+                      .where((c) => c.id == service.categoryId)
+                      .firstOrNull
+                      ?.nameFor(locale) ??
                   service.categoryId,
             ),
             subtitle: Text(
@@ -287,7 +326,9 @@ class _ProfileFormState extends State<_ProfileForm> {
             trailing: IconButton(
               key: Key('remove_service_${service.id}'),
               icon: const Icon(Icons.delete_outline),
-              onPressed: service.id == null ? null : () => cubit.removeService(service.id!),
+              onPressed: service.id == null
+                  ? null
+                  : () => cubit.removeService(service.id!),
             ),
           ),
         SectionTitle(

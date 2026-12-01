@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../domain/entities.dart';
@@ -23,9 +22,12 @@ class OrderCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    final category =
-        locale == 'tg' && order.categoryNameTg.isNotEmpty ? order.categoryNameTg : order.categoryNameRu;
-    final city = locale == 'tg' && order.cityNameTg.isNotEmpty ? order.cityNameTg : order.cityNameRu;
+    final category = locale == 'tg' && order.categoryNameTg.isNotEmpty
+        ? order.categoryNameTg
+        : order.categoryNameRu;
+    final city = locale == 'tg' && order.cityNameTg.isNotEmpty
+        ? order.cityNameTg
+        : order.cityNameRu;
     final district = locale == 'tg'
         ? (order.districtNameTg ?? order.districtNameRu)
         : order.districtNameRu;
@@ -50,7 +52,11 @@ class OrderCardWidget extends StatelessWidget {
                     ),
                   ),
                   if (order.urgency == Urgency.urgent)
-                    const Icon(Icons.bolt, color: AppColors.accent, size: 20),
+                    Icon(
+                      Icons.bolt,
+                      color: Theme.of(context).colorScheme.secondary,
+                      size: 20,
+                    ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -96,10 +102,7 @@ class OrderCardWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              if (trailing != null) ...[
-                const SizedBox(height: 12),
-                trailing!,
-              ],
+              if (trailing != null) ...[const SizedBox(height: 12), trailing!],
             ],
           ),
         ),
