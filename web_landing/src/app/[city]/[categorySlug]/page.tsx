@@ -168,7 +168,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                 В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}». Сервис
                 запускается, первые мастера уже проходят проверку паспорта. Вы мастер?{" "}
                 <Link href="/master" className="font-semibold text-primary underline">
-                  Оставьте анкету и получите 100 сомони на старт
+                  Оставьте анкету мастера
                 </Link>
                 .
               </p>

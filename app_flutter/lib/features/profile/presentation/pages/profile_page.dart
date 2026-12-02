@@ -13,7 +13,7 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
-/// Профиль: смена роли клиент ↔ специалист, бонус при первой активации.
+/// Профиль: смена роли клиент ↔ специалист.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -30,30 +30,8 @@ class ProfilePage extends StatelessWidget {
       ),
       body: BlocConsumer<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
-        listener: (context, state) async {
-          if (state.specialistBonusGranted) {
-            getIt<AuthCubit>().acknowledgeBonus();
-            await showGlassDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                key: const Key('bonus_granted_dialog'),
-                insetPadding: EdgeInsets.zero,
-                icon: Icon(
-                  Icons.card_giftcard,
-                  color: Theme.of(dialogContext).colorScheme.secondary,
-                  size: 40,
-                ),
-                title: Text(l10n.bonusGrantedTitle),
-                content: Text(l10n.bonusGrantedMessage),
-                actions: [
-                  FilledButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(l10n.greatAction),
-                  ),
-                ],
-              ),
-            );
-          } else if (state.error != null) {
+        listener: (context, state) {
+          if (state.error != null) {
             showAppSnackBar(context, state.error!.localized(l10n));
           }
         },
@@ -164,7 +142,7 @@ class ProfilePage extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.card_giftcard,
+                            Icons.handyman_outlined,
                             color: scheme.onSecondaryContainer,
                           ),
                           const SizedBox(width: 12),

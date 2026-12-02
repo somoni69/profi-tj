@@ -6,15 +6,16 @@ namespace Tests\Feature\Orders\Support;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
+use App\Modules\Billing\DTOs\BidRefund;
+use App\Modules\Billing\DTOs\ContactOpenCharge;
 use App\Modules\Billing\Exceptions\InsufficientBalanceException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
-use App\Modules\Orders\Models\Order;
-use App\Modules\Orders\Models\OrderBid;
 
 /**
- * Фейк ledger-сервиса Billing для тестов Orders (реальную реализацию
- * подключает агент C). Записывает вызовы, умеет эмулировать нехватку средств.
+ * Фейк ledger-сервиса Billing для тестов Orders.
+ * Записывает вызовы, умеет эмулировать нехватку средств.
  */
 class FakeWalletService implements WalletServiceInterface
 {
@@ -34,58 +35,58 @@ class FakeWalletService implements WalletServiceInterface
         return Wallet::query()->firstOrCreate(['user_id' => $user->id]);
     }
 
-    public function chargeForBid(User $specialist, Order $order): WalletTransaction
+    public function chargeForBid(BidCharge $charge): WalletTransaction
     {
-        $this->calls[] = ['method' => 'chargeForBid', 'args' => [$specialist->id, $order->id]];
+        $this->calls[] = ['method' => 'chargeForBid', 'args' => [$charge->specialistId, $charge->orderId]];
 
         if ($this->insufficient) {
             throw new InsufficientBalanceException($this->bidCharge, '0.00');
         }
 
         return WalletTransaction::factory()->create([
-            'user_id' => $specialist->id,
+            'user_id' => $charge->specialistId,
             'type' => 'bid_charge',
             'amount_tjs' => '-'.$this->bidCharge,
             'balance_type' => 'bonus',
             'balance_after_tjs' => '95.00',
             'reference_type' => 'order',
-            'reference_id' => $order->id,
+            'reference_id' => $charge->orderId,
             'description' => 'Оплата отклика (fake)',
         ]);
     }
 
-    public function chargeForContactOpen(User $specialist, Order $order, OrderBid $bid): WalletTransaction
+    public function chargeForContactOpen(ContactOpenCharge $charge): WalletTransaction
     {
-        $this->calls[] = ['method' => 'chargeForContactOpen', 'args' => [$specialist->id, $order->id, $bid->id]];
+        $this->calls[] = ['method' => 'chargeForContactOpen', 'args' => [$charge->specialistId, $charge->orderId, $charge->bidId]];
 
         if ($this->insufficient) {
             throw new InsufficientBalanceException($this->contactOpenCharge, '0.00');
         }
 
         return WalletTransaction::factory()->create([
-            'user_id' => $specialist->id,
+            'user_id' => $charge->specialistId,
             'type' => 'bid_charge',
             'amount_tjs' => '-'.$this->contactOpenCharge,
             'balance_type' => 'real',
             'balance_after_tjs' => '85.00',
             'reference_type' => 'order',
-            'reference_id' => $order->id,
+            'reference_id' => $charge->orderId,
             'description' => 'Открытие контакта (fake)',
         ]);
     }
 
-    public function refundBid(OrderBid $bid): WalletTransaction
+    public function refundBid(BidRefund $refund): WalletTransaction
     {
-        $this->calls[] = ['method' => 'refundBid', 'args' => [$bid->id]];
+        $this->calls[] = ['method' => 'refundBid', 'args' => [$refund->bidId]];
 
         return WalletTransaction::factory()->create([
-            'user_id' => $bid->specialist_id,
+            'user_id' => $refund->specialistId,
             'type' => 'bid_refund',
-            'amount_tjs' => $bid->paid_amount_tjs,
+            'amount_tjs' => '5.00',
             'balance_type' => 'bonus',
             'balance_after_tjs' => '100.00',
             'reference_type' => 'order',
-            'reference_id' => $bid->order_id,
+            'reference_id' => $refund->orderId,
             'description' => 'Возврат отклика (fake)',
         ]);
     }
@@ -100,19 +101,6 @@ class FakeWalletService implements WalletServiceInterface
             'amount_tjs' => $amountTjs,
             'balance_type' => 'real',
             'balance_after_tjs' => $amountTjs,
-        ]);
-    }
-
-    public function creditWelcomeBonus(User $user): WalletTransaction
-    {
-        $this->calls[] = ['method' => 'creditWelcomeBonus', 'args' => [$user->id]];
-
-        return WalletTransaction::factory()->create([
-            'user_id' => $user->id,
-            'type' => 'welcome_bonus',
-            'amount_tjs' => '100.00',
-            'balance_type' => 'bonus',
-            'balance_after_tjs' => '100.00',
         ]);
     }
 

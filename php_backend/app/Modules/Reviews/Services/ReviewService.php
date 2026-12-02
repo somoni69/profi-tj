@@ -8,7 +8,7 @@ use App\Enums\OrderStatus;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Contracts\CompletedOrderLookup;
 use App\Modules\Reviews\Events\ReviewCreated;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
@@ -21,27 +21,33 @@ use Illuminate\Validation\ValidationException;
  */
 class ReviewService
 {
+    public function __construct(private readonly CompletedOrderLookup $orders) {}
+
     /**
      * Отзыв клиента на свой завершённый заказ, один раз (UNIQUE order_id).
      * Мастер = chosen_specialist_id заказа.
      */
-    public function createForOrder(Order $order, User $client, int $rating, ?string $comment): Review
+    public function createForOrder(string $orderId, User $client, int $rating, ?string $comment): Review
     {
-        abort_unless($order->client_id === $client->id, 403, 'Отзыв может оставить только заказчик этого заказа.');
+        $order = $this->orders->find($orderId);
 
-        if ($order->status !== OrderStatus::Completed) {
+        abort_if($order === null, 404, 'Заказ не найден.');
+
+        abort_unless($order->clientId === $client->id, 403, 'Отзыв может оставить только заказчик этого заказа.');
+
+        if ($order->status !== OrderStatus::Completed->value) {
             throw ValidationException::withMessages([
                 'order' => 'Отзыв можно оставить только на завершённый заказ.',
             ]);
         }
 
-        if ($order->chosen_specialist_id === null) {
+        if ($order->chosenSpecialistId === null) {
             throw ValidationException::withMessages([
                 'order' => 'У заказа нет выбранного мастера.',
             ]);
         }
 
-        if ($order->review()->exists()) {
+        if (Review::query()->where('order_id', $order->id)->exists()) {
             throw ValidationException::withMessages([
                 'order' => 'Отзыв на этот заказ уже оставлен.',
             ]);
@@ -52,7 +58,7 @@ class ReviewService
             $review = DB::transaction(function () use ($order, $client, $rating, $comment): Review {
                 $review = Review::query()->create([
                     'order_id' => $order->id,
-                    'specialist_id' => $order->chosen_specialist_id,
+                    'specialist_id' => $order->chosenSpecialistId,
                     'client_id' => $client->id,
                     'rating' => $rating,
                     'comment' => $comment,

@@ -8,7 +8,6 @@ import 'package:profi_tj/features/auth/domain/auth_repository.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/otp_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -134,36 +133,29 @@ void main() {
   });
 
   group('Переключение роли', () {
-    test('первая активация специалиста → бонусный флаг и роль specialist', () async {
+    test('первая активация специалиста включает роль specialist', () async {
       await loginDemo();
       final auth = getIt<AuthCubit>();
       await auth.switchRole(UserRole.specialist);
       expect(auth.state.role, UserRole.specialist);
-      expect(auth.state.specialistBonusGranted, isTrue);
       expect(auth.state.user!.isSpecialistActivated, isTrue);
     });
 
-    test('бонус 100 начисляется ровно один раз', () async {
+    test('активация специалиста не начисляет деньги', () async {
       await loginDemo();
       final auth = getIt<AuthCubit>();
       final walletRepo = getIt<WalletRepository>();
       final before = await walletRepo.wallet();
-      expect(before.bonusBalance, 100);
+      expect(before.bonusBalance, 0);
+      expect(before.balance, 50);
 
       await auth.switchRole(UserRole.specialist);
       await auth.switchRole(UserRole.client);
       await auth.switchRole(UserRole.specialist);
 
       final after = await walletRepo.wallet();
-      expect(after.bonusBalance, 100);
-      expect(
-        after.transactions
-            .where((t) => t.type == TransactionType.welcomeBonus)
-            .length,
-        1,
-      );
-      // Флаг бонуса — транзиентный: только на первой активации.
-      expect(auth.state.specialistBonusGranted, isFalse);
+      expect(after.bonusBalance, before.bonusBalance);
+      expect(after.balance, before.balance);
     });
 
     test('logout очищает сессию и токен', () async {

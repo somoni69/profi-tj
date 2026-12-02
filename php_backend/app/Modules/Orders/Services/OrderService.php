@@ -8,14 +8,19 @@ use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
+use App\Modules\Billing\DTOs\BidRefund;
+use App\Modules\Billing\DTOs\ContactOpenCharge;
 use App\Modules\Billing\Exceptions\RefundNotAllowedException;
+use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Orders\Events\OrderPublished;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
-use App\Modules\Specialist\Models\SpecialistProfile;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Services\GeoMatching;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -36,6 +41,8 @@ class OrderService
         private readonly WalletServiceInterface $wallet,
         private readonly ChatServiceInterface $chat,
         private readonly GeoMatching $geo,
+        private readonly CatalogReader $catalog,
+        private readonly SpecialistDirectory $specialists,
     ) {}
 
     /**
@@ -119,14 +126,25 @@ class OrderService
 
             $this->assertCanBid($specialist, $locked);
 
+            $pricing = $this->catalog->pricing($locked->category_id);
+
+            if ($pricing === null) {
+                throw ValidationException::withMessages(['category_id' => 'Категория не найдена.']);
+            }
+
             // Ledger-списание (бонус первым). InsufficientBalanceException → 402,
             // транзакция откатывается.
-            $transaction = $this->wallet->chargeForBid($specialist, $locked);
+            $transaction = $this->wallet->chargeForBid(new BidCharge(
+                specialistId: $specialist->id,
+                orderId: $locked->id,
+                amountTjs: $pricing->leadPriceTjs,
+                orderTitle: $locked->title,
+            ));
 
             // При смешанном списании ledger пишет ДВЕ строки (bonus+real),
             // а chargeForBid возвращает лишь последнюю — paid_amount берём
             // из полной цены лида категории, не из одной строки.
-            $paidAmount = number_format((float) $locked->category->lead_price_tjs, 2, '.', '');
+            $paidAmount = $pricing->leadPriceTjs;
 
             $bid = OrderBid::query()->create([
                 'order_id' => $locked->id,
@@ -146,7 +164,13 @@ class OrderService
 
     public function openBidChat(OrderBid $bid): void
     {
-        $this->chat->openForBid($bid);
+        $bid->loadMissing('order');
+
+        $this->chat->openForBid(new BidChat(
+            orderId: $bid->order_id,
+            clientId: (string) $bid->order->client_id,
+            specialistId: $bid->specialist_id,
+        ));
     }
 
     public function notifyClientOfBid(OrderBid $bid, User $specialist, Order $order): void
@@ -294,14 +318,25 @@ class OrderService
                 throw ValidationException::withMessages(['bid_id' => 'По этому отклику нельзя открыть контакты.']);
             }
 
-            $locked->loadMissing('category');
             $specialist = $lockedBid->specialist;
 
             if ($specialist === null) {
                 throw ValidationException::withMessages(['bid_id' => 'Мастер отклика не найден.']);
             }
 
-            $this->wallet->chargeForContactOpen($specialist, $locked, $lockedBid);
+            $pricing = $this->catalog->pricing($locked->category_id);
+
+            if ($pricing === null) {
+                throw ValidationException::withMessages(['order' => 'Категория заказа не найдена.']);
+            }
+
+            $this->wallet->chargeForContactOpen(new ContactOpenCharge(
+                specialistId: $specialist->id,
+                orderId: $locked->id,
+                bidId: $lockedBid->id,
+                amountTjs: $pricing->contactOpenPriceTjs,
+                orderTitle: $locked->title,
+            ));
             $lockedBid->forceFill(['status' => BidStatus::ContactsExchanged])->save();
             $changed = true;
         }, 3);
@@ -352,11 +387,7 @@ class OrderService
             $locked->forceFill(['status' => OrderStatus::Completed])->save();
 
             if ($locked->chosen_specialist_id !== null) {
-                $profile = SpecialistProfile::query()->firstOrCreate(
-                    ['user_id' => $locked->chosen_specialist_id],
-                    ['service_radius_km' => (int) config('profi.geo.default_radius_km')],
-                );
-                $profile->increment('completed_orders_count');
+                $this->specialists->incrementCompletedOrders($locked->chosen_specialist_id);
             }
         }, 3);
 
@@ -406,7 +437,13 @@ class OrderService
 
             foreach ($refundable as $bid) {
                 try {
-                    $this->wallet->refundBid($bid);
+                    $this->wallet->refundBid(new BidRefund(
+                        bidId: $bid->id,
+                        specialistId: $bid->specialist_id,
+                        orderId: $bid->order_id,
+                        status: $bid->status,
+                        walletTransactionId: $bid->wallet_transaction_id,
+                    ));
                 } catch (RefundNotAllowedException) {
                     // Контакты уже открыты — лид оказан, статус не переписываем в refunded.
                     continue;

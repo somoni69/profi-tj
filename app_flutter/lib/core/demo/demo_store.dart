@@ -38,7 +38,7 @@ class DemoStore {
   late Map<String, List<ChatMessage>> messages;
 
   double balance = 50;
-  double bonusBalance = 100;
+  double bonusBalance = 0;
   VerificationInfo verification = const VerificationInfo();
   SpecialistProfile? mySpecialistProfile;
   final List<Map<String, String>> reports = [];
@@ -58,11 +58,9 @@ class DemoStore {
     return AuthSession(token: DemoData.demoToken, user: user, isNewUser: false);
   }
 
-  /// Первая активация специалиста: welcome_bonus 100 TJS (один раз).
-  ({User user, bool bonusGranted}) switchRole(UserRole role) {
+  User switchRole(UserRole role) {
     final user = currentUser;
     if (user == null) throw const UnauthorizedFailure();
-    var bonusGranted = false;
     var updated = user.copyWith(activeRole: role);
     if (role == UserRole.specialist && !user.isSpecialistActivated) {
       updated = updated.copyWith(isSpecialistActivated: true);
@@ -75,17 +73,9 @@ class DemoStore {
           cityNameTg: 'Душанбе',
         ),
       );
-      final hasWelcomeBonus =
-          transactions.any((t) => t.type == TransactionType.welcomeBonus);
-      if (!hasWelcomeBonus) {
-        bonusBalance += 100;
-        bonusGranted = true;
-        _addTx(TransactionType.welcomeBonus, 100, 'bonus', bonusBalance,
-            'Приветственный бонус мастера');
-      }
     }
     currentUser = updated;
-    return (user: updated, bonusGranted: bonusGranted);
+    return updated;
   }
 
   void logout() {

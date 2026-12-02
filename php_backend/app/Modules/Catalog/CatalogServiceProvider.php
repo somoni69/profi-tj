@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Catalog;
 
 use App\Modules\Catalog\Console\ExportCatalogCommand;
+use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
+use App\Modules\Catalog\Services\EloquentCatalogReader;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use Illuminate\Support\Facades\Cache;
@@ -23,8 +25,7 @@ class CatalogServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Пусто: wave-2 добавит биндинги контрактов модуля, например:
-        // $this->app->bind(Contracts\SomeInterface::class, Services\SomeService::class);
+        $this->app->bind(CatalogReader::class, EloquentCatalogReader::class);
     }
 
     public function boot(): void

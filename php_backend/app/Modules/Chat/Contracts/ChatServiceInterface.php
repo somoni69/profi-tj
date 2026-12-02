@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Chat\Contracts;
 
+use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
-use App\Modules\Orders\Models\OrderBid;
 
 /**
  * Открытие чата по отклику (реализует wave-2, модуль Chat).
@@ -13,5 +13,5 @@ use App\Modules\Orders\Models\OrderBid;
  */
 interface ChatServiceInterface
 {
-    public function openForBid(OrderBid $bid): Chat;
+    public function openForBid(BidChat $bid): Chat;
 }

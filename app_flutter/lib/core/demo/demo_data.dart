@@ -592,40 +592,13 @@ class DemoData {
 
   static List<WalletTransaction> transactions() => [
         WalletTransaction(
-          id: 'tx-4',
-          type: TransactionType.bidRefund,
-          amount: 4,
-          balanceType: 'bonus',
-          balanceAfter: 100,
-          description: 'Возврат за отклик: генеральная уборка',
-          createdAt: now.subtract(const Duration(days: 1)),
-        ),
-        WalletTransaction(
-          id: 'tx-3',
-          type: TransactionType.bidCharge,
-          amount: -4,
-          balanceType: 'bonus',
-          balanceAfter: 96,
-          description: 'Отклик на заказ: генеральная уборка',
-          createdAt: now.subtract(const Duration(days: 2)),
-        ),
-        WalletTransaction(
-          id: 'tx-2',
+          id: 'tx-1',
           type: TransactionType.topup,
           amount: 50,
           balanceType: 'real',
           balanceAfter: 50,
           description: 'Пополнение через Smartpay',
           createdAt: now.subtract(const Duration(days: 3)),
-        ),
-        WalletTransaction(
-          id: 'tx-1',
-          type: TransactionType.welcomeBonus,
-          amount: 100,
-          balanceType: 'bonus',
-          balanceAfter: 100,
-          description: 'Приветственный бонус мастера',
-          createdAt: now.subtract(const Duration(days: 10)),
         ),
       ];
 

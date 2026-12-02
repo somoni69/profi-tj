@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Reviews;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Reviews\Events\ReviewCreated;
+use App\Modules\Reviews\Services\EloquentReviewFeed;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
 use App\Modules\Reviews\Listeners\AnonymizeReviewsOnAccountDeleted;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,6 +28,7 @@ class ReviewsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Services\ReviewService::class);
+        $this->app->bind(ReviewFeed::class, EloquentReviewFeed::class);
     }
 
     public function boot(): void

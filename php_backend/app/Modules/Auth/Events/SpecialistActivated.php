@@ -9,8 +9,8 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Пользователь впервые активировал роль мастера (is_specialist_activated=true,
- * welcome-бонус начислен). Listener модуля Specialist (агент D) создаёт
+ * Пользователь впервые активировал роль мастера (is_specialist_activated=true).
+ * Listener модуля Specialist (агент D) создаёт
  * specialist_profile. Auth профиль НЕ создаёт.
  */
 class SpecialistActivated

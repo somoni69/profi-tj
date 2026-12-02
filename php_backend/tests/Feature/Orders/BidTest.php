@@ -66,7 +66,7 @@ it('places a paid bid, opens chat and pushes the client', function () {
     expect($this->order->refresh()->bids_count)->toBe(1);
 
     // Чат открыт по отклику.
-    expect($this->chat->openedFor)->toBe([$bid->id]);
+    expect($this->chat->openedFor)->toBe([$this->master->id]);
     $this->assertDatabaseHas('chats', ['order_id' => $this->order->id, 'specialist_id' => $this->master->id]);
 
     // Push клиенту.

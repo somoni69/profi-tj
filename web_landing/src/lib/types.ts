@@ -125,7 +125,6 @@ export interface Bid {
 
 export type WalletTransactionType =
   | "topup"
-  | "welcome_bonus"
   | "bid_charge"
   | "bid_refund"
   | "vip_boost"

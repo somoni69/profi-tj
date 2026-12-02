@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist\Http\Resources;
 
-use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -12,10 +11,18 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Полный профиль мастера: карточка + услуги (полные) + портфолио + отзывы.
- * Relations services/portfolio/reviews навешиваются контроллером.
+ * Relations services/portfolio навешивает контроллер. Отзывы приходят массивом.
  */
 class SpecialistProfileResource extends JsonResource
 {
+    /**
+     * @param  list<array{id: string, rating: int, comment: string|null, client_name: string, created_at: string|null}>  $reviews
+     */
+    public function __construct($resource, public array $reviews = [])
+    {
+        parent::__construct($resource);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -44,15 +51,7 @@ class SpecialistProfileResource extends JsonResource
             'url' => Storage::disk('public_media')->url($item->s3_key),
         ])->values()->all();
 
-        $card['reviews'] = collect(
-            $this->resource->relationLoaded('reviews') ? $this->resource->reviews : []
-        )->map(fn (Review $review): array => [
-            'id' => $review->id,
-            'rating' => $review->rating,
-            'comment' => $review->comment,
-            'client_name' => $review->client?->name ?? 'Удалённый аккаунт',
-            'created_at' => $review->created_at?->toIso8601String(),
-        ])->values()->all();
+        $card['reviews'] = array_values($this->reviews);
 
         return $card;
     }

@@ -34,7 +34,7 @@ class DemoAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<User> switchRole(UserRole role) async => _store.switchRole(role).user;
+  Future<User> switchRole(UserRole role) async => _store.switchRole(role);
 
   @override
   Future<void> logout() async => _store.logout();

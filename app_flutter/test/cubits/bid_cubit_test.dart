@@ -24,6 +24,7 @@ void main() {
     test('бонус списывается первым: 100 → 100 - lead', () async {
       await loginDemo();
       final store = getIt<DemoStore>();
+      store.bonusBalance = 100;
       final order = feedOrder();
       final lead = order.categoryLeadPrice;
 
@@ -61,6 +62,7 @@ void main() {
     test('отмена заказа возвращает оплату отклика на бонусный баланс', () async {
       await loginDemo();
       final store = getIt<DemoStore>();
+      store.bonusBalance = 100;
       final order = feedOrder();
       final lead = order.categoryLeadPrice;
       store.createBid(order.id, message: 'приеду');

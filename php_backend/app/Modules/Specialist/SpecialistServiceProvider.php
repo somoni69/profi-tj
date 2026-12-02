@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist;
 
+use App\Modules\Auth\Events\SpecialistActivated;
+use App\Modules\Reviews\Events\SpecialistRatingUpdated;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
+use App\Modules\Specialist\Listeners\ApplySpecialistRating;
+use App\Modules\Specialist\Listeners\CreateSpecialistProfile;
 use App\Modules\Specialist\Listeners\UpdateBadgeOnVerification;
+use App\Modules\Specialist\Services\EloquentSpecialistDirectory;
 use App\Modules\Verification\Events\VerificationApproved;
 use App\Modules\Verification\Events\VerificationRevoked;
 use Illuminate\Support\Facades\Event;
@@ -22,14 +28,15 @@ class SpecialistServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Пусто: wave-2 добавит биндинги контрактов модуля, например:
-        // $this->app->bind(Contracts\SomeInterface::class, Services\SomeService::class);
+        $this->app->bind(SpecialistDirectory::class, EloquentSpecialistDirectory::class);
     }
 
     public function boot(): void
     {
         Event::listen(VerificationApproved::class, UpdateBadgeOnVerification::class);
         Event::listen(VerificationRevoked::class, UpdateBadgeOnVerification::class);
+        Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
+        Event::listen(SpecialistRatingUpdated::class, ApplySpecialistRating::class);
 
         Route::middleware('api')
             ->prefix('api/v1')

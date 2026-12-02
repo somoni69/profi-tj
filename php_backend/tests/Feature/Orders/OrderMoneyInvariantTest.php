@@ -12,6 +12,7 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
@@ -42,8 +43,8 @@ beforeEach(function () {
 it('does not refund a master whose contacts were opened when the client picks someone else', function () {
     $opened = CreatesMasters::make()->user;
     $chosen = CreatesMasters::make()->user;
-    $this->wallets->creditWelcomeBonus($opened);
-    $this->wallets->creditWelcomeBonus($chosen);
+    $this->wallets->creditTopup($opened, '100.00', (string) Str::uuid7(), 'test');
+    $this->wallets->creditTopup($chosen, '100.00', (string) Str::uuid7(), 'test');
 
     $openedBidId = $this->actingAs($opened, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Могу сегодня'])
@@ -74,13 +75,13 @@ it('does not refund a master whose contacts were opened when the client picks so
 
     expect(OrderBid::query()->find($openedBidId)->status)->toBe(BidStatus::ContactsExchanged)
         ->and(OrderBid::query()->find($chosenBidId)->status)->toBe(BidStatus::Accepted)
-        ->and(Wallet::query()->where('user_id', $opened->id)->first()->bonus_balance_tjs)->toBe('85.00')
-        ->and(Wallet::query()->where('user_id', $chosen->id)->first()->bonus_balance_tjs)->toBe('95.00');
+        ->and(Wallet::query()->where('user_id', $opened->id)->first()->balance_tjs)->toBe('85.00')
+        ->and(Wallet::query()->where('user_id', $chosen->id)->first()->balance_tjs)->toBe('95.00');
 });
 
 it('cancels an order without refunding a rejected bid that already paid for contacts', function () {
     $master = CreatesMasters::make()->user;
-    $this->wallets->creditWelcomeBonus($master);
+    $this->wallets->creditTopup($master, '100.00', (string) Str::uuid7(), 'test');
 
     $bidId = $this->actingAs($master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Выезд в Сино'])
@@ -99,5 +100,5 @@ it('cancels an order without refunding a rejected bid that already paid for cont
 
     expect(Order::query()->find($this->order->id)->status)->toBe(OrderStatus::Cancelled)
         ->and(OrderBid::query()->find($bidId)->status)->toBe(BidStatus::Rejected)
-        ->and(Wallet::query()->where('user_id', $master->id)->first()->bonus_balance_tjs)->toBe('85.00');
+        ->and(Wallet::query()->where('user_id', $master->id)->first()->balance_tjs)->toBe('85.00');
 });

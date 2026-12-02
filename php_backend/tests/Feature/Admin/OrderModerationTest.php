@@ -9,11 +9,13 @@ use App\Filament\Resources\OrderResource\Pages\ViewOrder;
 use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /*
@@ -41,8 +43,13 @@ it('refunds paid bids when admin cancels an order (C5: деньги не сго�
 
     $makeChargedBid = function (BidStatus $status) use ($wallets, $order): OrderBid {
         $specialist = User::factory()->specialist()->create();
-        $wallets->creditWelcomeBonus($specialist);
-        $charge = $wallets->chargeForBid($specialist, $order);
+        $wallets->creditTopup($specialist, '100.00', (string) Str::uuid7(), 'test');
+        $charge = $wallets->chargeForBid(new BidCharge(
+            specialistId: $specialist->id,
+            orderId: $order->id,
+            amountTjs: '5.00',
+            orderTitle: $order->title,
+        ));
 
         return OrderBid::factory()->create([
             'order_id' => $order->id,
@@ -63,8 +70,8 @@ it('refunds paid bids when admin cancels an order (C5: деньги не сго�
     expect($order->fresh()->status)->toBe(OrderStatus::Cancelled)
         ->and($sentBid->fresh()->status)->toBe(BidStatus::Refunded)
         ->and($rejectedBid->fresh()->status)->toBe(BidStatus::Refunded)
-        ->and(Wallet::query()->where('user_id', $sentBid->specialist_id)->first()->bonus_balance_tjs)->toBe('100.00')
-        ->and(Wallet::query()->where('user_id', $rejectedBid->specialist_id)->first()->bonus_balance_tjs)->toBe('100.00');
+        ->and(Wallet::query()->where('user_id', $sentBid->specialist_id)->first()->balance_tjs)->toBe('100.00')
+        ->and(Wallet::query()->where('user_id', $rejectedBid->specialist_id)->first()->balance_tjs)->toBe('100.00');
 });
 
 it('hides the cancel action for completed and cancelled orders', function () {

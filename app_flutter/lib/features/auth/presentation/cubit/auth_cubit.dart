@@ -21,15 +21,11 @@ class AuthState extends Equatable {
   const AuthState({
     this.status = AuthStatus.initializing,
     this.user,
-    this.specialistBonusGranted = false,
     this.error,
   });
 
   final AuthStatus status;
   final User? user;
-
-  /// Транзиентный флаг: первая активация специалиста → экран «бонус 100 сомони».
-  final bool specialistBonusGranted;
   final Failure? error;
 
   bool get isAuthenticated => status == AuthStatus.authenticated && user != null;
@@ -39,18 +35,16 @@ class AuthState extends Equatable {
   AuthState copyWith({
     AuthStatus? status,
     User? user,
-    bool specialistBonusGranted = false,
     Failure? error,
   }) =>
       AuthState(
         status: status ?? this.status,
         user: user ?? this.user,
-        specialistBonusGranted: specialistBonusGranted,
         error: error,
       );
 
   @override
-  List<Object?> get props => [status, user, specialistBonusGranted, error];
+  List<Object?> get props => [status, user, error];
 }
 
 /// Глобальная сессия: guest ↔ authenticated, переключение роли, 401 → logout.
@@ -117,20 +111,12 @@ class AuthCubit extends Cubit<AuthState> {
     if (old == null) return;
     try {
       final updated = await _repository.switchRole(role);
-      final granted = role == UserRole.specialist &&
-          !old.isSpecialistActivated &&
-          updated.isSpecialistActivated;
       _persistUser(updated);
-      emit(state.copyWith(
-        user: updated,
-        specialistBonusGranted: granted,
-      ));
+      emit(state.copyWith(user: updated));
     } on Failure catch (failure) {
       emit(state.copyWith(error: failure));
     }
   }
-
-  void acknowledgeBonus() => emit(state.copyWith());
 
   Future<void> logout() async {
     try {

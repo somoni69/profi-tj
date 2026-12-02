@@ -167,7 +167,6 @@ class WalletTransactionResource extends Resource
     {
         return match ($type) {
             WalletTransactionType::Topup => 'Пополнение',
-            WalletTransactionType::WelcomeBonus => 'Welcome-бонус',
             WalletTransactionType::BidCharge => 'Списание за отклик',
             WalletTransactionType::BidRefund => 'Возврат отклика',
             WalletTransactionType::VipBoost => 'VIP-буст',

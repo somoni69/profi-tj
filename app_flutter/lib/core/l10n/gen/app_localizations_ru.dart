@@ -558,9 +558,6 @@ class AppL10nRu extends AppL10n {
   String get txTopup => 'Пополнение';
 
   @override
-  String get txWelcomeBonus => 'Приветственный бонус';
-
-  @override
   String get txBidCharge => 'Оплата отклика';
 
   @override
@@ -602,16 +599,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get topupMinAmount => 'Минимальная сумма — 10 сомони';
-
-  @override
-  String get bonusGrantedTitle => 'Бонус 100 сомони начислен!';
-
-  @override
-  String get bonusGrantedMessage =>
-      'Вы активировали профиль специалиста. Приветственные 100 сомони уже на бонусном балансе — тратьте их на отклики.';
-
-  @override
-  String get greatAction => 'Отлично';
 
   @override
   String get verificationTitle => 'Верификация паспорта';
@@ -692,7 +679,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get becomeSpecialistPromo =>
-      'Станьте усто и получите 100 сомони на первые отклики';
+      'Станьте усто и откликайтесь на заказы в своём городе';
 
   @override
   String get editProfile => 'Редактировать анкету';

@@ -66,9 +66,9 @@ it('POST /auth/logout удаляет текущий токен (204)', function 
     $this->getJson('/api/v1/auth/me', bearer($token))->assertStatus(401);
 });
 
-it('первая активация specialist: бонус + событие SpecialistActivated', function () {
+it('первая активация specialist шлёт SpecialistActivated один раз', function () {
     Event::fake([SpecialistActivated::class]);
-    $wallets = FakeWalletService::bind();
+    FakeWalletService::bind();
     [$user, $token] = authUser();
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))
@@ -76,16 +76,15 @@ it('первая активация specialist: бонус + событие Spec
         ->assertJsonPath('data.active_role', 'specialist')
         ->assertJsonPath('data.is_specialist_activated', true);
 
-    expect($user->fresh()->is_specialist_activated)->toBeTrue()
-        ->and($wallets->welcomeBonuses)->toBe([$user->id]);
+    expect($user->fresh()->is_specialist_activated)->toBeTrue();
 
     Event::assertDispatched(SpecialistActivated::class, fn (SpecialistActivated $e) => $e->user->id === $user->id);
     Event::assertDispatchedTimes(SpecialistActivated::class, 1);
 });
 
-it('переключение client ↔ specialist без повторного бонуса', function () {
+it('повторное включение роли specialist не шлёт SpecialistActivated снова', function () {
     Event::fake([SpecialistActivated::class]);
-    $wallets = FakeWalletService::bind();
+    FakeWalletService::bind();
     [$user, $token] = authUser();
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))->assertOk();
@@ -95,18 +94,16 @@ it('переключение client ↔ specialist без повторного �
         ->assertJsonPath('data.is_specialist_activated', true);
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))->assertOk();
 
-    expect($wallets->welcomeBonuses)->toHaveCount(1);
     Event::assertDispatchedTimes(SpecialistActivated::class, 1);
 });
 
-it('уже активированный мастер не получает бонус при смене роли', function () {
+it('уже активированный мастер не получает событие при смене роли', function () {
     Event::fake([SpecialistActivated::class]);
-    $wallets = FakeWalletService::bind();
+    FakeWalletService::bind();
     [$user, $token] = authUser(['active_role' => 'client', 'is_specialist_activated' => true]);
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))->assertOk();
 
-    expect($wallets->welcomeBonuses)->toBe([]);
     Event::assertNotDispatched(SpecialistActivated::class);
 });
 

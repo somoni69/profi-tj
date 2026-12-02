@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Orders\Jobs;
 
 use App\Enums\OrderStatus;
-use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Contracts\CatalogReader;
+use App\Modules\Catalog\DTOs\CategoryPricing;
 use App\Modules\Orders\Models\Order;
-use App\Modules\Specialist\Models\SpecialistProfile;
-use App\Modules\Specialist\Models\SpecialistService;
-use App\Modules\Specialist\Services\GeoMatching;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -39,52 +38,35 @@ class MatchSpecialistsJob implements ShouldQueue
 
     public function handle(): void
     {
-        $order = $this->order->loadMissing('category');
+        /** @var CatalogReader $catalog */
+        $catalog = app(CatalogReader::class);
+        /** @var SpecialistDirectory $specialists */
+        $specialists = app(SpecialistDirectory::class);
+
+        $order = $this->order;
 
         if ($order->status !== OrderStatus::Published) {
             return;
         }
 
-        // Услуга по категории заказа или по её родительской категории.
-        $categoryIds = array_filter([$order->category_id, $order->category?->parent_id]);
+        $pricing = $catalog->pricing($order->category_id);
+        $categoryIds = array_values(array_filter([
+            $order->category_id,
+            $pricing?->parentId,
+        ]));
 
-        $profiles = SpecialistProfile::query()
-            ->where('is_available', true)
-            ->where('user_id', '!=', $order->client_id)
-            ->whereHas('user', fn ($q) => $q
-                ->where('status', 'active')
-                ->where('is_specialist_activated', true)
-                ->where('city_id', $order->city_id))
-            ->whereIn('user_id', SpecialistService::query()
-                ->whereIn('category_id', $categoryIds)
-                ->select('user_id'))
-            ->with('user')
-            ->get();
+        $masters = $specialists->mastersToNotify(
+            cityId: $order->city_id,
+            exceptUserId: $order->client_id,
+            categoryIds: $categoryIds,
+            latitude: $order->location_latitude !== null ? (float) $order->location_latitude : null,
+            longitude: $order->location_longitude !== null ? (float) $order->location_longitude : null,
+        );
 
-        $orderLat = $order->location_latitude !== null ? (float) $order->location_latitude : null;
-        $orderLng = $order->location_longitude !== null ? (float) $order->location_longitude : null;
-        $defaultRadius = (int) config('profi.geo.default_radius_km');
+        foreach ($masters as $master) {
+            [$title, $body] = $this->message($order, $pricing, $master->locale ?? 'ru');
 
-        foreach ($profiles as $profile) {
-            // Гео-радиус: если у заказа есть координаты — проверяем радиус мастера
-            // (мастер без базовой точки матчится на уровне города).
-            if ($orderLat !== null && $orderLng !== null) {
-                $within = GeoMatching::isWithinRadius(
-                    $profile->base_latitude !== null ? (float) $profile->base_latitude : null,
-                    $profile->base_longitude !== null ? (float) $profile->base_longitude : null,
-                    $orderLat,
-                    $orderLng,
-                    (float) ($profile->service_radius_km ?: $defaultRadius),
-                );
-
-                if (! $within) {
-                    continue;
-                }
-            }
-
-            [$title, $body] = $this->message($order, $profile->user->locale ?? 'ru');
-
-            SendPushJob::dispatch($profile->user, $title, $body, [
+            SendPushJob::dispatch($master, $title, $body, [
                 'type' => 'order_published',
                 'order_id' => $order->id,
             ]);
@@ -96,21 +78,19 @@ class MatchSpecialistsJob implements ShouldQueue
      *
      * @return array{0: string, 1: string}
      */
-    private function message(Order $order, string $locale): array
+    private function message(Order $order, ?CategoryPricing $pricing, string $locale): array
     {
-        /** @var Category|null $category */
-        $category = $order->category;
         $budget = $order->budget_tjs !== null ? $order->budget_tjs : null;
 
         if ($locale === 'tg') {
-            $categoryName = $category?->name_tg ?? '';
+            $categoryName = $pricing?->nameTg ?? '';
             $body = "Фармоиши нав дар категорияи {$categoryName}: {$order->title}, "
                 .($budget !== null ? "буҷет {$budget} сомонӣ" : 'буҷет шартномавӣ');
 
             return ['Фармоиши нав', $body];
         }
 
-        $categoryName = $category?->name_ru ?? '';
+        $categoryName = $pricing?->nameRu ?? '';
         $body = "Новый заказ в категории {$categoryName}: {$order->title}, "
             .($budget !== null ? "бюджет {$budget} сомони" : 'бюджет договорной');
 

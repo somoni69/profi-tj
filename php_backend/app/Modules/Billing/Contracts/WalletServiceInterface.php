@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Billing\Contracts;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\DTOs\BidCharge;
+use App\Modules\Billing\DTOs\BidRefund;
+use App\Modules\Billing\DTOs\ContactOpenCharge;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
-use App\Modules\Orders\Models\Order;
-use App\Modules\Orders\Models\OrderBid;
 
 /**
  * Контракт ledger-сервиса кошелька (реализует wave-2, модуль Billing).
@@ -28,34 +29,28 @@ interface WalletServiceInterface
     public function createWallet(User $user): Wallet;
 
     /**
-     * Списать стоимость отклика (lead_price категории) с кошелька мастера.
+     * Списать стоимость отклика. Цена приходит в DTO.
      * Бросает InsufficientBalanceException при нехватке средств.
      */
-    public function chargeForBid(User $specialist, Order $order): WalletTransaction;
+    public function chargeForBid(BidCharge $charge): WalletTransaction;
 
     /**
-     * Списать стоимость прямого открытия контакта (contact_open_price категории).
-     * Идемпотентно в рамках пары (specialist, order): повтор не списывает дважды.
+     * Списать стоимость открытия контакта. Идемпотентно по id отклика.
      * Бросает InsufficientBalanceException при нехватке средств.
      */
-    public function chargeForContactOpen(User $specialist, Order $order, OrderBid $bid): WalletTransaction;
+    public function chargeForContactOpen(ContactOpenCharge $charge): WalletTransaction;
 
     /**
-     * Вернуть оплату отклика (контакты не открыты в течение 48 ч / отмена заказа).
-     * Идемпотентно: повторный вызов не должен создавать второй возврат.
+     * Вернуть оплату отклика. Идемпотентно по строке ledger.
+     * Статус отклика не меняет — это делает Orders.
      * RefundNotAllowedException — контакты уже открыты или мастер выбран.
      */
-    public function refundBid(OrderBid $bid): WalletTransaction;
+    public function refundBid(BidRefund $refund): WalletTransaction;
 
     /**
      * Зачислить пополнение через эквайринг на real-баланс (идемпотентно по referenceId).
      */
     public function creditTopup(User $user, string $amountTjs, string $referenceId, string $provider): WalletTransaction;
-
-    /**
-     * Начислить welcome-бонус 100.00 TJS на bonus-баланс при активации мастера (один раз).
-     */
-    public function creditWelcomeBonus(User $user): WalletTransaction;
 
     /**
      * Списать остаток обоих балансов при удалении аккаунта (строки ledger

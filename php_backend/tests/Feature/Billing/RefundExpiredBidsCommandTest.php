@@ -6,28 +6,35 @@ use App\Enums\BidStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     $this->service = app(WalletServiceInterface::class);
     $this->category = Category::factory()->create(['lead_price_tjs' => '5.00']);
 
-    // Мастер с welcome-бонусом 100, платный отклик, возраст в часах.
+    // Мастер с пополнением 100 TJS на real, платный отклик, возраст в часах.
     $this->makeChargedBid = function (string $bidStatus = 'sent', int $ageHours = 49, string $orderStatus = 'published'): OrderBid {
         $specialist = User::factory()->specialist()->create();
-        $this->service->creditWelcomeBonus($specialist);
+        $this->service->creditTopup($specialist, '100.00', (string) Str::uuid7(), 'test');
 
         $order = Order::factory()->create([
             'category_id' => $this->category->id,
             'status' => $orderStatus,
         ]);
 
-        $charge = $this->service->chargeForBid($specialist, $order);
+        $charge = $this->service->chargeForBid(new BidCharge(
+            specialistId: $specialist->id,
+            orderId: $order->id,
+            amountTjs: '5.00',
+            orderTitle: $order->title,
+        ));
 
         $bid = OrderBid::factory()->create([
             'order_id' => $order->id,
@@ -58,7 +65,7 @@ it('does not refund bids on live published orders (C4: заказ старше 4
 
     expect($bid->fresh()->status)->toBe(BidStatus::Sent)
         ->and(($this->refundCount)($bid))->toBe(0)
-        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->bonus_balance_tjs)->toBe('95.00');
+        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->balance_tjs)->toBe('95.00');
 });
 
 it('refunds viewed_by_client bids older than 48 hours on cancelled orders', function () {
@@ -85,7 +92,7 @@ it('does not refund bids younger than 48 hours', function () {
 
     expect($bid->fresh()->status)->toBe(BidStatus::Sent)
         ->and(($this->refundCount)($bid))->toBe(0)
-        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->bonus_balance_tjs)->toBe('95.00');
+        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->balance_tjs)->toBe('95.00');
 });
 
 it('does not refund bids with exchanged contacts or accepted bids', function (string $status) {

@@ -9,15 +9,14 @@ use App\Enums\BidStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
+use App\Modules\Billing\DTOs\BidRefund;
+use App\Modules\Billing\DTOs\ContactOpenCharge;
 use App\Modules\Billing\Exceptions\InsufficientBalanceException;
 use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Support\Money;
-use App\Modules\Billing\Support\PhoneBonusReference;
-use App\Modules\Orders\Models\Order;
-use App\Modules\Orders\Models\OrderBid;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,15 +38,13 @@ use RuntimeException;
  *
  * Ссылки ledger (ledger неизменяем, поэтому reference_id проставляется
  * СРАЗУ при создании строки, а не после):
- * - chargeForBid:        reference_type='order_bid',    reference_id=order->id
+ * - chargeForBid:        reference_type='order_bid',    reference_id=order id
  *   (отклик создаётся ПОСЛЕ списания, поэтому ссылка на заказ; сверка
  *   списание↔отклик — через order_bids.wallet_transaction_id, аудит M6);
- * - chargeForContactOpen: reference_type='contact_open', reference_id=bid->id;
- * - refundBid:           reference_type='order_bid',    reference_id=bid->id
- *   (возврат ссылается на конкретный отклик);
- * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id;
- * - creditWelcomeBonus:  reference_type='phone_hash', reference_id=UUIDv5(phone)
- *   (один бонус на номер; UUID, потому что колонка reference_id — uuid).
+ * - chargeForContactOpen: reference_type='contact_open', reference_id=bid id;
+ * - refundBid:           reference_type='order_bid',    reference_id=bid id
+ *   (возврат ссылается на конкретный отклик; статус отклика пишет Orders);
+ * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id.
  */
 class WalletService implements WalletServiceInterface
 {
@@ -66,21 +63,19 @@ class WalletService implements WalletServiceInterface
         }
     }
 
-    public function chargeForBid(User $specialist, Order $order): WalletTransaction
+    public function chargeForBid(BidCharge $charge): WalletTransaction
     {
-        $price = (string) $order->category->lead_price_tjs;
-
-        return DB::transaction(function () use ($specialist, $order, $price): WalletTransaction {
-            $wallet = $this->lockedWallet($specialist->id);
+        return DB::transaction(function () use ($charge): WalletTransaction {
+            $wallet = $this->lockedWallet($charge->specialistId);
 
             // Идемпотентность ПОД блокировкой (аудит H2): одно списание
             // на (specialist, order), даже если вызывающая сторона сняла
             // свою блокировку заказа.
             $existing = WalletTransaction::query()
-                ->where('user_id', $specialist->id)
+                ->where('user_id', $charge->specialistId)
                 ->where('type', WalletTransactionType::BidCharge)
                 ->where('reference_type', 'order_bid')
-                ->where('reference_id', $order->id)
+                ->where('reference_id', $charge->orderId)
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get();
@@ -91,92 +86,84 @@ class WalletService implements WalletServiceInterface
 
             return $this->debit(
                 $wallet,
-                Money::toCents($price),
+                Money::toCents($charge->amountTjs),
                 WalletTransactionType::BidCharge,
                 'order_bid',
-                $order->id,
-                "Отклик на заказ «{$order->title}» ({$price} TJS)",
+                $charge->orderId,
+                "Отклик на заказ «{$charge->orderTitle}» ({$charge->amountTjs} TJS)",
             );
         }, 3);
     }
 
-    public function chargeForContactOpen(User $specialist, Order $order, OrderBid $bid): WalletTransaction
+    public function chargeForContactOpen(ContactOpenCharge $charge): WalletTransaction
     {
-        // Порядок блокировок bid→wallet — как в refundBid (аудит M5):
-        // инверсия порядков давала взаимоблокировку; attempts ретраят deadlock.
-        return DB::transaction(function () use ($specialist, $order, $bid): WalletTransaction {
-            $bid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
+        // Кошелёк блокирует вызывающая сторона после блокировки отклика.
+        // Идемпотентность — строка ledger, не строка order_bids.
+        return DB::transaction(function () use ($charge): WalletTransaction {
+            $wallet = $this->lockedWallet($charge->specialistId);
 
-            $wallet = $this->lockedWallet($specialist->id);
-
-            // Идемпотентность ПОД блокировкой, в рамках (specialist, order).
             $existing = WalletTransaction::query()
-                ->where('user_id', $specialist->id)
+                ->where('user_id', $charge->specialistId)
                 ->where('type', WalletTransactionType::BidCharge)
                 ->where('reference_type', 'contact_open')
-                ->where('reference_id', $bid->id)
+                ->where('reference_id', $charge->bidId)
                 ->first();
 
             if ($existing !== null) {
                 return $existing;
             }
-
-            $price = (string) $order->category->contact_open_price_tjs;
 
             return $this->debit(
                 $wallet,
-                Money::toCents($price),
+                Money::toCents($charge->amountTjs),
                 WalletTransactionType::BidCharge,
                 'contact_open',
-                $bid->id,
-                "Открытие контакта по заказу «{$order->title}» ({$price} TJS)",
+                $charge->bidId,
+                "Открытие контакта по заказу «{$charge->orderTitle}» ({$charge->amountTjs} TJS)",
             );
         }, 3);
     }
 
-    public function refundBid(OrderBid $bid): WalletTransaction
+    public function refundBid(BidRefund $refund): WalletTransaction
     {
-        return DB::transaction(function () use ($bid): WalletTransaction {
-            $bid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($refund): WalletTransaction {
+            // Статус пришёл от Orders под его блокировкой отклика.
+            if (in_array($refund->status, [BidStatus::ContactsExchanged, BidStatus::Accepted], true)) {
+                throw new RefundNotAllowedException($refund->bidId);
+            }
 
-            // Идемпотентность: возврат уже оформлен (строка ledger пишется
-            // до смены статуса в одной транзакции, поэтому наличие строки —
-            // эквивалент status=refunded).
+            // Идемпотентность и проверка contact_open — под блокировкой кошелька.
+            $wallet = $this->lockedWallet($refund->specialistId);
+
             $existing = WalletTransaction::query()
-                ->where('user_id', $bid->specialist_id)
+                ->where('user_id', $refund->specialistId)
                 ->where('type', WalletTransactionType::BidRefund)
                 ->where('reference_type', 'order_bid')
-                ->where('reference_id', $bid->id)
+                ->where('reference_id', $refund->bidId)
                 ->first();
 
             if ($existing !== null) {
-                if ($bid->status !== BidStatus::Refunded) {
-                    $bid->update(['status' => BidStatus::Refunded]);
-                }
-
                 return $existing;
             }
 
-            // Контакты уже открыты или мастер выбран — лид оказан, деньги не возвращаем.
             // Статус Rejected после choose() не стирает факт contact_open в ledger.
-            if (in_array($bid->status, [BidStatus::ContactsExchanged, BidStatus::Accepted], true)
-                || $this->contactsWereOpened($bid)) {
-                throw new RefundNotAllowedException($bid->id);
+            if ($this->contactsWereOpened($refund->specialistId, $refund->bidId)) {
+                throw new RefundNotAllowedException($refund->bidId);
             }
 
             // Строки списания за отклик (могут быть ДВЕ: bonus + real).
             $charges = WalletTransaction::query()
-                ->where('user_id', $bid->specialist_id)
+                ->where('user_id', $refund->specialistId)
                 ->where('type', WalletTransactionType::BidCharge)
                 ->where('reference_type', 'order_bid')
-                ->where('reference_id', $bid->order_id)
+                ->where('reference_id', $refund->orderId)
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->get();
 
             // Fallback: отклик связан с конкретной строкой списания напрямую.
-            if ($charges->isEmpty() && $bid->wallet_transaction_id !== null) {
-                $linked = WalletTransaction::query()->find($bid->wallet_transaction_id);
+            if ($charges->isEmpty() && $refund->walletTransactionId !== null) {
+                $linked = WalletTransaction::query()->find($refund->walletTransactionId);
 
                 if ($linked !== null && $linked->type === WalletTransactionType::BidCharge) {
                     $charges = collect([$linked]);
@@ -184,29 +171,26 @@ class WalletService implements WalletServiceInterface
             }
 
             if ($charges->isEmpty()) {
-                throw new RuntimeException("refundBid: не найдено списание за отклик {$bid->id}.");
+                throw new RuntimeException("refundBid: не найдено списание за отклик {$refund->bidId}.");
             }
 
-            $wallet = $this->lockedWallet($bid->specialist_id);
-            $refund = null;
+            $credited = null;
 
             foreach ($charges as $charge) {
                 // Возврат строго на тот balance_type, с которого списано.
-                $refund = $this->credit(
+                $credited = $this->credit(
                     $wallet,
                     abs(Money::toCents($charge->amount_tjs)),
                     WalletTransactionType::BidRefund,
                     $charge->balance_type,
                     'order_bid',
-                    $bid->id,
+                    $refund->bidId,
                     'Возврат за отклик: контакты не открыты в течение '
                         .config('profi.billing.bid_refund_after_hours', 48).' ч',
                 );
             }
 
-            $bid->update(['status' => BidStatus::Refunded]);
-
-            return $refund;
+            return $credited;
         }, 3);
     }
 
@@ -236,48 +220,6 @@ class WalletService implements WalletServiceInterface
                 'payment_invoice',
                 $referenceId,
                 "Пополнение баланса через {$provider}",
-            );
-        }, 3);
-    }
-
-    public function creditWelcomeBonus(User $user): WalletTransaction
-    {
-        return DB::transaction(function () use ($user): WalletTransaction {
-            // Welcome-бонус — ровно один раз на пользователя И на номер телефона.
-            // reference_id — UUID v5 номера (колонка uuid). SHA-256 hex PostgreSQL
-            // не принимает, и начисление на проде падало бы.
-            $phoneRef = PhoneBonusReference::id($user->phone);
-
-            $wallet = $this->lockedWallet($user->id);
-
-            $existing = WalletTransaction::query()
-                ->where('type', WalletTransactionType::WelcomeBonus)
-                ->where(function (Builder $query) use ($user, $phoneRef): void {
-                    $query->where('user_id', $user->id);
-
-                    if ($phoneRef !== null) {
-                        $query->orWhere(function (Builder $sub) use ($phoneRef): void {
-                            $sub->where('reference_type', 'phone_hash')
-                                ->where('reference_id', $phoneRef);
-                        });
-                    }
-                })
-                ->first();
-
-            if ($existing !== null) {
-                return $existing;
-            }
-
-            $amount = (string) config('profi.billing.welcome_bonus_tjs', '100.00');
-
-            return $this->credit(
-                $wallet,
-                Money::toCents($amount),
-                WalletTransactionType::WelcomeBonus,
-                BalanceType::Bonus,
-                $phoneRef !== null ? 'phone_hash' : null,
-                $phoneRef,
-                'Приветственный бонус за активацию профиля мастера',
             );
         }, 3);
     }
@@ -329,13 +271,13 @@ class WalletService implements WalletServiceInterface
         return Wallet::query()->where('user_id', $userId)->lockForUpdate()->firstOrFail();
     }
 
-    private function contactsWereOpened(OrderBid $bid): bool
+    private function contactsWereOpened(string $specialistId, string $bidId): bool
     {
         return WalletTransaction::query()
-            ->where('user_id', $bid->specialist_id)
+            ->where('user_id', $specialistId)
             ->where('type', WalletTransactionType::BidCharge)
             ->where('reference_type', 'contact_open')
-            ->where('reference_id', $bid->id)
+            ->where('reference_id', $bidId)
             ->exists();
     }
 

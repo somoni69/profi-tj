@@ -1,10 +1,9 @@
 import 'package:equatable/equatable.dart';
 
-enum TransactionType { topup, welcomeBonus, bidCharge, bidRefund, vipBoost, subscription }
+enum TransactionType { topup, bidCharge, bidRefund, vipBoost, subscription }
 
 TransactionType transactionTypeFromApi(String value) => switch (value) {
       'topup' => TransactionType.topup,
-      'welcome_bonus' => TransactionType.welcomeBonus,
       'bid_charge' => TransactionType.bidCharge,
       'bid_refund' => TransactionType.bidRefund,
       'vip_boost' => TransactionType.vipBoost,

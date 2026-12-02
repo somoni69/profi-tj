@@ -86,7 +86,7 @@ it('registers a user via OTP and creates a real wallet', function (): void {
         ->assertJsonPath('data.id', $userId);
 });
 
-it('activates specialist role with real welcome bonus and profile listener', function (): void {
+it('activates specialist role and creates a profile without crediting money', function (): void {
     $user = User::factory()->create(['active_role' => 'client']);
     Wallet::factory()->for($user, 'user')->create();
 
@@ -96,12 +96,10 @@ it('activates specialist role with real welcome bonus and profile listener', fun
         ->assertJsonPath('data.is_specialist_activated', true);
 
     $wallet = walletOf($user);
-    expect($wallet->bonus_balance_tjs)->toBe('100.00');
+    expect($wallet->bonus_balance_tjs)->toBe('0.00')
+        ->and($wallet->balance_tjs)->toBe('0.00');
     expect(SpecialistProfile::query()->where('user_id', $user->id)->exists())->toBeTrue();
-    expect(WalletTransaction::query()
-        ->where('user_id', $user->id)
-        ->where('type', WalletTransactionType::WelcomeBonus->value)
-        ->exists())->toBeTrue();
+    expect(WalletTransaction::query()->where('user_id', $user->id)->exists())->toBeFalse();
 });
 
 it('runs the full bid flow with real ledger charge and chat opening', function (): void {

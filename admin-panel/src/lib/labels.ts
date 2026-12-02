@@ -52,7 +52,6 @@ export const invoiceStatusLabel: Record<InvoiceStatus, string> = {
 
 export const ledgerTypeLabel: Record<LedgerType, string> = {
   topup: "Пополнение",
-  welcome_bonus: "Welcome-бонус",
   bid_charge: "Отклик",
   bid_refund: "Возврат отклика",
   account_closure: "Закрытие счёта",

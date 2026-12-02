@@ -1105,12 +1105,6 @@ abstract class AppL10n {
   /// **'Пополнение'**
   String get txTopup;
 
-  /// No description provided for @txWelcomeBonus.
-  ///
-  /// In ru, this message translates to:
-  /// **'Приветственный бонус'**
-  String get txWelcomeBonus;
-
   /// No description provided for @txBidCharge.
   ///
   /// In ru, this message translates to:
@@ -1194,24 +1188,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Минимальная сумма — 10 сомони'**
   String get topupMinAmount;
-
-  /// No description provided for @bonusGrantedTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Бонус 100 сомони начислен!'**
-  String get bonusGrantedTitle;
-
-  /// No description provided for @bonusGrantedMessage.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вы активировали профиль специалиста. Приветственные 100 сомони уже на бонусном балансе — тратьте их на отклики.'**
-  String get bonusGrantedMessage;
-
-  /// No description provided for @greatAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Отлично'**
-  String get greatAction;
 
   /// No description provided for @verificationTitle.
   ///
@@ -1360,7 +1336,7 @@ abstract class AppL10n {
   /// No description provided for @becomeSpecialistPromo.
   ///
   /// In ru, this message translates to:
-  /// **'Станьте усто и получите 100 сомони на первые отклики'**
+  /// **'Станьте усто и откликайтесь на заказы в своём городе'**
   String get becomeSpecialistPromo;
 
   /// No description provided for @editProfile.

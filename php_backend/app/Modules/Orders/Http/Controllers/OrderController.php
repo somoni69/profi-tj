@@ -6,15 +6,15 @@ namespace App\Modules\Orders\Http\Controllers;
 
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
-use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Orders\Http\Requests\StoreOrderRequest;
 use App\Modules\Orders\Http\Resources\OrderCardResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
-use App\Modules\Specialist\Models\SpecialistService;
 use App\Modules\Specialist\Services\GeoMatching;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +28,8 @@ class OrderController
     public function __construct(
         private readonly OrderService $orders,
         private readonly GeoMatching $geo,
+        private readonly CatalogReader $catalog,
+        private readonly SpecialistDirectory $specialists,
     ) {}
 
     public function store(StoreOrderRequest $request): JsonResponse
@@ -147,23 +149,6 @@ class OrderController
      */
     private function matchingCategoryIds(string $userId): array
     {
-        $serviceIds = SpecialistService::query()
-            ->where('user_id', $userId)
-            ->pluck('category_id');
-
-        if ($serviceIds->isEmpty()) {
-            return [];
-        }
-
-        $parents = Category::query()
-            ->whereIn('id', $serviceIds)
-            ->pluck('parent_id')
-            ->filter();
-
-        $children = Category::query()
-            ->whereIn('parent_id', $serviceIds)
-            ->pluck('id');
-
-        return $serviceIds->merge($parents)->merge($children)->unique()->values()->all();
+        return $this->catalog->withRelatives($this->specialists->serviceCategoryIds($userId));
     }
 }

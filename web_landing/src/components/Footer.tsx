@@ -50,7 +50,7 @@ export default function Footer() {
           <ul className="mt-3 flex flex-col gap-2">
             <li>
               <Link href="/master" className="text-sm text-muted hover:text-primary">
-                {t.nav.forMasters}: 100 сомони бонус
+                {t.nav.forMasters}
               </Link>
             </li>
             <li>

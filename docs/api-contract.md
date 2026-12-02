@@ -8,9 +8,9 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 ## Auth (модуль Auth)
 
 - `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на номер+IP → 429. В `local`/`testing` код всегда `1111`.
-- `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0). Welcome-бонус 100 TJS начисляется при активации профиля мастера (не при регистрации).
+- `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0).
 - `GET /auth/me` → UserResource.
-- `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile + wallet welcome_bonus 100.00 (один раз).
+- `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются.
 - `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
 - `PATCH /auth/locale` — `{locale: "ru"|"tg"}` → UserResource (смена локали после регистрации).
 - `POST /auth/logout` → 204 (удаляет текущий токен).

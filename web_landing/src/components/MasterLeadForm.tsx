@@ -73,7 +73,7 @@ export default function MasterLeadForm() {
           <h3 className="text-lg font-semibold text-success">Заявка отправлена!</h3>
           <p className="mt-2 text-sm text-navy">
             Спасибо, {values.name.trim()}! Мы свяжемся с вами по номеру {values.phone.trim()} при
-            запуске сервиса. Бонус 100 сомони будет начислен при активации профиля мастера.
+            запуске сервиса.
           </p>
         </div>
       );

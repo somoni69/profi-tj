@@ -10,7 +10,6 @@ namespace App\Enums;
 enum WalletTransactionType: string
 {
     case Topup = 'topup';
-    case WelcomeBonus = 'welcome_bonus';
     case BidCharge = 'bid_charge';
     case BidRefund = 'bid_refund';
     case VipBoost = 'vip_boost';

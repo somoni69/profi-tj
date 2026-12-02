@@ -36,8 +36,7 @@ it('создаёт user + wallet + sanctum token при первом входе'
     $user = User::where('phone', VERIFY_PHONE)->firstOrFail();
 
     expect($response->json('data.user.id'))->toBe($user->id)->toBeUuidV7()
-        ->and($wallets->createdWallets)->toBe([$user->id])
-        ->and($wallets->welcomeBonuses)->toBe([]); // бонус только при активации мастера
+        ->and($wallets->createdWallets)->toBe([$user->id]);
 
     $this->assertDatabaseCount('personal_access_tokens', 1);
     $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => $user->id, 'name' => 'api']);

@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Orders\Listeners;
+namespace App\Modules\Specialist\Listeners;
 
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Specialist\Models\SpecialistProfile;
 
 /**
- * Auth активировал роль мастера → создаём анкету SpecialistProfile (идемпотентно).
- * Welcome-бонус начисляет Auth/Billing, здесь только профиль.
+ * Auth активировал роль мастера → создаём анкету (идемпотентно).
  */
 class CreateSpecialistProfile
 {

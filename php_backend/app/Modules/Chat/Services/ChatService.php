@@ -6,9 +6,9 @@ namespace App\Modules\Chat\Services;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
-use App\Modules\Orders\Models\OrderBid;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * Бизнес-логика чатов (wave-2, агент H).
  *
  * Кросс-модульные эффекты:
- * - читает Order/OrderBid (модуль Orders) через переданные модели/связи;
+ * - открывает чат по DTO отклика (order, client, specialist);
  * - push второму участнику через PushNotifierInterface (реализация модуля D).
  */
 class ChatService implements ChatServiceInterface
@@ -32,23 +32,23 @@ class ChatService implements ChatServiceInterface
     /**
      * Идемпотентное открытие чата по отклику: UNIQUE(order_id, specialist_id).
      */
-    public function openForBid(OrderBid $bid): Chat
+    public function openForBid(BidChat $bid): Chat
     {
         try {
             return Chat::query()->firstOrCreate(
                 [
-                    'order_id' => $bid->order_id,
-                    'specialist_id' => $bid->specialist_id,
+                    'order_id' => $bid->orderId,
+                    'specialist_id' => $bid->specialistId,
                 ],
                 [
-                    'client_id' => $bid->order->client_id,
+                    'client_id' => $bid->clientId,
                 ],
             );
         } catch (UniqueConstraintViolationException) {
             // Гонка параллельных откликов: чат уже создан — возвращаем его.
             return Chat::query()
-                ->where('order_id', $bid->order_id)
-                ->where('specialist_id', $bid->specialist_id)
+                ->where('order_id', $bid->orderId)
+                ->where('specialist_id', $bid->specialistId)
                 ->firstOrFail();
         }
     }

@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('wallet_transactions', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained();
-            $table->string('type', 30); // topup|welcome_bonus|bid_charge|bid_refund|vip_boost|subscription
+            $table->string('type', 30); // topup|bid_charge|bid_refund|vip_boost|subscription|account_closure
             $table->decimal('amount_tjs', 10, 2); // + начисление, - списание
             $table->string('balance_type', 15); // real|bonus
             $table->decimal('balance_after_tjs', 10, 2);

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist\Http\Controllers;
 
-use App\Modules\Catalog\Models\Category;
-use App\Modules\Reviews\Models\Review;
+use App\Modules\Catalog\Contracts\CatalogReader;
+use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use App\Modules\Specialist\Http\Resources\SpecialistProfileResource;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
@@ -21,7 +21,11 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class SpecialistController
 {
-    public function __construct(private readonly GeoMatching $geo) {}
+    public function __construct(
+        private readonly GeoMatching $geo,
+        private readonly CatalogReader $catalog,
+        private readonly ReviewFeed $reviews,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -41,11 +45,8 @@ class SpecialistController
             ->with('user.city');
 
         if (! empty($filters['category_id'])) {
-            // Категория или её подкатегории (выбор корня показывает всех мастеров ветки).
-            $categoryIds = Category::query()
-                ->where('id', $filters['category_id'])
-                ->orWhere('parent_id', $filters['category_id'])
-                ->pluck('id');
+            // Категория, её родитель и подкатегории.
+            $categoryIds = $this->catalog->withRelatives([$filters['category_id']]);
 
             $query->whereIn('user_id', SpecialistService::query()
                 ->whereIn('category_id', $categoryIds)
@@ -110,14 +111,9 @@ class SpecialistController
         $profile->setRelation('portfolio', SpecialistPortfolioItem::query()
             ->where('user_id', $userId)->orderBy('sort_order')->get());
 
-        // Публичная витрина: последние отзывы (модель Reviews допустима для чтения).
-        $profile->setRelation('reviews', Review::query()
-            ->where('specialist_id', $userId)
-            ->with('client')
-            ->latest()
-            ->limit(10)
-            ->get());
-
-        return (new SpecialistProfileResource($profile))->response();
+        return (new SpecialistProfileResource(
+            $profile,
+            $this->reviews->latestForSpecialist($userId),
+        ))->response();
     }
 }

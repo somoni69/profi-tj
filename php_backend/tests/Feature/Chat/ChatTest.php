@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Orders\Models\Order;
@@ -28,9 +29,10 @@ it('opens a chat for a bid idempotently', function (): void {
     $bid = OrderBid::factory()->for($order)->create();
 
     $service = app(ChatServiceInterface::class);
+    $chat = new BidChat($order->id, $order->client_id, $bid->specialist_id);
 
-    $first = $service->openForBid($bid);
-    $second = $service->openForBid($bid->fresh());
+    $first = $service->openForBid($chat);
+    $second = $service->openForBid($chat);
 
     expect($second->id)->toBe($first->id)
         ->and($first->order_id)->toBe($order->id)

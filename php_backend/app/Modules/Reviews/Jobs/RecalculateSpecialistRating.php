@@ -6,21 +6,17 @@ namespace App\Modules\Reviews\Jobs;
 
 use App\Modules\Reviews\DTOs\RatingSummary;
 use App\Modules\Reviews\Events\ReviewCreated;
+use App\Modules\Reviews\Events\SpecialistRatingUpdated;
 use App\Modules\Reviews\Models\Review;
-use App\Modules\Specialist\Models\SpecialistProfile;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Listener-job события ReviewCreated: пересчёт рейтинга мастера.
- *
- * Кросс-модульный эффект (разрешён ТЗ): обновляет ТОЛЬКО поля
- * rating_avg / reviews_count модели SpecialistProfile (модуль Specialist).
- * Пересчёт полный (avg/count всех отзывов), поэтому job идемпотентен.
+ * Listener-job события ReviewCreated: полный пересчёт рейтинга.
+ * Запись в анкету делает слушатель Specialist по событию SpecialistRatingUpdated.
  */
 class RecalculateSpecialistRating implements ShouldQueue
 {
@@ -55,33 +51,17 @@ class RecalculateSpecialistRating implements ShouldQueue
 
     public function recalculate(): void
     {
-        DB::transaction(function (): void {
-            $profile = SpecialistProfile::query()
-                ->where('user_id', $this->specialistId)
-                ->lockForUpdate()
-                ->first();
+        $summary = RatingSummary::fromRatings(
+            Review::query()
+                ->where('specialist_id', $this->specialistId)
+                ->pluck('rating')
+                ->all(),
+        );
 
-            $summary = RatingSummary::fromRatings(
-                Review::query()
-                    ->where('specialist_id', $this->specialistId)
-                    ->pluck('rating')
-                    ->all(),
-            );
-
-            if ($profile !== null) {
-                $profile->update([
-                    'rating_avg' => $summary->ratingAvg,
-                    'reviews_count' => $summary->reviewsCount,
-                ]);
-
-                return;
-            }
-
-            SpecialistProfile::query()->create([
-                'user_id' => $this->specialistId,
-                'rating_avg' => $summary->ratingAvg,
-                'reviews_count' => $summary->reviewsCount,
-            ]);
-        });
+        SpecialistRatingUpdated::dispatch(
+            $this->specialistId,
+            $summary->ratingAvg,
+            $summary->reviewsCount,
+        );
     }
 }

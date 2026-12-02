@@ -27,7 +27,6 @@ String urgencyLabel(AppL10n l10n, Urgency urgency) => switch (urgency) {
 
 String transactionTypeLabel(AppL10n l10n, TransactionType type) => switch (type) {
       TransactionType.topup => l10n.txTopup,
-      TransactionType.welcomeBonus => l10n.txWelcomeBonus,
       TransactionType.bidCharge => l10n.txBidCharge,
       TransactionType.bidRefund => l10n.txBidRefund,
       TransactionType.vipBoost => l10n.txVipBoost,

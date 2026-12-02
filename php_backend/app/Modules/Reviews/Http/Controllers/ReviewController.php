@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Reviews\Http\Controllers;
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Http\Requests\StoreReviewRequest;
 use App\Modules\Reviews\Http\Resources\ReviewResource;
 use App\Modules\Reviews\Models\Review;
@@ -23,7 +22,7 @@ class ReviewController
     /**
      * POST /orders/{order}/reviews — отзыв клиента на завершённый заказ.
      */
-    public function store(StoreReviewRequest $request, Order $order): JsonResponse
+    public function store(StoreReviewRequest $request, string $order): JsonResponse
     {
         $review = $this->reviews->createForOrder(
             $order,

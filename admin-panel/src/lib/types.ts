@@ -7,7 +7,6 @@ export type LeadStatus = "new" | "contacted";
 export type InvoiceStatus = "pending" | "paid" | "failed" | "cancelled";
 export type LedgerType =
   | "topup"
-  | "welcome_bonus"
   | "bid_charge"
   | "bid_refund"
   | "account_closure";

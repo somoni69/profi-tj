@@ -5,24 +5,24 @@ declare(strict_types=1);
 namespace Tests\Feature\Orders\Support;
 
 use App\Modules\Chat\Contracts\ChatServiceInterface;
+use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
-use App\Modules\Orders\Models\OrderBid;
 
 /**
- * Фейк ChatService для тестов Orders (реальную реализацию подключает агент H).
+ * Фейк ChatService для тестов Orders.
  */
 class FakeChatService implements ChatServiceInterface
 {
-    /** @var array<int, string> bid ids */
+    /** @var array<int, string> specialist ids */
     public array $openedFor = [];
 
-    public function openForBid(OrderBid $bid): Chat
+    public function openForBid(BidChat $bid): Chat
     {
-        $this->openedFor[] = $bid->id;
+        $this->openedFor[] = $bid->specialistId;
 
         return Chat::query()->firstOrCreate(
-            ['order_id' => $bid->order_id, 'specialist_id' => $bid->specialist_id],
-            ['client_id' => $bid->order->client_id],
+            ['order_id' => $bid->orderId, 'specialist_id' => $bid->specialistId],
+            ['client_id' => $bid->clientId],
         );
     }
 }

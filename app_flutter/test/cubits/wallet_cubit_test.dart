@@ -15,17 +15,16 @@ void main() {
   tearDown(tearDownDependencies);
 
   group('WalletCubit (demo)', () {
-    test('балансы как в сидере: 50.00 реальный / 100.00 бонусный', () async {
+    test('балансы как в сидере: 50.00 реальный / 0 бонусный', () async {
       final cubit = WalletCubit(getIt<WalletRepository>());
       addTearDown(cubit.close);
       await cubit.load();
       expect(cubit.state.loading, isFalse);
       expect(cubit.state.wallet!.balance, 50);
-      expect(cubit.state.wallet!.bonusBalance, 100);
+      expect(cubit.state.wallet!.bonusBalance, 0);
       expect(cubit.state.wallet!.transactions, isNotEmpty);
       expect(
-        cubit.state.wallet!.transactions
-            .any((t) => t.type == TransactionType.welcomeBonus),
+        cubit.state.wallet!.transactions.any((t) => t.type == TransactionType.topup),
         isTrue,
       );
     });

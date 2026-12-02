@@ -560,9 +560,6 @@ class AppL10nTg extends AppL10n {
   String get txTopup => 'Пуркунӣ';
 
   @override
-  String get txWelcomeBonus => 'Бонуси хушомад';
-
-  @override
   String get txBidCharge => 'Пардохти посух';
 
   @override
@@ -604,16 +601,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get topupMinAmount => 'Ҳадди ақали маблағ — 10 сомонӣ';
-
-  @override
-  String get bonusGrantedTitle => 'Бонуси 100 сомонӣ ҳисоб шуд!';
-
-  @override
-  String get bonusGrantedMessage =>
-      'Шумо профили мутахассисро фаъол кардед. 100 сомонии хушомадӣ аллакай дар ҳисоби бонусӣ аст — онро барои посухҳо сарф кунед.';
-
-  @override
-  String get greatAction => 'Аъло';
 
   @override
   String get verificationTitle => 'Тасдиқи шиноснома';
@@ -694,7 +681,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get becomeSpecialistPromo =>
-      'Усто шавед ва 100 сомонӣ барои посухҳои аввал гиред';
+      'Усто шавед ва ба фармоишҳои шаҳри худ посух диҳед';
 
   @override
   String get editProfile => 'Таҳрири анкета';

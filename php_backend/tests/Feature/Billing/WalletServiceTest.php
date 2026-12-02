@@ -6,13 +6,14 @@ use App\Enums\BalanceType;
 use App\Enums\BidStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
-use App\Modules\Auth\Services\AccountService;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\DTOs\BidCharge;
+use App\Modules\Billing\DTOs\BidRefund;
+use App\Modules\Billing\DTOs\ContactOpenCharge;
 use App\Modules\Billing\Exceptions\InsufficientBalanceException;
 use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
-use App\Modules\Billing\Support\PhoneBonusReference;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
@@ -67,7 +68,7 @@ it('does not allow mass-assigning balances (L1)', function () {
 it('charges a bid from bonus balance first (single ledger row)', function () {
     ($this->makeWallet)('0.00', '100.00');
 
-    $tx = $this->service->chargeForBid($this->specialist, $this->order);
+    $tx = $this->service->chargeForBid(walletBidCharge());
 
     expect($tx->type)->toBe(WalletTransactionType::BidCharge)
         ->and($tx->amount_tjs)->toBe('-5.00')
@@ -86,7 +87,7 @@ it('charges a bid from bonus balance first (single ledger row)', function () {
 it('splits a mixed charge into TWO ledger rows with correct balance_after', function () {
     ($this->makeWallet)('10.00', '3.00');
 
-    $tx = $this->service->chargeForBid($this->specialist, $this->order);
+    $tx = $this->service->chargeForBid(walletBidCharge());
 
     $rows = WalletTransaction::query()
         ->where('user_id', $this->specialist->id)
@@ -112,7 +113,7 @@ it('splits a mixed charge into TWO ledger rows with correct balance_after', func
 it('charges from real balance when bonus is empty', function () {
     ($this->makeWallet)('10.00', '0.00');
 
-    $tx = $this->service->chargeForBid($this->specialist, $this->order);
+    $tx = $this->service->chargeForBid(walletBidCharge());
 
     expect($tx->balance_type)->toBe(BalanceType::Real)
         ->and($tx->amount_tjs)->toBe('-5.00')
@@ -123,7 +124,7 @@ it('charges from real balance when bonus is empty', function () {
 it('drains bonus to exactly zero when price equals bonus', function () {
     ($this->makeWallet)('7.00', '5.00');
 
-    $tx = $this->service->chargeForBid($this->specialist, $this->order);
+    $tx = $this->service->chargeForBid(walletBidCharge());
 
     expect($tx->balance_type)->toBe(BalanceType::Bonus)
         ->and($tx->balance_after_tjs)->toBe('0.00');
@@ -137,7 +138,7 @@ it('throws InsufficientBalanceException without touching balances or ledger', fu
     ($this->makeWallet)('1.00', '1.00');
 
     try {
-        $this->service->chargeForBid($this->specialist, $this->order);
+        $this->service->chargeForBid(walletBidCharge());
         $this->fail('Expected InsufficientBalanceException was not thrown.');
     } catch (InsufficientBalanceException $e) {
         expect($e->requiredTjs)->toBe('5.00')
@@ -150,12 +151,12 @@ it('throws InsufficientBalanceException without touching balances or ledger', fu
         ->and(WalletTransaction::query()->where('user_id', $this->specialist->id)->count())->toBe(0);
 });
 
-it('refunds a bonus charge back to bonus and marks bid refunded', function () {
+it('refunds a bonus charge back to bonus without changing the bid', function () {
     ($this->makeWallet)('0.00', '100.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge);
 
-    $refund = $this->service->refundBid($bid);
+    $refund = $this->service->refundBid(walletBidRefund($bid));
 
     expect($refund->type)->toBe(WalletTransactionType::BidRefund)
         ->and($refund->amount_tjs)->toBe('5.00')
@@ -163,7 +164,7 @@ it('refunds a bonus charge back to bonus and marks bid refunded', function () {
         ->and($refund->balance_after_tjs)->toBe('100.00')
         ->and($refund->reference_type)->toBe('order_bid')
         ->and($refund->reference_id)->toBe($bid->id)
-        ->and($bid->fresh()->status)->toBe(BidStatus::Refunded);
+        ->and($bid->fresh()->status)->toBe(BidStatus::Sent);
 
     $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
     expect($wallet->bonus_balance_tjs)->toBe('100.00')
@@ -172,10 +173,10 @@ it('refunds a bonus charge back to bonus and marks bid refunded', function () {
 
 it('refunds a mixed charge to BOTH balance types', function () {
     ($this->makeWallet)('10.00', '3.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge);
 
-    $this->service->refundBid($bid);
+    $this->service->refundBid(walletBidRefund($bid));
 
     $refunds = WalletTransaction::query()
         ->where('user_id', $this->specialist->id)
@@ -193,11 +194,11 @@ it('refunds a mixed charge to BOTH balance types', function () {
 
 it('refundBid is idempotent (no second refund, same transaction returned)', function () {
     ($this->makeWallet)('0.00', '100.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge);
 
-    $first = $this->service->refundBid($bid);
-    $second = $this->service->refundBid($bid->fresh());
+    $first = $this->service->refundBid(walletBidRefund($bid));
+    $second = $this->service->refundBid(walletBidRefund($bid->fresh()));
 
     expect($second->id)->toBe($first->id)
         ->and(WalletTransaction::query()
@@ -233,57 +234,11 @@ it('credits a topup to real balance idempotently by referenceId', function () {
     expect(Wallet::query()->where('user_id', $this->specialist->id)->first()->balance_tjs)->toBe('60.00');
 });
 
-it('credits the welcome bonus exactly once', function () {
-    $first = $this->service->creditWelcomeBonus($this->specialist);
-    $second = $this->service->creditWelcomeBonus($this->specialist);
-
-    expect($first->type)->toBe(WalletTransactionType::WelcomeBonus)
-        ->and($first->amount_tjs)->toBe('100.00')
-        ->and($first->balance_type)->toBe(BalanceType::Bonus)
-        ->and($first->balance_after_tjs)->toBe('100.00')
-        ->and($first->reference_type)->toBe('phone_hash')
-        ->and($first->reference_id)->toBe(PhoneBonusReference::id($this->specialist->phone))
-        ->and(Str::isUuid((string) $first->reference_id))->toBeTrue()
-        ->and(strlen((string) $first->reference_id))->toBe(36)
-        ->and($second->id)->toBe($first->id)
-        ->and(WalletTransaction::query()->where('user_id', $this->specialist->id)->count())->toBe(1);
-
-    $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
-    expect($wallet->bonus_balance_tjs)->toBe('100.00')
-        ->and($wallet->balance_tjs)->toBe('0.00');
-});
-
-it('does not farm the welcome bonus via delete-account + re-register on the same phone', function () {
-    $phone = '+992900000001';
-    $first = User::factory()->create(['phone' => $phone]);
-    $this->service->creditWelcomeBonus($first);
-
-    // Удаление аккаунта освобождает номер (phone → null), но ledger остаётся.
-    app(AccountService::class)->deleteAccount($first);
-    expect($first->fresh()->phone)->toBeNull();
-
-    // Повторная регистрация на тот же номер — новый user, бонус не выдаётся.
-    $second = User::factory()->create(['phone' => $phone]);
-    $result = $this->service->creditWelcomeBonus($second);
-
-    expect($result->user_id)->toBe($first->id)
-        ->and(WalletTransaction::query()->where('type', WalletTransactionType::WelcomeBonus)->count())->toBe(1);
-
-    $wallet = Wallet::query()->where('user_id', $second->id)->first();
-    expect($wallet === null || $wallet->bonus_balance_tjs === '0.00')->toBeTrue();
-
-    // Другой номер — бонус положен.
-    $third = User::factory()->create(['phone' => '+992900000002']);
-    $this->service->creditWelcomeBonus($third);
-    expect(WalletTransaction::query()->where('type', WalletTransactionType::WelcomeBonus)->count())->toBe(2)
-        ->and(Wallet::query()->where('user_id', $third->id)->first()->bonus_balance_tjs)->toBe('100.00');
-});
-
 it('charges for a bid idempotently under the wallet lock (H2)', function () {
     ($this->makeWallet)('0.00', '100.00');
 
-    $first = $this->service->chargeForBid($this->specialist, $this->order);
-    $second = $this->service->chargeForBid($this->specialist, $this->order);
+    $first = $this->service->chargeForBid(walletBidCharge());
+    $second = $this->service->chargeForBid(walletBidCharge());
 
     expect($second->id)->toBe($first->id)
         ->and(WalletTransaction::query()
@@ -294,11 +249,11 @@ it('charges for a bid idempotently under the wallet lock (H2)', function () {
 
 it('charges contact open price idempotently per (specialist, order)', function () {
     ($this->makeWallet)('0.00', '100.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge);
 
-    $first = $this->service->chargeForContactOpen($this->specialist, $this->order, $bid);
-    $second = $this->service->chargeForContactOpen($this->specialist, $this->order, $bid);
+    $first = $this->service->chargeForContactOpen(walletContactCharge($bid));
+    $second = $this->service->chargeForContactOpen(walletContactCharge($bid));
 
     expect($first->type)->toBe(WalletTransactionType::BidCharge)
         ->and($first->amount_tjs)->toBe('-10.00')
@@ -317,11 +272,11 @@ it('charges contact open price idempotently per (specialist, order)', function (
 
 it('throws on contact open when funds are insufficient', function () {
     ($this->makeWallet)('0.00', '5.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order); // bonus 5 → 0
+    $charge = $this->service->chargeForBid(walletBidCharge()); // bonus 5 → 0
     $bid = ($this->makeBid)($charge);
 
     try {
-        $this->service->chargeForContactOpen($this->specialist, $this->order, $bid);
+        $this->service->chargeForContactOpen(walletContactCharge($bid));
         $this->fail('Expected InsufficientBalanceException was not thrown.');
     } catch (InsufficientBalanceException $e) {
         expect($e->requiredTjs)->toBe('10.00');
@@ -334,7 +289,7 @@ it('throws on contact open when funds are insufficient', function () {
 
 it('keeps ledger rows created by the service immutable', function () {
     ($this->makeWallet)('10.00', '0.00');
-    $tx = $this->service->chargeForBid($this->specialist, $this->order);
+    $tx = $this->service->chargeForBid(walletBidCharge());
 
     $tx->update(['amount_tjs' => '-1.00']);
 })->throws(RuntimeException::class, 'immutable ledger');
@@ -342,23 +297,24 @@ it('keeps ledger rows created by the service immutable', function () {
 it('auto-creates a missing wallet on first movement', function () {
     expect(Wallet::query()->where('user_id', $this->specialist->id)->exists())->toBeFalse();
 
-    $this->service->creditWelcomeBonus($this->specialist);
+    $this->service->creditTopup($this->specialist, '10.00', (string) Str::uuid7(), 'test');
 
     $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
     expect($wallet)->not->toBeNull()
-        ->and($wallet->bonus_balance_tjs)->toBe('100.00');
+        ->and($wallet->balance_tjs)->toBe('10.00')
+        ->and($wallet->bonus_balance_tjs)->toBe('0.00');
 });
 
 it('refuses to refund a bid after contacts were opened', function () {
     ($this->makeWallet)('0.00', '100.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge);
-    $this->service->chargeForContactOpen($this->specialist, $this->order, $bid);
+    $this->service->chargeForContactOpen(walletContactCharge($bid));
 
     // choose() раньше переписывал contacts_exchanged в rejected, и cancel возвращал лид.
     $bid->forceFill(['status' => BidStatus::Rejected])->save();
 
-    expect(fn () => $this->service->refundBid($bid->fresh()))
+    expect(fn () => $this->service->refundBid(walletBidRefund($bid->fresh())))
         ->toThrow(RefundNotAllowedException::class);
 
     $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
@@ -372,11 +328,47 @@ it('refuses to refund a bid after contacts were opened', function () {
 
 it('refuses to refund an accepted bid', function () {
     ($this->makeWallet)('0.00', '100.00');
-    $charge = $this->service->chargeForBid($this->specialist, $this->order);
+    $charge = $this->service->chargeForBid(walletBidCharge());
     $bid = ($this->makeBid)($charge, 'accepted');
 
-    expect(fn () => $this->service->refundBid($bid))
+    expect(fn () => $this->service->refundBid(walletBidRefund($bid)))
         ->toThrow(RefundNotAllowedException::class);
 
     expect(Wallet::query()->where('user_id', $this->specialist->id)->first()->bonus_balance_tjs)->toBe('95.00');
 });
+
+function walletBidCharge(): BidCharge
+{
+    $order = test()->order;
+
+    return new BidCharge(
+        specialistId: test()->specialist->id,
+        orderId: $order->id,
+        amountTjs: '5.00',
+        orderTitle: $order->title,
+    );
+}
+
+function walletContactCharge(OrderBid $bid): ContactOpenCharge
+{
+    $order = test()->order;
+
+    return new ContactOpenCharge(
+        specialistId: $bid->specialist_id,
+        orderId: $order->id,
+        bidId: $bid->id,
+        amountTjs: '10.00',
+        orderTitle: $order->title,
+    );
+}
+
+function walletBidRefund(OrderBid $bid): BidRefund
+{
+    return new BidRefund(
+        bidId: $bid->id,
+        specialistId: $bid->specialist_id,
+        orderId: $bid->order_id,
+        status: $bid->status,
+        walletTransactionId: $bid->wallet_transaction_id,
+    );
+}

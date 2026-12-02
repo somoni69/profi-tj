@@ -9,37 +9,28 @@ use App\Enums\UserStatus;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Профильные операции аккаунта: переключение роли (первая активация мастера —
- * welcome-бонус через Billing + событие SpecialistActivated) и удаление
+ * Профильные операции аккаунта: переключение роли (первая активация мастера
+ * ставит is_specialist_activated и шлёт SpecialistActivated) и удаление
  * с анонимизацией (событие AccountDeleted для listeners H/D).
  */
 class AccountService
 {
-    public function __construct(private readonly WalletServiceInterface $wallets) {}
-
     public function switchRole(User $user, UserRole $role): User
     {
-        $user->active_role = $role;
-
         $firstActivation = $role === UserRole::Specialist && ! $user->is_specialist_activated;
 
+        $user->active_role = $role;
         if ($firstActivation) {
-            DB::transaction(function () use ($user): void {
-                $user->is_specialist_activated = true;
-                $user->save();
+            $user->is_specialist_activated = true;
+        }
+        $user->save();
 
-                $this->wallets->creditWelcomeBonus($user);
-            });
-
+        if ($firstActivation) {
             // SpecialistProfile создаёт listener агента D, не Auth.
             SpecialistActivated::dispatch($user);
-        } else {
-            $user->save();
         }
 
         return $user;
