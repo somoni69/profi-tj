@@ -188,6 +188,23 @@ it('pushes the client when the specialist sends a message', function (): void {
         ->and($this->fakePush->sent[0]['user_id'])->toBe($client->id);
 });
 
+it('pushes the interlocutor in their own locale (tg)', function (): void {
+    $client = User::factory()->create(['locale' => 'tg']);
+    $specialist = User::factory()->specialist()->create(['locale' => 'ru']);
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    Sanctum::actingAs($specialist);
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Выезжаю'])->assertCreated();
+
+    expect($this->fakePush->sent)->toHaveCount(1)
+        ->and($this->fakePush->sent[0]['user_id'])->toBe($client->id)
+        ->and($this->fakePush->sent[0]['title'])->toBe('Паёми нав');
+});
+
 it('validates message body', function (mixed $body): void {
     $client = User::factory()->create();
     $chat = Chat::factory()->create(['client_id' => $client->id]);

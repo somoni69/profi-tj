@@ -49,7 +49,7 @@ void main() {
       await cubit.load();
       cubit.search('электрик');
       expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-electric'));
-      cubit.search('барқчӣ');
+      cubit.search('барқчиҳо');
       expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-electric'));
       cubit.search('несуществующая услуга');
       expect(cubit.state.searchMatches, isEmpty);

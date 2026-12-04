@@ -11,6 +11,7 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/catalog_repository.dart';
+import '../../domain/entities.dart';
 import '../cubit/catalog_cubit.dart';
 
 /// Категории/поиск: дерево услуг, поиск по услугам. Доступно без входа.
@@ -143,7 +144,7 @@ class _CategoriesView extends StatelessWidget {
           leading: const Icon(Icons.build_outlined),
           title: Text(category.nameFor(locale)),
           subtitle: Text(
-            context.l10n.priceFrom(formatMoney(category.leadPrice)),
+            context.l10n.priceFrom(formatMoney(_leadPriceFrom(category))),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push('/category/${category.id}/specialists'),
@@ -172,7 +173,7 @@ class _CategoriesView extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              context.l10n.priceFrom(formatMoney(category.leadPrice)),
+              context.l10n.priceFrom(formatMoney(_leadPriceFrom(category))),
             ),
             children: [
               for (final sub in category.children)
@@ -187,4 +188,13 @@ class _CategoriesView extends StatelessWidget {
         ),
     ];
   }
+}
+
+/// У корневой ниши своей цены отклика нет (API отдаёт 0.00) — показываем
+/// минимальную цену подкатегорий, иначе в каталоге «от 0 сомони».
+double _leadPriceFrom(Category category) {
+  if (category.children.isEmpty) return category.leadPrice;
+  return category.children
+      .map(_leadPriceFrom)
+      .reduce((a, b) => a < b ? a : b);
 }

@@ -62,6 +62,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
       final profile = await _repository.myProfile();
       final cities = await _catalog.cities();
       final categories = await _catalog.categories();
+      if (isClosed) return;
       emit(state.copyWith(
         loading: false,
         profile: profile,
@@ -69,6 +70,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
         categories: categories,
       ));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -89,8 +91,10 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
         serviceRadiusKm: serviceRadiusKm,
         isAvailable: isAvailable,
       );
+      if (isClosed) return;
       emit(state.copyWith(saving: false, saved: true, profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(saving: false, error: failure));
     }
   }
@@ -107,8 +111,10 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
         priceUnit: priceUnit,
       );
       final profile = await _repository.myProfile();
+      if (isClosed) return;
       emit(state.copyWith(profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(error: failure));
     }
   }
@@ -117,8 +123,10 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     try {
       await _repository.removeService(serviceId);
       final profile = await _repository.myProfile();
+      if (isClosed) return;
       emit(state.copyWith(profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(error: failure));
     }
   }
@@ -127,8 +135,10 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     try {
       await _repository.addPortfolio(paths);
       final profile = await _repository.myProfile();
+      if (isClosed) return;
       emit(state.copyWith(profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(error: failure));
     }
   }
@@ -137,8 +147,10 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     try {
       await _repository.removePortfolio(photoId);
       final profile = await _repository.myProfile();
+      if (isClosed) return;
       emit(state.copyWith(profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(error: failure));
     }
   }

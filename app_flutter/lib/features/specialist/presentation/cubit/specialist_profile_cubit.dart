@@ -38,8 +38,10 @@ class SpecialistProfileCubit extends Cubit<SpecialistProfileState> {
     emit(state.copyWith(loading: true));
     try {
       final profile = await _repository.byId(specialistId);
+      if (isClosed) return;
       emit(state.copyWith(loading: false, profile: profile));
     } on Failure catch (failure) {
+      if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }

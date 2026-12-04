@@ -53,9 +53,9 @@ class GoRouterRefreshStream extends ChangeNotifier {
 
 bool _isProtected(String path) {
   if (path == '/order/create') return false; // guest заполняет черновик
+  if (path.startsWith('/report/')) return false; // POST /reports public
   return path.startsWith('/order/') ||
       path.startsWith('/chat/') ||
-      path.startsWith('/report/') ||
       path == '/verification' ||
       path == '/wallet/topup' ||
       path == '/profile/edit';

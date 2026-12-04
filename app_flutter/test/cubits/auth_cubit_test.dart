@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
@@ -53,6 +54,47 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(auth.state.status, AuthStatus.guest);
       expect(getIt<DemoStore>().currentUser, isNull);
+    });
+
+    test('недоступная сеть при bootstrap не стирает токен и сессию', () async {
+      await loginDemo();
+      final tokens = InMemoryTokenStorage();
+      await tokens.writeToken('remote-token');
+      final repo = _MockAuthRepository();
+      when(() => repo.me()).thenThrow(const NetworkFailure());
+
+      final auth = AuthCubit(
+        repository: repo,
+        tokenStorage: tokens,
+        prefs: getIt<SharedPreferences>(),
+        events: getIt<SessionEvents>(),
+      );
+      addTearDown(auth.close);
+      await auth.bootstrap();
+
+      expect(auth.state.isAuthenticated, isTrue);
+      expect(await tokens.readToken(), 'remote-token');
+    });
+
+    test('401 при bootstrap стирает токен и сессию', () async {
+      await loginDemo();
+      final tokens = InMemoryTokenStorage();
+      await tokens.writeToken('remote-token');
+      final repo = _MockAuthRepository();
+      when(() => repo.me()).thenThrow(const UnauthorizedFailure());
+
+      final auth = AuthCubit(
+        repository: repo,
+        tokenStorage: tokens,
+        prefs: getIt<SharedPreferences>(),
+        events: getIt<SessionEvents>(),
+      );
+      addTearDown(auth.close);
+      await auth.bootstrap();
+
+      expect(auth.state.isGuest, isTrue);
+      expect(await tokens.readToken(), isNull);
+      expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
     });
   });
 
@@ -167,3 +209,5 @@ void main() {
     });
   });
 }
+
+class _MockAuthRepository extends Mock implements AuthRepository {}

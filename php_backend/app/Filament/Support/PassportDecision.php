@@ -55,10 +55,14 @@ final class PassportDecision
             return false;
         }
 
+        $tg = ($approved->user->locale ?? 'ru') === 'tg';
+
         self::push(
             $approved->user,
-            'Паспорт проверен',
-            'Ваш паспорт проверен — бейдж «Паспорт проверен» активирован.',
+            $tg ? 'Шиноснома санҷида шуд' : 'Паспорт проверен',
+            $tg
+                ? 'Шиносномаи шумо санҷида шуд — нишони «Шиноснома санҷида шуд» фаъол гардид.'
+                : 'Ваш паспорт проверен — бейдж «Паспорт проверен» активирован.',
             ['verification_id' => $approved->id, 'status' => VerificationStatus::Approved->value],
         );
 
@@ -95,10 +99,14 @@ final class PassportDecision
             return false;
         }
 
+        $tg = ($rejected->user->locale ?? 'ru') === 'tg';
+
         self::push(
             $rejected->user,
-            'Паспорт не прошёл проверку',
-            'Причина: '.$reason.'. Загрузите новые фото и отправьте заявку повторно.',
+            $tg ? 'Шиноснома аз санҷиш нагузашт' : 'Паспорт не прошёл проверку',
+            $tg
+                ? 'Сабаб: '.$reason.'. Акси нав бор кунед ва дархостро аз нав фиристед.'
+                : 'Причина: '.$reason.'. Загрузите новые фото и отправьте заявку повторно.',
             ['verification_id' => $rejected->id, 'status' => VerificationStatus::Rejected->value],
         );
 
@@ -139,10 +147,14 @@ final class PassportDecision
             return false;
         }
 
+        $tg = ($revoked->user->locale ?? 'ru') === 'tg';
+
         self::push(
             $revoked->user,
-            'Бейдж «Паспорт проверен» отозван',
-            'Причина: '.$reason.'. Загрузите новые фото и отправьте заявку повторно.',
+            $tg ? 'Нишони «Шиноснома санҷида шуд» бозпас гирифта шуд' : 'Бейдж «Паспорт проверен» отозван',
+            $tg
+                ? 'Сабаб: '.$reason.'. Акси нав бор кунед ва дархостро аз нав фиристед.'
+                : 'Причина: '.$reason.'. Загрузите новые фото и отправьте заявку повторно.',
             ['verification_id' => $revoked->id, 'status' => VerificationStatus::Rejected->value],
         );
 

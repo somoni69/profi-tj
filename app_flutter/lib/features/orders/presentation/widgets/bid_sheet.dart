@@ -80,7 +80,7 @@ class _BidSheetView extends StatelessWidget {
       builder: (context, state) {
         final scheme = Theme.of(context).colorScheme;
         return LiquidGlassSurface(
-          sigma: LiquidGlassTokens.blurXl,
+          sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurXl),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           showShadow: false,
           padding: EdgeInsets.only(
@@ -119,12 +119,23 @@ class _BidSheetView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Icon(Icons.info_outline, size: 20),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.bonusFirstNotice,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
                       ),
                     ),
                   ],

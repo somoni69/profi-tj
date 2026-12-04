@@ -96,7 +96,7 @@ export function UsersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат">Никого не нашли. Измените запрос.</Td>
+                <Td label="Результат" colSpan={6}>Никого не нашли. Измените запрос.</Td>
               </tr>
             ) : null}
             {rows.map((user) => (

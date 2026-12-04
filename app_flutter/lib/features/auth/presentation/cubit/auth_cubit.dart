@@ -93,9 +93,20 @@ class AuthCubit extends Cubit<AuthState> {
       }
       _persistUser(user);
       emit(AuthState(status: AuthStatus.authenticated, user: user));
+    } on UnauthorizedFailure {
+      await _clearSession();
     } on Failure {
-      await _tokenStorage.clear();
-      emit(const AuthState(status: AuthStatus.guest));
+      // Сеть/сервер недоступны — не разлогиниваем: токен остаётся, сессию
+      // поднимаем из кэша пользователя.
+      final cached = _prefs.getString(_userKey);
+      if (cached == null) {
+        emit(const AuthState(status: AuthStatus.guest));
+        return;
+      }
+      final user =
+          UserModel.fromJson(jsonDecode(cached) as Map<String, dynamic>).toEntity();
+      _demoStore?.currentUser = user;
+      emit(AuthState(status: AuthStatus.authenticated, user: user));
     }
   }
 

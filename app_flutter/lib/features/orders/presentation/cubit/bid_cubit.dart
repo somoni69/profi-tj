@@ -64,6 +64,7 @@ class BidCubit extends Cubit<BidState> {
       ));
 
   Future<void> submit() async {
+    if (state.submitting) return;
     if (state.message.trim().isEmpty) {
       emit(state.copyWith(error: const ValidationFailure()));
       return;

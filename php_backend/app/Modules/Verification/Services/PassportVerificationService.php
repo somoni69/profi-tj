@@ -7,6 +7,7 @@ namespace App\Modules\Verification\Services;
 use App\Enums\VerificationStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Models\PassportVerification;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -84,6 +85,13 @@ class PassportVerificationService
                     'status' => VerificationStatus::Pending,
                 ]);
             });
+        } catch (UniqueConstraintViolationException $e) {
+            // Параллельная подача создала запись первой (unique user_id).
+            $disk->delete([$frontKey, $selfieKey]);
+
+            throw ValidationException::withMessages([
+                'passport' => 'Документы уже на проверке.',
+            ]);
         } catch (\Throwable $e) {
             // Транзакция не прошла — новые фото не должны стать сиротами (M13).
             $disk->delete([$frontKey, $selfieKey]);

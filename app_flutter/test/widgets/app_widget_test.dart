@@ -11,6 +11,8 @@ import 'package:profi_tj/features/auth/presentation/pages/auth_page.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/presentation/pages/order_details_page.dart';
 import 'package:profi_tj/features/orders/presentation/widgets/bid_sheet.dart';
+import 'package:profi_tj/features/profile/presentation/pages/report_page.dart';
+import 'package:profi_tj/features/specialist/presentation/pages/specialist_page.dart';
 import 'package:profi_tj/features/specialist/presentation/pages/specialists_page.dart';
 
 import '../helpers/harness.dart';
@@ -213,8 +215,53 @@ void main() {
     });
   });
 
+  group('Жалоба гостя', () {
+    testWidgets('гость открывает жалобу на анкету без входа', (tester) async {
+      await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
+      final router = GoRouter(
+        initialLocation: '/specialist/spec-firdavs',
+        routes: [
+          GoRoute(
+            path: '/specialist/:id',
+            builder: (_, state) =>
+                SpecialistPage(specialistId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/report/:type/:id',
+            builder: (_, state) => ReportPage(
+              reportableType: state.pathParameters['type']!,
+              reportableId: state.pathParameters['id']!,
+            ),
+          ),
+          GoRoute(
+            path: '/auth',
+            builder: (_, _) => const Scaffold(body: Center(child: Text('AUTH'))),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          locale: const Locale('ru'),
+          supportedLocales: AppL10n.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(getIt<AuthCubit>().state.isGuest, isTrue);
+      await tester.tap(find.byKey(const Key('report_specialist_button')));
+      await tester.pumpAndSettle();
+
+      // POST /reports — public: гостя не выкидывает на экран входа.
+      expect(find.text('AUTH'), findsNothing);
+      expect(find.byType(ReportPage), findsOneWidget);
+    });
+  });
+
   group('Модалка отклика', () {
-    testWidgets('показывает списание цены лида с бонусного баланса', (
+    testWidgets('показывает списание цены лида и правило «бонус первым»', (
       tester,
     ) async {
       await setupDemoDependencies();
@@ -234,7 +281,11 @@ void main() {
 
       expect(find.byKey(const Key('bid_cost_notice')), findsOneWidget);
       expect(
-        find.text('Спишется 5.00 сомони с бонусного баланса'),
+        find.text('Спишется 5.00 сомони за отклик'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Бонусный баланс списывается первым'),
         findsOneWidget,
       );
       expect(find.byKey(const Key('bid_price_field')), findsOneWidget);

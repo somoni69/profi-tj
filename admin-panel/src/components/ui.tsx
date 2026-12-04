@@ -97,9 +97,9 @@ export function Th({ children }: { children: ReactNode }) {
   );
 }
 
-export function Td({ children, label }: { children: ReactNode; label: string }) {
+export function Td({ children, label, colSpan }: { children: ReactNode; label: string; colSpan?: number }) {
   return (
-    <td data-label={label} className="border-b border-line px-4 py-3 align-middle text-navy md:border-b">
+    <td data-label={label} colSpan={colSpan} className="border-b border-line px-4 py-3 align-middle text-navy md:border-b">
       <span className="min-w-0">{children}</span>
     </td>
   );

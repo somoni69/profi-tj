@@ -88,8 +88,7 @@ export default function MasterLeadForm() {
             Заявка не была сохранена на сервере: сервис ещё в разработке.{" "}
             {telegramUrl ? (
               <>
-                Напишите нам в Telegram, чтобы попасть в список первых мастеров и получить 100
-                сомони на старт:{" "}
+                Напишите нам в Telegram, чтобы попасть в список первых мастеров:{" "}
                 <a
                   href={telegramUrl}
                   target="_blank"
@@ -201,8 +200,8 @@ export default function MasterLeadForm() {
         value={values.comment}
         onChange={(event) => set("comment", event.target.value)}
         error={errors.comment}
-        hint="Необязательно: расскажите о себе, инструментах, районах выезда (до 1000 символов)"
-        maxLength={1000}
+        hint="Необязательно: расскажите о себе, инструментах, районах выезда (до 500 символов)"
+        maxLength={500}
         rows={4}
       />
       <Button type="submit" size="lg" disabled={submitting}>

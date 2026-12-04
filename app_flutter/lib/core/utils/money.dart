@@ -8,8 +8,9 @@ double? parseMoney(String? raw) {
   return double.tryParse(raw.trim().replaceAll(',', '.'));
 }
 
+/// Даты API — UTC (ISO 8601), показываем в локальном времени устройства.
 String formatDate(DateTime date, String locale) =>
-    DateFormat.yMMMd(locale == 'tg' ? 'ru' : locale).format(date);
+    DateFormat.yMMMd(locale == 'tg' ? 'ru' : locale).format(date.toLocal());
 
 String formatDateTime(DateTime date, String locale) =>
-    DateFormat.yMMMd(locale == 'tg' ? 'ru' : locale).add_Hm().format(date);
+    DateFormat.yMMMd(locale == 'tg' ? 'ru' : locale).add_Hm().format(date.toLocal());

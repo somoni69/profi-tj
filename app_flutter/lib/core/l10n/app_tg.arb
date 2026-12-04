@@ -144,7 +144,7 @@
   "filterCategory": "Категория",
   "bidAction": "Посух додан",
   "bidTitle": "Посух ба фармоиш",
-  "bidCostNotice": "{amount} сомонӣ аз ҳисоби бонусӣ хориҷ мешавад",
+  "bidCostNotice": "Барои посух {amount} сомонӣ хориҷ мешавад",
   "bidPriceLabel": "Нархи шумо, сомонӣ",
   "bidMessageLabel": "Шарҳ ба мизоҷ",
   "bidMessageHint": "Кай омада метавонед, ба нарх чӣ дохил аст…",

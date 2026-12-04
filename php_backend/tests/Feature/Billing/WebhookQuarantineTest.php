@@ -45,6 +45,22 @@ beforeEach(function () {
     ], $overrides);
 });
 
+it('quarantines a payment for a deleted account and keeps the invoice pending', function () {
+    $this->user->delete();
+
+    ($this->sendWebhook)(($this->payload)())
+        ->assertOk()
+        ->assertJsonPath('data.status', 'pending');
+
+    $q = WebhookQuarantine::query()->first();
+    expect($q)->not->toBeNull()
+        ->and($q->reason)->toContain('удалённого аккаунта')
+        ->and($q->invoice_id)->toBe($this->invoice->id);
+
+    $wallet = Wallet::query()->where('user_id', $this->user->id)->first();
+    expect($wallet->balance_tjs)->toBe('0.00');
+});
+
 it('quarantines amount mismatch for manual reconciliation (M2)', function () {
     ($this->sendWebhook)(($this->payload)(['amount_tjs' => '49.00']))->assertStatus(422);
 

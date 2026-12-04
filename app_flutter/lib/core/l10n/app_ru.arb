@@ -154,7 +154,7 @@
   "filterCategory": "Категория",
   "bidAction": "Откликнуться",
   "bidTitle": "Отклик на заказ",
-  "bidCostNotice": "Спишется {amount} сомони с бонусного баланса",
+  "bidCostNotice": "Спишется {amount} сомони за отклик",
   "@bidCostNotice": { "placeholders": { "amount": { "type": "String" } } },
   "bidPriceLabel": "Ваша цена, сомони",
   "bidMessageLabel": "Комментарий клиенту",

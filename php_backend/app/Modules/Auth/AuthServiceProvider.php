@@ -7,6 +7,9 @@ namespace App\Modules\Auth;
 use App\Modules\Auth\Contracts\OtpSenderInterface;
 use App\Modules\Auth\Services\LogOtpSender;
 use App\Modules\Auth\Services\TelegramGatewaySender;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,6 +36,10 @@ class AuthServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // verify-otp — публичный эндпоинт: помимо счётчика попыток на номер
+        // ограничиваем частоту запросов с одного IP.
+        RateLimiter::for('otp-verify', fn (Request $request): Limit => Limit::perMinute(30)->by($request->ip()));
+
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');

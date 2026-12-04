@@ -12,6 +12,7 @@ import {
   allCategories,
   findCategoryWithParent,
   findCity,
+  leadPriceFrom,
 } from "@/lib/catalog";
 import { getSiteUrl, getTelegramUrl } from "@/lib/config";
 import { buildJsonLd, buildSeoMetadata, categoryPagePath, serializeJsonLd } from "@/lib/seo";
@@ -145,7 +146,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
               </>
             )}
             . Сравнивайте рейтинги, отзывы по реальным заказам и бейдж{" "}
-            <Badge variant="verified" />. Отклик мастера стоит от {Number(category.leadPriceTjs)}{" "}
+            <Badge variant="verified" />. Отклик мастера стоит от {leadPriceFrom(category)}{" "}
             сомони, для заказчика поиск бесплатный.
           </p>
         </header>

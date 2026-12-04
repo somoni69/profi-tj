@@ -479,7 +479,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String bidCostNotice(String amount) {
-    return 'Спишется $amount сомони с бонусного баланса';
+    return 'Спишется $amount сомони за отклик';
   }
 
   @override

@@ -481,7 +481,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String bidCostNotice(String amount) {
-    return '$amount сомонӣ аз ҳисоби бонусӣ хориҷ мешавад';
+    return 'Барои посух $amount сомонӣ хориҷ мешавад';
   }
 
   @override

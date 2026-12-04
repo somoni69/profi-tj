@@ -33,6 +33,20 @@ it('keeps verify attempts across code resends (M9: 5 на номер, не на 
         ->assertStatus(429);
 });
 
+it('verify-otp throttled per IP even when each request uses a fresh phone', function () {
+    for ($i = 0; $i < 30; $i++) {
+        $phone = '+992'.(900000000 + $i);
+        $this->postJson('/api/v1/auth/send-otp', ['phone' => $phone])->assertStatus(202);
+        $this->postJson('/api/v1/auth/verify-otp', ['phone' => $phone, 'code' => '0000'])
+            ->assertStatus(422);
+    }
+
+    $phone = '+992900000099';
+    $this->postJson('/api/v1/auth/send-otp', ['phone' => $phone])->assertStatus(202);
+    $this->postJson('/api/v1/auth/verify-otp', ['phone' => $phone, 'code' => '0000'])
+        ->assertStatus(429);
+});
+
 it('daily OTP limit follows the phone, not a spoofable IP (M10)', function () {
     $phone = '+992900000003';
 

@@ -72,6 +72,13 @@ describe("контракт каталога веб ↔ бэкенд", () => {
     }
   });
 
+  it("у корневых ниш нет своей цены отклика (как в бэкенде)", () => {
+    for (const root of ROOT_CATEGORIES) {
+      const backend = backendCategories.find((c) => c.slug === root.slug)!;
+      expect(root.leadPriceTjs, root.slug).toBe(backend.lead_price_tjs);
+    }
+  });
+
   it("структура корней и подкатегорий совпадает с бэкендом", () => {
     expect(ROOT_CATEGORIES.map((root) => root.slug)).toEqual(
       backendCategories.map((root) => root.slug),

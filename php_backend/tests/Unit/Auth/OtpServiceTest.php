@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Auth\Exceptions\OtpRateLimitException;
 use App\Modules\Auth\Services\OtpService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 const UNIT_PHONE = '+992901234567';
@@ -24,8 +25,8 @@ it('send кладёт hash кода в cache с ttl и возвращает па
     $entry = Cache::get('otp:'.UNIT_PHONE);
 
     expect($entry['hash'])->toBe(hash('sha256', '1111'))
-        ->and($entry['attempts'])->toBe(0)
-        ->and($entry['expires_at'])->toBeGreaterThan(now()->getTimestamp());
+        ->and($entry['expires_at'])->toBeGreaterThan(now()->getTimestamp())
+        ->and(RateLimiter::attempts('otp:verify:'.UNIT_PHONE))->toBe(0);
 });
 
 it('verify с верным кодом очищает cache', function () {
@@ -52,7 +53,7 @@ it('неверный код увеличивает attempts и бросает Va
         expect($e->errors())->toHaveKey('code');
     }
 
-    expect(Cache::get('otp:'.UNIT_PHONE)['attempts'])->toBe(1);
+    expect(RateLimiter::attempts('otp:verify:'.UNIT_PHONE))->toBe(1);
 });
 
 it('после 5 неверных попыток бросает OtpRateLimitException', function () {

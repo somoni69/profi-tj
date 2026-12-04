@@ -17,11 +17,30 @@ const securityHeaders = [
   },
 ];
 
+/** Домены своих медиа: API и публичный бакет. Не заданы → remote-картинки запрещены. */
+function mediaHosts(): string[] {
+  const hosts = [process.env.NEXT_PUBLIC_API_URL, process.env.NEXT_PUBLIC_MEDIA_URL]
+    .map((raw) => {
+      try {
+        return raw?.trim() ? new URL(raw.trim()).hostname : null;
+      } catch {
+        return null;
+      }
+    })
+    .filter((host): host is string => host !== null);
+
+  return [...new Set(hosts)];
+}
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Аватары/портфолио с R2/API (домен задаётся env) — next/image (аудит L21).
+  // Аватары/портфолио с R2/API (аудит L21). Открытый hostname "**" превращал
+  // /_next/image в чужой прокси — разрешаем только свои домены из env.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "**" }],
+    remotePatterns: mediaHosts().map((hostname) => ({
+      protocol: "https" as const,
+      hostname,
+    })),
   },
   async headers() {
     return [

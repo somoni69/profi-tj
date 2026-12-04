@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { CatalogCategory } from "@/lib/catalog";
+import { leadPriceFrom, type CatalogCategory } from "@/lib/catalog";
 
 const ICONS: Record<string, React.ReactNode> = {
   "santehnika-i-elektrika": (
@@ -58,7 +58,7 @@ export default function CategoryCard({ category, citySlug = "dushanbe" }: Catego
         </span>
       )}
       <span className="mt-auto text-xs tabular-nums text-muted">
-        Отклик мастера от {Number(category.leadPriceTjs)} сомони
+        Отклик мастера от {leadPriceFrom(category)} сомони
       </span>
     </Link>
   );

@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Генерация, хранение и проверка OTP + rate limiting (cache-драйвер).
  *
- * Хранение: Cache::put("otp:{phone}", {hash, attempts, expires_at}, ttl).
+ * Хранение: Cache::put("otp:{phone}", {hash, expires_at}, ttl).
+ * Попытки ввода: атомарный счётчик RateLimiter "otp:verify:{phone}".
  * Каскад доставки: OtpSenderInterface (Telegram в prod, Log в local/testing);
  * при неудаче — SendOtpJob → OsonSMS в очереди.
  */
@@ -46,14 +47,10 @@ class OtpService
 
         $code = $this->generateCode();
 
-        // Счётчик попыток переживает повторную отправку (аудит M9):
-        // 5 попыток на номер, а не 5 на каждый новый код.
-        $existing = Cache::get($this->cacheKey($phone));
-        $attempts = is_array($existing) ? (int) ($existing['attempts'] ?? 0) : 0;
-
+        // Счётчик попыток живёт отдельным ключом (otp:verify:{phone}) и переживает
+        // повторную отправку (аудит M9): 5 попыток на номер, а не на каждый код.
         Cache::put($this->cacheKey($phone), [
             'hash' => hash('sha256', $code),
-            'attempts' => $attempts,
             'expires_at' => now()->addSeconds($ttl)->getTimestamp(),
         ], $ttl);
 
@@ -81,7 +78,7 @@ class OtpService
         $key = $this->cacheKey($phone);
         $entry = Cache::get($key);
 
-        if (! is_array($entry) || ! isset($entry['hash'], $entry['attempts'])) {
+        if (! is_array($entry) || ! isset($entry['hash'])) {
             throw ValidationException::withMessages([
                 'code' => 'Код не найден или истёк. Запросите новый.',
             ]);
@@ -96,19 +93,23 @@ class OtpService
             ]);
         }
 
-        if ($entry['attempts'] >= self::MAX_VERIFY_ATTEMPTS) {
-            throw new OtpRateLimitException($this->remainingTtl($entry));
+        // Инкремент до проверки: RateLimiter::hit атомарен на Redis (INCR),
+        // поэтому параллельные запросы не читают одно и то же значение счётчика
+        // и не обходят лимит перебора волнами.
+        $attemptsKey = $this->attemptsKey($phone);
+        $attempts = RateLimiter::hit($attemptsKey, $this->remainingTtl($entry));
+
+        if ($attempts > self::MAX_VERIFY_ATTEMPTS) {
+            throw new OtpRateLimitException(RateLimiter::availableIn($attemptsKey));
         }
 
         if (! hash_equals($entry['hash'], hash('sha256', $code))) {
-            $entry['attempts']++;
-            Cache::put($key, $entry, $this->remainingTtl($entry));
-
             throw ValidationException::withMessages([
                 'code' => 'Неверный код подтверждения.',
             ]);
         }
 
+        RateLimiter::clear($attemptsKey);
         Cache::forget($key);
     }
 
@@ -126,6 +127,11 @@ class OtpService
     private function cacheKey(string $phone): string
     {
         return "otp:{$phone}";
+    }
+
+    private function attemptsKey(string $phone): string
+    {
+        return "otp:verify:{$phone}";
     }
 
     private function remainingTtl(array $entry): int

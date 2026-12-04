@@ -4,17 +4,17 @@ import SearchBar from "@/components/SearchBar";
 import CategoryCard from "@/components/CategoryCard";
 import Reveal from "@/components/Reveal";
 import { ButtonLink } from "@/components/ui/Button";
-import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
+import { CITIES, ROOT_CATEGORIES, leadPriceFrom } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
 import { serializeJsonLd } from "@/lib/seo";
 
-const MIN_LEAD_PRICE = Math.min(...ROOT_CATEGORIES.map((c) => Number(c.leadPriceTjs)));
+const MIN_LEAD_PRICE = Math.min(...ROOT_CATEGORIES.map(leadPriceFrom));
 
 const FACTS = [
   { value: String(CITIES.length), label: "городов Таджикистана" },
   { value: String(ROOT_CATEGORIES.length), label: "категорий услуг" },
   { value: `от ${MIN_LEAD_PRICE}`, label: "сомони за отклик мастера" },
-  { value: "100", label: "сомони бонус на старт" },
+  { value: "48", label: "часов — возврат за отклик без контактов" },
 ];
 
 function CheckIcon() {

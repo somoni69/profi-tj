@@ -135,6 +135,17 @@ class WalletService implements WalletServiceInterface
             // Идемпотентность и проверка contact_open — под блокировкой кошелька.
             $wallet = $this->lockedWallet($refund->specialistId);
 
+            // Кошелёк закрыт при удалении аккаунта: возврат воскресил бы
+            // баланс удалённого пользователя.
+            $closed = WalletTransaction::query()
+                ->where('user_id', $refund->specialistId)
+                ->where('type', WalletTransactionType::AccountClosure)
+                ->exists();
+
+            if ($closed) {
+                throw new RefundNotAllowedException($refund->bidId);
+            }
+
             $existing = WalletTransaction::query()
                 ->where('user_id', $refund->specialistId)
                 ->where('type', WalletTransactionType::BidRefund)
@@ -165,7 +176,9 @@ class WalletService implements WalletServiceInterface
             if ($charges->isEmpty() && $refund->walletTransactionId !== null) {
                 $linked = WalletTransaction::query()->find($refund->walletTransactionId);
 
-                if ($linked !== null && $linked->type === WalletTransactionType::BidCharge) {
+                if ($linked !== null
+                    && $linked->type === WalletTransactionType::BidCharge
+                    && $linked->user_id === $refund->specialistId) {
                     $charges = collect([$linked]);
                 }
             }

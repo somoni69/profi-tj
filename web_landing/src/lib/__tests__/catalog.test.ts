@@ -110,10 +110,15 @@ describe("каталог: категории и цены откликов", () =
     for (const slug of slugs) expect(slug).toMatch(SLUG_RE);
   });
 
-  it("все цены — строки decimal в диапазоне 3–10 сомони", () => {
+  it("цены — строки decimal: подкатегории 3–10 сомони, корни 0.00", () => {
     for (const category of allCategories()) {
       expect(category.leadPriceTjs).toMatch(MONEY_RE);
       const price = Number(category.leadPriceTjs);
+      if (category.children.length > 0) {
+        // Корень — витрина ниши: заказ публикуется только в подкатегории.
+        expect(price).toBe(0);
+        continue;
+      }
       expect(price).toBeGreaterThanOrEqual(3);
       expect(price).toBeLessThanOrEqual(10);
     }

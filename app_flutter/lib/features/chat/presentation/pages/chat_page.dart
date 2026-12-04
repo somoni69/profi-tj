@@ -53,6 +53,7 @@ class _ChatViewState extends State<_ChatView> {
 
   /// Пользователь нажал «Отправить» — ждём эхо сервера.
   bool _awaitingSent = false;
+  String _pendingText = '';
 
   @override
   void initState() {
@@ -69,11 +70,14 @@ class _ChatViewState extends State<_ChatView> {
   }
 
   void _send() {
+    final cubit = context.read<ChatCubit>();
+    if (cubit.state.sending) return;
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     // Эхо сервера появится в списке — именно его и покажем с анимацией.
     _awaitingSent = true;
-    context.read<ChatCubit>().send(text);
+    _pendingText = text;
+    cubit.send(text);
     _controller.clear();
   }
 
@@ -210,6 +214,10 @@ class _ChatViewState extends State<_ChatView> {
                   child: BlocConsumer<ChatCubit, ChatState>(
                     listener: (context, state) {
                       if (state.error != null) {
+                        // Отправка не удалась — возвращаем набранный текст.
+                        if (_awaitingSent && _controller.text.isEmpty) {
+                          _controller.text = _pendingText;
+                        }
                         _awaitingSent = false;
                         showAppSnackBar(context, state.error!.localized(l10n));
                       } else {
@@ -246,7 +254,7 @@ class _ChatViewState extends State<_ChatView> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: LiquidGlassSurface(
-                  sigma: LiquidGlassTokens.blurMd,
+                  sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
                   borderRadius: BorderRadius.circular(24),
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                   child: Row(

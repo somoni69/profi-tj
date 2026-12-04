@@ -6,6 +6,7 @@ use App\Modules\Auth\Jobs\SendOtpJob;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 
 const SEND_OTP_PHONE = '+992901234567';
 
@@ -48,7 +49,7 @@ it('хранит в cache hash фиксированного кода 1111 (testi
 
     expect($entry)->toBeArray()
         ->and($entry['hash'])->toBe(hash('sha256', '1111'))
-        ->and($entry['attempts'])->toBe(0);
+        ->and(RateLimiter::attempts('otp:verify:'.SEND_OTP_PHONE))->toBe(0);
 });
 
 it('ограничивает повторную отправку 1 раз в 60 секунд (429 + retry_after)', function () {

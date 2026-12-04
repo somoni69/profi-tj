@@ -7,6 +7,8 @@ namespace App\Modules\Orders\Listeners;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
+use App\Support\Geo\GeoSchema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -35,5 +37,11 @@ class AnonymizeOrdersOnAccountDeleted
             'location_latitude' => null,
             'location_longitude' => null,
         ]);
+
+        // PostGIS-точка лежит отдельной колонкой: без её очистки дом клиента
+        // остаётся в БД и продолжает матчиться в ленте мастерам.
+        if (GeoSchema::isPostgres()) {
+            DB::table('orders')->where('client_id', $userId)->update(['location' => null]);
+        }
     }
 }

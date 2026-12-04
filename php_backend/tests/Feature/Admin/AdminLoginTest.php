@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Filament\Auth\Login;
 use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 
 /*
@@ -44,7 +45,7 @@ it('sendCode sends the otp via OtpService and notifies', function () {
 
     expect($entry)->toBeArray()
         ->and($entry['hash'])->toBe(hash('sha256', '1111'))
-        ->and($entry['attempts'])->toBe(0);
+        ->and(RateLimiter::attempts("otp:verify:{$phone}"))->toBe(0);
 });
 
 it('sendCode shows a warning notification on rate limit', function () {
@@ -125,7 +126,7 @@ it('does not log in with a wrong code', function () {
     $this->assertGuest();
 
     // Попытка ввода засчитана OtpService.
-    expect(Cache::get("otp:{$admin->phone}")['attempts'])->toBe(1);
+    expect(RateLimiter::attempts("otp:verify:{$admin->phone}"))->toBe(1);
 });
 
 it('does not log in without requesting a code first', function () {

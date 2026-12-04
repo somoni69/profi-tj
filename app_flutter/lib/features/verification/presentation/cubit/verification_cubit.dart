@@ -67,8 +67,15 @@ class VerificationCubit extends Cubit<VerificationState> {
     }
   }
 
-  void setPassport(String path) => emit(state.copyWith(passportPath: path));
-  void setSelfie(String path) => emit(state.copyWith(selfiePath: path));
+  void setPassport(String path) {
+    if (isClosed) return;
+    emit(state.copyWith(passportPath: path));
+  }
+
+  void setSelfie(String path) {
+    if (isClosed) return;
+    emit(state.copyWith(selfiePath: path));
+  }
 
   Future<void> submit() async {
     if (!state.canSubmit) {

@@ -214,6 +214,7 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   }
 
   Future<void> publish() async {
+    if (state.publishing) return;
     if (!state.canPublish) {
       emit(state.copyWith(validationError: true));
       return;

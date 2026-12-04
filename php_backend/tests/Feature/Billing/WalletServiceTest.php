@@ -209,6 +209,54 @@ it('refundBid is idempotent (no second refund, same transaction returned)', func
     expect($wallet->bonus_balance_tjs)->toBe('100.00');
 });
 
+it('does not refund into a closed account (balance stays zero)', function () {
+    ($this->makeWallet)('10.00', '3.00');
+    $charge = $this->service->chargeForBid(walletBidCharge());
+    $bid = ($this->makeBid)($charge);
+
+    $this->service->closeAccount($this->specialist);
+
+    // Крон возврата не должен «воскрешать» баланс удалённого аккаунта.
+    expect(fn () => $this->service->refundBid(walletBidRefund($bid)))
+        ->toThrow(RefundNotAllowedException::class);
+
+    $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
+    expect($wallet->balance_tjs)->toBe('0.00')
+        ->and($wallet->bonus_balance_tjs)->toBe('0.00');
+});
+
+it('ignores a fallback charge belonging to another specialist', function () {
+    ($this->makeWallet)('0.00', '0.00');
+
+    $other = User::factory()->specialist()->create();
+    Wallet::factory()->create([
+        'user_id' => $other->id,
+        'balance_tjs' => '0.00',
+        'bonus_balance_tjs' => '100.00',
+    ]);
+    $foreignCharge = $this->service->chargeForBid(new BidCharge(
+        specialistId: $other->id,
+        orderId: $this->order->id,
+        amountTjs: '5.00',
+        orderTitle: $this->order->title,
+    ));
+
+    $bid = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->specialist->id,
+        'paid_amount_tjs' => '5.00',
+        'wallet_transaction_id' => $foreignCharge->id,
+        'status' => 'sent',
+    ]);
+
+    expect(fn () => $this->service->refundBid(walletBidRefund($bid)))
+        ->toThrow(RuntimeException::class);
+
+    $wallet = Wallet::query()->where('user_id', $this->specialist->id)->first();
+    expect($wallet->balance_tjs)->toBe('0.00')
+        ->and($wallet->bonus_balance_tjs)->toBe('0.00');
+});
+
 it('credits a topup to real balance idempotently by referenceId', function () {
     $this->service->createWallet($this->specialist);
     $reference = (string) Str::uuid7();

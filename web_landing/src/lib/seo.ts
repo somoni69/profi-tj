@@ -60,7 +60,7 @@ export function buildSeoMetadata(params: {
     description,
     alternates: {
       canonical: url,
-      languages: { "ru-RU": url, "tg-TJ": `${url}?lang=tg` },
+      languages: { "ru-RU": url },
     },
     openGraph: {
       title,
@@ -195,7 +195,7 @@ export function buildSpecialistMetadata(params: {
     description,
     alternates: {
       canonical: url,
-      languages: { "ru-RU": url, "tg-TJ": `${url}?lang=tg` },
+      languages: { "ru-RU": url },
     },
     openGraph: {
       title,

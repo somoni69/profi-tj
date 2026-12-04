@@ -958,7 +958,7 @@ abstract class AppL10n {
   /// No description provided for @bidCostNotice.
   ///
   /// In ru, this message translates to:
-  /// **'Спишется {amount} сомони с бонусного баланса'**
+  /// **'Спишется {amount} сомони за отклик'**
   String bidCostNotice(String amount);
 
   /// No description provided for @bidPriceLabel.

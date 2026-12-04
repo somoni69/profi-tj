@@ -132,10 +132,20 @@ class OrderBidController
     {
         $bids = OrderBid::query()
             ->where('specialist_id', $request->user()->id)
-            ->with(['order.category', 'order.city', 'order.district', 'order.client'])
+            ->with([
+                'order.category', 'order.city', 'order.district', 'order.client',
+                'specialist.specialistProfile.user.city',
+            ])
             ->latest()
             ->paginate(20)
             ->withQueryString();
+
+        SpecialistCardResource::attachServices(
+            $bids->getCollection()
+                ->map(fn (OrderBid $bid) => $bid->specialist?->specialistProfile)
+                ->filter()
+                ->values()
+        );
 
         return BidResource::collection($bids);
     }

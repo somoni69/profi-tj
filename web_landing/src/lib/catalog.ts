@@ -100,7 +100,7 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
   {
     slug: "santehnika-i-elektrika",
     name: { ru: "Сантехника и электрика", tg: "Сантехника ва барқ" },
-    leadPriceTjs: "5.00",
+    leadPriceTjs: "0.00",
     keywords: ["сантехн", "электр", "кран", "провод", "розетк", "свет"],
     children: [
       {
@@ -143,7 +143,7 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
   {
     slug: "remont-bytovoy-tehniki",
     name: { ru: "Ремонт бытовой техники и кондиционеров", tg: "Таъмири техникаи маишӣ ва кондитсионерҳо" },
-    leadPriceTjs: "5.00",
+    leadPriceTjs: "0.00",
     keywords: ["техник", "ремонт", "кондиционер", "холодильник", "стиральн"],
     children: [
       {
@@ -186,7 +186,7 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
   {
     slug: "klining",
     name: { ru: "Клининг", tg: "Тозакунӣ (клининг)" },
-    leadPriceTjs: "4.00",
+    leadPriceTjs: "0.00",
     keywords: ["клининг", "уборк", "чистот", "мойк", "химчистк"],
     children: [
       {
@@ -229,7 +229,7 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
   {
     slug: "usto-na-chas",
     name: { ru: "Мелкий бытовой ремонт «Усто на час»", tg: "Таъмири хурди маишӣ «Усто барои як соат»" },
-    leadPriceTjs: "3.00",
+    leadPriceTjs: "0.00",
     keywords: ["усто", "муж на час", "мелк", "ремонт", "мастер на час"],
     children: [
       {
@@ -272,7 +272,7 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
   {
     slug: "repetitory-i-avtoinstruktory",
     name: { ru: "Репетиторы и автоинструкторы", tg: "Репетиторҳо ва мураббиёни мошинронӣ" },
-    leadPriceTjs: "5.00",
+    leadPriceTjs: "0.00",
     keywords: ["репетитор", "обучен", "урок", "инструктор", "вожден"],
     children: [
       {
@@ -317,6 +317,15 @@ export const ROOT_CATEGORIES: CatalogCategory[] = [
 /** Все категории плоским списком (корневые + подкатегории). */
 export function allCategories(): CatalogCategory[] {
   return ROOT_CATEGORIES.flatMap((root) => [root, ...root.children]);
+}
+
+/**
+ * Цена отклика ниши. У корня своей цены нет (бэкенд отдаёт 0.00, заказ
+ * публикуется только в подкатегории) — показываем минимум подкатегорий.
+ */
+export function leadPriceFrom(category: CatalogCategory): number {
+  if (category.children.length === 0) return Number(category.leadPriceTjs);
+  return Math.min(...category.children.map(leadPriceFrom));
 }
 
 export function findCity(slug: string): CatalogCity | undefined {

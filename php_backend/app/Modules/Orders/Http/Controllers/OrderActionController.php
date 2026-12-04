@@ -11,6 +11,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,7 +29,7 @@ class OrderActionController
     {
         $bid = $this->orders->choose($request->user(), $order, $request->validated('bid_id'));
 
-        $bid->load('specialist.specialistProfile.user.city');
+        $this->prepareBid($bid);
 
         return (new BidResource($bid, forClient: true))->response();
     }
@@ -42,7 +43,7 @@ class OrderActionController
 
         if ($key === null) {
             $bid = $this->orders->openContact($request->user(), $order, $bidId);
-            $bid->load('specialist.specialistProfile.user.city');
+            $this->prepareBid($bid);
 
             return (new BidResource($bid, forClient: true))->response()
                 ->header('Idempotent-Replay', 'false');
@@ -61,7 +62,7 @@ class OrderActionController
             function () use ($request, $order, $bidId, &$changed): array {
                 $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
                 $changed = $exchange['changed'];
-                $exchange['bid']->load('specialist.specialistProfile.user.city');
+                $this->prepareBid($exchange['bid']);
 
                 return [
                     'status' => 200,
@@ -93,5 +94,15 @@ class OrderActionController
         $order->load(['category', 'city', 'district', 'client', 'attachments']);
 
         return (new OrderResource($order, ownerView: true))->response();
+    }
+
+    /** Карточка мастера как в POST /bids: город и услуги одним запросом. */
+    private function prepareBid(OrderBid $bid): void
+    {
+        $bid->load('specialist.specialistProfile.user.city');
+
+        if ($bid->specialist?->specialistProfile !== null) {
+            SpecialistCardResource::attachServices(collect([$bid->specialist->specialistProfile]));
+        }
     }
 }

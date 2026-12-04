@@ -119,10 +119,11 @@ class ChatService implements ChatServiceInterface
         });
 
         $recipient = $this->interlocutor($chat, $sender);
+        $tg = ($recipient->locale ?? 'ru') === 'tg';
 
         $this->pushNotifier->send(
             $recipient,
-            'Новое сообщение',
+            $tg ? 'Паёми нав' : 'Новое сообщение',
             Str::limit($body, 100),
             [
                 'type' => 'chat_message',

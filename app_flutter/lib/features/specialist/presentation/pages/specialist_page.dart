@@ -36,15 +36,24 @@ class SpecialistPage extends StatelessWidget {
   }
 }
 
-class _SpecialistView extends StatelessWidget {
+class _SpecialistView extends StatefulWidget {
   const _SpecialistView({required this.specialistId});
 
   final String specialistId;
 
+  @override
+  State<_SpecialistView> createState() => _SpecialistViewState();
+}
+
+class _SpecialistViewState extends State<_SpecialistView> {
+  /// Один future на экран: в build каждый rebuild слал бы новый запрос каталога.
+  late final Future<List<Category>> _categories =
+      getIt<CatalogRepository>().categories();
+
   bool _requireAuth(BuildContext context) {
     if (getIt<AuthCubit>().state.isAuthenticated) return true;
     context.push(
-      '/auth?returnTo=${Uri.encodeComponent('/specialist/$specialistId')}',
+      '/auth?returnTo=${Uri.encodeComponent('/specialist/${widget.specialistId}')}',
     );
     return false;
   }
@@ -54,7 +63,7 @@ class _SpecialistView extends StatelessWidget {
     final l10n = context.l10n;
     try {
       final thread = await getIt<ChatRepository>().openWithSpecialist(
-        specialistId,
+        widget.specialistId,
       );
       if (context.mounted) {
         context.push(
@@ -86,8 +95,8 @@ class _SpecialistView extends StatelessWidget {
             tooltip: l10n.reportAction,
             icon: const Icon(Icons.flag_outlined),
             onPressed: () {
-              if (!_requireAuth(context)) return;
-              context.push('/report/user/$specialistId');
+              // Жалоба доступна гостю: POST /reports public (AGENTS.md п.8).
+              context.push('/report/user/${widget.specialistId}');
             },
           ),
         ],
@@ -180,7 +189,7 @@ class _SpecialistView extends StatelessWidget {
                 Text(card.bio),
                 SectionTitle(l10n.servicesTitle),
                 FutureBuilder<List<Category>>(
-                  future: getIt<CatalogRepository>().categories(),
+                  future: _categories,
                   builder: (context, snapshot) {
                     final flat = flattenCategories(snapshot.data ?? const []);
                     return Column(

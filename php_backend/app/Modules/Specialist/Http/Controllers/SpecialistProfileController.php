@@ -77,7 +77,7 @@ class SpecialistProfileController
             ->firstOrFail();
 
         $profile->setRelation('services', SpecialistService::query()
-            ->where('user_id', $userId)->orderBy('created_at')->get());
+            ->where('user_id', $userId)->with('category')->orderBy('created_at')->get());
         $profile->setRelation('portfolio', SpecialistPortfolioItem::query()
             ->where('user_id', $userId)->orderBy('sort_order')->get());
         $profile->setRelation('reviews', collect());

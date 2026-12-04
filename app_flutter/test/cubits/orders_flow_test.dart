@@ -144,7 +144,7 @@ void main() {
       final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
       addTearDown(cubit.close);
       await cubit.load();
-      expect(cubit.state.order!.categoryContactOpenPrice, 7);
+      expect(cubit.state.order!.categoryContactOpenPrice, 10);
     });
 
     test('принятый demo-отклик сразу с телефоном (order-202)', () async {

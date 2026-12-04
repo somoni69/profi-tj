@@ -292,6 +292,20 @@ class PaymentService
             // (повторная успешная оплата того же инвойса). Из paid не выходим.
             // Повторный failed/cancelled по уже закрытому инвойсу — no-op.
             if (in_array($status, self::SUCCESS_STATUSES, true)) {
+                // Аккаунт удалён: зачислять некому, а creditTopup(null) уронил бы
+                // job. Инвойс не помечаем paid — платёж в карантин для сверки.
+                if ($invoice->user === null) {
+                    $this->quarantine(
+                        $provider,
+                        $invoice->id,
+                        $providerInvoiceId,
+                        'Оплата по инвойсу удалённого аккаунта',
+                        $rawBody,
+                    );
+
+                    return;
+                }
+
                 $updated = PaymentInvoice::query()
                     ->whereKey($invoice->id)
                     ->whereIn('status', [

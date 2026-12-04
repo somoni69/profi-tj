@@ -8,6 +8,7 @@ use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 
 /**
  * Экспорт каталога (города + дерево категорий) в JSON — единый источник
@@ -40,15 +41,20 @@ class ExportCatalogCommand extends Command
             ])->values()->all();
 
         $categories = Category::query()
-            ->whereNull('parent_id')
             ->where('is_active', true)
             ->orderBy('sort_order')
-            ->get()
-            ->map(fn (Category $root): array => $this->categoryNode($root))
+            ->orderBy('name_ru')
+            ->get();
+
+        // Дерево собираем как GET /catalog/categories: только активные, без N+1.
+        $byParent = $categories->groupBy(fn (Category $c): string => (string) $c->parent_id);
+
+        $tree = $categories->whereNull('parent_id')
+            ->map(fn (Category $root): array => $this->categoryNode($root, $byParent))
             ->values()->all();
 
         $json = json_encode(
-            ['cities' => $cities, 'categories' => $categories],
+            ['cities' => $cities, 'categories' => $tree],
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
         );
 
@@ -65,9 +71,10 @@ class ExportCatalogCommand extends Command
     }
 
     /**
+     * @param  Collection<string, Collection<int, Category>>  $byParent
      * @return array<string, mixed>
      */
-    private function categoryNode(Category $category): array
+    private function categoryNode(Category $category, Collection $byParent): array
     {
         return [
             'slug' => $category->slug,
@@ -75,8 +82,8 @@ class ExportCatalogCommand extends Command
             'name_tg' => $category->name_tg,
             'lead_price_tjs' => $category->lead_price_tjs,
             'contact_open_price_tjs' => $category->contact_open_price_tjs,
-            'children' => $category->children
-                ->map(fn (Category $child): array => $this->categoryNode($child))
+            'children' => $byParent->get((string) $category->id, collect())
+                ->map(fn (Category $child): array => $this->categoryNode($child, $byParent))
                 ->values()->all(),
         ];
     }

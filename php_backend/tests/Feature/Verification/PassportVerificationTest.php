@@ -7,6 +7,7 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Listeners\DeleteKycPhotosOnAccountDeleted;
 use App\Modules\Verification\Models\PassportVerification;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -62,6 +63,16 @@ it('rejects a second submission while pending', function (): void {
         ->assertStatus(422);
 
     expect(PassportVerification::query()->count())->toBe(1);
+});
+
+it('allows only one verification row per master (unique user_id)', function (): void {
+    $specialist = User::factory()->specialist()->create();
+    PassportVerification::factory()->for($specialist, 'user')->create();
+
+    // Гонка двух параллельных POST: вторую запись отсекает БД, а не проверка
+    // в сервисе, которая читает состояние до вставки.
+    expect(fn () => PassportVerification::factory()->for($specialist, 'user')->create())
+        ->toThrow(UniqueConstraintViolationException::class);
 });
 
 it('rejects a submission when already approved', function (): void {

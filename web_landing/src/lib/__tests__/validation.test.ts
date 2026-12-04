@@ -89,7 +89,7 @@ describe("валидация формы мастера", () => {
     expect(validateMasterLead({ ...VALID, experience_years: "2.5" }).experience_years).toBeDefined();
   });
 
-  it("комментарий необязателен, но ограничен 1000 символов", () => {
+  it("комментарий необязателен, но ограничен 500 символов", () => {
     expect(validateMasterLead({ ...VALID, comment: "" })).toEqual({});
     expect(validateMasterLead({ ...VALID, comment: "я".repeat(501) }).comment).toBeDefined();
   });
