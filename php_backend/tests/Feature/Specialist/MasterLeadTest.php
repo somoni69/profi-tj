@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
+use App\Modules\Specialist\Models\MasterLead;
 
 /*
 | POST /leads (public): предрегистрация мастера с лендинга, rate limit 5/сутки IP.
@@ -76,7 +77,7 @@ it('rate limits leads to 5 per day per ip', function () {
     $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234569']))
         ->assertStatus(429);
 
-    expect(\App\Modules\Specialist\Models\MasterLead::query()->count())->toBe(5);
+    expect(MasterLead::query()->count())->toBe(5);
 });
 
 it('rate limits per client IP behind proxy (X-Forwarded-For), not per web server', function () {
@@ -91,5 +92,28 @@ it('rate limits per client IP behind proxy (X-Forwarded-For), not per web server
 
     // Другой клиент за тем же прокси — своя квота.
     $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234580']), ['X-Forwarded-For' => '203.0.113.11'])
+        ->assertCreated();
+});
+
+it('rate limits leads to 3 per day per phone, so a spoofed ip cannot bypass the quota', function () {
+    for ($i = 0; $i < 3; $i++) {
+        $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234590']), ['X-Forwarded-For' => '203.0.113.2'.$i])
+            ->assertCreated();
+    }
+
+    // Тот же номер с другого (подделанного) IP — 429.
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234590']), ['X-Forwarded-For' => '203.0.113.99'])
+        ->assertStatus(429)
+        ->assertHeader('Retry-After');
+
+    expect(MasterLead::query()->count())->toBe(3);
+});
+
+it('keeps the per-ip quota for a different phone number', function () {
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234591']), ['X-Forwarded-For' => '203.0.113.30'])
+        ->assertCreated();
+
+    // Другой номер — другая квота по телефону.
+    $this->postJson('/api/v1/leads', leadPayload(['phone' => '+992901234592']), ['X-Forwarded-For' => '203.0.113.30'])
         ->assertCreated();
 });

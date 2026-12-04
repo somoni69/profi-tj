@@ -11,7 +11,6 @@ use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,9 +56,9 @@ class ChatService implements ChatServiceInterface
      * Чаты пользователя (как клиента или как мастера), свежие сверху.
      * unread_count — входящие сообщения без read_at.
      *
-     * @return Collection<int, Chat>
+     * @return LengthAwarePaginator<int, Chat>
      */
-    public function listForUser(User $user): Collection
+    public function listForUser(User $user, int $perPage = 20): LengthAwarePaginator
     {
         return Chat::query()
             ->where(fn ($q) => $q->where('client_id', $user->id)->orWhere('specialist_id', $user->id))
@@ -76,7 +75,7 @@ class ChatService implements ChatServiceInterface
             ])
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
-            ->get();
+            ->paginate($perPage);
     }
 
     /**

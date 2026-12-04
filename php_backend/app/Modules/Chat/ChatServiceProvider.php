@@ -6,7 +6,10 @@ namespace App\Modules\Chat;
 
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Chat\Listeners\AnonymizeMessagesOnAccountDeleted;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,6 +32,11 @@ class ChatServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(AccountDeleted::class, AnonymizeMessagesOnAccountDeleted::class);
+
+        // Лимит отправки сообщений: 20/мин на пользователя (IP для гостя).
+        RateLimiter::for('chat-messages', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('profi.rate_limits.chat_messages_per_minute', 20)
+        )->by($request->user()?->id ?: $request->ip()));
 
         Route::middleware('api')
             ->prefix('api/v1')

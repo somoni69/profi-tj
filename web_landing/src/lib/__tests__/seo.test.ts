@@ -42,6 +42,12 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
     expect(meta.title).toBe(buildSeoTitle(city, category));
   });
 
+  it("не объявляет несуществующую tg-альтернативу (B-M12)", () => {
+    const meta = buildSeoMetadata({ city, category, siteUrl: SITE });
+    expect(meta.openGraph.alternateLocale).toEqual([]);
+    expect(meta.alternates.languages).toEqual({ "ru-RU": `${SITE}/dushanbe/santekhniki` });
+  });
+
   it("склоняет город: «в Худжанде», «в Канибадаме»", () => {
     expect(buildSeoTitle(findCity("khujand")!, category)).toContain("в Худжанде");
     expect(buildSeoTitle(findCity("kanibadam")!, category)).toContain("в Канибадаме");
@@ -157,6 +163,7 @@ describe("SEO анкеты мастера: /specialists/[id]", () => {
     expect(meta.openGraph.url).toBe(`${SITE}/specialists/${profile.id}`);
     expect(meta.openGraph.type).toBe("profile");
     expect(meta.openGraph.siteName).toBe("Profi TJ");
+    expect(meta.openGraph.alternateLocale).toEqual([]);
   });
 
   it("JSON-LD: Person с рейтингом и отзывами + BreadcrumbList", () => {

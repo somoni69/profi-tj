@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
     // Статические сегменты раньше {order}.
-    Route::post('orders', [OrderController::class, 'store']);
+    Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:orders');
     Route::get('orders/my', [OrderController::class, 'my']);
     Route::get('orders/feed', [OrderController::class, 'feed']);
 
@@ -20,6 +20,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::post('orders/{order}/bids', [OrderBidController::class, 'store']);
     Route::get('orders/{order}/bids', [OrderBidController::class, 'index']);
+    // GET /bids больше не меняет статус: отметка «просмотрено» — отдельный POST.
+    Route::post('orders/{order}/bids/viewed', [OrderBidController::class, 'markViewed']);
     Route::get('bids/my', [OrderBidController::class, 'my']);
 
     Route::post('orders/{order}/choose', [OrderActionController::class, 'choose']);

@@ -104,6 +104,11 @@ class OrderBidController
         return is_string($key) && $key !== '' ? $key : null;
     }
 
+    /**
+     * GET /orders/{order}/bids — список откликов владельцу (пагинация).
+     * GET ничего не меняет: отметка «клиент просмотрел» — отдельный
+     * POST /orders/{order}/bids/viewed.
+     */
     public function index(Request $request, Order $order): AnonymousResourceCollection
     {
         abort_unless($order->client_id === $request->user()->id, 403, 'Отклики видит только владелец заказа.');
@@ -111,21 +116,32 @@ class OrderBidController
         $bids = $order->bids()
             ->with('specialist.specialistProfile.user.city')
             ->latest()
-            ->get();
+            ->paginate(20)
+            ->withQueryString();
 
         SpecialistCardResource::attachServices(
-            $bids->map(fn (OrderBid $bid) => $bid->specialist?->specialistProfile)->filter()
+            $bids->getCollection()
+                ->map(fn (OrderBid $bid) => $bid->specialist?->specialistProfile)
+                ->filter()
+                ->values()
         );
 
-        // Клиент просмотрел отклики: sent → viewed_by_client.
-        $order->bids()
+        return BidResource::forClientCollection($bids);
+    }
+
+    /**
+     * POST /orders/{order}/bids/viewed — владелец отмечает отклики
+     * просмотренными (sent → viewed_by_client). Идемпотентно.
+     */
+    public function markViewed(Request $request, Order $order): JsonResponse
+    {
+        abort_unless($order->client_id === $request->user()->id, 403, 'Отклики видит только владелец заказа.');
+
+        $viewed = $order->bids()
             ->where('status', BidStatus::Sent)
             ->update(['status' => BidStatus::ViewedByClient]);
 
-        return new AnonymousResourceCollection(
-            $bids->map(fn (OrderBid $bid) => new BidResource($bid, forClient: true)),
-            BidResource::class,
-        );
+        return response()->json(['data' => ['viewed' => $viewed]]);
     }
 
     public function my(Request $request): AnonymousResourceCollection

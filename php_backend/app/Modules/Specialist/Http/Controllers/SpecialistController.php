@@ -15,6 +15,7 @@ use App\Modules\Specialist\Services\GeoMatching;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 
 /**
  * Публичная витрина мастеров (Guest Mode).
@@ -98,6 +99,10 @@ class SpecialistController
 
     public function show(string $userId): JsonResponse
     {
+        // Не-UUID отсекаем до БД: на PostgreSQL сравнение uuid-колонки с
+        // невалидной строкой даёт SQLSTATE 22P02 (500 + шум в логах).
+        abort_unless(Str::isUuid($userId), 404);
+
         $profile = SpecialistProfile::query()
             ->where('user_id', $userId)
             ->whereHas('user', fn ($q) => $q->where('status', 'active')->where('is_specialist_activated', true))

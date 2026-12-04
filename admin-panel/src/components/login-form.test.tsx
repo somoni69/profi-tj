@@ -8,11 +8,14 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("LoginForm", () => {
-  it("shows an error for a wrong code", async () => {
+  it("shows an error for a wrong code without exposing the demo access code", async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
     await user.type(screen.getByLabelText("Код из 4 цифр"), "0000");
     await user.click(screen.getByRole("button", { name: "Войти" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("1111");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Неверный номер или код");
+    // Демо-код не должен светиться в UI: панель — прототип, публичный деплой запрещён.
+    expect(alert.textContent).not.toContain("1111");
   });
 });

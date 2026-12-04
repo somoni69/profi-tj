@@ -53,7 +53,8 @@ export interface SpecialistCard {
   id: string;
   name: string;
   avatar_url: string | null;
-  bio: string;
+  /** У мастера поле необязательное — бэкенд отдаёт null. */
+  bio: string | null;
   experience_years: number;
   is_verified_passport: boolean;
   rating_avg: string;

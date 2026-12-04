@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function (): void {
     // Public (Guest Mode).
-    Route::post('send-otp', [AuthController::class, 'sendOtp'])->name('auth.send-otp');
+    Route::post('send-otp', [AuthController::class, 'sendOtp'])
+        ->middleware('throttle:otp-send')
+        ->name('auth.send-otp');
     Route::post('verify-otp', [AuthController::class, 'verifyOtp'])
         ->middleware('throttle:otp-verify')
         ->name('auth.verify-otp');

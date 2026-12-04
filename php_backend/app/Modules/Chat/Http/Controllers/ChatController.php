@@ -20,12 +20,12 @@ class ChatController
     ) {}
 
     /**
-     * GET /chats — чаты, где auth-пользователь клиент или мастер.
+     * GET /chats — чаты, где auth-пользователь клиент или мастер (пагинация).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
         return ChatResource::collection(
-            $this->chats->listForUser($request->user()),
+            $this->chats->listForUser($request->user())->withQueryString(),
         );
     }
 

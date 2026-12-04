@@ -54,7 +54,10 @@ interface WalletServiceInterface
 
     /**
      * Списать остаток обоих балансов при удалении аккаунта (строки ledger
-     * account_closure). Идемпотентно: при нулевых балансах — no-op.
+     * account_closure) и ВСЕГДА записать маркер закрытия кошелька
+     * (account_closure, balance_type=real) — в том числе при нулевом
+     * остатке: по нему refundBid() запрещает возврат на закрытый кошелёк.
+     * Идемпотентно: повторный вызов не создаёт вторую строку.
      */
     public function closeAccount(User $user): void;
 }

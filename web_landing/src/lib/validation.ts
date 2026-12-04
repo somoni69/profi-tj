@@ -99,22 +99,37 @@ export function toMasterLead(input: MasterLeadInput): MasterLead | null {
 
 /** Валидация уже нормализованного payload на сервере (route handler). */
 export function isValidMasterLeadPayload(payload: unknown): payload is MasterLead {
-  if (typeof payload !== "object" || payload === null) return false;
+  return masterLeadFromPayload(payload) !== null;
+}
+
+/**
+ * Принимает произвольный payload от клиента и возвращает нормализованную
+ * заявку (телефон в формате +992XXXXXXXXX, только разрешённые поля) либо
+ * null, если payload некорректен. Наружу отдаём результат этой функции —
+ * сырой payload клиента в бэкенд уходить не должен.
+ */
+export function masterLeadFromPayload(payload: unknown): MasterLead | null {
+  if (typeof payload !== "object" || payload === null) return null;
   const p = payload as Record<string, unknown>;
-  return (
-    typeof p.name === "string" &&
-    typeof p.phone === "string" &&
-    typeof p.city_slug === "string" &&
-    typeof p.category_slug === "string" &&
-    (p.experience_years === undefined || typeof p.experience_years === "number") &&
-    (p.comment === undefined || typeof p.comment === "string") &&
-    toMasterLead({
-      name: p.name,
-      phone: p.phone,
-      city_slug: p.city_slug,
-      category_slug: p.category_slug,
-      experience_years: p.experience_years === undefined ? "" : String(p.experience_years),
-      comment: typeof p.comment === "string" ? p.comment : "",
-    }) !== null
-  );
+  if (
+    typeof p.name !== "string" ||
+    typeof p.phone !== "string" ||
+    typeof p.city_slug !== "string" ||
+    typeof p.category_slug !== "string"
+  ) {
+    return null;
+  }
+  if (p.experience_years !== undefined && typeof p.experience_years !== "number") return null;
+  if (p.comment !== undefined && typeof p.comment !== "string") return null;
+
+  const lead = toMasterLead({
+    name: p.name,
+    phone: p.phone,
+    city_slug: p.city_slug,
+    category_slug: p.category_slug,
+    experience_years: p.experience_years === undefined ? "" : String(p.experience_years),
+    comment: typeof p.comment === "string" ? p.comment : "",
+  });
+
+  return lead;
 }

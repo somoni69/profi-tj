@@ -5,6 +5,7 @@ import Link from "next/link";
 import Button from "@/components/ui/Button";
 import Input, { Select, Textarea } from "@/components/ui/Input";
 import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
+import { getTelegramUrl } from "@/lib/config";
 import { getDictionary } from "@/lib/i18n";
 import type { LeadSubmitResult } from "@/lib/types";
 import {
@@ -34,7 +35,7 @@ export default function MasterLeadForm() {
   const [values, setValues] = useState<MasterLeadInput>(EMPTY);
   const [errors, setErrors] = useState<MasterLeadErrors>({});
   const [state, setState] = useState<FormState>({ kind: "editing" });
-  const telegramUrl = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || null;
+  const telegramUrl = getTelegramUrl();
 
   function set<K extends keyof MasterLeadInput>(key: K, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));

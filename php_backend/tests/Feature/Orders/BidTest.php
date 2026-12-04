@@ -139,7 +139,7 @@ it('validates bid message', function () {
         ->assertJsonValidationErrors(['message']);
 });
 
-it('lists bids with specialist cards for the owner and marks them viewed', function () {
+it('lists bids with specialist cards for the owner and does not change their status', function () {
     $bid = OrderBid::factory()->create([
         'order_id' => $this->order->id,
         'specialist_id' => $this->master->id,
@@ -153,9 +153,78 @@ it('lists bids with specialist cards for the owner and marks them viewed', funct
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $bid->id)
         ->assertJsonPath('data.0.specialist.id', $this->master->id)
-        ->assertJsonPath('data.0.specialist.name', $this->master->name);
+        ->assertJsonPath('data.0.specialist.name', $this->master->name)
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 1);
 
-    expect($bid->refresh()->status)->toBe(BidStatus::ViewedByClient);
+    // GET ничего не меняет: отметка «просмотрено» — отдельный POST.
+    expect($bid->refresh()->status)->toBe(BidStatus::Sent);
+});
+
+it('exposes the specialist phone to the owner after contacts exchanged', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::ContactsExchanged,
+    ]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id.'/bids')
+        ->assertOk()
+        ->assertJsonPath('data.0.specialist_phone', $this->master->phone);
+});
+
+it('paginates the owner bid list', function () {
+    OrderBid::factory()->count(25)->create(['order_id' => $this->order->id]);
+
+    $response = $this->actingAs($this->client, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id.'/bids');
+
+    $response->assertOk()
+        ->assertJsonCount(20, 'data')
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 25)
+        ->assertJsonPath('meta.last_page', 2);
+});
+
+it('marks bids as viewed through the explicit endpoint', function () {
+    $sent = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::Sent,
+    ]);
+    $alreadyViewed = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'status' => BidStatus::ViewedByClient,
+    ]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids/viewed')
+        ->assertOk()
+        ->assertJsonPath('data.viewed', 1);
+
+    expect($sent->refresh()->status)->toBe(BidStatus::ViewedByClient)
+        ->and($alreadyViewed->refresh()->status)->toBe(BidStatus::ViewedByClient);
+
+    // Идемпотентно: повторный вызов ничего не меняет.
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids/viewed')
+        ->assertOk()
+        ->assertJsonPath('data.viewed', 0);
+});
+
+it('forbids marking bids as viewed to non-owners', function () {
+    $bid = OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::Sent,
+    ]);
+
+    $this->actingAs($this->master, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids/viewed')
+        ->assertForbidden();
+
+    expect($bid->refresh()->status)->toBe(BidStatus::Sent);
 });
 
 it('forbids bid list to non-owners', function () {

@@ -7,6 +7,23 @@ import type { Locale } from "./catalog";
 
 export type UiLocale = Locale;
 
+/**
+ * Текущая локаль интерфейса лендинга. Страницы публикуются только на русском
+ * (маршрутов /tg нет), поэтому UI-словарь и заголовок Accept-Language — ru.
+ * Таджикский словарь заготовлен по AGENTS.md п.7 и включается вместе с
+ * появлением tg-маршрутов: заявлять tg в SEO раньше времени нельзя.
+ */
+export const UI_LOCALE: UiLocale = "ru";
+
+/** Локаль для Open Graph (формат OG/BCP-47 с подрегионом). */
+export const OG_LOCALE = "ru_RU";
+
+/**
+ * Альтернативные локали для Open Graph. Пусто: tg-версий страниц не
+ * существует, и объявлять их поисковику — ложный сигнал (аудит B-M12).
+ */
+export const OG_ALTERNATE_LOCALES: string[] = [];
+
 const ru = {
   brand: "Profi TJ",
   tagline: "Проверенные мастера Таджикистана",

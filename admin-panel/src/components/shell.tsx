@@ -47,6 +47,22 @@ export function DeskShell({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-white" />;
   }
 
+  // Панель — клиентский прототип без серверной авторизации: в production-сборке
+  // показываем заглушку вместо демо-данных, чтобы её нельзя было опубликовать.
+  if (process.env.NODE_ENV === "production") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white px-6">
+        <div className="max-w-md rounded-2xl border border-amber-200 bg-accent-light p-8 text-center">
+          <h1 className="text-lg font-semibold text-navy">Прототип, не боевая админка</h1>
+          <p className="mt-3 text-sm text-muted">
+            Панель работает на демо-данных в браузере и не имеет серверной авторизации.
+            Боевая модерация — в Laravel Filament по адресу <code>/admin</code>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 md:grid md:grid-cols-[240px_1fr]">
       <header className="sticky top-0 z-40 border-b border-line bg-white md:hidden">
@@ -122,7 +138,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         <div className="hidden items-center justify-between border-b border-line bg-white px-6 py-3 md:flex">
           <p className="rounded-lg border border-amber-200 bg-accent-light px-3 py-1.5 text-sm font-medium text-amber-800">
-            Демо-режим · код входа 1111
+            Демо-режим · данные вымышленные
           </p>
           <button
             type="button"
@@ -133,7 +149,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
           </button>
         </div>
         <p className="border-b border-amber-200 bg-accent-light px-4 py-2 text-sm font-medium text-amber-800 md:hidden">
-          Демо-режим. Код входа 1111.
+          Демо-режим. Данные вымышленные.
         </p>
         {notice ? (
           <p role="status" className="border-b border-line bg-success-light px-4 py-2 text-sm font-medium text-success md:px-6">

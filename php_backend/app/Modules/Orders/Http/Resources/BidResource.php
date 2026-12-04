@@ -7,7 +7,9 @@ namespace App\Modules\Orders\Http\Resources;
 use App\Enums\BidStatus;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Pagination\AbstractPaginator;
 
 /**
  * Отклик мастера: {id, specialist: SpecialistCardResource, proposed_price_tjs,
@@ -21,6 +23,19 @@ class BidResource extends JsonResource
         private readonly bool $forClient = false,
     ) {
         parent::__construct($resource);
+    }
+
+    /**
+     * Коллекция откликов для клиента-владельца заказа: телефон мастера
+     * виден после обмена контактами. Пагинация сохраняется.
+     */
+    public static function forClientCollection(AbstractPaginator $paginator): AnonymousResourceCollection
+    {
+        $paginator->setCollection(
+            $paginator->getCollection()->map(fn ($bid) => new static($bid, forClient: true))
+        );
+
+        return new AnonymousResourceCollection($paginator, static::class);
     }
 
     /**

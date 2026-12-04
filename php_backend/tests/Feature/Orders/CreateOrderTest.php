@@ -153,6 +153,22 @@ it('validates order payload', function () {
         ->assertJsonValidationErrors(['photos']);
 });
 
+it('limits order creation to the configured rate limit', function () {
+    Queue::fake();
+
+    $limit = (int) config('profi.rate_limits.orders_per_minute', 10);
+
+    for ($i = 0; $i < $limit; $i++) {
+        $this->actingAs($this->client, 'sanctum')
+            ->postJson('/api/v1/orders', orderPayload($this->leaf, $this->city))
+            ->assertCreated();
+    }
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders', orderPayload($this->leaf, $this->city))
+        ->assertStatus(429);
+});
+
 it('lists my orders with pagination', function () {
     Order::factory()->count(3)->create(['client_id' => $this->client->id]);
     Order::factory()->create(); // чужой заказ

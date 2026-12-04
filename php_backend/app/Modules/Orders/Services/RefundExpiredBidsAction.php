@@ -15,8 +15,17 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Возврат оплаты откликов отменённых заказов старше порога.
- * Живые published-заказы не выбираются. Статус Refunded пишет Orders.
+ * Возврат оплаты откликов закрытых заказов старше порога.
+ *
+ * Отбор:
+ * - заказ cancelled → возвращаем sent/viewed_by_client/rejected (заказ не
+ *   принимает отклики, деньги мастера не должны сгорать);
+ * - заказ completed → возвращаем только rejected: choose() переводит все
+ *   остальные отклики в rejected, а contacts_exchanged/accepted деньги не
+ *   возвращаются (контакт уже показан мастеру).
+ *
+ * Живые published/in_progress заказы не выбираются: мастер должен иметь
+ * возможность откликнуться снова. Статус Refunded пишет Orders.
  */
 class RefundExpiredBidsAction implements RefundExpiredBids
 {
@@ -29,9 +38,20 @@ class RefundExpiredBidsAction implements RefundExpiredBids
         $failed = 0;
 
         OrderBid::query()
-            ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::Rejected])
             ->where('created_at', '<=', $deadline)
-            ->whereHas('order', fn ($query) => $query->where('status', OrderStatus::Cancelled))
+            ->where(function ($query): void {
+                $query
+                    ->where(function ($cancelled): void {
+                        $cancelled
+                            ->whereHas('order', fn ($order) => $order->where('status', OrderStatus::Cancelled))
+                            ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::Rejected]);
+                    })
+                    ->orWhere(function ($completed): void {
+                        $completed
+                            ->whereHas('order', fn ($order) => $order->where('status', OrderStatus::Completed))
+                            ->where('status', BidStatus::Rejected);
+                    });
+            })
             ->chunkById(100, function ($bids) use (&$refunded, &$failed): void {
                 foreach ($bids as $bid) {
                     try {

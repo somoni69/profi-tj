@@ -2,6 +2,7 @@
 
 import type { CatalogCategory, CatalogCity } from "./catalog";
 import { findCategory, findCategoryWithParent, findCity } from "./catalog";
+import { OG_ALTERNATE_LOCALES, OG_LOCALE } from "./i18n";
 import type { SpecialistCard, SpecialistProfile } from "./types";
 
 export const SITE_NAME = "Profi TJ";
@@ -67,8 +68,8 @@ export function buildSeoMetadata(params: {
       description,
       url,
       siteName: SITE_NAME,
-      locale: "ru_RU",
-      alternateLocale: ["tg_TJ"],
+      locale: OG_LOCALE,
+      alternateLocale: OG_ALTERNATE_LOCALES,
       images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
       type: "website",
     },
@@ -111,7 +112,7 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
       const person: Record<string, unknown> = {
         "@type": "Person",
         name: specialist.name,
-        description: specialist.bio,
+        description: specialist.bio ?? "",
         jobTitle: category.name.ru,
         address: { "@type": "PostalAddress", addressLocality: specialist.city?.name_ru },
       };
@@ -174,7 +175,8 @@ export function buildSpecialistTitle(profile: SpecialistProfile): string {
 
 export function buildSpecialistDescription(profile: SpecialistProfile): string {
   const rating = Number(profile.rating_avg).toFixed(1);
-  const bio = profile.bio.length > 160 ? `${profile.bio.slice(0, 157)}…` : profile.bio;
+  const rawBio = profile.bio ?? "";
+  const bio = rawBio.length > 160 ? `${rawBio.slice(0, 157)}…` : rawBio;
   const verified = profile.is_verified_passport ? " Паспорт проверен." : "";
   return (
     `${profile.name}: ${bio} Рейтинг ${rating}, ${profile.reviews_count} отзывов, ` +
@@ -202,8 +204,8 @@ export function buildSpecialistMetadata(params: {
       description,
       url,
       siteName: SITE_NAME,
-      locale: "ru_RU",
-      alternateLocale: ["tg_TJ"],
+      locale: OG_LOCALE,
+      alternateLocale: OG_ALTERNATE_LOCALES,
       images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
       type: "profile",
     },
@@ -222,7 +224,7 @@ export function buildSpecialistJsonLd(params: {
     "@context": "https://schema.org",
     "@type": "Person",
     name: profile.name,
-    description: profile.bio,
+    description: profile.bio ?? "",
     jobTitle: specialistServiceName(profile),
     url,
     address: { "@type": "PostalAddress", addressLocality: profile.city?.name_ru },

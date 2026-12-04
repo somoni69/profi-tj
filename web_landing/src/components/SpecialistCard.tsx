@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
 import Badge from "@/components/ui/Badge";
 import { findCategory } from "@/lib/catalog";
+import { isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { specialistPagePath } from "@/lib/seo";
 import type { SpecialistCard as SpecialistCardData } from "@/lib/types";
 
@@ -26,13 +28,18 @@ interface SpecialistCardProps {
 }
 
 export default function SpecialistCard({ specialist, isDemo = false }: SpecialistCardProps) {
+  // Изображение — только с наших доменов: иначе next/image бросает исключение
+  // на SSR, а сырой <img> тянет запрос к чужому хосту (аудит W-M3/W-M5).
+  const avatar = isAllowedMediaUrl(specialist.avatar_url) ? specialist.avatar_url : null;
+  // Идентификатор из БД попадает в href — проверяем формат (аудит W-M5).
+  const linkable = isUuid(specialist.id);
+
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        {specialist.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={specialist.avatar_url}
+        {avatar ? (
+          <Image
+            src={avatar}
             alt={`Фото мастера ${specialist.name}`}
             className="h-12 w-12 rounded-full object-cover"
             width={48}
@@ -50,9 +57,13 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
         )}
         <div className="min-w-0">
           <h3 className="truncate text-base font-semibold text-navy">
-            <Link href={specialistPagePath(specialist.id)} className="hover:text-primary">
-              {specialist.name}
-            </Link>
+            {linkable ? (
+              <Link href={specialistPagePath(specialist.id)} className="hover:text-primary">
+                {specialist.name}
+              </Link>
+            ) : (
+              specialist.name
+            )}
           </h3>
           <p className="text-sm text-muted">
             {specialist.city?.name_ru ?? "Город не указан"} · {specialist.experience_years} лет опыта
@@ -77,13 +88,17 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             clipRule="evenodd"
           />
         </svg>
-        <span className="font-semibold tabular-nums text-navy">{Number(specialist.rating_avg).toFixed(1)}</span>
+        <span className="font-semibold tabular-nums text-navy">
+          {Number.isFinite(Number(specialist.rating_avg)) ? Number(specialist.rating_avg).toFixed(1) : "—"}
+        </span>
         <span className="text-muted">
           {specialist.reviews_count} отзывов · {specialist.completed_orders_count} заказов
         </span>
       </p>
 
-      <p className="line-clamp-3 text-sm text-muted">{specialist.bio}</p>
+      {specialist.bio ? (
+        <p className="line-clamp-3 text-sm text-muted">{specialist.bio}</p>
+      ) : null}
 
       {specialist.services.length > 0 && (
         <ul className="mt-auto flex flex-col gap-1 border-t border-line pt-3 text-sm">

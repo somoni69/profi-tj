@@ -11,5 +11,6 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/chats', [ChatController::class, 'index']);
     Route::get('/chats/{chat}/messages', [ChatController::class, 'messages']);
-    Route::post('/chats/{chat}/messages', [ChatController::class, 'storeMessage']);
+    Route::post('/chats/{chat}/messages', [ChatController::class, 'storeMessage'])
+        ->middleware('throttle:chat-messages');
 });

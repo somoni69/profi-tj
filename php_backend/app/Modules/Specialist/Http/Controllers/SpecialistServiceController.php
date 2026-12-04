@@ -9,6 +9,7 @@ use App\Modules\Specialist\Http\Resources\SpecialistServiceResource;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -47,6 +48,9 @@ class SpecialistServiceController
 
     public function destroy(Request $request, string $id): JsonResponse
     {
+        // Не-UUID отсекаем до БД (SQLSTATE 22P02 на PostgreSQL → 404).
+        abort_unless(Str::isUuid($id), 404);
+
         $service = SpecialistService::query()->findOrFail($id);
 
         abort_unless($service->user_id === $request->user()->id, 403, 'Это не ваша услуга.');

@@ -15,7 +15,7 @@
 - Не ставить `QUEUE_CONNECTION=sync` и не выкидывать воркер или планировщик, чтобы уложиться в лимит сервисов. Очередь зачисляет вебхуки оплаты, шлёт SMS-fallback OTP, матчит мастеров и пересчитывает рейтинг. Планировщик раз в час запускает `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Без этих двух процессов деньги расходятся.
 - Если текущий тариф не вмещает пять сервисов, остановиться и написать об этом. Не «упрощать» схему.
 - Боевая модерация — Filament по пути `/admin` внутри этого образа. Каталог `admin-panel/` — отдельный демо-фронт, к этому деплою не относится.
-- `trustProxies(at: '*')` в `bootstrap/app.php` доверяет только IP, который непосредственно подключился к контейнеру (прокси Railway), а не всю цепочку `X-Forwarded-For`. Не менять это на список чужих IP и не убирать.
+- `trustProxies(at: '*')` в `bootstrap/app.php` доверяет только IP, который непосредственно подключился к контейнеру (прокси Railway), а не всю цепочку `X-Forwarded-For`. Не менять это на список чужих IP и не убирать. Уточнение (проверено по коду Symfony/Laravel): доверие относится к ближайшему hop, но `$request->ip()` всё равно читает цепочку `X-Forwarded-For` и возвращает **последний недоверенный** её элемент. Поэтому клиентский `X-Forwarded-For` нельзя пересылать в API (лендинг этого не делает), а лимиты, которые нельзя обойти перебором IP, продублированы по номеру телефона и по user id.
 
 ## Что Railway должен собрать
 
@@ -144,6 +144,13 @@ php artisan key:generate --show
 | `OTP_TTL` | `300` |
 | `OTP_RESEND_SECONDS` | `60` |
 | `OTP_DAILY_LIMIT` | `5` |
+| `OTP_IP_DAILY_LIMIT` | `20` — суточный потолок отправок OTP с одного IP |
+| `OTP_SEND_RATE_LIMIT` | `5` — запросов `POST /auth/send-otp` в минуту с одного IP |
+| `API_RATE_LIMIT` | `60` — общий предохранитель API на пользователя/мин |
+| `ORDERS_RATE_LIMIT` | `10` — `POST /orders` в минуту на пользователя |
+| `CHAT_MESSAGES_RATE_LIMIT` | `20` — сообщений чата в минуту на пользователя |
+| `WALLET_TOPUP_RATE_LIMIT` | `10` — `POST /wallet/topup` в минуту на пользователя |
+| `WEBHOOKS_RATE_LIMIT` | `30` — вебхуков платёжного провайдера в минуту с IP |
 
 Не задавать:
 
@@ -153,7 +160,7 @@ php artisan key:generate --show
 - `CADDY_GLOBAL_OPTIONS`. До процесса Caddy переменная из панели не доходит: Octane собирает окружение сам. Нужные опции уже в `config/octane.php`. Не дублировать их в панели.
 - `FCM_CREDENTIALS`. Путь выставляет `prepare-runtime.sh` (`/tmp/fcm-credentials.json`) и только если задан `FCM_CREDENTIALS_BASE64`. Путь из `.env.example` внутри контейнера пустой.
 - `SESSION_DOMAIN`. Пусто. Иначе cookie Filament уйдёт на чужой host.
-- `OTP_FIXED_CODE`. Код `1111` действует только при `APP_ENV=local` или `testing`. В production он игнорируется. Не переключать `APP_ENV` ради входа.
+- `OTP_FIXED_CODE`. Код `1111` действует только при `APP_ENV=local` или `testing`; в конфиге (`config/profi.php`) значение по умолчанию пустое, в production переменную не задавать вообще. Не переключать `APP_ENV` ради входа.
 - `PORT`.
 
 `config:cache` в `start-api.sh` запекает переменные при старте контейнера. После смены любой переменной нужен новый деплой, а не правка файла внутри контейнера. Воркер и планировщик конфиг не кэшируют, но их тоже нужно перезапустить, чтобы они увидели новые значения.
@@ -219,7 +226,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 Три механизма уже стоят в репозитории:
 
 1. `config/octane.php`, ключ `caddy.env`. Octane 2.25 в `StartFrankenPhpCommand` сам записывает `CADDY_GLOBAL_OPTIONS=auto_https disable_redirects` в окружение процесса и затирает переменную из панели. Массив `config('octane.caddy.env')` подмешивается последним, поэтому в Caddy уходит и `auto_https disable_redirects`, и `servers { trusted_proxies static private_ranges }`. До контейнера с публичного домена доходит только сеть Railway, её адреса частные.
-2. `bootstrap/app.php`: `$middleware->trustProxies(at: '*')`. В Laravel 12 это доверие к `REMOTE_ADDR`, то есть к ближайшему hop, а не к любому клиентскому `X-Forwarded-For`. После Caddy этот hop несёт протокол `https`.
+2. `bootstrap/app.php`: `$middleware->trustProxies(at: '*')`. В Laravel 12 это доверие к `REMOTE_ADDR`, то есть к ближайшему hop. Уточнение: `$request->ip()` при этом возвращает последний недоверенный элемент `X-Forwarded-For` (Symfony `Request::normalizeAndFilterClientIps`), а не сам `REMOTE_ADDR`. Для лимитов это значит: не форвардить клиентский `X-Forwarded-For` из лендинга и не считать «IP» надёжным идентификатором пользователя. После Caddy этот hop несёт протокол `https`.
 3. Тот же `OCTANE_HTTPS=true` читает `EnforceRequestScheme` в Octane 2.25: на каждый запрос `URL::forceScheme('https')` и `HTTPS=on`. В конфиге значение приводится к boolean, чтобы строка `"false"` не стала истиной.
 
 Вместе это держит cookie сессии Filament и подпись Livewire (временная загрузка фото) на `https://` публичного домена. `APP_URL` должен быть `https://` этого домена, `SESSION_SECURE_COOKIE=true`, `SESSION_DOMAIN` не задан.

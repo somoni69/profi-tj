@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
 import { getSpecialists } from "@/lib/api";
 import { CITIES, allCategories } from "@/lib/catalog";
-import { getSiteUrl } from "@/lib/config";
+import { getSiteUrl, isUuid } from "@/lib/config";
 import { categoryPagePath, specialistPagePath } from "@/lib/seo";
+
+// Sitemap пересобирается раз в час вместе с ISR-страницами (аудит W-M6):
+// иначе новые мастера попадают в карту только при редеплое.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
@@ -28,12 +32,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const result = await getSpecialists({});
   const specialistPages: MetadataRoute.Sitemap =
     result.source === "api"
-      ? result.data.map((specialist) => ({
-          url: `${siteUrl}${specialistPagePath(specialist.id)}`,
-          lastModified: now,
-          changeFrequency: "weekly" as const,
-          priority: 0.6,
-        }))
+      ? result.data
+          // Идентификатор из БД уходит в URL — только корректные UUID (аудит W-M5).
+          .filter((specialist) => isUuid(specialist.id))
+          .map((specialist) => ({
+            url: `${siteUrl}${specialistPagePath(specialist.id)}`,
+            lastModified: now,
+            changeFrequency: "weekly" as const,
+            priority: 0.6,
+          }))
       : [];
 
   return [...staticPages, ...categoryPages, ...specialistPages];

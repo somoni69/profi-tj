@@ -23,6 +23,16 @@ use Illuminate\Validation\ValidationException;
 class PassportVerificationService
 {
     /**
+     * Whitelist расширений KYC-файлов. Имя файла приходит от клиента и может
+     * быть любым (.php, .svg), поэтому расширение выводится ТОЛЬКО из mime-типа
+     * содержимого (аудит B-M11). Всё, что не jpeg/png, — отклоняем.
+     */
+    private const EXTENSION_BY_MIME = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+    ];
+
+    /**
      * Подача паспорта на проверку.
      * pending/approved → 422; rejected → повторная подача разрешена
      * (старые фото удаляются, запись обновляется на pending).
@@ -46,8 +56,13 @@ class PassportVerificationService
         $disk = Storage::disk('private_kyc');
         $dir = 'kyc/'.$user->id;
 
-        $frontKey = $disk->putFileAs($dir, $front, 'passport_front_'.Str::uuid().'.'.$front->extension());
-        $selfieKey = $disk->putFileAs($dir, $selfie, 'passport_selfie_'.Str::uuid().'.'.$selfie->extension());
+        // Расширение — по mime-типу содержимого, а не по имени файла клиента
+        // (аудит B-M11): имя может быть .php/.svg и попасть в ключ S3.
+        $frontExtension = $this->extensionFor($front);
+        $selfieExtension = $this->extensionFor($selfie);
+
+        $frontKey = $disk->putFileAs($dir, $front, 'passport_front_'.Str::uuid().'.'.$frontExtension);
+        $selfieKey = $disk->putFileAs($dir, $selfie, 'passport_selfie_'.Str::uuid().'.'.$selfieExtension);
 
         // putFileAs возвращает false при ошибке записи (аудит M11) —
         // не сохраняем ключ '0' и не оставляем частичную загрузку.
@@ -174,5 +189,23 @@ class PassportVerificationService
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->first();
+    }
+
+    /**
+     * Расширение файла по mime-типу (whitelist). Mime определяется по
+     * СОДЕРЖИМОМУ файла, а не по имени, которое прислал клиент.
+     */
+    private function extensionFor(UploadedFile $file): string
+    {
+        $mime = strtolower(trim((string) $file->getMimeType()));
+        $extension = self::EXTENSION_BY_MIME[$mime] ?? null;
+
+        if ($extension === null) {
+            throw ValidationException::withMessages([
+                'passport' => 'Поддерживаются только фото в формате JPG или PNG.',
+            ]);
+        }
+
+        return $extension;
     }
 }

@@ -30,7 +30,12 @@ RUN composer dump-autoload --optimize --no-dev
 # Статика Filament. Свой Caddyfile не копируем: его нет в репозитории,
 # а octane:frankenphp пишет конфиг сам. /data и /config — каталоги Caddy;
 # без chown процесс www-data падает на permission denied.
-RUN php artisan filament:assets \
+# Каталоги storage создаём явно: .dockerignore исключает storage/** (логи,
+# кэш, сессии, скомпилированные views не должны попадать в образ), поэтому
+# в контексте сборки каталога может не быть — chown на отсутствующий путь
+# роняет сборку.
+RUN mkdir -p /app/storage/framework/cache/data /app/storage/framework/sessions /app/storage/framework/views /app/storage/logs /app/storage/app/public /app/storage/app/private \
+    && php artisan filament:assets \
     && mkdir -p /data/caddy /config/caddy \
     && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data /config
 

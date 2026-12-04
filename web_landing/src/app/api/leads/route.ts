@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { submitLead } from "@/lib/api";
-import { getTelegramUrl } from "@/lib/config";
-import { isValidMasterLeadPayload } from "@/lib/validation";
+import { getTelegramUrl, getTrustedClientIp } from "@/lib/config";
+import { masterLeadFromPayload } from "@/lib/validation";
 
 /**
  * POST /api/leads — приём анкеты мастера с лендинга.
@@ -9,11 +9,31 @@ import { isValidMasterLeadPayload } from "@/lib/validation";
  * Если NEXT_PUBLIC_API_URL задан — проксируем на бэкенд (POST {API}/api/v1/leads).
  * Если не задан — честно отвечаем {status: "not_launched"}: ничего не сохраняем
  * и не имитируем успех. UI предлагает написать в Telegram.
+ *
+ * Ограничения: тело ≤ 4 КБ, отправляется только нормализованный payload,
+ * IP клиента — из доверенного заголовка платформы (не из клиентского XFF).
  */
+const MAX_BODY_BYTES = 4096;
+
 export async function POST(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json(
+      { status: "error", message: "Заявка слишком большая. Попробуйте сократить текст." },
+      { status: 413 },
+    );
+  }
+
   let payload: unknown;
   try {
-    payload = await request.json();
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { status: "error", message: "Заявка слишком большая. Попробуйте сократить текст." },
+        { status: 413 },
+      );
+    }
+    payload = JSON.parse(raw);
   } catch {
     return NextResponse.json(
       { status: "error", message: "Некорректный JSON" },
@@ -21,19 +41,20 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isValidMasterLeadPayload(payload)) {
+  // Валидируем и нормализуем: в бэкенд уходит только проверенный объект
+  // (нормализованный телефон +992XXXXXXXXX, без лишних полей).
+  const lead = masterLeadFromPayload(payload);
+  if (!lead) {
     return NextResponse.json(
       { status: "error", message: "Проверьте поля анкеты: имя, телефон +992, город, категория, опыт" },
       { status: 422 },
     );
   }
 
-  const clientIp =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    undefined;
+  // IP клиента — только из заголовка, заданного оператором платформы.
+  const clientIp = getTrustedClientIp(request.headers);
 
-  const result = await submitLead(payload, clientIp);
+  const result = await submitLead(lead, clientIp ?? undefined);
 
   if (result.status === "not_launched") {
     return NextResponse.json({
@@ -42,8 +63,8 @@ export async function POST(request: Request) {
     });
   }
   if (result.status === "error") {
-    // 422/429 бэкенда пробрасываем как есть (не маскируем под 502),
-    // Retry-After сохраняем — клиент может отступить.
+    // 422/429 пробрасываем как есть (не маскируем под 502), Retry-After сохраняем —
+    // клиент может отступить. Остальные статусы — фиксированный текст.
     const status =
       result.httpStatus === 422 ? 422 : result.httpStatus === 429 ? 429 : 502;
     const response = NextResponse.json(

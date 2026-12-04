@@ -44,7 +44,9 @@ use RuntimeException;
  * - chargeForContactOpen: reference_type='contact_open', reference_id=bid id;
  * - refundBid:           reference_type='order_bid',    reference_id=bid id
  *   (возврат ссылается на конкретный отклик; статус отклика пишет Orders);
- * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id.
+ * - creditTopup:         reference_type='payment_invoice', reference_id=invoice->id;
+ * - closeAccount:        reference_type='account',        reference_id=user id
+ *   (маркер закрытия пишется ВСЕГДА, даже при нулевом остатке).
  */
 class WalletService implements WalletServiceInterface
 {
@@ -237,26 +239,93 @@ class WalletService implements WalletServiceInterface
         }, 3);
     }
 
+    /**
+     * Закрытие кошелька при удалении аккаунта.
+     *
+     * Остаток списывается (бонус первым) и ВСЕГДА пишется маркер закрытия
+     * account_closure (balance_type=real, reference_type='account',
+     * reference_id=id пользователя) — даже при нулевом остатке (аудит B-M4).
+     *
+     * Почему маркер обязателен при нуле: refundBid() запрещает возврат по
+     * exists() строки account_closure. Без маркера крон возврата откликов
+     * начислил бы деньги на кошелёк уже удалённого аккаунта.
+     *
+     * Инвариант debit() («сумма списания положительна») НЕ ослаблен: при
+     * нулевой сумме маркер пишется отдельным приватным методом напрямую
+     * в ledger (appendLedger), без изменения балансов.
+     *
+     * Идемпотентно: повторный вызов не создаёт вторую строку — маркер ищется
+     * под блокировкой кошелька, а UNIQUE(user_id, type, reference_type,
+     * reference_id, balance_type) страхует от гонки.
+     */
     public function closeAccount(User $user): void
     {
         DB::transaction(function () use ($user): void {
             $wallet = $this->lockedWallet($user->id);
 
-            $total = Money::toCents($wallet->bonus_balance_tjs) + Money::toCents($wallet->balance_tjs);
-
-            if ($total <= 0) {
+            // Кошелёк уже закрыт — повторный вызов ничего не пишет.
+            if ($this->closureMarkerExists($user->id)) {
                 return;
             }
 
-            $this->debit(
-                $wallet,
-                $total,
-                WalletTransactionType::AccountClosure,
-                'account',
-                $user->id,
-                'Списание остатка баланса при удалении аккаунта',
-            );
+            $total = Money::toCents($wallet->bonus_balance_tjs) + Money::toCents($wallet->balance_tjs);
+
+            if ($total > 0) {
+                $this->debit(
+                    $wallet,
+                    $total,
+                    WalletTransactionType::AccountClosure,
+                    'account',
+                    $user->id,
+                    'Списание остатка баланса при удалении аккаунта',
+                );
+            }
+
+            // Маркер закрытия на real-балансе — ровно одна строка на аккаунт.
+            // Если real-остаток был списан debit() выше, строка уже есть.
+            if (! $this->closureMarkerExists($user->id, BalanceType::Real)) {
+                $this->appendClosureMarker($wallet, $user->id);
+            }
         }, 3);
+    }
+
+    /**
+     * Есть ли строка закрытия кошелька у пользователя.
+     *
+     * @param  BalanceType|null  $balanceType  null — любой баланс (bonus/real).
+     */
+    private function closureMarkerExists(string $userId, ?BalanceType $balanceType = null): bool
+    {
+        $query = WalletTransaction::query()
+            ->where('user_id', $userId)
+            ->where('type', WalletTransactionType::AccountClosure)
+            ->where('reference_type', 'account')
+            ->where('reference_id', $userId);
+
+        if ($balanceType !== null) {
+            $query->where('balance_type', $balanceType);
+        }
+
+        return $query->exists();
+    }
+
+    /**
+     * Маркер закрытия кошелька без движения денег (остаток 0.00).
+     *
+     * Пишется напрямую в ledger: debit() для нулевой суммы запрещён
+     * инвариантом «сумма списания должна быть положительной».
+     */
+    private function appendClosureMarker(Wallet $wallet, string $userId): WalletTransaction
+    {
+        return $this->appendLedger(
+            $wallet,
+            WalletTransactionType::AccountClosure,
+            0,
+            BalanceType::Real,
+            'account',
+            $userId,
+            'Закрытие кошелька при удалении аккаунта',
+        );
     }
 
     /**

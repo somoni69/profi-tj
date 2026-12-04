@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getDictionary } from "@/lib/i18n";
+import { getDictionary, OG_ALTERNATE_LOCALES, OG_LOCALE, UI_LOCALE } from "@/lib/i18n";
 
 describe("локализация ru/tg (аудит H13, AGENTS.md п.7)", () => {
   it("tg-словарь покрывает все ключи ru и переведён", () => {
@@ -16,5 +16,11 @@ describe("локализация ru/tg (аудит H13, AGENTS.md п.7)", () => 
 
   it("неизвестная локаль не поддерживается типом, дефолт — ru", () => {
     expect(getDictionary().brand).toBe("Profi TJ");
+  });
+
+  it("текущая локаль UI — ru, и SEO не заявляет tg (B-M12)", () => {
+    expect(UI_LOCALE).toBe("ru");
+    expect(OG_LOCALE).toBe("ru_RU");
+    expect(OG_ALTERNATE_LOCALES).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSpecialist } from "@/lib/api";
 import { findCategory, findCity } from "@/lib/catalog";
-import { getApiBaseUrl, getSiteUrl, getTelegramUrl } from "@/lib/config";
+import { getSiteUrl, getTelegramUrl, isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
 import {
   buildSpecialistJsonLd,
@@ -38,11 +38,13 @@ function initials(name: string): string {
 }
 
 function formatDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "";
   return new Intl.DateTimeFormat("ru-RU", {
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(new Date(iso));
+  }).format(parsed);
 }
 
 /** Demo-анкеты prerender-ятся статически; реальные UUID бэкенда — по запросу. */
@@ -59,6 +61,7 @@ export async function generateMetadata({
   params: Promise<PageParams>;
 }): Promise<Metadata> {
   const { id } = await params;
+  if (!isUuid(id)) return {};
   const { data, source } = await getSpecialist(id);
   if (!data) return {};
   return {
@@ -74,15 +77,16 @@ export default async function SpecialistProfilePage({
   params: Promise<PageParams>;
 }) {
   const { id } = await params;
+  // Не-UUID в пути → 404: иначе id уходит в URL бэкенда (path traversal)
+  // и плодит записи ISR-кэша (аудит W-M4).
+  if (!isUuid(id)) {
+    notFound();
+  }
   const result = await getSpecialist(id);
   const profile = result.data;
   if (!profile) {
-    // Реальный UUID при недоступном API — временная ошибка (error boundary,
-    // 500), а не soft-404: поисковик не должен снимать страницу с индекса
-    // (аудит M21). Next 15.5 не поддерживает произвольный статус из page.
-    if (getApiBaseUrl() && !DEMO_SPECIALISTS.some((specialist) => specialist.id === id)) {
-      throw new Error("API недоступен: анкета мастера временно не загружена.");
-    }
+    // 404 от бэкенда или неизвестный demo-id → честный 404.
+    // Сетевой сбой уже пробрасывается из getSpecialist как исключение.
     notFound();
   }
 
@@ -148,7 +152,7 @@ export default async function SpecialistProfilePage({
 
         {/* Шапка анкеты */}
         <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
-          {profile.avatar_url ? (
+          {isAllowedMediaUrl(profile.avatar_url) && profile.avatar_url ? (
             <Image
               src={profile.avatar_url}
               alt={`Фото мастера ${profile.name}`}
@@ -209,7 +213,11 @@ export default async function SpecialistProfilePage({
           <h2 id="about-heading" className="text-xl font-bold text-navy">
             О мастере
           </h2>
-          <p className="mt-3 whitespace-pre-line text-navy">{profile.bio}</p>
+          {profile.bio ? (
+            <p className="mt-3 whitespace-pre-line text-navy">{profile.bio}</p>
+          ) : (
+            <p className="mt-3 text-sm text-muted">Мастер пока не рассказал о себе.</p>
+          )}
         </section>
 
         {/* Услуги и цены */}
@@ -247,24 +255,26 @@ export default async function SpecialistProfilePage({
         )}
 
         {/* Портфолио */}
-        {profile.portfolio.length > 0 && (
+        {profile.portfolio.filter((item) => isAllowedMediaUrl(item.url)).length > 0 && (
           <section aria-labelledby="portfolio-heading" className="mt-8">
             <h2 id="portfolio-heading" className="text-xl font-bold text-navy">
               Портфолио
             </h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {profile.portfolio.map((item) => (
-                <Image
-                  key={item.id}
-                  src={item.url}
-                  alt={`Работа мастера ${profile.name}`}
-                  className="aspect-square w-full rounded-xl border border-line object-cover"
-                  width={400}
-                  height={400}
-                  loading="lazy"
-                  decoding="async"
-                />
-              ))}
+              {profile.portfolio
+                .filter((item) => isAllowedMediaUrl(item.url))
+                .map((item) => (
+                  <Image
+                    key={item.id}
+                    src={item.url}
+                    alt={`Работа мастера ${profile.name}`}
+                    className="aspect-square w-full rounded-xl border border-line object-cover"
+                    width={400}
+                    height={400}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ))}
             </div>
           </section>
         )}

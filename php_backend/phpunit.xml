@@ -33,5 +33,19 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Фиксированный OTP-код: детерминирован для тестов (в проде пусто,
+             код всегда генерируется случайно). -->
+        <env name="OTP_FIXED_CODE" value="1111"/>
+        <!-- Боевые значения лимитов, которые тесты проверяют как есть:
+             5 отправок OTP/мин с IP и 20/сут с IP. -->
+        <env name="OTP_SEND_RATE_LIMIT" value="5"/>
+        <env name="OTP_IP_DAILY_LIMIT" value="20"/>
+        <!-- Глобальный лимит API в тестах снят: тесты делают десятки запросов
+             подряд с одного IP (OTP-циклы), и общий лимит не должен ломать их.
+             Проверяется отдельно переопределением config в конкретном тесте. -->
+        <env name="API_RATE_LIMIT" value="100000"/>
+        <!-- Лимиты модулей (orders/chat/wallet/webhooks) намеренно НЕ подняты:
+             тесты берут значение из config как число итераций и ждут 429
+             ровно на следующем запросе. -->
     </php>
 </phpunit>

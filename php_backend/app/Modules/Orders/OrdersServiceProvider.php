@@ -15,7 +15,10 @@ use App\Modules\Orders\Services\Push\FcmPushNotifier;
 use App\Modules\Orders\Services\RefundExpiredBidsAction;
 use App\Modules\Orders\Services\Push\LogPushNotifier;
 use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -49,6 +52,11 @@ class OrdersServiceProvider extends ServiceProvider
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');
+
+        // Лимит создания заказов: 10/мин на пользователя (IP для гостя).
+        RateLimiter::for('orders', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('profi.rate_limits.orders_per_minute', 10)
+        )->by($request->user()?->id ?: $request->ip()));
 
         Event::listen(OrderPublished::class, function (OrderPublished $event): void {
             MatchSpecialistsJob::dispatch($event->order);

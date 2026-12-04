@@ -75,4 +75,74 @@ describe("POST /api/leads", () => {
     expect(response.status).toBe(502);
     expect((await response.json()).status).toBe("error");
   });
+
+  it("слишком большое тело → 413, до похода в бэкенд", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await POST(
+      makeRequest({ ...VALID_LEAD, comment: "я".repeat(5000) }),
+    );
+    expect(response.status).toBe(413);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("в бэкенд уходит нормализованная заявка (телефон +992, без лишних полей)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    await POST(makeRequest({ ...VALID_LEAD, phone: "901234567", extra: "мусор" }));
+    const [, init] = fetchMock.mock.calls[0];
+    const body = JSON.parse(init.body);
+    expect(body.phone).toBe("+992901234567");
+    expect(body.extra).toBeUndefined();
+  });
+
+  it("клиентский X-Forwarded-For не форвардится в бэкенд", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new Request("http://localhost/api/leads", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "198.51.100.77",
+      },
+      body: JSON.stringify(VALID_LEAD),
+    });
+    await POST(request);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers["X-Forwarded-For"]).toBeUndefined();
+  });
+
+  it("IP форвардится только из доверенного заголовка платформы", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubEnv("NEXT_PUBLIC_TRUSTED_IP_HEADER", "x-vercel-forwarded-for");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new Request("http://localhost/api/leads", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "198.51.100.77",
+        "X-Vercel-Forwarded-For": "203.0.113.10",
+      },
+      body: JSON.stringify(VALID_LEAD),
+    });
+    await POST(request);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers["X-Forwarded-For"]).toBe("203.0.113.10");
+  });
 });

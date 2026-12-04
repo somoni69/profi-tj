@@ -7,7 +7,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Auth (модуль Auth)
 
-- `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на номер+IP → 429. В `local`/`testing` код всегда `1111`.
+- `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на **номер**, 5/мин и 20/сутки на **IP** → 429 (счётчики живут в кэше). В `local`/`testing` код всегда `1111`.
 - `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0).
 - `GET /auth/me` → UserResource.
 - `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются.
@@ -25,7 +25,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Specialist
 
-- `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP.
+- `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP **и** 3/сутки на телефон (ключ — нормализованный `+992XXXXXXXXX`), поэтому подмена `X-Forwarded-For` квоту не обходит.
 - `GET /specialists` public — фильтры `category_id, city_id, district_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,slug,name_ru,name_tg}|null, services: [{category_id, category_slug, price_from_tjs, price_unit}], distance_km?}`.
 - `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews. `base_latitude`/`base_longitude` в публичном ответе нет (дом мастера). Свои координаты — только `GET /specialist/profile`. `distance_km` в списке — целые километры.
 - `GET /specialist/profile` (specialist) → свой профиль.
@@ -45,13 +45,13 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
 - `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена). Специалист без своего отклика видит только опубликованный заказ своей категории, иначе 404.
 - `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают тот же отклик (`Idempotent-Replay: true`); другой заказ, текст или цена — 422.
-- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена).
+- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена). Пагинация (20 на страницу). GET больше **не** меняет статус откликов: отметка «клиент просмотрел» — отдельным `POST /orders/{id}/bids/viewed` (владелец заказа, идемпотентно).
 - `GET /bids/my` (specialist) → свои отклики с заказом.
 - `POST /orders/{id}/choose` (client) — `{bid_id}` → заказ in_progress, chosen_specialist_id, bid accepted, остальные rejected (без возврата — услуга оказана), пуш мастеру.
 - `POST /orders/{id}/complete` (client) → completed, completed_orders_count++ мастера.
 - `POST /orders/{id}/cancel` (client) → cancelled; не открытые контакты bids → refund job (48 ч правило: возврат сразу при cancel, если контакты не открыты; крон добивает зависшие).
 
-`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, client_id, attachments: [{id,url}], location, bids_count`. `client_id` — UUID владельца, чтобы клиент распознал свой заказ. `location` (точка) — только владельцу и мастеру после обмена контактами.
+`OrderResource` (владелец): всё из OrderCard + `status, chosen_specialist_id, client_id, attachments: [{id,url}], location, bids_count`. `client_id` — UUID владельца, чтобы клиент распознал свой заказ. `location` (точка) — только владельцу и мастеру после обмена контактами. `client_id` и `attachments` — **только владельцу и мастеру после обмена контактами**: мастеру до обмена они не отдаются (иначе UUID клиента связывает его заказы между мастерами, а фото проблемы видны до оплаты открытия контакта).
 
 ## Billing
 
@@ -61,7 +61,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Chat
 
-- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`.
+- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу).
 - `GET /chats/{id}/messages` → пагинация `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read.
 - `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
 - Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
@@ -71,6 +71,25 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
 - `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit 10/сутки на IP. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8).
+
+## Лимиты
+
+Общий предохранитель: 60 запросов/мин на пользователя (или на IP для гостя) — группа `api`. Точечные лимиты поверх него:
+
+| Эндпоинт | Лимит | Ключ |
+|---|---|---|
+| `POST /auth/send-otp` | 5/мин + 20/сут | IP |
+| `POST /auth/verify-otp` | 30/мин; 5 попыток на номер | IP / номер |
+| `POST /leads` | 5/сут + 3/сут | IP / телефон |
+| `POST /orders` | 10/мин | пользователь |
+| `POST /chats/{id}/messages` | 20/мин | пользователь |
+| `POST /wallet/topup` | 10/мин | пользователь |
+| `POST /webhooks/payments/{provider}` | 30/мин | IP |
+| `POST /reports` | 10/сут | IP |
+
+Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).
+
+Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону.
 
 ## Пагинация
 

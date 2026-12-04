@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist;
 
+use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Reviews\Events\SpecialistRatingUpdated;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
+use App\Modules\Specialist\Listeners\AnonymizeSpecialistOnAccountDeleted;
 use App\Modules\Specialist\Listeners\ApplySpecialistRating;
 use App\Modules\Specialist\Listeners\CreateSpecialistProfile;
 use App\Modules\Specialist\Listeners\UpdateBadgeOnVerification;
@@ -37,6 +39,7 @@ class SpecialistServiceProvider extends ServiceProvider
         Event::listen(VerificationRevoked::class, UpdateBadgeOnVerification::class);
         Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
         Event::listen(SpecialistRatingUpdated::class, ApplySpecialistRating::class);
+        Event::listen(AccountDeleted::class, AnonymizeSpecialistOnAccountDeleted::class);
 
         Route::middleware('api')
             ->prefix('api/v1')

@@ -105,6 +105,43 @@ it('lists chats for the specialist with the client as interlocutor', function ()
         ->assertJsonPath('data.0.unread_count', 0);
 });
 
+it('returns a paginated envelope for the chat list', function (): void {
+    $client = User::factory()->create();
+    Chat::factory()->count(25)->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $response = $this->getJson('/api/v1/chats')->assertOk();
+
+    $response->assertJsonCount(20, 'data')
+        ->assertJsonStructure([
+            'data',
+            'links' => ['first', 'last', 'prev', 'next'],
+            'meta' => ['current_page', 'last_page', 'per_page', 'total'],
+        ])
+        ->assertJsonPath('meta.current_page', 1)
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 25)
+        ->assertJsonPath('meta.last_page', 2);
+});
+
+it('limits chat messages to the configured rate limit', function (): void {
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $limit = (int) config('profi.rate_limits.chat_messages_per_minute', 20);
+
+    for ($i = 0; $i < $limit; $i++) {
+        $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => "Сообщение {$i}"])
+            ->assertCreated();
+    }
+
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Ещё одно'])
+        ->assertStatus(429);
+});
+
 it('paginates messages and marks incoming as read but not own', function (): void {
     $client = User::factory()->create();
     $specialist = User::factory()->specialist()->create();

@@ -18,7 +18,9 @@ export function LoginForm() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!matchDemoAdmin(phone, code)) {
-      setError("Неверный номер или код. В демо-режиме код 1111.");
+      // Код и номер демо-доступа НЕ показываем в UI: панель — прототип,
+      // её нельзя публиковать (см. admin-panel/README.md).
+      setError("Неверный номер или код.");
       return;
     }
     writeSession({ name: DEMO_ADMIN.name, phone: DEMO_ADMIN.phone });

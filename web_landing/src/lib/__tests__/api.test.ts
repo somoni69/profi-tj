@@ -90,22 +90,37 @@ describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
   });
 });
 
-describe("api: fallback на demo при недоступном бэкенде", () => {
-  it("сетевая ошибка → demo-данные", async () => {
+describe("api: при заданном API ошибка не прячется под demo-данные", () => {
+  it("сетевая ошибка пробрасывается наверх (фейков не подставляем)", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("ECONNREFUSED")));
-    const result = await getSpecialists({ citySlug: "dushanbe", categorySlug: "klining" });
-    expect(result.source).toBe("demo");
-    expect(result.data.map((specialist) => specialist.name)).toContain("Манижа Саидова");
+    await expect(
+      getSpecialists({ citySlug: "dushanbe", categorySlug: "klining" }),
+    ).rejects.toThrow();
   });
 
-  it("HTTP 500 от бэкенда → demo-данные", async () => {
+  it("HTTP 500 пробрасывается наверх (фейков не подставляем)", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(null, false, 500)));
-    const categories = await getCategories();
-    expect(categories.source).toBe("demo");
-    const cities = await getCities();
-    expect(cities.source).toBe("demo");
+    await expect(getCategories()).rejects.toThrow();
+    await expect(getCities()).rejects.toThrow();
+  });
+
+  it("getSpecialist на 404 отдаёт null, сетевой сбой пробрасывает", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(null, false, 404)));
+    const missing = await getSpecialist("018f5a10-7c2a-7a11-8b01-000000000001");
+    expect(missing.data).toBeNull();
+    expect(missing.source).toBe("api");
+  });
+
+  it("getSpecialist не ходит в API с не-UUID (path traversal в URL бэкенда)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await getSpecialist("../../admin/users");
+    expect(result.data).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("submitLead при ошибке сети возвращает error, а не фейковый успех", async () => {
@@ -113,6 +128,23 @@ describe("api: fallback на demo при недоступном бэкенде",
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("timeout")));
     const result = await submitLead(LEAD);
     expect(result.status).toBe("error");
+  });
+
+  it("submitLead не раскрывает текст бэкенда при 5xx", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ message: "SQLSTATE[42P01]: relation orders does not exist" }),
+        headers: new Headers(),
+      }),
+    );
+    const result = await submitLead(LEAD);
+    expect(result.status).toBe("error");
+    expect(result.message).toBe("Сервис временно недоступен. Попробуйте позже.");
+    expect(result.message).not.toContain("SQLSTATE");
   });
 });
 
@@ -226,12 +258,19 @@ describe("api: реальный бэкенд при заданном NEXT_PUBLIC
     expect(result.retryAfter).toBe("3600");
   });
 
-  it("submitLead форвардит IP клиента в X-Forwarded-For", async () => {
+  it("submitLead форвардит только валидный IP, иначе заголовка нет", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "lead-1" }, true, 201));
     vi.stubGlobal("fetch", fetchMock);
+
     await submitLead(LEAD, "203.0.113.10");
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers["X-Forwarded-For"]).toBe("203.0.113.10");
+
+    // Не IP (например, мусор из заголовка) — заголовок не уходит вовсе.
+    fetchMock.mockClear();
+    await submitLead(LEAD, "не-ip");
+    const [, initWithoutIp] = fetchMock.mock.calls[0];
+    expect(initWithoutIp.headers["X-Forwarded-For"]).toBeUndefined();
   });
 });

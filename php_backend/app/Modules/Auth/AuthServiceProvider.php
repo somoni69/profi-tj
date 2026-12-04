@@ -40,6 +40,11 @@ class AuthServiceProvider extends ServiceProvider
         // ограничиваем частоту запросов с одного IP.
         RateLimiter::for('otp-verify', fn (Request $request): Limit => Limit::perMinute(30)->by($request->ip()));
 
+        // send-otp — публичный эндпоинт: частота запросов с одного IP
+        // (аудит B-H2). Счёт по IP, а не по номеру: с одного адреса иначе
+        // можно слать коды по тысячам чужих номеров.
+        RateLimiter::for('otp-send', fn (Request $request): Limit => Limit::perMinute((int) config('profi.rate_limits.otp_send_per_minute', 5))->by($request->ip()));
+
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');

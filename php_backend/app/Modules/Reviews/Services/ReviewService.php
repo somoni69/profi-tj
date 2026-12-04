@@ -56,17 +56,13 @@ class ReviewService
         try {
             /** @var Review $review */
             $review = DB::transaction(function () use ($order, $client, $rating, $comment): Review {
-                $review = Review::query()->create([
+                return Review::query()->create([
                     'order_id' => $order->id,
                     'specialist_id' => $order->chosenSpecialistId,
                     'client_id' => $client->id,
                     'rating' => $rating,
                     'comment' => $comment,
                 ]);
-
-                ReviewCreated::dispatch($review);
-
-                return $review;
             });
         } catch (UniqueConstraintViolationException) {
             // Гонка параллельных запросов: UNIQUE(order_id) уже сработал.
@@ -74,6 +70,12 @@ class ReviewService
                 'order' => 'Отзыв на этот заказ уже оставлен.',
             ]);
         }
+
+        // Пересчёт рейтинга — только после коммита: очередь (config/queue.php,
+        // after_commit=false) не должна увидеть не committed-состояние.
+        // ReviewCreated реализует ShouldDispatchAfterCommit, поэтому и внутри
+        // внешней транзакции слушатель отложится до её коммита.
+        ReviewCreated::dispatch($review);
 
         return $review;
     }

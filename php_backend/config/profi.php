@@ -16,8 +16,11 @@ return [
         'ttl' => (int) env('OTP_TTL', 300),
         'resend_seconds' => (int) env('OTP_RESEND_SECONDS', 60),
         'daily_limit' => (int) env('OTP_DAILY_LIMIT', 5),
-        // В local/testing код фиксированный — для тестов и ревьюеров сторов.
-        'fixed_code' => env('OTP_FIXED_CODE', '1111'),
+        // Дневной лимит отправки OTP по IP (защита от SMS/звонкового флуда).
+        'ip_daily_limit' => (int) env('OTP_IP_DAILY_LIMIT', 20),
+        // Фиксированный код — ТОЛЬКО для local/testing (задаётся OTP_FIXED_CODE).
+        // В проде дефолт null: код всегда генерируется случайно.
+        'fixed_code' => env('OTP_FIXED_CODE'),
         'telegram_gateway' => [
             'token' => env('TELEGRAM_GATEWAY_TOKEN'),
             'chat_id' => env('TELEGRAM_GATEWAY_CHAT_ID'),
@@ -27,6 +30,16 @@ return [
             'password' => env('OSONSMS_PASSWORD'),
             'sender' => env('OSONSMS_SENDER', 'ProfiTJ'),
         ],
+    ],
+
+    'rate_limits' => [
+        // Общий лимит API на пользователя/IP (лимитер 'api' в AppServiceProvider).
+        'api_per_minute' => (int) env('API_RATE_LIMIT', 60),
+        'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),
+        'orders_per_minute' => (int) env('ORDERS_RATE_LIMIT', 10),
+        'chat_messages_per_minute' => (int) env('CHAT_MESSAGES_RATE_LIMIT', 20),
+        'wallet_topup_per_minute' => (int) env('WALLET_TOPUP_RATE_LIMIT', 10),
+        'webhooks_per_minute' => (int) env('WEBHOOKS_RATE_LIMIT', 30),
     ],
 
     'billing' => [

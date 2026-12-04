@@ -7,10 +7,12 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Listeners\DeleteKycPhotosOnAccountDeleted;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Modules\Verification\Services\PassportVerificationService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 /*
@@ -153,6 +155,56 @@ it('validates passport files mime and size', function (): void {
     ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('passport_selfie');
 
     expect(PassportVerification::query()->count())->toBe(0);
+});
+
+it('derives the KYC file extension from the mime type, not the client filename (B-M11)', function (): void {
+    $specialist = User::factory()->specialist()->create();
+
+    Sanctum::actingAs($specialist);
+
+    // Клиент прислал файлы с чужими расширениями, но валидным содержимым.
+    $this->post('/api/v1/verification/passport', [
+        'passport_front' => UploadedFile::fake()->image('passport.svg', 800, 600)->mimeType('image/jpeg'),
+        'passport_selfie' => UploadedFile::fake()->image('x.svg', 600, 600)->mimeType('image/png'),
+    ], ['Accept' => 'application/json'])->assertOk();
+
+    $verification = PassportVerification::query()->firstOrFail();
+
+    expect($verification->passport_front_s3_key)->toEndWith('.jpg')
+        ->and($verification->passport_selfie_s3_key)->toEndWith('.png')
+        ->and($verification->passport_front_s3_key)->not->toContain('.svg')
+        ->and($verification->passport_selfie_s3_key)->not->toContain('.svg');
+
+    Storage::disk('private_kyc')->assertExists($verification->passport_front_s3_key);
+    Storage::disk('private_kyc')->assertExists($verification->passport_selfie_s3_key);
+});
+
+it('rejects a passport upload whose client name is a php script', function (): void {
+    Sanctum::actingAs(User::factory()->specialist()->create());
+
+    $this->post('/api/v1/verification/passport', [
+        'passport_front' => UploadedFile::fake()->image('passport.php', 800, 600)->mimeType('image/jpeg'),
+        'passport_selfie' => UploadedFile::fake()->image('selfie.jpg', 600, 600)->mimeType('image/jpeg'),
+    ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('passport_front');
+
+    expect(PassportVerification::query()->count())->toBe(0);
+    expect(Storage::disk('private_kyc')->allFiles())->toBe([]);
+});
+
+it('refuses to store a KYC file whose mime is outside the whitelist (B-M11)', function (): void {
+    $specialist = User::factory()->specialist()->create();
+
+    $service = app(PassportVerificationService::class);
+
+    expect(fn (): PassportVerification => $service->submit(
+        $specialist,
+        UploadedFile::fake()->create('front.webp', 10, 'image/webp'),
+        UploadedFile::fake()->image('selfie.jpg', 600, 600)->mimeType('image/jpeg'),
+    ))->toThrow(ValidationException::class);
+
+    // Ничего не записано: ни файл, ни запись в БД.
+    expect(PassportVerification::query()->count())->toBe(0);
+    expect(Storage::disk('private_kyc')->allFiles())->toBe([]);
 });
 
 it('returns verification status none, pending and rejected with reason', function (): void {

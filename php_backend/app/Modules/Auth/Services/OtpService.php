@@ -19,10 +19,17 @@ use Illuminate\Validation\ValidationException;
  * Попытки ввода: атомарный счётчик RateLimiter "otp:verify:{phone}".
  * Каскад доставки: OtpSenderInterface (Telegram в prod, Log в local/testing);
  * при неудаче — SendOtpJob → OsonSMS в очереди.
+ *
+ * Лимиты отправки: 1/60с на номер+IP ("otp:resend"), 5/сут на номер
+ * ("otp:daily", аудит M10) и 20/сут на IP ("otp:ip-daily", аудит B-H2 —
+ * защита от пампинга SMS/Telegram по чужим номерам с одного адреса).
  */
 class OtpService
 {
     public const MAX_VERIFY_ATTEMPTS = 5;
+
+    /** Окно суточного лимита отправки (номер/IP). */
+    private const DAY_SECONDS = 86400;
 
     public function __construct(private readonly OtpSenderInterface $sender) {}
 
@@ -30,12 +37,16 @@ class OtpService
     {
         $resendSeconds = (int) config('profi.otp.resend_seconds', 60);
         $dailyLimit = (int) config('profi.otp.daily_limit', 5);
+        $ipDailyLimit = (int) config('profi.otp.ip_daily_limit', 20);
         $ttl = (int) config('profi.otp.ttl', 300);
 
         $resendKey = "otp:resend:{$phone}:{$ip}";
         // Дневной лимит — по НОМЕРУ (аудит M10): за прокси IP управляем
         // клиентом (X-Forwarded-For), лимит по IP обходился бы спуфингом.
         $dailyKey = "otp:daily:{$phone}";
+        // Дневной лимит — по IP (аудит B-H2): с одного адреса нельзя слать
+        // коды по тысячам чужих номеров (счёт за шлюз + рассылка кодов).
+        $ipDailyKey = "otp:ip-daily:{$ip}";
 
         if (RateLimiter::tooManyAttempts($resendKey, 1)) {
             throw new OtpRateLimitException(RateLimiter::availableIn($resendKey));
@@ -43,6 +54,10 @@ class OtpService
 
         if (RateLimiter::tooManyAttempts($dailyKey, $dailyLimit)) {
             throw new OtpRateLimitException(RateLimiter::availableIn($dailyKey));
+        }
+
+        if (RateLimiter::tooManyAttempts($ipDailyKey, $ipDailyLimit)) {
+            throw new OtpRateLimitException(RateLimiter::availableIn($ipDailyKey));
         }
 
         $code = $this->generateCode();
@@ -64,7 +79,8 @@ class OtpService
         }
 
         RateLimiter::hit($resendKey, $resendSeconds);
-        RateLimiter::hit($dailyKey, 86400);
+        RateLimiter::hit($dailyKey, self::DAY_SECONDS);
+        RateLimiter::hit($ipDailyKey, self::DAY_SECONDS);
 
         return new OtpSendResult($channel, $ttl, $resendSeconds);
     }

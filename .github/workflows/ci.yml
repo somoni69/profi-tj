@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Минимальные права для всех jobs: токен только на чтение.
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend (Laravel, SQLite)
@@ -13,8 +17,10 @@ jobs:
       run:
         working-directory: php_backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
           php-version: "8.4"
           extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath, gd, zip
@@ -24,6 +30,20 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
       - run: php artisan test
+      # Guard: секреты и локальная БД не должны попасть в build-контекст Docker.
+      # Проверяем правила .dockerignore (без Docker — сборку образа не гоняем).
+      - name: Guard: docker context excludes secrets and local DB
+        run: |
+          set -euo pipefail
+          for pattern in '.env' '.env.*' '*.sqlite' '*.sqlite-journal' 'database/*.sqlite' 'public/storage' 'storage/**'; do
+            grep -qxF "$pattern" .dockerignore || { echo "::error::в .dockerignore нет правила '$pattern'"; exit 1; }
+          done
+          # В репозитории не должно быть закоммиченных .env или sqlite-баз.
+          if git ls-files --error-unmatch '.env' '*.sqlite' 'database/*.sqlite' >/dev/null 2>&1; then
+            echo '::error::в репозитории закоммичены .env или *.sqlite'
+            exit 1
+          fi
+          echo 'build-контекст чист'
 
   web:
     name: Web (Next.js, vitest)
@@ -32,8 +52,10 @@ jobs:
       run:
         working-directory: web_landing
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -49,8 +71,10 @@ jobs:
       run:
         working-directory: admin-panel
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -66,8 +90,10 @@ jobs:
       run:
         working-directory: app_flutter
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: 3.50.1

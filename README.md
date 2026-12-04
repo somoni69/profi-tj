@@ -16,7 +16,7 @@ API-контракт — [docs/api-contract.md](docs/api-contract.md).
 |---|---|---|
 | `php_backend/` | Laravel 12, PHP 8.4, Pest, PostgreSQL + PostGIS, Redis, Filament | Модульный монолит: API `/api/v1`, админка, ledger кошелька, KYC, модерация |
 | `web_landing/` | Next.js 15 (App Router), TypeScript, Tailwind v4, Vitest | SEO-лендинг и публичные страницы мастеров (`/specialists/[id]`, Schema.org), промо-регистрация усто |
-| `admin-panel/` | Next.js 15, TypeScript, Tailwind v4, Vitest | Фронт операторской панели. Боевая модерация на сервере — Filament в `php_backend` |
+| `admin-panel/` | Next.js 15, TypeScript, Tailwind v4, Vitest | **Прототип** фронта операторской панели: клиентский гвард, демо-данные, публичный деплой запрещён. Боевая модерация на сервере — Filament в `php_backend` |
 | `app_flutter/` | Flutter 3.50 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
 | `docs/` | Markdown + PDF | Бизнес-роадмап, API-контракт, стартовый роадмап (PDF) |
 | `ROADMAP.md` | Markdown | Продуктово-инженерная спека по спринтам, Dockerfile для Railway |
@@ -92,7 +92,7 @@ npm test
 npm run build
 ```
 
-Демо-вход: `+992900000001`, код `1111`. Без `NEXT_PUBLIC_API_URL` панель показывает демо-срез. На сервере модерация по-прежнему в Filament (`/admin`).
+Панель — **прототип**, не публиковать: «вход» сверяется в браузере с константой из `src/lib/demo.ts`, все данные и действия вымышленные, запросов к бэкенду нет. В production-сборке панель показывает заглушку вместо демо-данных. Демо-доступ (только для локальной разработки, в UI не показывается): `+992900000001`, код `1111`. На сервере модерация — в Filament (`/admin`).
 
 ### Mobile (`app_flutter/`)
 

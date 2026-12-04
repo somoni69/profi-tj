@@ -49,6 +49,7 @@ it('shows owner the full order with bids, attachments and location', function ()
     $response->assertOk()
         ->assertJsonPath('data.id', $this->order->id)
         ->assertJsonPath('data.status', 'published')
+        ->assertJsonPath('data.client_id', $this->client->id)
         ->assertJsonPath('data.client.name', 'Клиент Фаррух')
         ->assertJsonPath('data.client.phone', '+992901112233')
         ->assertJsonPath('data.location.latitude', 38.5598)
@@ -97,6 +98,39 @@ it('hides client contacts from specialist until contacts exchanged', function ()
     expect($response->json('data.client'))->not->toHaveKey('phone');
     expect($response->json('data'))->not->toHaveKey('bids')
         ->and($response->json('data'))->not->toHaveKey('location');
+});
+
+it('hides client_id and order photos from a specialist before contacts exchange', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::Sent,
+    ]);
+
+    $response = $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertOk();
+
+    // UUID клиента связывает его заказы между мастерами, фото проблемы
+    // видны только после оплаты открытия контакта.
+    expect($response->json('data'))->not->toHaveKey('client_id')
+        ->and($response->json('data'))->not->toHaveKey('attachments');
+});
+
+it('reveals client_id and order photos to a specialist after contacts exchanged', function () {
+    OrderBid::factory()->create([
+        'order_id' => $this->order->id,
+        'specialist_id' => $this->master->id,
+        'status' => BidStatus::ContactsExchanged,
+    ]);
+
+    $response = $this->actingAs($this->master, 'sanctum')
+        ->getJson('/api/v1/orders/'.$this->order->id)
+        ->assertOk();
+
+    $response->assertJsonPath('data.client_id', $this->client->id)
+        ->assertJsonCount(1, 'data.attachments')
+        ->assertJsonPath('data.attachments.0.url', Storage::disk('public_media')->url('orders/photo.jpg'));
 });
 
 it('reveals client phone to specialist after contacts_exchanged', function () {

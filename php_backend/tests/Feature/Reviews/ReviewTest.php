@@ -167,6 +167,33 @@ it('returns 404 for reviews of an unknown specialist', function (): void {
         ->assertNotFound();
 });
 
+it('returns 422 for a non-uuid specialist id without hitting the database', function (): void {
+    $this->getJson('/api/v1/specialists/not-a-uuid/reviews')
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('userId');
+});
+
+it('returns 422 for a non-uuid order id without hitting the database', function (): void {
+    $client = User::factory()->create();
+
+    Sanctum::actingAs($client);
+
+    $this->postJson('/api/v1/orders/not-a-uuid/reviews', ['rating' => 5])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('order');
+
+    expect(Review::query()->count())->toBe(0);
+});
+
+it('returns 404 for a review on an unknown order', function (): void {
+    $client = User::factory()->create();
+
+    Sanctum::actingAs($client);
+
+    $this->postJson('/api/v1/orders/01999999-9999-7999-8999-999999999999/reviews', ['rating' => 5])
+        ->assertNotFound();
+});
+
 it('requires authentication to create a review', function (): void {
     $order = completedOrderFor(User::factory()->create(), User::factory()->specialist()->create());
 

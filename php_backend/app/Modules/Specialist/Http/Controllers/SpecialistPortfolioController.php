@@ -9,6 +9,7 @@ use App\Modules\Specialist\Models\SpecialistPortfolioItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -52,6 +53,9 @@ class SpecialistPortfolioController
 
     public function destroy(Request $request, string $id): JsonResponse
     {
+        // Не-UUID отсекаем до БД (SQLSTATE 22P02 на PostgreSQL → 404).
+        abort_unless(Str::isUuid($id), 404);
+
         $item = SpecialistPortfolioItem::query()->findOrFail($id);
 
         abort_unless($item->user_id === $request->user()->id, 403, 'Это не ваше фото.');

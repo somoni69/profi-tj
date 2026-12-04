@@ -8,3 +8,25 @@ bootstrap/cache/*.php
 tests
 phpunit.xml
 .phpunit.result.cache
+
+# Содержимое storage в образ не нужно (логи, кэш, сессии, скомпилированные
+# вьюхи). Исключаем всё, кроме .gitignore — он держит структуру каталогов,
+# которую потом переносит chown www-data в Dockerfile.
+storage/**
+!storage/**/.gitignore
+
+# Локальная БД SQLite и её журналы (в образ попадать не должны).
+*.sqlite
+*.sqlite-journal
+database/*.sqlite
+
+# Симлинк на storage/app/public, создаётся заново в контейнере.
+public/storage
+
+# Локальные IDE- и тестовые артефакты.
+.idea
+.vscode
+.phpunit.cache
+
+# Неиспользуемый Caddyfile: octane:frankenphp пишет конфиг Caddy сам.
+docker/FrankenPHP
