@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Models;
 
+use App\Enums\AdminRole;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Modules\Catalog\Models\City;
@@ -40,6 +41,8 @@ class User extends Authenticatable implements FilamentUser
 
     // is_admin НЕ fillable (аудит L11): будущий User::create($request->all())
     // не должен давать эскалацию до админа. Выдача — forceFill/команда.
+    // role (роль в админке, долг M15) — тоже НЕ fillable: роль назначает
+    // только админка/команда, клиент через API её не выдаёт.
     protected $fillable = [
         'phone',
         'name',
@@ -56,6 +59,15 @@ class User extends Authenticatable implements FilamentUser
         'fcm_token',
     ];
 
+    /**
+     * Роль по умолчанию — client: обычный пользователь без доступа в админку.
+     * Дублирует default колонки, чтобы и свежесозданная (ещё не
+     * перечитанная из БД) модель имела корректную роль в памяти.
+     */
+    protected $attributes = [
+        'role' => 'client',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -63,12 +75,62 @@ class User extends Authenticatable implements FilamentUser
             'status' => UserStatus::class,
             'is_specialist_activated' => 'boolean',
             'is_admin' => 'boolean',
+            'role' => AdminRole::class,
         ];
+    }
+
+    /**
+     * Долг M15: is_admin — совместимый флаг, вычисляемый из роли.
+     *
+     * Источник истины — users.role (AdminRole). Старый флаг is_admin
+     * остаётся в БД и синхронизируется с ролью (см. booted()), а чтение
+     * идёт через роль, поэтому «is_admin = true» и «role = admin»
+     * не могут разойтись. Запись is_admin = true (фабрика, make:admin)
+     * автоматически повышает роль до admin.
+     */
+    public function getIsAdminAttribute(): bool
+    {
+        return $this->role === AdminRole::Admin;
+    }
+
+    public function setIsAdminAttribute(mixed $value): self
+    {
+        $value = (bool) $value;
+
+        if ($value) {
+            $this->role = AdminRole::Admin;
+        } elseif ($this->role === AdminRole::Admin) {
+            $this->role = AdminRole::Client;
+        }
+
+        $this->attributes['is_admin'] = $value;
+
+        return $this;
+    }
+
+    /**
+     * Legacy-колонка is_admin живёт в БД, но её значение выводится из роли.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $user): void {
+            $user->attributes['is_admin'] = $user->role === AdminRole::Admin;
+        });
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === AdminRole::Admin;
+    }
+
+    public function isModerator(): bool
+    {
+        return $this->role === AdminRole::Moderator;
     }
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_admin && $this->status === UserStatus::Active;
+        return $this->role?->canAccessPanel() === true && $this->status === UserStatus::Active;
     }
 
     public function city(): BelongsTo

@@ -78,7 +78,7 @@ it('rejects unsupported mime types', function () {
         ->assertJsonValidationErrors(['photos.0']);
 });
 
-it('deletes own portfolio item with file and forbids foreign', function () {
+it('deletes own portfolio item with file and hides a foreign one as not found', function () {
     $owner = CreatesMasters::make();
     $other = CreatesMasters::make();
 
@@ -88,9 +88,10 @@ it('deletes own portfolio item with file and forbids foreign', function () {
     ]);
     Storage::disk('public_media')->put('portfolio/to-delete.jpg', 'fake-image-bytes');
 
+    // Чужое фото — 404, а не 403: 403 подтверждал бы существование (B-L1).
     $this->actingAs($other->user, 'sanctum')
         ->deleteJson('/api/v1/specialist/portfolio/'.$item->id)
-        ->assertStatus(403);
+        ->assertNotFound();
 
     $this->actingAs($owner->user, 'sanctum')
         ->deleteJson('/api/v1/specialist/portfolio/'.$item->id)

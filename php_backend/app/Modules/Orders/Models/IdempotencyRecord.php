@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Сохранённый ответ денежного POST. Повтор с тем же ключом и тем же
  * отпечатком тела возвращает эту строку, не выполняя мутацию ещё раз.
+ *
+ * Ключ уникален в паре с операцией (B-L5c): колонка `operation` появится
+ * миграцией интегратора, до неё скоуп задаёт сам ключ хранения.
  */
 class IdempotencyRecord extends Model
 {
@@ -22,6 +25,7 @@ class IdempotencyRecord extends Model
     protected $fillable = [
         'user_id',
         'idempotency_key',
+        'operation',
         'fingerprint',
         'http_status',
         'response_body',

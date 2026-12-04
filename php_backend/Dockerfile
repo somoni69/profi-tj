@@ -1,6 +1,14 @@
 # Profi TJ — Laravel Octane (FrankenPHP) для Railway (ROADMAP §6).
 # Локально сервер НЕ поднимается: только код и тесты на SQLite.
-FROM dunglas/frankenphp:1-php8.4-alpine
+#
+# Базовые образы зафиксированы по digest: мутабельный тег тянул бы в релиз
+# новый frankenphp/composer без правок в репозитории (и ломал воспроизводимость
+# сборки). Указан digest мультиплатформенного OCI-индекса — amd64/arm64
+# выбираются как раньше. Требуется BuildKit (Railway собирает им).
+# Обновить пин:
+#   docker buildx imagetools inspect dunglas/frankenphp:1-php8.4-alpine
+#   docker buildx imagetools inspect composer:2
+FROM dunglas/frankenphp:1-php8.4-alpine@sha256:ea2f9583764127c80e7d1889cacc8ac88a7b112fd237d71cb1270ede51b285c4
 
 # Установка системных зависимостей и расширений PHP для PostgreSQL, Redis, GD/Intl и Octane
 RUN install-php-extensions \
@@ -14,8 +22,8 @@ RUN install-php-extensions \
     opcache \
     bcmath
 
-# Установка Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+# Установка Composer (digest зафиксирован — см. FROM выше)
+COPY --from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
 

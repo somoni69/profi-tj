@@ -115,9 +115,19 @@ class RemoteOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<List<Bid>> bidsForOrder(String orderId) async {
-    final data = await _api.get('/orders/$orderId/bids');
-    return jsonList(data).map((e) => BidModel.fromJson(e).toEntity()).toList();
+  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async {
+    // Конверт {data, links, meta}: data — отклики, meta — пагинация.
+    final body = await _api.getBody('/orders/$orderId/bids', query: {'page': page});
+    final bids =
+        jsonList(body['data']).map((e) => BidModel.fromJson(e).toEntity()).toList();
+    return pageFrom(bids, body['meta'] as Map<String, dynamic>?);
+  }
+
+  @override
+  Future<int> markBidsViewed(String orderId) async {
+    // GET /bids больше не помечает отклики просмотренными — отметка отдельная.
+    final data = await _api.post('/orders/$orderId/bids/viewed');
+    return (jsonMap(data)['viewed'] as num?)?.toInt() ?? 0;
   }
 
   @override

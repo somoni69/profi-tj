@@ -49,7 +49,12 @@ class DemoOrdersRepository implements OrdersRepository {
       _store.createBid(orderId, proposedPrice: proposedPrice, message: message);
 
   @override
-  Future<List<Bid>> bidsForOrder(String orderId) async => _store.bidsForOrder(orderId);
+  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async =>
+      Page(items: _store.bidsForOrder(orderId));
+
+  @override
+  Future<int> markBidsViewed(String orderId) async =>
+      _store.markBidsViewed(orderId);
 
   @override
   Future<Page<Bid>> myBids({int page = 1}) async => Page(items: _store.myBids());

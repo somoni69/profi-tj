@@ -40,7 +40,8 @@ it('log notifier writes the push to the log', function () {
 
 it('send push job delivers through the bound notifier', function () {
     $received = [];
-    $fake = new class($received) implements PushNotifierInterface {
+    $fake = new class($received) implements PushNotifierInterface
+    {
         public function __construct(private array &$received) {}
 
         public function send(User $user, string $title, string $body, array $data = []): void
@@ -135,7 +136,7 @@ it('fcm notifier signs jwt, gets oauth token and sends FCM v1 message', function
         });
 
         // FCM v1: bearer token + message.token/notification/data.
-        Http::assertSent(function ($request) use ($user): bool {
+        Http::assertSent(function ($request): bool {
             return str_contains($request->url(), 'fcm.googleapis.com/v1/projects/profi-tj/messages:send')
                 && $request->hasHeader('Authorization', 'Bearer ya29.test-token')
                 && $request->data()['message']['token'] === 'device-token-123'

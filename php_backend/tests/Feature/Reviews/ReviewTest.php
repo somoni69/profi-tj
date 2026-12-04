@@ -162,6 +162,19 @@ it('serves public paginated reviews with client names and anonymized deleted cli
         ->and(collect($response->json('data'))->pluck('client_name'))->toContain('Далер');
 });
 
+it('paginates public reviews with 20 per page (api-contract)', function (): void {
+    $specialist = User::factory()->specialist()->create();
+
+    Review::factory()->count(25)->create(['specialist_id' => $specialist->id]);
+
+    $this->getJson('/api/v1/specialists/'.$specialist->id.'/reviews')
+        ->assertOk()
+        ->assertJsonCount(20, 'data')
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 25)
+        ->assertJsonPath('meta.last_page', 2);
+});
+
 it('returns 404 for reviews of an unknown specialist', function (): void {
     $this->getJson('/api/v1/specialists/01999999-9999-7999-8999-999999999999/reviews')
         ->assertNotFound();

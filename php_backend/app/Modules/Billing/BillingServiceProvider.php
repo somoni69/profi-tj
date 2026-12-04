@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Billing\Console\PruneWebhookQuarantineCommand;
 use App\Modules\Billing\Console\ReconcilePendingInvoicesCommand;
 use App\Modules\Billing\Console\RefundExpiredBidsCommand;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
@@ -24,7 +25,8 @@ use Illuminate\Support\ServiceProvider;
  *
  * Биндинги: WalletServiceInterface → WalletService (ledger),
  * PaymentProviderRegistry (адаптеры эквайринга).
- * Крон возврата откликов — hourly (Laravel 12: callAfterResolving(Schedule)).
+ * Крон возврата откликов и очистки карантина вебхуков — hourly
+ * (Laravel 12: callAfterResolving(Schedule)).
  */
 class BillingServiceProvider extends ServiceProvider
 {
@@ -56,6 +58,7 @@ class BillingServiceProvider extends ServiceProvider
             $this->commands([
                 RefundExpiredBidsCommand::class,
                 ReconcilePendingInvoicesCommand::class,
+                PruneWebhookQuarantineCommand::class,
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
@@ -64,6 +67,11 @@ class BillingServiceProvider extends ServiceProvider
                     ->withoutOverlapping();
 
                 $schedule->command('billing:reconcile-pending-invoices')
+                    ->hourly()
+                    ->withoutOverlapping();
+
+                // Очистка карантина вебхуков: TTL + лимит строк (B-L3).
+                $schedule->command('billing:prune-webhook-quarantine')
                     ->hourly()
                     ->withoutOverlapping();
             });

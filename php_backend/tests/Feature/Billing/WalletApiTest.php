@@ -85,6 +85,50 @@ it('paginates transactions with 20 per page', function () {
         ->assertJsonPath('data.transactions.meta.last_page', 2);
 });
 
+it('returns the ledger as the standard pagination envelope (api-contract)', function () {
+    Wallet::factory()->create(['user_id' => $this->user->id]);
+    WalletTransaction::factory()->count(3)->create(['user_id' => $this->user->id]);
+
+    Sanctum::actingAs($this->user);
+
+    $response = $this->getJson('/api/v1/wallet')->assertOk();
+
+    // Контракт: GET /wallet → {data: {balance_tjs, bonus_balance_tjs,
+    // transactions: {data: [...], links: {...}, meta: {...}}}}.
+    $response->assertJsonStructure([
+        'data' => [
+            'balance_tjs',
+            'bonus_balance_tjs',
+            'transactions' => [
+                'data' => [[
+                    'id', 'type', 'amount_tjs', 'balance_type',
+                    'balance_after_tjs', 'description', 'created_at',
+                ]],
+                'links' => ['first', 'last', 'prev', 'next'],
+                'meta' => ['current_page', 'last_page', 'per_page', 'total'],
+            ],
+        ],
+    ]);
+
+    expect($response->json('data.transactions.meta.per_page'))->toBe(20)
+        ->and($response->json('data.transactions.meta.total'))->toBe(3)
+        ->and($response->json('data.transactions.meta.current_page'))->toBe(1)
+        ->and($response->json('data.transactions.data'))->toHaveCount(3);
+});
+
+it('scopes the Idempotency-Key fingerprint to the operation', function () {
+    Sanctum::actingAs($this->user);
+
+    $this->postJson('/api/v1/wallet/topup', [
+        'amount_tjs' => '50.00',
+        'provider' => 'smartpay',
+    ], ['Idempotency-Key' => 'topup-key-op'])->assertCreated();
+
+    // Ключ уникален на операцию (endpoint+method) — в отпечаток входит её имя.
+    expect(PaymentInvoice::query()->first()->idempotency_fingerprint)
+        ->toBe(hash('sha256', 'wallet.topup|smartpay|50.00'));
+});
+
 it('creates a pending invoice with signed checkout url', function () {
     Http::fake();
     Sanctum::actingAs($this->user);

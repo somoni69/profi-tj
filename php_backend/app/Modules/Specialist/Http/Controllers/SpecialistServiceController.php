@@ -53,7 +53,9 @@ class SpecialistServiceController
 
         $service = SpecialistService::query()->findOrFail($id);
 
-        abort_unless($service->user_id === $request->user()->id, 403, 'Это не ваша услуга.');
+        // Чужая услуга — как будто не существует: 404, а не 403 (B-L1).
+        // 403 подтверждал бы по UUID, что объект существует.
+        abort_unless($service->user_id === $request->user()->id, 404, 'Услуга не найдена.');
 
         $service->delete();
 

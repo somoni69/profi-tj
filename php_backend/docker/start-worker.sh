@@ -7,6 +7,11 @@
 # перезапускает. Без цикла через час встают SMS, пуши и зачисления.
 set -e
 
+# Те же дефолты, что в start-api.sh: без них воркер поднялся бы с
+# APP_ENV=production из конфига, но APP_DEBUG остался бы неявным.
+export APP_ENV="${APP_ENV:-production}"
+export APP_DEBUG="${APP_DEBUG:-false}"
+
 # shellcheck disable=SC1091
 . docker/prepare-runtime.sh
 

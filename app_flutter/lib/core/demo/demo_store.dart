@@ -226,6 +226,26 @@ class DemoStore {
   List<Bid> bidsForOrder(String orderId) =>
       bids.where((b) => b.orderId == orderId).toList();
 
+  /// Клиент подтверждает просмотр откликов (sent → viewed_by_client).
+  /// Идемпотентно, только владельцу заказа — как POST /orders/{id}/bids/viewed.
+  int markBidsViewed(String orderId) {
+    final order = orderById(orderId);
+    final uid = currentUser?.id;
+    if (uid == null || order.clientId != uid) throw const NotFoundFailure();
+    var marked = 0;
+    final updated = <Bid>[];
+    for (final b in bids) {
+      if (b.orderId == orderId && b.status == BidStatus.sent) {
+        updated.add(b.copyWith(status: BidStatus.viewedByClient));
+        marked++;
+      } else {
+        updated.add(b);
+      }
+    }
+    bids = updated;
+    return marked;
+  }
+
   List<Bid> myBids() {
     final uid = currentUser?.id;
     if (uid == null) throw const UnauthorizedFailure();

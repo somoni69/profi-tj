@@ -29,6 +29,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // В sitemap только реальные анкеты: demo — вымышленные люди с фейковыми
   // рейтингами, просить поисковик индексировать их нельзя (аудит H4).
+  // Ограничение выборки (MAX_SPECIALIST_PAGES) здесь то же, что на страницах
+  // каталога: при очень большом каталоге карта содержит первые N анкет.
   const result = await getSpecialists({});
   const specialistPages: MetadataRoute.Sitemap =
     result.source === "api"

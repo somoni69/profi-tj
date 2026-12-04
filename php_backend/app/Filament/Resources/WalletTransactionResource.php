@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\BalanceType;
 use App\Enums\WalletTransactionType;
 use App\Filament\Resources\WalletTransactionResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Billing\Models\WalletTransaction;
 use Filament\Forms;
 use Filament\Infolists;
@@ -23,6 +25,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class WalletTransactionResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = WalletTransaction::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
@@ -55,6 +59,14 @@ class WalletTransactionResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Ledger — только админ (роль M15).
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
     }
 
     public static function infolist(Infolist $infolist): Infolist

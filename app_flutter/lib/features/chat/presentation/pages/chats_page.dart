@@ -87,8 +87,26 @@ class _ChatsList extends StatelessWidget {
           context,
           base: const EdgeInsets.symmetric(vertical: 8),
         ),
-        itemCount: state.threads.length,
+        itemCount: state.threads.length + (state.hasMore ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index == state.threads.length) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                key: const Key('chats_load_more'),
+                onPressed: state.loadingMore
+                    ? null
+                    : () => context.read<ChatListCubit>().loadMore(),
+                child: state.loadingMore
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.loadMore),
+              ),
+            );
+          }
           final thread = state.threads[index];
           return ListTile(
             key: Key('chat_thread_${thread.id}'),

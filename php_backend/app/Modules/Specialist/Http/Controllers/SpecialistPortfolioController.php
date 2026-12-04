@@ -58,7 +58,8 @@ class SpecialistPortfolioController
 
         $item = SpecialistPortfolioItem::query()->findOrFail($id);
 
-        abort_unless($item->user_id === $request->user()->id, 403, 'Это не ваше фото.');
+        // Чужое фото — как будто не существует: 404, а не 403 (B-L1).
+        abort_unless($item->user_id === $request->user()->id, 404, 'Фото не найдено.');
 
         Storage::disk('public_media')->delete($item->s3_key);
         $item->delete();

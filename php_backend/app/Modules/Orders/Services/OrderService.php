@@ -22,7 +22,6 @@ use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Services\GeoMatching;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -456,11 +455,26 @@ class OrderService
         return $order->refresh();
     }
 
+    /**
+     * Категории заказов, подходящих мастеру: его услуги + родительские
+     * категории услуг (заказ в корне) + подкатегории услуг (мастер в корне).
+     *
+     * Единый источник правды для ленты (OrderController::feed),
+     * показа заказа (OrderController::show) и проверки отклика (B-L6):
+     * иначе появится заказ, который мастер не видит, но может оплатить.
+     *
+     * @return array<int, string>
+     */
+    public function matchingCategoryIds(string $userId): array
+    {
+        return $this->catalog->withRelatives($this->specialists->serviceCategoryIds($userId));
+    }
+
     private function assertOwner(User $user, Order $order): void
     {
-        if ($order->client_id !== $user->id) {
-            throw new AuthorizationException('Это не ваш заказ.');
-        }
+        // Чужой заказ — как будто не существует: 404, а не 403 (B-L1).
+        // Иначе по коду ответа можно перебором UUID узнать, какие заказы существуют.
+        abort_unless($order->client_id === $user->id, 404, 'Заказ не найден.');
     }
 
     private function assertCanBid(User $specialist, Order $order): void
@@ -471,6 +485,15 @@ class OrderService
 
         if ($order->client_id === $specialist->id) {
             throw ValidationException::withMessages(['order' => 'Нельзя откликнуться на собственный заказ.']);
+        }
+
+        // Заказ вне категорий услуг мастера не виден в его ленте и не открывается
+        // в GET /orders/{id}, но отклик на него раньше списывал деньги вслепую (B-L6).
+        // Проверяем ДО списания средств — внутри той же транзакции, что и заказ.
+        if (! in_array($order->category_id, $this->matchingCategoryIds($specialist->id), true)) {
+            throw ValidationException::withMessages([
+                'order' => 'Отклик доступен только по категориям ваших услуг.',
+            ]);
         }
 
         $exists = OrderBid::query()

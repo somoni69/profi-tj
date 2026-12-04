@@ -6,6 +6,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\PassportVerificationResource;
+use App\Filament\Support\AdminAccess;
 use App\Modules\Verification\Models\PassportVerification;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -13,6 +14,8 @@ use Filament\Widgets\TableWidget;
 
 /**
  * Последние KYC-заявки на дашборде; клик по строке — просмотр в ресурсе.
+ *
+ * Видно только админу (роль M15): в таблице имена и телефоны мастеров.
  */
 class LatestPassportVerifications extends TableWidget
 {
@@ -23,6 +26,11 @@ class LatestPassportVerifications extends TableWidget
     protected int|string|array $columnSpan = 'full';
 
     protected static ?string $heading = 'Последние KYC-заявки';
+
+    public static function canView(): bool
+    {
+        return AdminAccess::isAdmin();
+    }
 
     public function table(Table $table): Table
     {

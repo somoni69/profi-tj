@@ -12,6 +12,7 @@ use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\PassportVerificationResource;
 use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
+use App\Filament\Support\AdminAccess;
 use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
@@ -22,6 +23,10 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 /**
  * Дашборд: новые KYC-заявки, заказы за сегодня, пополнения за сегодня,
  * открытые жалобы.
+ *
+ * Роли (M15): модератор видит только заказы и жалобы; KYC-заявки и
+ * пополнения (финансы) — только админу, поэтому запросы к этим таблицам
+ * для модератора вообще не выполняются.
  */
 class StatsOverview extends StatsOverviewWidget
 {
@@ -33,45 +38,56 @@ class StatsOverview extends StatsOverviewWidget
 
     protected function getStats(): array
     {
-        $pendingKyc = PassportVerification::query()
-            ->where('status', VerificationStatus::Pending)
-            ->count();
+        $isAdmin = AdminAccess::isAdmin();
+
+        $stats = [];
+
+        if ($isAdmin) {
+            $pendingKyc = PassportVerification::query()
+                ->where('status', VerificationStatus::Pending)
+                ->count();
+
+            $stats[] = Stat::make('Новые KYC-заявки', (string) $pendingKyc)
+                ->description('Ожидают проверки паспорта')
+                ->icon('heroicon-o-identification')
+                ->color('warning')
+                ->url(PassportVerificationResource::getUrl('index'));
+        }
 
         $ordersToday = Order::query()
             ->where('status', OrderStatus::Published)
             ->whereDate('created_at', today())
             ->count();
 
-        $topupsToday = (float) PaymentInvoice::query()
-            ->where('status', InvoiceStatus::Paid)
-            ->whereDate('paid_at', today())
-            ->sum('amount_tjs');
+        $stats[] = Stat::make('Заказы за сегодня', (string) $ordersToday)
+            ->description('Опубликованные сегодня')
+            ->icon('heroicon-o-clipboard-document-list')
+            ->color('primary')
+            ->url(OrderResource::getUrl('index'));
+
+        if ($isAdmin) {
+            $topupsToday = (float) PaymentInvoice::query()
+                ->where('status', InvoiceStatus::Paid)
+                ->whereDate('paid_at', today())
+                ->sum('amount_tjs');
+
+            $stats[] = Stat::make('Пополнения за сегодня', number_format($topupsToday, 2).' TJS')
+                ->description('Оплаченные инвойсы')
+                ->icon('heroicon-o-banknotes')
+                ->color('success')
+                ->url(PaymentInvoiceResource::getUrl('index'));
+        }
 
         $openReports = Report::query()
             ->where('status', ReportStatus::Pending)
             ->count();
 
-        return [
-            Stat::make('Новые KYC-заявки', (string) $pendingKyc)
-                ->description('Ожидают проверки паспорта')
-                ->icon('heroicon-o-identification')
-                ->color('warning')
-                ->url(PassportVerificationResource::getUrl('index')),
-            Stat::make('Заказы за сегодня', (string) $ordersToday)
-                ->description('Опубликованные сегодня')
-                ->icon('heroicon-o-clipboard-document-list')
-                ->color('primary')
-                ->url(OrderResource::getUrl('index')),
-            Stat::make('Пополнения за сегодня', number_format($topupsToday, 2).' TJS')
-                ->description('Оплаченные инвойсы')
-                ->icon('heroicon-o-banknotes')
-                ->color('success')
-                ->url(PaymentInvoiceResource::getUrl('index')),
-            Stat::make('Открытые жалобы', (string) $openReports)
-                ->description('UGC-модерация')
-                ->icon('heroicon-o-shield-exclamation')
-                ->color('danger')
-                ->url(ReportResource::getUrl('index')),
-        ];
+        $stats[] = Stat::make('Открытые жалобы', (string) $openReports)
+            ->description('UGC-модерация')
+            ->icon('heroicon-o-shield-exclamation')
+            ->color('danger')
+            ->url(ReportResource::getUrl('index'));
+
+        return $stats;
     }
 }

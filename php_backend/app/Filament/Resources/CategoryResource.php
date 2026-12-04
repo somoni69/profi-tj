@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Filament\Resources\CategoryResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Catalog\Models\Category;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -14,7 +16,17 @@ use Filament\Tables\Table;
 
 class CategoryResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = Category::class;
+
+    /**
+     * Каталог — только админ (роль M15).
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
+    }
 
     protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
 

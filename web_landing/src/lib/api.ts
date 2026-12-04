@@ -25,12 +25,20 @@ import type {
   LeadSubmitResult,
   MasterLead,
   Paginated,
+  PaginationTruncation,
   SpecialistCard,
   SpecialistProfile,
 } from "./types";
 
 const REQUEST_TIMEOUT_MS = 6000;
 const CATALOG_TTL_MS = 60_000;
+
+/**
+ * Потолок страниц каталога за одну выборку: 20 страниц × 20 записей = 400 анкет.
+ * Дальше — явное усечение с пометкой в UI (PaginationTruncation), а не
+ * молчаливая потеря анкет (аудит W-L4).
+ */
+export const MAX_SPECIALIST_PAGES = 20;
 
 /** Ошибка API с кодом ответа: 404 отличаем от сетевого сбоя. */
 export class ApiError extends Error {
@@ -144,18 +152,30 @@ export async function getSpecialists(
   );
   let list = Array.isArray(payload) ? payload : payload.data;
   // SSG запекает список намертво: собираем ВСЕ страницы, а не первые
-  // 20 записей (аудит H8). Потолок 10 страниц — защита от аномалий.
+  // 20 записей (аудит H8). Потолок страниц — защита от аномалий
+  // (бесконечная пагинация, тысячи анкет) и от лишних запросов при сборке.
   const meta = Array.isArray(payload) ? undefined : payload.meta;
+  let truncated: PaginationTruncation | undefined;
   if (meta && meta.last_page > 1) {
-    const lastPage = Math.min(meta.last_page, 10);
+    const lastPage = Math.min(meta.last_page, MAX_SPECIALIST_PAGES);
     for (let page = 2; page <= lastPage; page++) {
       const next = await requestBody<Paginated<SpecialistCard>>(
         `/specialists${suffix}${query ? "&" : "?"}page=${page}`,
       );
       list = [...list, ...next.data];
     }
+    // Усечение не молчаливое: если каталог не поместился в потолок —
+    // сообщаем наружу, сколько показали и сколько есть всего (аудит W-L4).
+    if (meta.last_page > MAX_SPECIALIST_PAGES) {
+      truncated = {
+        shown: list.length,
+        total: meta.total ?? list.length,
+        loadedPages: lastPage,
+        lastPage: meta.last_page,
+      };
+    }
   }
-  return { data: list, source: "api" };
+  return { data: list, source: "api", truncated };
 }
 
 export async function getSpecialist(
@@ -229,7 +249,7 @@ export async function submitLead(lead: MasterLead, clientIp?: string): Promise<L
       };
     }
     return { status: "submitted" };
-  } catch (error) {
+  } catch {
     return {
       status: "error",
       message: "Не удалось связаться с сервером. Попробуйте ещё раз.",

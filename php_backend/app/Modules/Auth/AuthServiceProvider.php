@@ -45,6 +45,18 @@ class AuthServiceProvider extends ServiceProvider
         // можно слать коды по тысячам чужих номеров.
         RateLimiter::for('otp-send', fn (Request $request): Limit => Limit::perMinute((int) config('profi.rate_limits.otp_send_per_minute', 5))->by($request->ip()));
 
+        // PATCH /auth/* (смена активной роли, локали, fcm-токен) — аудит B-L7:
+        // эндпоинты обновления профиля были без лимита, смена роли
+        // переключалась без ограничения частоты. Счёт по пользователю
+        // (id), для гостя — по IP. Guard указываем явно (sanctum): на момент
+        // throttle middleware дефолтный guard ещё не переключён на sanctum,
+        // и request->user() вернул бы null (счёт шёл бы по IP).
+        // Значение — config/profi.php rate_limits.auth_update_per_minute
+        // (env AUTH_UPDATE_RATE_LIMIT), дефолт 20/мин задан здесь
+        // (config/profi.php не правим).
+        RateLimiter::for('auth-update', fn (Request $request): Limit => Limit::perMinute((int) config('profi.rate_limits.auth_update_per_minute', 20))
+            ->by($request->user('sanctum')?->getAuthIdentifier() ?: $request->ip()));
+
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');

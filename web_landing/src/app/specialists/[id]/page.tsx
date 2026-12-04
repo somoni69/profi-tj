@@ -311,6 +311,18 @@ export default async function SpecialistProfilePage({
           )}
         </section>
 
+        {/* Жалоба (гость, без авторизации) */}
+        <p className="mt-6 text-sm text-muted">
+          Нашли неточность или подозрение на мошенничество?{" "}
+          <Link
+            href={`/report?type=user&id=${encodeURIComponent(profile.id)}`}
+            className="font-semibold text-primary underline"
+          >
+            Пожаловаться на анкету
+          </Link>
+          . Жалоба отправляется без регистрации, её рассматривает администрация.
+        </p>
+
         {/* CTA */}
         <section className="mt-10 rounded-2xl bg-primary-light p-8">
           <h2 className="text-xl font-bold text-navy">

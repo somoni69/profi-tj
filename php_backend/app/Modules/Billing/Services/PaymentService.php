@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 /**
  * Пополнение кошелька через эквайринг: создание инвойса + обработка вебхуков.
@@ -35,9 +36,17 @@ class PaymentService
 
     private const CANCELLED_STATUSES = ['cancelled', 'canceled'];
 
+    /**
+     * Операция пополнения кошелька — область действия Idempotency-Key.
+     * Ключ уникален на операцию (endpoint+method), поэтому в отпечаток
+     * входит имя операции (B-L5c).
+     */
+    private const TOPUP_OPERATION = 'wallet.topup';
+
     public function __construct(
         private readonly PaymentProviderRegistry $providers,
         private readonly WalletServiceInterface $wallets,
+        private readonly WebhookQuarantinePruner $quarantinePruner,
     ) {}
 
     /**
@@ -50,7 +59,7 @@ class PaymentService
     {
         $amount = Money::format(Money::toCents($amountTjs));
         $key = $idempotencyKey !== null && $idempotencyKey !== '' ? $idempotencyKey : null;
-        $fingerprint = hash('sha256', $provider.'|'.$amount);
+        $fingerprint = $this->topupFingerprint($provider, $amount);
 
         try {
             return DB::transaction(function () use ($user, $amount, $provider, $key, $fingerprint): PaymentInvoice {
@@ -62,7 +71,7 @@ class PaymentService
                         ->first();
 
                     if ($existing !== null) {
-                        $this->assertSameTopupFingerprint($existing, $fingerprint);
+                        $this->assertSameTopupFingerprint($existing, $provider, $amount);
 
                         return $existing;
                     }
@@ -93,7 +102,7 @@ class PaymentService
                 ->where('idempotency_key', $key)
                 ->firstOrFail();
 
-            $this->assertSameTopupFingerprint($existing, $fingerprint);
+            $this->assertSameTopupFingerprint($existing, $provider, $amount);
 
             return $existing;
         }
@@ -102,10 +111,22 @@ class PaymentService
     /**
      * Обработать вебхук провайдера. Подпись проверяется ДО разбора тела.
      *
+     * Очистка карантина (TTL + лимит строк) выполняется в finally — вне
+     * транзакций: ошибка очистки не должна ронять обработку платежа.
+     *
      * @throws HttpException 403 — невалидная подпись; 404 — неизвестный инвойс/провайдер
      * @throws ValidationException 422 — сумма не совпадает / неизвестный статус
      */
     public function handleWebhook(string $provider, string $rawBody, ?string $signature): PaymentInvoice
+    {
+        try {
+            return $this->handleWebhookPayload($provider, $rawBody, $signature);
+        } finally {
+            $this->pruneQuarantine();
+        }
+    }
+
+    private function handleWebhookPayload(string $provider, string $rawBody, ?string $signature): PaymentInvoice
     {
         if (! $this->providers->has($provider)) {
             abort(404, 'Неизвестный платёжный провайдер.');
@@ -228,6 +249,10 @@ class PaymentService
             $this->settleInvoice($event->provider, $event->raw_body, $payload);
             $event->forceFill(['processed_at' => now()])->save();
         }, 3);
+
+        // Очистка карантина — после коммита транзакции (иначе ошибка очистки
+        // откатила бы зачисление платежа).
+        $this->pruneQuarantine();
     }
 
     /**
@@ -383,15 +408,39 @@ class PaymentService
         }
     }
 
-    private function assertSameTopupFingerprint(PaymentInvoice $invoice, string $fingerprint): void
+    /**
+     * Отпечаток операции пополнения: ключ идемпотентности уникален на операцию,
+     * поэтому в отпечаток входит имя операции (B-L5c). Тот же ключ с другим
+     * payload → отпечаток не совпадает → 422.
+     */
+    private function topupFingerprint(string $provider, string $amount): string
+    {
+        return hash('sha256', self::TOPUP_OPERATION.'|'.$provider.'|'.$amount);
+    }
+
+    /**
+     * Совпадение отпечатка с сохранённым. Принимается и legacy-схема
+     * (провайдер+сумма) — чтобы повторный POST по инвойсу, созданному
+     * до введения операции в отпечаток, оставался идемпотентным.
+     */
+    private function assertSameTopupFingerprint(PaymentInvoice $invoice, string $provider, string $amount): void
     {
         $stored = (string) ($invoice->idempotency_fingerprint ?? '');
 
-        if ($stored === '' || strlen($stored) !== strlen($fingerprint) || ! hash_equals($stored, $fingerprint)) {
-            throw ValidationException::withMessages([
-                'Idempotency-Key' => ['Ключ уже использован с другими параметрами.'],
-            ]);
+        $acceptable = [
+            $this->topupFingerprint($provider, $amount),
+            hash('sha256', $provider.'|'.$amount),
+        ];
+
+        foreach ($acceptable as $candidate) {
+            if ($stored !== '' && strlen($stored) === strlen($candidate) && hash_equals($stored, $candidate)) {
+                return;
+            }
         }
+
+        throw ValidationException::withMessages([
+            'Idempotency-Key' => ['Ключ уже использован с другими параметрами.'],
+        ]);
     }
 
     /**
@@ -413,5 +462,21 @@ class PaymentService
             'invoice_id' => $invoiceId,
             'reason' => $reason,
         ]);
+    }
+
+    /**
+     * Очистка карантина (TTL + лимит строк). Вызывается ВНЕ транзакций:
+     * ошибка очистки не должна ронять обработку платежа, а внутри
+     * транзакции (PostgreSQL) ошибка откатила бы всю транзакцию.
+     */
+    private function pruneQuarantine(): void
+    {
+        try {
+            $this->quarantinePruner->prune();
+        } catch (Throwable $e) {
+            Log::warning('payment.webhook_quarantine_prune_failed', [
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 }

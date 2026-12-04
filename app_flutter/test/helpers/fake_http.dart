@@ -1,0 +1,53 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:profi_tj/core/network/api_client.dart';
+import 'package:profi_tj/core/network/session_events.dart';
+import 'package:profi_tj/core/network/token_storage.dart';
+
+/// Тестовый HTTP-адаптер: отвечает заранее заданным JSON, запросы пишет
+/// в [requests] — так проверяем путь/метод/параметры без сети.
+class FakeAdapter implements HttpClientAdapter {
+  FakeAdapter(this.handler);
+
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+  final List<RequestOptions> requests = [];
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    requests.add(options);
+    return handler(options);
+  }
+}
+
+ResponseBody jsonResponse(int status, Object body) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+
+/// ApiClient поверх [FakeAdapter] (без сети и без platform channels).
+ApiClient fakeApi(FakeAdapter adapter, {SessionEvents? events}) {
+  final dio = Dio(BaseOptions(
+    baseUrl: 'https://api.profi.tj/api/v1',
+    responseType: ResponseType.json,
+  ));
+  dio.httpClientAdapter = adapter;
+  return ApiClient(
+    baseUrl: 'https://api.profi.tj',
+    tokenStorage: InMemoryTokenStorage(),
+    localeProvider: LocaleProvider(),
+    events: events ?? SessionEvents(),
+    dio: dio,
+  );
+}

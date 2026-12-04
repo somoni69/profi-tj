@@ -2,7 +2,8 @@
 
 SEO-лендинг маркетплейса мастеров Таджикистана: публичные страницы
 `/[city]/[categorySlug]` и `/specialists/[id]`, промо-регистрация мастеров
-`/master` (лиды → `POST /api/leads` → бэкенд).
+`/master` (лиды → `POST /api/leads` → бэкенд), жалобы гостя
+(`/report` → `POST /api/report` → `POST {API}/api/v1/reports`).
 
 ## Стек
 
@@ -26,6 +27,9 @@ npm run build      # SSG/ISR-сборка
 - **API:** с `NEXT_PUBLIC_API_URL` данные берутся из Laravel
   (`GET /catalog/*`, `GET /specialists` — все страницы пагинации).
   При недоступном API реальные анкеты отдают 503, а не soft-404 (M21).
+  Каталог догружается до `meta.last_page`, но не более 20 страниц за выборку:
+  если анкет больше, страница честно показывает «показаны первые N из M»
+  (`TruncationNotice`), молчаливого обрезания нет.
 
 ## Переменные окружения
 
@@ -34,6 +38,20 @@ npm run build      # SSG/ISR-сборка
 | `NEXT_PUBLIC_API_URL` | База Laravel API, напр. `https://api.profi.tj` (пусто → demo) |
 | `NEXT_PUBLIC_SITE_URL` | Канонический домен для SEO/sitemap |
 | `NEXT_PUBLIC_TELEGRAM_URL` | Ссылка на Telegram для `/master` до запуска сервиса |
+| `NEXT_PUBLIC_MEDIA_URL` | Домен публичных медиа (whitelist для `next/image`) |
+| `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок оператора платформы с IP клиента (напр. `x-vercel-forwarded-for`). Пусто → IP в бэкенд не форвардится, лимиты `/api/leads` и `/api/report` считаются по IP прокси |
+
+## Жалобы (гость, без авторизации)
+
+- Кнопка «Пожаловаться на анкету» — на каждой странице `/specialists/[id]`,
+  ведёт на `/report?type=user&id=<uuid>`.
+- `/report` — форма без телефона и логина: тип объекта, причина
+  (`spam|fraud|abuse|other`), комментарий (≤ 2000 символов).
+- `POST /api/report` (route handler) валидирует payload, ограничивает тело
+  16 КБ, режет частоту (5 жалоб / 10 мин на IP, счётчик в памяти процесса),
+  ловит ботов honeypot-полем и проксирует нормализованную жалобу на
+  `POST {API}/api/v1/reports`. Без `NEXT_PUBLIC_API_URL` отвечает 503 —
+  модерации без бэкенда нет.
 
 ## Каталог
 
@@ -48,4 +66,10 @@ npm run build      # SSG/ISR-сборка
 - SSG + ISR (`revalidate = 3600`): новые мастера появляются без редеплоя.
 - JSON-LD: `ProfessionalService` + `ItemList` + `BreadcrumbList` на
   страницах категорий, `Person` — только для реальных анкет.
-- hreflang ru/tg, og:image на каждой странице.
+- og:image (`/brand/og_image.png`) объявлен в метаданных каждой страницы:
+  Next.js shallow-merge заменяет `openGraph` целиком, поэтому картинку
+  нельзя оставить только в `layout`.
+- Локализация страниц — только ru: tg-версий нет, поэтому hreflang ru/tg
+  не объявляется (несуществующая альтернатива — ложный сигнал поисковику).
+- Год в футере рендерится на клиенте (`CurrentYear`): в статику год не
+  запекается, поэтому после 1 января страница не показывает прошлый год.

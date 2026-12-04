@@ -70,13 +70,37 @@ it('rejects an unknown reportable type', function (): void {
     ])->assertStatus(422)->assertJsonValidationErrors('reportable_type');
 });
 
-it('rejects a report on a non-existing target', function (): void {
+it('returns 404 for a valid but non-existing target (no existence oracle)', function (): void {
     Sanctum::actingAs(User::factory()->create());
 
     $this->postJson('/api/v1/reports', [
         'reportable_type' => 'user',
         'reportable_id' => (string) Str::uuid7(),
         'reason' => 'abuse',
+    ])
+        ->assertNotFound()
+        ->assertJsonPath('message', 'Объект жалобы не найден.');
+
+    expect(Report::query()->count())->toBe(0);
+});
+
+it('returns 404 for a non-existing target to a guest as well', function (): void {
+    $this->postJson('/api/v1/reports', [
+        'reportable_type' => 'order',
+        'reportable_id' => (string) Str::uuid7(),
+        'reason' => 'spam',
+    ])
+        ->assertNotFound()
+        ->assertJsonPath('message', 'Объект жалобы не найден.');
+
+    expect(Report::query()->count())->toBe(0);
+});
+
+it('rejects a malformed target id with 422 before touching the database', function (): void {
+    $this->postJson('/api/v1/reports', [
+        'reportable_type' => 'user',
+        'reportable_id' => 'not-a-uuid',
+        'reason' => 'spam',
     ])->assertStatus(422)->assertJsonValidationErrors('reportable_id');
 
     expect(Report::query()->count())->toBe(0);

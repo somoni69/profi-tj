@@ -7,6 +7,8 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=()" },
   {
     key: "Strict-Transport-Security",
+    // preload намеренно не включаем: токен почти невозможно отозвать,
+    // а подтверждения домена у нас нет (см. web_landing/next.config.ts).
     value: "max-age=31536000; includeSubDomains",
   },
   {

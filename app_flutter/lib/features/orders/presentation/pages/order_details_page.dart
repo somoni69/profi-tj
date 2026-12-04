@@ -278,6 +278,24 @@ class _OrderDetailsView extends StatelessWidget {
                                 bid.specialist!.name,
                               ),
                       ),
+                  if (state.bidsHasMore)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton(
+                        key: const Key('order_bids_load_more'),
+                        onPressed: state.loadingMoreBids
+                            ? null
+                            : () =>
+                                context.read<OrderDetailsCubit>().loadMoreBids(),
+                        child: state.loadingMoreBids
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(l10n.loadMore),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   if (order.status == OrderStatus.published)
                     OutlinedButton.icon(

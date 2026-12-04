@@ -13,8 +13,8 @@ use App\Modules\Specialist\Models\SpecialistProfile;
 final class CreatesMasters
 {
     /**
-     * @param array<string, mixed> $profileAttributes
-     * @param array<string, mixed> $userAttributes
+     * @param  array<string, mixed>  $profileAttributes
+     * @param  array<string, mixed>  $userAttributes
      */
     public static function make(array $profileAttributes = [], array $userAttributes = []): SpecialistProfile
     {

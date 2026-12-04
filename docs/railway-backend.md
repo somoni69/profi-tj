@@ -21,10 +21,10 @@
 
 Перед подключением репозитория в git, с которого идёт деплой, должны быть такие факты. Если в `origin/main` их ещё нет, сначала закоммитить и запушить, потом создавать сервисы. Railway собирает коммит, а не локальную папку.
 
-1. `php_backend/Dockerfile` не содержит `COPY docker/FrankenPHP/Caddyfile`. Перед `USER www-data` есть `chown` на `/app/storage`, `/app/bootstrap/cache`, `/data`, `/config`. `HEALTHCHECK` смотрит `http://127.0.0.1:${PORT:-8000}/up`.
+1. `php_backend/Dockerfile` не содержит `COPY docker/FrankenPHP/Caddyfile`. Перед `USER www-data` есть `chown` на `/app/storage`, `/app/bootstrap/cache`, `/data`, `/config`. `HEALTHCHECK` смотрит `http://127.0.0.1:${PORT:-8000}/up`. Базовые образы зафиксированы по digest: `FROM dunglas/frankenphp:1-php8.4-alpine@sha256:…` и `COPY --from=composer:2@sha256:…` — мутабельные теги тянут новый frankenphp/composer в каждый релиз без правок в репозитории. Digest — мультиплатформенный OCI-индекс, amd64/arm64 выбираются как раньше. Требуется BuildKit (Railway собирает им).
 2. `php_backend/docker/start-api.sh` сначала подключает `prepare-runtime.sh` (ждёт PostGIS и Redis, при наличии ключа пишет FCM в `/tmp`), затем `migrate --force --isolated`, `config:cache` и `octane:frankenphp`. Строки `route:cache` нет.
-3. `php_backend/docker/start-worker.sh` крутит `queue:work` в `while true`. `--timeout=60` меньше `retry_after` 90. `--max-time=3600` остаётся, но выход с кодом 0 больше не останавливает контейнер.
-4. `php_backend/docker/start-scheduler.sh` так же крутит `schedule:work` в цикле. Системный cron не настраивать.
+3. `php_backend/docker/start-worker.sh` крутит `queue:work` в `while true`. `--timeout=60` меньше `retry_after` 90. `--max-time=3600` остаётся, но выход с кодом 0 больше не останавливает контейнер. Перед стартом выставляет `APP_ENV=production` и `APP_DEBUG=false` по умолчанию.
+4. `php_backend/docker/start-scheduler.sh` так же крутит `schedule:work` в цикле. Системный cron не настраивать. `APP_ENV=production` и `APP_DEBUG=false` — те же дефолты, что в `start-api.sh`.
 5. `php_backend/config/octane.php` → `caddy.env.CADDY_GLOBAL_OPTIONS` содержит `auto_https disable_redirects` и `trusted_proxies static private_ranges`. Переменную `CADDY_GLOBAL_OPTIONS` в панели Railway не задавать: Octane всё равно подставляет свою, а этот ключ конфига её перекрывает.
 6. `bootstrap/app.php` содержит `$middleware->trustProxies(at: '*');`. Не удалять.
 7. `.dockerignore` исключает `.env`, `.env.*`, `vendor`, `tests`. Файл `.env` в образ не попадает. Конфиг читается из переменных Railway в момент старта.
@@ -151,6 +151,9 @@ php artisan key:generate --show
 | `CHAT_MESSAGES_RATE_LIMIT` | `20` — сообщений чата в минуту на пользователя |
 | `WALLET_TOPUP_RATE_LIMIT` | `10` — `POST /wallet/topup` в минуту на пользователя |
 | `WEBHOOKS_RATE_LIMIT` | `30` — вебхуков платёжного провайдера в минуту с IP |
+| `AUTH_UPDATE_RATE_LIMIT` | `20` — `PATCH /auth/*` (смена роли, FCM-токен) в минуту на пользователя |
+| `PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS` | `168` — TTL записей карантина вебхуков (7 суток) |
+| `PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS` | `1000` — потолок по числу строк карантина вебхуков |
 
 Не задавать:
 
@@ -160,10 +163,22 @@ php artisan key:generate --show
 - `CADDY_GLOBAL_OPTIONS`. До процесса Caddy переменная из панели не доходит: Octane собирает окружение сам. Нужные опции уже в `config/octane.php`. Не дублировать их в панели.
 - `FCM_CREDENTIALS`. Путь выставляет `prepare-runtime.sh` (`/tmp/fcm-credentials.json`) и только если задан `FCM_CREDENTIALS_BASE64`. Путь из `.env.example` внутри контейнера пустой.
 - `SESSION_DOMAIN`. Пусто. Иначе cookie Filament уйдёт на чужой host.
-- `OTP_FIXED_CODE`. Код `1111` действует только при `APP_ENV=local` или `testing`; в конфиге (`config/profi.php`) значение по умолчанию пустое, в production переменную не задавать вообще. Не переключать `APP_ENV` ради входа.
+- `OTP_FIXED_CODE`. В production не задавать: фиксированный код работает только при `APP_ENV=local`/`testing`, в конфиге (`config/profi.php`) дефолт пустой. Подробности — в разделе «OTP_FIXED_CODE в production» ниже. Не переключать `APP_ENV` ради входа.
 - `PORT`.
 
 `config:cache` в `start-api.sh` запекает переменные при старте контейнера. После смены любой переменной нужен новый деплой, а не правка файла внутри контейнера. Воркер и планировщик конфиг не кэшируют, но их тоже нужно перезапустить, чтобы они увидели новые значения.
+
+### OTP_FIXED_CODE в production
+
+`OTP_FIXED_CODE` в production не задавать вообще. В `config/profi.php` (`'fixed_code' => env('OTP_FIXED_CODE')`) дефолта нет — значение `null`, и `OtpService::generateCode()` берёт фиксированный код только при `APP_ENV=local` или `testing`. То есть на production переменная не подействует в любом случае: код всегда случайный, четырёхзначный, с ведущими нулями.
+
+Не переключать `APP_ENV` ради входа в админку. `APP_ENV=local` на Railway включает не только фиксированный код, но и другие dev-ветки поведения, а `config:cache` запечёт это в контейнер. Фиксированный код — только в локальном `.env` на машине разработчика.
+
+### SESSION_SECURE_COOKIE
+
+`config/session.php` → `'secure' => env('SESSION_SECURE_COOKIE', true)`. Дефолт — `true`: cookie сессии уходит только по HTTPS. На Railway публичный домен с HTTPS, поэтому поведение правильное и переменную можно не задавать; в таблице она указана явно, чтобы значение не зависело от дефолта конфига.
+
+Локальная разработка по HTTP: secure-cookie в HTTP не отправляется, браузер её не примет, и Filament отдаст `419 Page Expired`. Для локальной проверки по HTTP в локальном `.env` (не в репозитории и не на Railway) задать `SESSION_SECURE_COOKIE=false`. На Railway это значение не выставлять — там только HTTPS.
 
 ## Сид каталога
 
@@ -208,14 +223,55 @@ curl -fsS "https://<домен-api-core>/api/v1/catalog/categories"
 3. В контейнере `api-core`: `php artisan profi:make-admin +992XXXXXXXXX`. Команда печатает `is_admin выдан`. Если пользователя ещё нет, она завершается с ошибкой и ничего не создаёт.
 4. Открыть `https://<домен>/admin`. Страница входа должна открыться без 419. Кнопка «Выслать код», затем код и «Войти». Пускает только `is_admin` и статус active. Если форма входа сразу отвечает `419 Page Expired` или загрузка файла в Filament отвечает `403`, не чинить это сменой `APP_DEBUG`. Смотреть раздел про прокси ниже.
 
+### Роли в админке
+
+В `users` есть колонка `role`: `client` (по умолчанию), `specialist` (обычный мастер), `moderator`, `admin`. Поле `is_admin` осталось в базе, но теперь **выводится из роли** (`role = 'admin'` ⇔ `is_admin = true`): запись `is_admin = 1` вручную (raw SQL) больше не выдаёт прав — выдавать роль.
+
+| Роль | Доступ в `/admin` | Разделы |
+|---|---|---|
+| `client` / `specialist` | нет | — |
+| `moderator` | только чтение | Заказы, Жалобы |
+| `admin` | полный | + Пользователи, KYC, Финансы, Заявки, Категории |
+
+Модератор не может отменять заказы и решать жалобы (действия скрыты и дополнительно проверяются на сервере). У `moderator` в очереди модерации видны заказы с телефонами клиентов — если это не нужно, заказы в панели оставить только админу.
+
+После выкатки миграции `2026_12_04_000002_add_role_to_users_table.php` у всех существующих `is_admin = true` роль станет `admin` (backfill в миграции). Первое назначение модератора — `php artisan tinker` → `$u->role = 'moderator'; $u->save();` (или временно `is_admin = false` и роль вручную: флаг `is_admin` пишет роль автоматически).
+
+`profi:make-admin +992XXXXXXXXX` работает как раньше — ставит роль `admin`.
+
 ## Что можно отложить и чем это кончится
 
 Приложение стартует без пунктов ниже. Соответствующие действия будут отказывать, пока переменные пустые.
 
 - Cloudflare R2. Без `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_PUBLIC_MEDIA_BUCKET`, `R2_PUBLIC_MEDIA_URL`, `R2_PRIVATE_KYC_BUCKET` не сохраняются фото заказов, портфолио и паспорт. Диски `public_media` и `private_kyc` — S3-совместимые, `use_path_style_endpoint` уже включён. Бакет KYC приватный. В образ JSON и файлы не класть. Отдельный volume «для загрузок» не создавать.
 - Эквайринг. `SMARTPAY_*`, `ALIF_*`, `DCNEXT_*`, `ESKHATA_*` оставить пустыми, пока нет боевых кабинетов. Вебхук `POST /api/v1/webhooks/payments/{provider}` проверяет подпись до разбора JSON. Пустой секрет означает отказ, не зачисление.
-- FCM. Пока `PUSH_DRIVER=log`, пуши пишутся в stderr. Боевой режим, на все три сервиса: `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID` и `FCM_CREDENTIALS_BASE64`. Значение — base64 всего JSON сервисного аккаунта, одна строка, без `data:` и без файла. `prepare-runtime.sh` на старте API и воркера декодирует его в `/tmp/fcm-credentials.json` (права `0600`) и выставляет `FCM_CREDENTIALS` до `config:cache`. Неверный base64 или JSON без `private_key` роняет старт, а не молча пишет пуши в лог. Volume и копирование JSON в образ не использовать.
+- FCM. Пока `PUSH_DRIVER=log`, пуши пишутся в stderr. Боевой режим, на все три сервиса: `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID` и `FCM_CREDENTIALS_BASE64`. Значение — base64 всего JSON сервисного аккаунта, одна строка, без `data:` и без файла. `prepare-runtime.sh` на старте API и воркера декодирует его в `/tmp/fcm-credentials.json` и выставляет `FCM_CREDENTIALS` до `config:cache`. Права файла `0600`: он создаётся приватным **до** записи ключа, а не «после chmod», иначе ключ секунду лежит читаемым всеми. Неверный base64 или JSON без `private_key` роняет старт, а не молча пишет пуши в лог. Volume и копирование JSON в образ не использовать.
 - Лендинг. После живого API на Vercel у `web_landing` ставится `NEXT_PUBLIC_API_URL=https://<домен-api-core>` без пути `/api/v1` и без слэша на конце: клиент сам добавляет `/api/v1`. `WEB_LANDING_URL` на Railway должен совпасть с origin этого сайта. Это отдельный деплой, не часть подъёма бэкенда.
+
+## Лендинг: IP гостя и квоты (обязательно)
+
+Гостевые эндпоинты без авторизации считают квоты по IP:
+
+| Эндпоинт | Квота | Где считается |
+|---|---|---|
+| `POST /api/v1/leads` (заявки мастера) | 5 в сутки на IP + 3 в сутки на телефон | `MasterLeadController` (`master-lead:<ip>` + `master-lead:phone:<+992…>`) |
+| `POST /api/v1/reports` (жалобы) | 10 в сутки на IP | `RateLimiter::for('reports')` в модуле Reviews |
+
+Лендинг на Vercel ходит в API сам, server-to-server. Если переменная `NEXT_PUBLIC_TRUSTED_IP_HEADER` на лендинге не задана, IP клиента в бэкенд не уходит вообще: заголовок `X-Forwarded-For` просто не добавляется к запросу. Бэкенд в этом случае видит `REMOTE_ADDR` — адрес выхода самого лендинга.
+
+Что это значит: квота становится общей на весь сайт. Все гости сайта делят один счётчик — 5 заявок в сутки и 10 жалоб в сутки на всех, а не на человека. Дальше приходит `429` легитимным гостям, и заявки перестают доходить вообще.
+
+Поэтому `NEXT_PUBLIC_TRUSTED_IP_HEADER` задать на лендинге обязательно. Это переменная лендинга (Vercel → Settings → Environment Variables), а не Railway; значение — заголовок, который оператор платформы ставит с IP клиента:
+
+| Платформа фронта | Значение `NEXT_PUBLIC_TRUSTED_IP_HEADER` |
+|---|---|
+| Vercel | `x-vercel-forwarded-for` |
+| Cloudflare | `cf-connecting-ip` |
+| Railway (если фронт тоже на Railway) | `x-forwarded-for` |
+
+Лендинг берёт IP только из этого заголовка (последний элемент цепочки, если это `X-Forwarded-For`) и валидирует его. Клиентский `X-Forwarded-For` не форвардится: иначе квоту обходили бы подменой адреса.
+
+Дополнительно: `OTP_IP_DAILY_LIMIT` (суточный потолок отправок OTP с одного IP) и `OTP_SEND_RATE_LIMIT` считаются в бэкенде по IP того, кто дёрнул `POST /auth/send-otp`. Если этот запрос идёт из браузера гостя напрямую (не через лендинг), IP настоящий. Если через прокси без форварда — см. то же предупреждение.
 
 ## Прокси Railway и Filament
 
@@ -234,6 +290,8 @@ Railway принимает HTTPS у клиента и в контейнер хо
 ## Холодный старт базы
 
 `docker/wait-for-backends.php` вызывается из `prepare-runtime.sh` до migrate, воркера и планировщика. Тридцать попыток с паузой 2 секунды: соединение PDO по `DB_URL` (`SELECT 1`) и `PING` Redis по `REDIS_URL`. Ошибка DNS `*.railway.internal` или `Connection refused` в эти минуты — повод ждать, не менять хост на `127.0.0.1`. После тридцати неудач процесс выходит с кодом 1, и `On Failure` поднимает контейнер снова.
+
+В лог при неготовности пишется только шаг и тип ошибки: `backends not ready (3/30): postgres: PDOException (SQLSTATE 08006)`. Текст исключения PDO/Redis не печатается — в нём хост, порт, имя базы и пользователь, а лог Railway читают люди. Диагностировать конкретный хост по логу нельзя: сверяться с `DB_URL` / `REDIS_URL` в переменных Railway.
 
 ## Как понять, что сервис жив
 
@@ -256,7 +314,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 | Healthcheck убил контейнер на первом деплое | Миграция не успела. Timeout проверки `/up` поднять до 300 секунд. Путь проверки — `/up`, не `/`. |
 | Воркер через час в статусе `Completed`, очереди стоят | В коммите нет цикла в `start-worker.sh`, а Restart Policy = `On Failure`. Запушить скрипт с `while true`. Не ждать `Always` на Free: его там нет. |
 | `419 Page Expired` или `403` на `/admin` и загрузке Filament | Caddy не доверяет прокси, либо снят `trustProxies`. Проверить `caddy.env` в `config/octane.php`, `trustProxies(at: '*')` в `bootstrap/app.php`, `OCTANE_HTTPS=true`, `APP_URL` с `https://`. `CADDY_GLOBAL_OPTIONS` в панели не задавать. |
-| `backends not ready (30/30)` | За минуту не поднялись DNS или порты PostGIS/Redis. Сервисы базы должны быть healthy и в том же проекте. `DB_URL` / `REDIS_URL` — приватные ссылки, не `127.0.0.1`. |
+| `backends not ready (30/30)` | За минуту не поднялись DNS или порты PostGIS/Redis. Сервисы базы должны быть healthy и в том же проекте. `DB_URL` / `REDIS_URL` — приватные ссылки, не `127.0.0.1`. В сообщении только тип ошибки (`postgres:` / `redis:`) — хост и порт в лог не пишутся, сверяться с переменными. |
 | `FCM json is missing` или `not valid base64` | В `FCM_CREDENTIALS_BASE64` не весь JSON или попал префикс `data:`. Перекодировать файл: содержимое JSON → base64, одна строка. |
 | Воркер молчит, а `POST` оплаты отвечает 200, деньги не на кошельке | `queue-worker` не запущен или у него другой Redis. Вебхук только сохраняет событие; зачисление делает `ProcessPaymentWebhookJob`. |
 | Отклики отменённых заказов не возвращаются | Нет `scheduler`, либо у него не тот `DB_URL`. Команда сама по себе в API не тикает. |

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Filament\Resources\MasterLeadResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Specialist\Models\MasterLead;
 use Filament\Actions;
 use Filament\Infolists;
@@ -21,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class MasterLeadResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = MasterLead::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-user-plus';
@@ -55,6 +59,14 @@ class MasterLeadResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Предрегистрации (телефоны) — только админ (роль M15).
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
     }
 
     public static function infolist(Infolist $infolist): Infolist

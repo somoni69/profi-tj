@@ -1,18 +1,18 @@
 import type { Metadata } from "next";
 import MasterLeadForm from "@/components/MasterLeadForm";
+import { getSiteUrl } from "@/lib/config";
+import { buildStaticMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildStaticMetadata({
   title: "Мастерам — станьте проверенным усто | Profi TJ",
   description:
     "Предрегистрация мастеров в Profi TJ: сантехники, электрики, ремонт техники, клининг, репетиторы. Отклики на заказы от 3 сомони.",
-  alternates: { canonical: "/master" },
-  openGraph: {
-    title: "Станьте проверенным усто в Душанбе",
-    description:
-      "Оставьте анкету до запуска сервиса. После активации профиля вы сможете откликаться на заказы.",
-    url: "/master",
-  },
-};
+  path: "/master",
+  siteUrl: getSiteUrl(),
+  ogTitle: "Станьте проверенным усто в Душанбе",
+  ogDescription:
+    "Оставьте анкету до запуска сервиса. После активации профиля вы сможете откликаться на заказы.",
+});
 
 const BENEFITS = [
   {

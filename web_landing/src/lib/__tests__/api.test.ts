@@ -210,6 +210,61 @@ describe("api: реальный бэкенд при заданном NEXT_PUBLIC
 
     expect(result.source).toBe("api");
     expect(result.data.map((s) => s.id)).toEqual(["s1", "s2"]);
+    // Полный список — усечения нет.
+    expect(result.truncated).toBeUndefined();
+  });
+
+  it("getSpecialists догружает пагинацию до последней страницы (W-L4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const current = Number(new URL(url).searchParams.get("page") ?? "1");
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [{ id: `s${current}` }],
+          meta: { current_page: current, last_page: 3, per_page: 20, total: 3 },
+        }),
+        headers: new Headers(),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getSpecialists({});
+
+    expect(result.data.map((s) => s.id)).toEqual(["s1", "s2", "s3"]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(result.truncated).toBeUndefined();
+  });
+
+  it("getSpecialists помечает усечение, когда страниц больше потолка (W-L4)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const current = Number(new URL(url).searchParams.get("page") ?? "1");
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          // Страница на 20 записей (per_page контракта).
+          data: Array.from({ length: 20 }, (_, index) => ({ id: `s${current}-${index}` })),
+          meta: { current_page: current, last_page: 50, per_page: 20, total: 1000 },
+        }),
+        headers: new Headers(),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await getSpecialists({});
+
+    // Молчаливого обрезания больше нет: UI получает признак усечения.
+    expect(result.truncated).toEqual({
+      shown: 400,
+      total: 1000,
+      loadedPages: 20,
+      lastPage: 50,
+    });
+    expect(result.data).toHaveLength(400);
+    expect(fetchMock).toHaveBeenCalledTimes(20);
   });
 
   it("submitLead проксирует на POST /api/v1/leads и возвращает submitted", async () => {

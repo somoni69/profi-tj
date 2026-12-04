@@ -14,9 +14,18 @@ class SendChatMessageRequest extends FormRequest
         /** @var Chat|null $chat */
         $chat = $this->route('chat');
 
-        // Доступ только участникам (client заказа / specialist отклика) → иначе 403.
-        return $chat !== null
-            && ($chat->client_id === $this->user()?->id || $chat->specialist_id === $this->user()?->id);
+        $userId = $this->user()?->id;
+
+        // Чужой чат — как будто не существует: 404, а не 403 (B-L1).
+        // Проверка до валидации тела, чтобы не-участник не получал 422
+        // по существующему чату.
+        abort_unless(
+            $chat !== null && ($chat->client_id === $userId || $chat->specialist_id === $userId),
+            404,
+            'Чат не найден.',
+        );
+
+        return true;
     }
 
     /**

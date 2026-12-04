@@ -9,6 +9,7 @@ use App\Enums\UserStatus;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -38,26 +39,48 @@ class AccountService
 
     /**
      * Анонимизация + softDelete + отзыв всех токенов. Идемпотентно:
-     * повторный вызов для уже удалённого аккаунта — no-op.
+     * повторный вызов для уже удалённого аккаунта — no-op (аудит B-L8).
+     *
+     * Статус читается из БД под блокировкой строки, поэтому повторный
+     * вызов (и параллельный запрос) не выполняет анонимизацию дважды
+     * и не шлёт событие AccountDeleted второй раз.
      */
     public function deleteAccount(User $user): void
     {
-        if ($user->status === UserStatus::Deleted) {
+        $deleted = DB::transaction(function () use ($user): bool {
+            // Статус читаем из БД (сырой строкой, без кастов модели) под
+            // блокировкой строки: повторный вызов и параллельный запрос
+            // не выполняют анонимизацию дважды.
+            $status = DB::table('users')
+                ->where('id', $user->id)
+                ->lockForUpdate()
+                ->value('status');
+
+            if ($status === null || $status === UserStatus::Deleted->value) {
+                return false;
+            }
+
+            $user->forceFill([
+                'phone' => $this->anonymizedPhone($user),
+                'name' => 'Удалённый аккаунт',
+                'avatar_url' => null,
+                'fcm_token' => null,
+                'status' => UserStatus::Deleted,
+            ])->save();
+
+            $user->tokens()->delete();
+            $user->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
             return;
         }
 
-        $user->forceFill([
-            'phone' => $this->anonymizedPhone($user),
-            'name' => 'Удалённый аккаунт',
-            'avatar_url' => null,
-            'fcm_token' => null,
-            'status' => UserStatus::Deleted,
-        ])->save();
-
-        $user->tokens()->delete();
-        $user->delete();
-
         // KYC-фото и обезличивание заказов/отзывов — listeners агентов H/D.
+        // Событие уходит один раз; повторная доставка события обязана
+        // быть безопасна у listener'ов (идемпотентность, B-L8).
         AccountDeleted::dispatch($user);
     }
 

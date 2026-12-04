@@ -42,18 +42,18 @@ class OrderBidController
         }
 
         $price = $attributes['proposed_price_tjs'];
-        $fingerprint = IdempotencyStore::fingerprint('orders.bids.store', [
-            'order_id' => $order->id,
-            'message' => (string) $attributes['message'],
-            'proposed_price_tjs' => $price === null || $price === ''
-                ? null
-                : number_format((float) $price, 2, '.', ''),
-        ]);
 
         $outcome = $this->idempotency->once(
             $request->user(),
             $key,
-            $fingerprint,
+            IdempotencyStore::OP_BID,
+            [
+                'order_id' => $order->id,
+                'message' => (string) $attributes['message'],
+                'proposed_price_tjs' => $price === null || $price === ''
+                    ? null
+                    : number_format((float) $price, 2, '.', ''),
+            ],
             function () use ($request, $order, $attributes): array {
                 $bid = $this->orders->createBid($request->user(), $order, $attributes);
                 $this->prepareBid($bid);
@@ -111,7 +111,8 @@ class OrderBidController
      */
     public function index(Request $request, Order $order): AnonymousResourceCollection
     {
-        abort_unless($order->client_id === $request->user()->id, 403, 'Отклики видит только владелец заказа.');
+        // Чужой заказ — как будто не существует: 404, а не 403 (B-L1).
+        abort_unless($order->client_id === $request->user()->id, 404, 'Заказ не найден.');
 
         $bids = $order->bids()
             ->with('specialist.specialistProfile.user.city')
@@ -135,7 +136,8 @@ class OrderBidController
      */
     public function markViewed(Request $request, Order $order): JsonResponse
     {
-        abort_unless($order->client_id === $request->user()->id, 403, 'Отклики видит только владелец заказа.');
+        // Чужой заказ — как будто не существует: 404, а не 403 (B-L1).
+        abort_unless($order->client_id === $request->user()->id, 404, 'Заказ не найден.');
 
         $viewed = $order->bids()
             ->where('status', BidStatus::Sent)

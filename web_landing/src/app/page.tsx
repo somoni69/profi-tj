@@ -6,7 +6,7 @@ import Reveal from "@/components/Reveal";
 import { ButtonLink } from "@/components/ui/Button";
 import { CITIES, ROOT_CATEGORIES, leadPriceFrom } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
-import { serializeJsonLd } from "@/lib/seo";
+import { buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
 
 const MIN_LEAD_PRICE = Math.min(...ROOT_CATEGORIES.map(leadPriceFrom));
 
@@ -34,18 +34,16 @@ function CheckIcon() {
   );
 }
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildStaticMetadata({
   title: "Profi TJ — проверенные мастера в Душанбе и по всему Таджикистану",
   description:
     "Сантехники, электрики, ремонт техники и кондиционеров, клининг, «Усто на час», репетиторы и автоинструкторы. Мастера с проверенным паспортом, рейтингами и отзывами. Душанбе, Худжанд, Бохтар, Куляб.",
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: "Profi TJ — проверенные мастера в Таджикистане",
-    description:
-      "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выберите усто по рейтингу и отзывам.",
-    url: "/",
-  },
-};
+  path: "/",
+  siteUrl: getSiteUrl(),
+  ogTitle: "Profi TJ — проверенные мастера в Таджикистане",
+  ogDescription:
+    "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выберите усто по рейтингу и отзывам.",
+});
 
 const STEPS = [
   {

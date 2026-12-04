@@ -1,7 +1,9 @@
+import '../../../core/network/paged.dart';
 import 'entities.dart';
 
 abstract interface class ChatRepository {
-  Future<List<ChatThread>> threads();
+  /// GET /chats — конверт `{data, links, meta}` (api-contract.md §Пагинация).
+  Future<Page<ChatThread>> threads({int page = 1});
   Future<List<ChatMessage>> messages(String chatId);
   Future<ChatMessage> send(String chatId, String body);
 

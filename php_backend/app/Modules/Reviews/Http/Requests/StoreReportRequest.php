@@ -34,6 +34,14 @@ class StoreReportRequest extends FormRequest
 
     /**
      * Morph-цель должна существовать; жаловаться на себя/свой контент нельзя.
+     *
+     * Коды ответа (B-L2 — жалоба не должна быть оракулом существования):
+     *  - невалидный формат UUID → 422 (правило `uuid`);
+     *  - валидный UUID, но объекта нет → 404 с тем же форматом ответа,
+     *    что у ReviewController (`{"message": "..."}`), а не 422;
+     *  - жалоба на себя/свой контент → 422.
+     *
+     * Гость жаловаться может (AGENTS.md п.8) — 404 получает и гость.
      */
     public function after(): array
     {
@@ -64,7 +72,9 @@ class StoreReportRequest extends FormRequest
                 $target = $query->find($id);
 
                 if ($target === null) {
-                    $validator->errors()->add('reportable_id', 'Объект жалобы не найден.');
+                    // 404, а не 422: иначе по реакции на reportable_id можно
+                    // отличить существующий объект от несуществующего.
+                    abort(404, 'Объект жалобы не найден.');
 
                     return;
                 }

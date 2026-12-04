@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Filament\Resources\ReportResource\Pages;
+use App\Filament\Support\AdminAccess;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
@@ -27,6 +30,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class ReportResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = Report::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-shield-exclamation';
@@ -59,6 +64,15 @@ class ReportResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Очередь модерации доступна админу и модератору (роль M15).
+     * Сами решения (satisfy/dismiss) — только админу: модератор смотрит.
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Moderator;
     }
 
     public static function getNavigationBadge(): ?string
@@ -197,8 +211,9 @@ class ReportResource extends Resource
     }
 
     /**
-     * Видимость не ограничиваем: повторное решение по обработанной жалобе
-     * запрещено guard'ом в decide() с danger-notify.
+     * Видимость ограничена ролью (M15): решение по жалобе — только админ,
+     * модератор видит очередь жалоб только на просмотр. Повторное решение
+     * по обработанной жалобе запрещено guard'ом в decide() с danger-notify.
      */
     protected static function resolveConfigurator(): \Closure
     {
@@ -206,6 +221,7 @@ class ReportResource extends Resource
             ->label('Удовлетворить')
             ->icon('heroicon-o-check-circle')
             ->color('success')
+            ->visible(fn (): bool => AdminAccess::isAdmin())
             ->requiresConfirmation()
             ->modalHeading('Удовлетворить жалобу?')
             ->action(fn (Report $record) => static::decide($record, ReportStatus::Resolved));
@@ -227,11 +243,22 @@ class ReportResource extends Resource
             ->label('Отклонить')
             ->icon('heroicon-o-x-circle')
             ->color('gray')
+            ->visible(fn (): bool => AdminAccess::isAdmin())
             ->action(fn (Report $record) => static::decide($record, ReportStatus::Dismissed));
     }
 
     protected static function decide(Report $record, ReportStatus $status): void
     {
+        if (! AdminAccess::isAdmin()) {
+            Notification::make()
+                ->danger()
+                ->title('Недостаточно прав')
+                ->body('Решать жалобы может только администратор.')
+                ->send();
+
+            return;
+        }
+
         if ($record->status !== ReportStatus::Pending) {
             Notification::make()
                 ->danger()

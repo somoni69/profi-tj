@@ -1,5 +1,6 @@
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/network/paged.dart';
 import '../../../../core/utils/json_helpers.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
@@ -11,9 +12,12 @@ class RemoteChatRepository implements ChatRepository {
   final ApiClient _api;
 
   @override
-  Future<List<ChatThread>> threads() async {
-    final data = await _api.get('/chats');
-    return jsonList(data).map((e) => ChatThreadModel.fromJson(e).toEntity()).toList();
+  Future<Page<ChatThread>> threads({int page = 1}) async {
+    // Конверт {data, links, meta}: data — треды, meta — пагинация.
+    final body = await _api.getBody('/chats', query: {'page': page});
+    final threads =
+        jsonList(body['data']).map((e) => ChatThreadModel.fromJson(e).toEntity()).toList();
+    return pageFrom(threads, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
@@ -38,7 +42,7 @@ class RemoteChatRepository implements ChatRepository {
   Future<ChatThread> openWithSpecialist(String specialistId) async {
     // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
     // отклика/обмена контактами. Ищем уже существующий тред с этим мастером.
-    final existing = await threads();
+    final existing = (await threads()).items;
     final matches = existing.where((t) => t.interlocutorId == specialistId).toList();
     if (matches.isEmpty) {
       throw const ServerFailure(message: 'chat opens after bid');

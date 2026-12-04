@@ -165,21 +165,24 @@ it('paginates messages and marks incoming as read but not own', function (): voi
 
     $this->getJson('/api/v1/chats/'.$chat->id.'/messages')
         ->assertOk()
-        ->assertJsonCount(30, 'data')
-        ->assertJsonPath('meta.total', 36);
+        ->assertJsonCount(20, 'data')
+        ->assertJsonPath('meta.per_page', 20)
+        ->assertJsonPath('meta.total', 36)
+        ->assertJsonPath('meta.last_page', 2);
 
     expect($incoming->every(fn (ChatMessage $m): bool => $m->fresh()->read_at !== null))->toBeTrue()
         ->and($own->fresh()->read_at)->toBeNull();
 });
 
-it('forbids non-participants to read or write messages', function (): void {
+it('hides a foreign chat from non-participants', function (): void {
     $chat = Chat::factory()->create();
     $stranger = User::factory()->create();
 
     Sanctum::actingAs($stranger);
 
-    $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertForbidden();
-    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Привет'])->assertForbidden();
+    // Чужой чат — 404, а не 403: 403 подтверждал бы существование (B-L1).
+    $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertNotFound();
+    $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Привет'])->assertNotFound();
 
     expect(ChatMessage::query()->count())->toBe(0);
 });

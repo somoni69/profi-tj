@@ -79,9 +79,10 @@ it('chooses a master: in_progress, accepted bid, others rejected, push', functio
 });
 
 it('forbids choose to non-owner and validates state', function () {
+    // Чужой заказ — 404, а не 403: по коду нельзя узнать, существует ли он (B-L1).
     $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/choose', ['bid_id' => $this->bid->id])
-        ->assertStatus(403);
+        ->assertStatus(404);
 
     // Чужой отклик (из другого заказа).
     $foreignBid = OrderBid::factory()->create();
@@ -214,7 +215,7 @@ it('validates complete transitions', function () {
     $foreign = User::factory()->create();
     $this->actingAs($foreign, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/complete')
-        ->assertStatus(403);
+        ->assertStatus(404);
 });
 
 it('cancels order and refunds bids without exchanged contacts', function () {
@@ -269,7 +270,7 @@ it('validates cancel transitions and ownership', function () {
     $foreign = User::factory()->create();
     $this->actingAs($foreign, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/cancel')
-        ->assertStatus(403);
+        ->assertStatus(404);
 
     expect($this->wallet->callsOf('refundBid'))->toBe([]);
 });

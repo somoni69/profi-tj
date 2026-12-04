@@ -10,6 +10,9 @@ class OrderDetailsState extends Equatable {
     this.loading = true,
     this.order,
     this.bids = const [],
+    this.bidsHasMore = false,
+    this.bidsPage = 1,
+    this.loadingMoreBids = false,
     this.busy = false,
     this.error,
   });
@@ -17,6 +20,11 @@ class OrderDetailsState extends Equatable {
   final bool loading;
   final Order? order;
   final List<Bid> bids;
+
+  /// Есть ли следующая страница откликов (meta пагинации).
+  final bool bidsHasMore;
+  final int bidsPage;
+  final bool loadingMoreBids;
   final bool busy;
   final Failure? error;
 
@@ -24,6 +32,9 @@ class OrderDetailsState extends Equatable {
     bool? loading,
     Order? order,
     List<Bid>? bids,
+    bool? bidsHasMore,
+    int? bidsPage,
+    bool? loadingMoreBids,
     bool? busy,
     Failure? error,
   }) =>
@@ -31,12 +42,16 @@ class OrderDetailsState extends Equatable {
         loading: loading ?? this.loading,
         order: order ?? this.order,
         bids: bids ?? this.bids,
+        bidsHasMore: bidsHasMore ?? this.bidsHasMore,
+        bidsPage: bidsPage ?? this.bidsPage,
+        loadingMoreBids: loadingMoreBids ?? this.loadingMoreBids,
         busy: busy ?? this.busy,
         error: error,
       );
 
   @override
-  List<Object?> get props => [loading, order, bids, busy, error];
+  List<Object?> get props =>
+      [loading, order, bids, bidsHasMore, bidsPage, loadingMoreBids, busy, error];
 }
 
 class OrderDetailsCubit extends Cubit<OrderDetailsState> {
@@ -49,17 +64,78 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(loading: true));
     try {
       final order = await _repository.byId(orderId);
-      List<Bid> bids = const [];
+      var bids = const <Bid>[];
+      var bidsHasMore = false;
+      var bidsPage = 1;
+      var bidsLoaded = false;
       try {
-        bids = await _repository.bidsForOrder(orderId);
+        final page = await _repository.bidsForOrder(orderId);
+        bids = page.items;
+        bidsHasMore = page.hasMore;
+        bidsPage = page.currentPage;
+        bidsLoaded = true;
       } on Failure {
         // Специалист видит заказ без откликов клиента.
       }
       if (isClosed) return;
-      emit(state.copyWith(loading: false, order: order, bids: bids));
+      emit(state.copyWith(
+        loading: false,
+        order: order,
+        bids: bids,
+        bidsHasMore: bidsHasMore,
+        bidsPage: bidsPage,
+      ));
+      // Список откликов доступен только владельцу заказа (иначе 404) — значит
+      // показ списка и есть момент, когда клиент подтверждает просмотр.
+      if (bidsLoaded) await _markBidsViewed();
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  /// GET /orders/{id}/bids больше не помечает отклики просмотренными:
+  /// владелец подтверждает просмотр отдельным POST /orders/{id}/bids/viewed.
+  ///
+  /// Запрос уходит только когда в списке есть непросмотренные (sent) отклики,
+  /// поэтому повторные открытия экрана не создают лишних запросов, а новый
+  /// отклик помечается при следующей загрузке. Сбой запроса не ломает показ
+  /// списка: отметка не критична для пользователя.
+  Future<void> _markBidsViewed() async {
+    if (!state.bids.any((b) => b.status == BidStatus.sent)) return;
+    try {
+      await _repository.markBidsViewed(orderId);
+    } on Failure {
+      return;
+    }
+    if (isClosed) return;
+    // Локально отражаем подтверждённый просмотр (статус «Просмотрен»).
+    emit(state.copyWith(
+      bids: [
+        for (final b in state.bids)
+          if (b.status == BidStatus.sent)
+            b.copyWith(status: BidStatus.viewedByClient)
+          else
+            b,
+      ],
+    ));
+  }
+
+  Future<void> loadMoreBids() async {
+    if (!state.bidsHasMore || state.loadingMoreBids) return;
+    emit(state.copyWith(loadingMoreBids: true));
+    try {
+      final page = await _repository.bidsForOrder(orderId, page: state.bidsPage + 1);
+      if (isClosed) return;
+      emit(state.copyWith(
+        loadingMoreBids: false,
+        bids: [...state.bids, ...page.items],
+        bidsHasMore: page.hasMore,
+        bidsPage: page.currentPage,
+      ));
+    } on Failure catch (failure) {
+      if (isClosed) return;
+      emit(state.copyWith(loadingMoreBids: false, error: failure));
     }
   }
 
@@ -69,7 +145,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.choose(orderId, bidId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids));
+      emit(state.copyWith(busy: false, order: order, bids: bids.items));
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
@@ -85,7 +161,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.byId(orderId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids));
+      emit(state.copyWith(busy: false, order: order, bids: bids.items));
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
@@ -100,7 +176,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.cancel(orderId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids));
+      emit(state.copyWith(busy: false, order: order, bids: bids.items));
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;

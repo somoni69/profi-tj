@@ -84,7 +84,7 @@ class ChatService implements ChatServiceInterface
      *
      * @return LengthAwarePaginator<int, ChatMessage>
      */
-    public function messagesFor(Chat $chat, User $user, int $perPage = 30): LengthAwarePaginator
+    public function messagesFor(Chat $chat, User $user, int $perPage = 20): LengthAwarePaginator
     {
         $this->assertParticipant($chat, $user);
 
@@ -141,7 +141,8 @@ class ChatService implements ChatServiceInterface
 
     public function assertParticipant(Chat $chat, User $user): void
     {
-        abort_unless($this->isParticipant($chat, $user), 403, 'Вы не участник этого чата.');
+        // Чужой чат — как будто не существует: 404, а не 403 (B-L1).
+        abort_unless($this->isParticipant($chat, $user), 404, 'Чат не найден.');
     }
 
     /**

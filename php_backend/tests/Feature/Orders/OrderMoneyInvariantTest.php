@@ -11,6 +11,7 @@ use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
@@ -40,9 +41,24 @@ beforeEach(function () {
     $this->wallets = app(WalletServiceInterface::class);
 });
 
+/**
+ * Мастер с услугой в категории заказа: без неё отклик не проходит по категории (B-L6).
+ */
+function ordersMasterWithService(string $categoryId): User
+{
+    $master = CreatesMasters::make()->user;
+
+    SpecialistService::factory()->create([
+        'user_id' => $master->id,
+        'category_id' => $categoryId,
+    ]);
+
+    return $master;
+}
+
 it('does not refund a master whose contacts were opened when the client picks someone else', function () {
-    $opened = CreatesMasters::make()->user;
-    $chosen = CreatesMasters::make()->user;
+    $opened = ordersMasterWithService($this->category->id);
+    $chosen = ordersMasterWithService($this->category->id);
     $this->wallets->creditTopup($opened, '100.00', (string) Str::uuid7(), 'test');
     $this->wallets->creditTopup($chosen, '100.00', (string) Str::uuid7(), 'test');
 
@@ -80,7 +96,7 @@ it('does not refund a master whose contacts were opened when the client picks so
 });
 
 it('cancels an order without refunding a rejected bid that already paid for contacts', function () {
-    $master = CreatesMasters::make()->user;
+    $master = ordersMasterWithService($this->category->id);
     $this->wallets->creditTopup($master, '100.00', (string) Str::uuid7(), 'test');
 
     $bidId = $this->actingAs($master, 'sanctum')

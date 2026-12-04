@@ -7,6 +7,26 @@ import type { SpecialistCard, SpecialistProfile } from "./types";
 
 export const SITE_NAME = "Profi TJ";
 
+/** Общее OG-изображение сайта (public/brand/og_image.png). */
+export const OG_IMAGE_PATH = "/brand/og_image.png";
+export const OG_IMAGE_WIDTH = 1024;
+export const OG_IMAGE_HEIGHT = 1024;
+
+/** Описание OG-изображения (используется и в alt, и в подписи). */
+export function ogImage(siteUrl: string): {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+} {
+  return {
+    url: `${siteUrl}${OG_IMAGE_PATH}`,
+    width: OG_IMAGE_WIDTH,
+    height: OG_IMAGE_HEIGHT,
+    alt: SITE_NAME,
+  };
+}
+
 /** Безопасная сериализация JSON-LD для <script>: экранируем «<», чтобы данные не закрыли тег. */
 export function serializeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -70,8 +90,48 @@ export function buildSeoMetadata(params: {
       siteName: SITE_NAME,
       locale: OG_LOCALE,
       alternateLocale: OG_ALTERNATE_LOCALES,
-      images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
+      images: [ogImage(siteUrl)],
       type: "website",
+    },
+  };
+}
+
+/**
+ * Метаданные статических страниц (главная, /master, /report).
+ *
+ * Next.js shallow-merge заменяет openGraph целиком: если в page-метаданных
+ * нет images — картинка пропадает, даже если она объявлена в layout
+ * (аудит M22). Поэтому каждая страница собирает полный openGraph.
+ */
+export function buildStaticMetadata(params: {
+  title: string;
+  description: string;
+  /** Путь страницы от корня: "/", "/master". */
+  path: string;
+  siteUrl: string;
+  type?: "website" | "profile";
+  /** Отдельные тексты для OG, если они отличаются от title/description. */
+  ogTitle?: string;
+  ogDescription?: string;
+}): SeoMetadata {
+  const { title, description, path, siteUrl, type = "website" } = params;
+  const url = `${siteUrl}${path}`;
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: url,
+      languages: { "ru-RU": url },
+    },
+    openGraph: {
+      title: params.ogTitle ?? title,
+      description: params.ogDescription ?? description,
+      url,
+      siteName: SITE_NAME,
+      locale: OG_LOCALE,
+      alternateLocale: OG_ALTERNATE_LOCALES,
+      images: [ogImage(siteUrl)],
+      type,
     },
   };
 }
@@ -206,7 +266,7 @@ export function buildSpecialistMetadata(params: {
       siteName: SITE_NAME,
       locale: OG_LOCALE,
       alternateLocale: OG_ALTERNATE_LOCALES,
-      images: [{ url: `${siteUrl}/brand/og_image.png`, width: 1024, height: 1024, alt: SITE_NAME }],
+      images: [ogImage(siteUrl)],
       type: "profile",
     },
   };

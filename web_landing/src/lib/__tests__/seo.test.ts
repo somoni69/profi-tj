@@ -10,6 +10,7 @@ import {
   buildSpecialistJsonLd,
   buildSpecialistMetadata,
   buildSpecialistTitle,
+  buildStaticMetadata,
   serializeJsonLd,
   specialistPagePath,
 } from "@/lib/seo";
@@ -51,6 +52,52 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
   it("склоняет город: «в Худжанде», «в Канибадаме»", () => {
     expect(buildSeoTitle(findCity("khujand")!, category)).toContain("в Худжанде");
     expect(buildSeoTitle(findCity("kanibadam")!, category)).toContain("в Канибадаме");
+  });
+});
+
+describe("SEO metadata builder: статические страницы (главная, /master)", () => {
+  it("og:image с абсолютным URL есть у каждой страницы (аудит W-L1)", () => {
+    const meta = buildStaticMetadata({
+      title: "Profi TJ",
+      description: "Проверенные мастера в Таджикистане",
+      path: "/",
+      siteUrl: SITE,
+    });
+    expect(meta.openGraph.images).toEqual([
+      { url: `${SITE}/brand/og_image.png`, width: 1024, height: 1024, alt: "Profi TJ" },
+    ]);
+    expect(meta.openGraph.url).toBe(`${SITE}/`);
+    expect(meta.alternates.canonical).toBe(`${SITE}/`);
+    expect(meta.openGraph.locale).toBe("ru_RU");
+    expect(meta.openGraph.siteName).toBe("Profi TJ");
+    expect(meta.openGraph.alternateLocale).toEqual([]);
+  });
+
+  it("canonical и og:type для служебной страницы /report", () => {
+    const meta = buildStaticMetadata({
+      title: "Пожаловаться",
+      description: "Подать жалобу на анкету мастера",
+      path: "/report",
+      siteUrl: SITE,
+    });
+    expect(meta.alternates.canonical).toBe(`${SITE}/report`);
+    expect(meta.openGraph.url).toBe(`${SITE}/report`);
+    expect(meta.openGraph.type).toBe("website");
+    expect(meta.openGraph.images).toHaveLength(1);
+  });
+
+  it("og-тексты можно переопределить отдельно от title/description", () => {
+    const meta = buildStaticMetadata({
+      title: "Длинный заголовок страницы",
+      description: "Длинное описание страницы",
+      path: "/master",
+      siteUrl: SITE,
+      ogTitle: "Короткий OG-заголовок",
+      ogDescription: "Короткое OG-описание",
+    });
+    expect(meta.title).toBe("Длинный заголовок страницы");
+    expect(meta.openGraph.title).toBe("Короткий OG-заголовок");
+    expect(meta.openGraph.description).toBe("Короткое OG-описание");
   });
 });
 

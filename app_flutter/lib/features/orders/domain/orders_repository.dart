@@ -21,7 +21,16 @@ abstract interface class OrdersRepository {
 
   /// 402 → [InsufficientBalanceFailure]; повторный отклик → ValidationFailure.
   Future<Bid> createBid(String orderId, {double? proposedPrice, required String message});
-  Future<List<Bid>> bidsForOrder(String orderId);
+
+  /// GET /orders/{id}/bids — конверт `{data, links, meta}` (api-contract.md
+  /// §Пагинация). Эндпоинт доступен только владельцу заказа (иначе 404).
+  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1});
+
+  /// POST /orders/{id}/bids/viewed — владелец подтверждает просмотр откликов
+  /// (sent → viewed_by_client). Идемпотентно; возвращает число новых отметок.
+  /// Сбой запроса не должен ломать показ списка — вызывающий игнорирует ошибку.
+  Future<int> markBidsViewed(String orderId);
+
   Future<Page<Bid>> myBids({int page = 1});
 
   Future<Order> choose(String orderId, String bidId);

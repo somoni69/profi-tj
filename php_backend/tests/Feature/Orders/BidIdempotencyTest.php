@@ -11,6 +11,7 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
@@ -30,6 +31,11 @@ beforeEach(function () {
         'title' => 'Починить стиральную машину',
     ]);
     $this->master = CreatesMasters::make()->user;
+    // Услуга мастера в категории заказа — иначе отклик не проходит по категории (B-L6).
+    SpecialistService::factory()->create([
+        'user_id' => $this->master->id,
+        'category_id' => $this->category->id,
+    ]);
     app(WalletServiceInterface::class)->creditTopup($this->master, '100.00', (string) Str::uuid7(), 'test');
 });
 
@@ -88,6 +94,10 @@ it('rejects a malformed Idempotency-Key on a bid', function () {
 
 it('replays contact open and rejects the same key for another bid', function () {
     $other = CreatesMasters::make()->user;
+    SpecialistService::factory()->create([
+        'user_id' => $other->id,
+        'category_id' => $this->category->id,
+    ]);
     app(WalletServiceInterface::class)->creditTopup($other, '100.00', (string) Str::uuid7(), 'test');
 
     $firstBid = $this->actingAs($this->master, 'sanctum')

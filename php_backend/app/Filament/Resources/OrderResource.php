@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
+use App\Filament\Support\AdminAccess;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Orders\Models\Order;
 use Filament\Actions;
 use Filament\Infolists;
@@ -23,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OrderResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = Order::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
@@ -57,6 +62,15 @@ class OrderResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Заказы видит и модератор (роль M15), но отменять (и любые другие
+     * действия) может только админ — см. видимость cancelAction.
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Moderator;
     }
 
     public static function infolist(Infolist $infolist): Infolist
@@ -186,6 +200,11 @@ class OrderResource extends Resource
         return static::cancelConfigurator()(Actions\Action::make('cancel'));
     }
 
+    /**
+     * Отмена заказа админом — только для админа (роль M15): модератор
+     * смотрит заказы, но не трогает их. Статус заказа меняет только
+     * OrderService::cancelByAdmin() — напрямую статус не пишем.
+     */
     protected static function cancelConfigurator(): \Closure
     {
         return fn (Tables\Actions\Action|Actions\Action $action) => $action
@@ -195,8 +214,19 @@ class OrderResource extends Resource
             ->requiresConfirmation()
             ->modalHeading('Отменить заказ админом?')
             ->modalDescription('Заказ перейдёт в статус «Отменён». Возвраты платных откликов обрабатывает биллинг.')
-            ->visible(fn (Order $record): bool => ! in_array($record->status, [OrderStatus::Cancelled, OrderStatus::Completed], true))
+            ->visible(fn (Order $record): bool => AdminAccess::isAdmin()
+                && ! in_array($record->status, [OrderStatus::Cancelled, OrderStatus::Completed], true))
             ->action(function (Order $record): void {
+                if (! AdminAccess::isAdmin()) {
+                    Notification::make()
+                        ->danger()
+                        ->title('Недостаточно прав')
+                        ->body('Отменять заказы может только администратор.')
+                        ->send();
+
+                    return;
+                }
+
                 if (in_array($record->status, [OrderStatus::Cancelled, OrderStatus::Completed], true)) {
                     Notification::make()
                         ->danger()

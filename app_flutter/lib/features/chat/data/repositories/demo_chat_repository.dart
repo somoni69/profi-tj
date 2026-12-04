@@ -1,5 +1,6 @@
 import '../../../../core/demo/demo_store.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/paged.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
 
@@ -10,9 +11,9 @@ class DemoChatRepository implements ChatRepository {
   final DemoStore _store;
 
   @override
-  Future<List<ChatThread>> threads() async {
+  Future<Page<ChatThread>> threads({int page = 1}) async {
     if (_store.currentUser == null) throw const UnauthorizedFailure();
-    return _store.threads;
+    return Page(items: _store.threads);
   }
 
   @override

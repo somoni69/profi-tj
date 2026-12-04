@@ -159,6 +159,22 @@ export interface Paginated<T> {
   meta: PaginationMeta;
 }
 
+/**
+ * Признак усечения каталога: страниц в выдаче больше, чем мы успеваем
+ * догрузить (потолок запросов). Молча обрезать список нельзя — UI обязан
+ * сказать, что показана только часть анкет (аудит W-L4).
+ */
+export interface PaginationTruncation {
+  /** Сколько анкет показали. */
+  shown: number;
+  /** Сколько анкет в каталоге всего (meta.total). */
+  total: number;
+  /** Сколько страниц догрузили. */
+  loadedPages: number;
+  /** Сколько страниц в каталоге всего (meta.last_page). */
+  lastPage: number;
+}
+
 /** Заявка мастера с лендинга (предрегистрация до запуска сервиса). */
 export interface MasterLead {
   name: string;
@@ -184,4 +200,6 @@ export interface LeadSubmitResult {
 export interface ApiResult<T> {
   data: T;
   source: "api" | "demo";
+  /** Заполняется, если список пришлось обрезать (см. PaginationTruncation). */
+  truncated?: PaginationTruncation;
 }

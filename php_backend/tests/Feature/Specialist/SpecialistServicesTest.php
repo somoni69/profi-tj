@@ -78,14 +78,15 @@ it('validates service payload', function () {
         ->assertJsonValidationErrors(['category_id', 'price_from_tjs', 'price_unit']);
 });
 
-it('deletes own service and forbids deleting foreign one', function () {
+it('deletes own service and hides a foreign one as not found', function () {
     $owner = CreatesMasters::make();
     $other = CreatesMasters::make();
     $service = SpecialistService::factory()->create(['user_id' => $owner->user_id]);
 
+    // Чужая услуга — 404, а не 403: 403 подтверждал бы существование (B-L1).
     $this->actingAs($other->user, 'sanctum')
         ->deleteJson('/api/v1/specialist/services/'.$service->id)
-        ->assertStatus(403);
+        ->assertNotFound();
 
     $this->actingAs($owner->user, 'sanctum')
         ->deleteJson('/api/v1/specialist/services/'.$service->id)

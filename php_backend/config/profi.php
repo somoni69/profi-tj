@@ -40,6 +40,8 @@ return [
         'chat_messages_per_minute' => (int) env('CHAT_MESSAGES_RATE_LIMIT', 20),
         'wallet_topup_per_minute' => (int) env('WALLET_TOPUP_RATE_LIMIT', 10),
         'webhooks_per_minute' => (int) env('WEBHOOKS_RATE_LIMIT', 30),
+        // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
+        'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),
     ],
 
     'billing' => [
@@ -51,6 +53,10 @@ return [
     'payments' => [
         // Допустимое расхождение времени вебхука (сек) для защиты от replay.
         'webhook_tolerance_seconds' => (int) env('PAYMENTS_WEBHOOK_TOLERANCE', 300),
+        // Карантин неопознанных/невалидных вебхуков: TTL и потолок по числу строк.
+        // Без этого таблица карантина растёт бесконечно.
+        'webhook_quarantine_ttl_hours' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS', 168),
+        'webhook_quarantine_max_rows' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS', 1000),
         'providers' => [
             'smartpay' => [
                 'merchant_id' => env('SMARTPAY_MERCHANT_ID'),

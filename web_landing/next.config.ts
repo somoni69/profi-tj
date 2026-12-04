@@ -8,7 +8,11 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=()" },
   {
     key: "Strict-Transport-Security",
-    value: "max-age=31536000; includeSubDomains; preload",
+    // Без preload: токен preload нельзя отозвать почти наверняка (браузеры
+    // кэшируют его годами), а включать его можно только после подтверждения
+    // домена и готовности отдавать его со всех поддоменов. max-age и
+    // includeSubDomains оставляем — этого достаточно для перехода на HTTPS.
+    value: "max-age=31536000; includeSubDomains",
   },
   // CSP без nonce: Next.js использует inline-скрипты/стили, поэтому
   // 'unsafe-inline' для script-src/style-src — сознательный компромисс.

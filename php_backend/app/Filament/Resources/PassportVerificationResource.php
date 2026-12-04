@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\PassportVerificationResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Filament\Support\KycPhoto;
 use App\Filament\Support\PassportDecision;
 use App\Modules\Verification\Models\PassportVerification;
@@ -28,6 +30,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PassportVerificationResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = PassportVerification::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-identification';
@@ -60,6 +64,15 @@ class PassportVerificationResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * KYC — только админ (роль M15): фото паспорта и телефоны мастеров
+     * модератору не показываем.
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
     }
 
     public static function getNavigationBadge(): ?string

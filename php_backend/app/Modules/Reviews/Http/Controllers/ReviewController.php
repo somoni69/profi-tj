@@ -44,6 +44,7 @@ class ReviewController
 
     /**
      * GET /specialists/{userId}/reviews — публичная пагинация отзывов мастера.
+     * Размер страницы — 20 (docs/api-contract.md, раздел «Пагинация»).
      */
     public function index(Request $request, string $userId): AnonymousResourceCollection
     {
@@ -61,7 +62,7 @@ class ReviewController
                 ->with('client:id,name')
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
-                ->paginate(15),
+                ->paginate(20),
         );
     }
 

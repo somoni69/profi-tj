@@ -1,0 +1,188 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:profi_tj/core/demo/demo_store.dart';
+import 'package:profi_tj/core/di/injection.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/core/network/paged.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/orders_repository.dart';
+import 'package:profi_tj/features/orders/presentation/cubit/order_details_cubit.dart';
+
+import '../helpers/harness.dart';
+
+/// Репозиторий-дубл: считает вызовы отметки просмотра и повторяет поведение
+/// бэкенда (sent → viewed_by_client, идемпотентно).
+class _FakeOrdersRepository implements OrdersRepository {
+  _FakeOrdersRepository({List<Bid>? bids, this.failMarkViewed = false})
+      : bids = bids ?? <Bid>[];
+
+  List<Bid> bids;
+  final bool failMarkViewed;
+  int markViewedCalls = 0;
+
+  @override
+  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async =>
+      Page(items: bids, currentPage: page);
+
+  @override
+  Future<int> markBidsViewed(String orderId) async {
+    markViewedCalls++;
+    if (failMarkViewed) {
+      throw const ServerFailure(message: 'mark viewed failed');
+    }
+    bids = [
+      for (final b in bids)
+        if (b.status == BidStatus.sent)
+          b.copyWith(status: BidStatus.viewedByClient)
+        else
+          b,
+    ];
+    return bids.length;
+  }
+
+  @override
+  Future<Order> byId(String orderId) async => Order(
+        id: orderId,
+        title: 'Течёт кран',
+        description: 'Кран течёт',
+        categoryId: 'cat-1',
+        createdAt: DateTime.now(),
+        clientId: 'client-1',
+      );
+
+  @override
+  Future<Order> create({
+    required String categoryId,
+    required String cityId,
+    String? districtId,
+    required String title,
+    required String description,
+    double? budget,
+    String? addressText,
+    DateTime? desiredDate,
+    required Urgency urgency,
+    List<String> photoPaths = const [],
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Page<Order>> myOrders({int page = 1}) => throw UnimplementedError();
+
+  @override
+  Future<Page<Order>> feed({
+    String? categoryId,
+    String? cityId,
+    String? districtId,
+    int page = 1,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Bid> createBid(String orderId,
+      {double? proposedPrice, required String message}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Page<Bid>> myBids({int page = 1}) => throw UnimplementedError();
+
+  @override
+  Future<Order> choose(String orderId, String bidId) => throw UnimplementedError();
+
+  @override
+  Future<Bid> openContact(String orderId, String bidId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Order> complete(String orderId) => throw UnimplementedError();
+
+  @override
+  Future<Order> cancel(String orderId) => throw UnimplementedError();
+
+  @override
+  Future<void> leaveReview(String orderId,
+      {required int rating, String? comment}) =>
+      throw UnimplementedError();
+}
+
+Bid _bid(String id, {BidStatus status = BidStatus.sent}) => Bid(
+      id: id,
+      orderId: 'order-1',
+      message: 'Приеду сегодня',
+      status: status,
+      createdAt: DateTime.now(),
+    );
+
+void main() {
+  group('Отметка «клиент просмотрел отклики»', () {
+    test('уходит один раз при показе списка', () async {
+      final repo = _FakeOrdersRepository(bids: [_bid('bid-1')]);
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(repo.markViewedCalls, 1);
+      expect(cubit.state.bids.single.status, BidStatus.viewedByClient);
+      expect(cubit.state.error, isNull);
+    });
+
+    test('повторная загрузка не создаёт лишних запросов', () async {
+      final repo = _FakeOrdersRepository(bids: [_bid('bid-1')]);
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+      await cubit.load();
+
+      expect(repo.markViewedCalls, 1);
+    });
+
+    test('без непросмотренных откликов запрос не уходит', () async {
+      final repo = _FakeOrdersRepository(
+        bids: [_bid('bid-1', status: BidStatus.viewedByClient)],
+      );
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(repo.markViewedCalls, 0);
+      expect(cubit.state.bids.single.status, BidStatus.viewedByClient);
+    });
+
+    test('сбой отметки не ломает показ списка', () async {
+      final repo =
+          _FakeOrdersRepository(bids: [_bid('bid-1')], failMarkViewed: true);
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(repo.markViewedCalls, 1);
+      expect(cubit.state.bids.length, 1);
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.loading, isFalse);
+    });
+  });
+
+  group('Demo-режим', () {
+    setUp(() => setupDemoDependencies());
+    tearDown(tearDownDependencies);
+
+    test('владелец помечает отклики просмотренными при открытии заказа',
+        () async {
+      await loginDemo();
+      final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      final store = getIt<DemoStore>();
+      final sent = store.bidsForOrder('order-201');
+      expect(sent.where((b) => b.status == BidStatus.sent), isEmpty);
+      expect(
+        cubit.state.bids.every((b) => b.status != BidStatus.sent),
+        isTrue,
+      );
+    });
+  });
+}

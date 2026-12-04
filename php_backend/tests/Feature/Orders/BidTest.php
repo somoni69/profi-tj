@@ -11,6 +11,7 @@ use App\Modules\Chat\Contracts\ChatServiceInterface;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Orders\Support\FakeChatService;
 use Tests\Feature\Orders\Support\FakeWalletService;
@@ -30,13 +31,19 @@ beforeEach(function () {
     Queue::fake();
 
     $this->client = User::factory()->create(['name' => 'Клиент Нигина']);
+    $this->category = Category::factory()->create(['lead_price_tjs' => '5.00']);
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
-        'category_id' => Category::factory()->create(['lead_price_tjs' => '5.00'])->id,
+        'category_id' => $this->category->id,
         'city_id' => City::factory()->create()->id,
         'title' => 'Починить стиральную машину',
     ]);
     $this->master = CreatesMasters::make()->user;
+    // Услуга мастера в категории заказа: иначе отклик отклоняется по категории (B-L6).
+    SpecialistService::factory()->create([
+        'user_id' => $this->master->id,
+        'category_id' => $this->category->id,
+    ]);
 });
 
 it('places a paid bid, opens chat and pushes the client', function () {
@@ -213,24 +220,26 @@ it('marks bids as viewed through the explicit endpoint', function () {
         ->assertJsonPath('data.viewed', 0);
 });
 
-it('forbids marking bids as viewed to non-owners', function () {
+it('hides the bid list of a foreign order from non-owners when marking as viewed', function () {
     $bid = OrderBid::factory()->create([
         'order_id' => $this->order->id,
         'specialist_id' => $this->master->id,
         'status' => BidStatus::Sent,
     ]);
 
+    // Чужой заказ — 404, а не 403 (B-L1).
     $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids/viewed')
-        ->assertForbidden();
+        ->assertNotFound();
 
     expect($bid->refresh()->status)->toBe(BidStatus::Sent);
 });
 
-it('forbids bid list to non-owners', function () {
+it('hides the bid list of a foreign order from non-owners', function () {
+    // Чужой заказ — 404, а не 403: 403 подтверждал бы существование (B-L1).
     $this->actingAs($this->master, 'sanctum')
         ->getJson('/api/v1/orders/'.$this->order->id.'/bids')
-        ->assertStatus(403);
+        ->assertNotFound();
 });
 
 it('lists my bids with order cards', function () {

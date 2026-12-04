@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\InvoiceStatus;
 use App\Filament\Resources\PaymentInvoiceResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Billing\Models\PaymentInvoice;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
@@ -20,6 +22,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PaymentInvoiceResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = PaymentInvoice::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-receipt-percent';
@@ -52,6 +56,14 @@ class PaymentInvoiceResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Финансы — только админ (роль M15).
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
     }
 
     public static function infolist(Infolist $infolist): Infolist

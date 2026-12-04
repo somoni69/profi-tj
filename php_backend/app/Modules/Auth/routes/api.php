@@ -19,9 +19,19 @@ Route::prefix('auth')->group(function (): void {
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('me', [AccountController::class, 'me'])->name('auth.me');
-        Route::patch('role', [AccountController::class, 'updateRole'])->name('auth.role');
-        Route::patch('fcm-token', [AccountController::class, 'updateFcmToken'])->name('auth.fcm-token');
-        Route::patch('locale', [AccountController::class, 'updateLocale'])->name('auth.locale');
+
+        // PATCH-эндпоинты профиля — под лимитом auth-update (аудит B-L7):
+        // 20 запросов в минуту на пользователя.
+        Route::patch('role', [AccountController::class, 'updateRole'])
+            ->middleware('throttle:auth-update')
+            ->name('auth.role');
+        Route::patch('fcm-token', [AccountController::class, 'updateFcmToken'])
+            ->middleware('throttle:auth-update')
+            ->name('auth.fcm-token');
+        Route::patch('locale', [AccountController::class, 'updateLocale'])
+            ->middleware('throttle:auth-update')
+            ->name('auth.locale');
+
         Route::post('logout', [AccountController::class, 'logout'])->name('auth.logout');
         Route::delete('account', [AccountController::class, 'destroy'])->name('auth.account.delete');
     });

@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\MatchSpecialistsJob;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Specialist\Support\CreatesMasters;
@@ -130,7 +131,7 @@ it('matches all city masters when order has no coordinates', function () {
 it('does not push the client himself or for non-published orders', function () {
     // Клиент сам является мастером с услугой в этой категории.
     $this->client->forceFill(['is_specialist_activated' => true, 'city_id' => $this->city->id])->save();
-    \App\Modules\Specialist\Models\SpecialistProfile::factory()->create(['user_id' => $this->client->id]);
+    SpecialistProfile::factory()->create(['user_id' => $this->client->id]);
     SpecialistService::factory()->create(['user_id' => $this->client->id, 'category_id' => $this->leaf->id]);
 
     (new MatchSpecialistsJob($this->order))->handle();

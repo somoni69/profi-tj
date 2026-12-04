@@ -50,15 +50,15 @@ class OrderActionController
         }
 
         $changed = false;
-        $fingerprint = IdempotencyStore::fingerprint('orders.open-contact', [
-            'order_id' => $order->id,
-            'bid_id' => $bidId,
-        ]);
 
         $outcome = $this->idempotency->once(
             $request->user(),
             $key,
-            $fingerprint,
+            IdempotencyStore::OP_OPEN_CONTACT,
+            [
+                'order_id' => $order->id,
+                'bid_id' => $bidId,
+            ],
             function () use ($request, $order, $bidId, &$changed): array {
                 $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
                 $changed = $exchange['changed'];

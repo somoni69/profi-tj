@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import DemoNotice from "@/components/DemoNotice";
 import SpecialistCard from "@/components/SpecialistCard";
+import TruncationNotice from "@/components/TruncationNotice";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSpecialists } from "@/lib/api";
@@ -173,6 +174,9 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                 </Link>
                 .
               </p>
+            )}
+            {specialistsResult.truncated && (
+              <TruncationNotice truncation={specialistsResult.truncated} />
             )}
           </div>
         </section>

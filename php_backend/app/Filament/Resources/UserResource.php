@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\AdminRole;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Filament\Resources\UserResource\Pages;
+use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Auth\Models\User;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -24,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class UserResource extends Resource
 {
+    use RequiresAdminRole;
+
     protected static ?string $model = User::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
@@ -53,6 +57,15 @@ class UserResource extends Resource
     public static function canDeleteAny(): bool
     {
         return false;
+    }
+
+    /**
+     * Пользователи — только админ (роль M15): модератор к анкетам и
+     * блокировкам доступа не имеет.
+     */
+    protected static function requiredAdminRole(): AdminRole
+    {
+        return AdminRole::Admin;
     }
 
     public static function form(Form $form): Form

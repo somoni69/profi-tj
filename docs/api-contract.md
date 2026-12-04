@@ -10,6 +10,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на **номер**, 5/мин и 20/сутки на **IP** → 429 (счётчики живут в кэше). В `local`/`testing` код всегда `1111`.
 - `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0).
 - `GET /auth/me` → UserResource.
+- `GET /user` — алиас `GET /auth/me` (тот же `UserResource`, `auth:sanctum`, ответ идентичен). Оставлен для клиентов, которые зовут профиль по короткому пути. Поля `is_admin` в ответе нет — ни в корне, ни в `data`; отдаются только поля `UserResource`. Раньше маршрут был вне контракта — теперь задокументирован.
 - `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются.
 - `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
 - `PATCH /auth/locale` — `{locale: "ru"|"tg"}` → UserResource (смена локали после регистрации).
@@ -44,8 +45,8 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /orders/my` (client) → пагинация своих заказов.
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
 - `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена). Специалист без своего отклика видит только опубликованный заказ своей категории, иначе 404.
-- `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. Открывает чат, пуш клиенту. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают тот же отклик (`Idempotent-Replay: true`); другой заказ, текст или цена — 422.
-- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена). Пагинация (20 на страницу). GET больше **не** меняет статус откликов: отметка «клиент просмотрел» — отдельным `POST /orders/{id}/bids/viewed` (владелец заказа, идемпотентно).
+- `POST /orders/{id}/bids` (specialist) — `{proposed_price_tjs?, message}` → BidResource. Списывает lead_price категории через WalletService (bonus первым). 402 при нехватке. UNIQUE(order, specialist) → 422 при повторе. **422 (`errors.order`)**, если категория заказа не входит в категории услуг мастера — «невидимый» отклик больше нельзя оплатить; деньги при этом не списываются. Открывает чат, пуш клиенту. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают тот же отклик (`Idempotent-Replay: true`); другой заказ, текст или цена — 422. Ключ уникален **в паре с операцией** (`orders.bid` / `orders.open-contact`): один и тот же ключ можно использовать на разных операциях.
+- `GET /orders/{id}/bids` (client-владелец) → `[{id, specialist: SpecialistCardResource, proposed_price_tjs, paid_amount_tjs, message, status, created_at, specialist_phone?}]`. `specialist_phone` — только при status `contacts_exchanged|accepted` (телефон мастера клиенту после обмена). Пагинация (20 на страницу). GET больше **не** меняет статус откликов: отметка «клиент просмотрел» — отдельным `POST /orders/{id}/bids/viewed` (владелец заказа, идемпотентно, ответ `{data: {viewed: N}}`). Не-владельцу (в том числе мастеру) — **404**, а не 403: по коду нельзя узнать, существует ли заказ.
 - `GET /bids/my` (specialist) → свои отклики с заказом.
 - `POST /orders/{id}/choose` (client) — `{bid_id}` → заказ in_progress, chosen_specialist_id, bid accepted, остальные rejected (без возврата — услуга оказана), пуш мастеру.
 - `POST /orders/{id}/complete` (client) → completed, completed_orders_count++ мастера.
@@ -55,14 +56,14 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Billing
 
-- `GET /wallet` → `{balance_tjs, bonus_balance_tjs, transactions: пагинация [{id, type, amount_tjs, balance_type, balance_after_tjs, description, created_at}]}`.
+- `GET /wallet` → `{data: {balance_tjs, bonus_balance_tjs, transactions: {data: [{id, type, amount_tjs, balance_type, balance_after_tjs, description, created_at}], links: {first,last,prev,next}, meta: {current_page, last_page, per_page: 20, total}}}}` — `transactions` — пагинированная история ledger в стандартной обёртке Laravel.
 - `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`. Заголовок `Idempotency-Key` (8–80 символов `[A-Za-z0-9._:-]`, необязательный): тот же ключ и те же сумма+провайдер возвращают тот же инвойс; тот же ключ с другим телом — 422.
 - `POST /webhooks/payments/{provider}` public — HMAC-подпись в заголовке `X-Signature` (sha256 hex от raw body с секретом провайдера) проверяется до разбора JSON. Валидное тело сохраняется и зачисляется очередью (`creditTopup` на real, invoice paid). Повтор того же тела и тот же `provider_invoice_id` не зачисляют дважды. Статус инвойса меняется только из допустимого перехода (`pending|failed|cancelled` → `paid`, `pending` → `failed|cancelled`).
 
 ## Chat
 
 - `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу).
-- `GET /chats/{id}/messages` → пагинация `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read.
+- `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403.
 - `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
 - Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
 
@@ -70,7 +71,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
-- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit 10/сутки на IP. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8).
+- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit 10/сутки на IP. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
 
 ## Лимиты
 
@@ -86,8 +87,9 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 | `POST /wallet/topup` | 10/мин | пользователь |
 | `POST /webhooks/payments/{provider}` | 30/мин | IP |
 | `POST /reports` | 10/сут | IP |
+| `PATCH /auth/*` | 20/мин | пользователь |
 
-Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).
+Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).
 
 Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону.
 

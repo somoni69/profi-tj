@@ -95,7 +95,7 @@ void main() {
     test('отправка добавляет сообщение и обновляет тред', () async {
       await loginDemo();
       final repo = getIt<ChatRepository>();
-      final threads = await repo.threads();
+      final threads = (await repo.threads()).items;
       expect(threads, isNotEmpty);
       final thread = threads.first;
 
@@ -108,14 +108,15 @@ void main() {
       expect(cubit.state.messages.last.body, 'Здравствуйте, когда сможете приехать?');
       expect(cubit.state.messages.last.senderId, 'user-demo');
 
-      final updated = (await repo.threads()).firstWhere((t) => t.id == thread.id);
+      final updated =
+          (await repo.threads()).items.firstWhere((t) => t.id == thread.id);
       expect(updated.lastMessageBody, 'Здравствуйте, когда сможете приехать?');
     });
 
     test('пустое сообщение не отправляется', () async {
       await loginDemo();
       final repo = getIt<ChatRepository>();
-      final thread = (await repo.threads()).first;
+      final thread = (await repo.threads()).items.first;
       final cubit = ChatCubit(repo, thread.id, 'user-demo');
       addTearDown(cubit.close);
       await cubit.load();
