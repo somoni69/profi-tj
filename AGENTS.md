@@ -1,6 +1,6 @@
 # AGENTS.md — правила для ИИ-агентов монорепо Profi TJ
 
-Маркетплейс мастеров в Таджикистане (аналог Profi.ru). Полная спека: [ROADMAP.md](ROADMAP.md). Бизнес-план: [docs/business-roadmap.md](docs/business-roadmap.md). API-контракт: [docs/api-contract.md](docs/api-contract.md).
+Маркетплейс мастеров в Таджикистане (аналог Profi.ru). Полная спека: [ROADMAP.md](ROADMAP.md). Бизнес-план: [docs/business-roadmap.md](docs/business-roadmap.md). API-контракт: [docs/api-contract.md](docs/api-contract.md). Что ещё открыто после аудита: [docs/audit-report.md](docs/audit-report.md). Старые отчёты `audit-report-2026-11-27` и `audit-report-2026-12-04` удалены, закрытые находки заново не чинить.
 
 ## Жёсткие ограничения (нарушать нельзя)
 
