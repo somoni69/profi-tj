@@ -33,6 +33,17 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- В проде пополнение выключено (PAYMENTS_MODE=template), пока адаптер
+             не сверен с банком. Тесты живого пути включают live и тестовые секреты. -->
+        <env name="PAYMENTS_MODE" value="live"/>
+        <env name="SMARTPAY_MERCHANT_ID" value="test-merchant"/>
+        <env name="SMARTPAY_SECRET" value="test-secret"/>
+        <env name="ALIF_MERCHANT_ID" value="test-alif"/>
+        <env name="ALIF_SECRET" value="test-alif-secret"/>
+        <env name="DCNEXT_MERCHANT_ID" value="test-dc"/>
+        <env name="DCNEXT_SECRET" value="test-dc-secret"/>
+        <env name="ESKHATA_MERCHANT_ID" value="test-eskhata"/>
+        <env name="ESKHATA_SECRET" value="test-eskhata-secret"/>
         <!-- Фиксированный OTP-код: детерминирован для тестов (в проде пусто,
              код всегда генерируется случайно). -->
         <env name="OTP_FIXED_CODE" value="1111"/>

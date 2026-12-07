@@ -17,7 +17,8 @@ use App\Modules\Billing\Models\WalletTransaction;
  * Инварианты реализации:
  * - любое движение средств — новая строка wallet_transactions внутри
  *   DB::transaction() с Wallet::lockForUpdate();
- * - бонусный баланс списывается первым;
+ * - бонусный баланс, если на нём уже есть средства, списывается первым;
+ * - приветственный бонус не начисляется: такого метода в контракте нет;
  * - при нехватке средств — InsufficientBalanceException (HTTP 402);
  * - UPDATE/DELETE wallet_transactions запрещены.
  */

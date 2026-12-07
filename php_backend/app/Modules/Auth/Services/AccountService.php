@@ -10,7 +10,6 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Профильные операции аккаунта: переключение роли (первая активация мастера
@@ -61,7 +60,7 @@ class AccountService
             }
 
             $user->forceFill([
-                'phone' => $this->anonymizedPhone($user),
+                'phone' => null,
                 'name' => 'Удалённый аккаунт',
                 'avatar_url' => null,
                 'fcm_token' => null,
@@ -82,21 +81,5 @@ class AccountService
         // Событие уходит один раз; повторная доставка события обязана
         // быть безопасна у listener'ов (идемпотентность, B-L8).
         AccountDeleted::dispatch($user);
-    }
-
-    /**
-     * Контракт требует phone=null. Колонка users.phone пока NOT NULL
-     * (миграция агента A) — до её изменения ставим детерминированный
-     * tombstone, освобождающий номер для повторной регистрации.
-     */
-    private function anonymizedPhone(User $user): ?string
-    {
-        $column = collect(Schema::getColumns('users'))->firstWhere('name', 'phone');
-
-        if (($column['nullable'] ?? false) === true) {
-            return null;
-        }
-
-        return 'del:'.substr(hash('sha256', $user->id), 0, 16);
     }
 }

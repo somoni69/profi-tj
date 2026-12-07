@@ -59,7 +59,7 @@ it('does not re-anonymize or lose data on repeated deleteAccount calls', functio
 
     $afterRepeat = User::withTrashed()->findOrFail($user->id);
 
-    // Tombstone телефона не перегенерируется, имя/статус не меняются.
+    // Телефон остаётся null, имя и статус не меняются.
     expect($afterRepeat->phone)->toBe($phone)
         ->and($afterRepeat->name)->toBe('Удалённый аккаунт')
         ->and($afterRepeat->status->value)->toBe('deleted');

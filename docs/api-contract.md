@@ -11,7 +11,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0).
 - `GET /auth/me` → UserResource.
 - `GET /user` — алиас `GET /auth/me` (тот же `UserResource`, `auth:sanctum`, ответ идентичен). Оставлен для клиентов, которые зовут профиль по короткому пути. Поля `is_admin` в ответе нет — ни в корне, ни в `data`; отдаются только поля `UserResource`. Раньше маршрут был вне контракта — теперь задокументирован.
-- `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются.
+- `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются. Приветственный бонус (в том числе 100 сомони) не существует: ни регистрация, ни активация, ни админка его не начисляют.
 - `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
 - `PATCH /auth/locale` — `{locale: "ru"|"tg"}` → UserResource (смена локали после регистрации).
 - `POST /auth/logout` → 204 (удаляет текущий токен).
@@ -57,7 +57,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 ## Billing
 
 - `GET /wallet` → `{data: {balance_tjs, bonus_balance_tjs, transactions: {data: [{id, type, amount_tjs, balance_type, balance_after_tjs, description, created_at}], links: {first,last,prev,next}, meta: {current_page, last_page, per_page: 20, total}}}}` — `transactions` — пагинированная история ledger в стандартной обёртке Laravel.
-- `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`. Заголовок `Idempotency-Key` (8–80 символов `[A-Za-z0-9._:-]`, необязательный): тот же ключ и те же сумма+провайдер возвращают тот же инвойс; тот же ключ с другим телом — 422.
+- `POST /wallet/topup` — `{amount_tjs: "50.00" (min 10), provider: smartpay|alif|dcnext|eskhata}` → `{invoice_id, checkout_url, amount_tjs}`. Заголовок `Idempotency-Key` (8–80 символов `[A-Za-z0-9._:-]`, необязательный): тот же ключ и те же сумма+провайдер возвращают тот же инвойс; тот же ключ с другим телом — 422. Пока `PAYMENTS_MODE` не `live` или у провайдера пустые `merchant_id` / `secret` / `base_url`, ответ **503** и инвойс не создаётся (шаблонный checkout банка клиенту не отдаётся). В `live` вебхук зачисляет деньги; в `template` вебхук тоже **503** и баланс не меняет.
 - `POST /webhooks/payments/{provider}` public — HMAC-подпись в заголовке `X-Signature` (sha256 hex от raw body с секретом провайдера) проверяется до разбора JSON. Валидное тело сохраняется и зачисляется очередью (`creditTopup` на real, invoice paid). Повтор того же тела и тот же `provider_invoice_id` не зачисляют дважды. Статус инвойса меняется только из допустимого перехода (`pending|failed|cancelled` → `paid`, `pending` → `failed|cancelled`).
 
 ## Chat

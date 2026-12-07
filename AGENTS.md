@@ -8,7 +8,7 @@
 2. **Тесты Laravel — на SQLite `:memory:`** (phpunit.xml). PostGIS-колонки и `ST_*`-запросы guarded по драйверу (`pgsql` → PostGIS, иначе Haversine/PHP-fallback). Тесты должны проходить без PostgreSQL и Redis.
 3. **Не копировать код из других проектов пользователя** (CRM и т.п.) — всё пишется с нуля по ROADMAP.md.
 4. **UUID v7** (`HasVersion7Uuids`) во всех публичных таблицах. Никаких autoincrement id.
-5. **Ledger неизменяем**: баланс только через строки `wallet_transactions` внутри `DB::transaction` + `lockForUpdate()`. Никаких `UPDATE wallets SET balance = balance ± X` вне ledger-сервиса. Бонусный баланс списывается первым.
+5. **Ledger неизменяем**: баланс только через строки `wallet_transactions` внутри `DB::transaction` + `lockForUpdate()`. Никаких `UPDATE wallets SET balance = balance ± X` вне ledger-сервиса. Бонусный баланс, если на нём уже есть средства, списывается первым. **Приветственные 100 сомони отменены полностью:** не начислять бонус при активации мастера, регистрации, рефералке и из админки. Не добавлять `creditWelcomeBonus`, `bonus_grant` и тексты «получи 100 сомони».
 6. **Модульный монолит**: кросс-модульные обращения только через `Contracts/` интерфейсы, DTO (`spatie/laravel-data`) и события. Прямые запросы в чужие таблицы запрещены (свой модуль — свои модели).
 7. **Локализация ru/tg** с первого дня: `name_ru`/`name_tg`, ARB `ru`/`tg` во Flutter.
 8. **Guest Mode**: каталог, анкеты, черновик заказа — без авторизации. Телефон только при публикации/отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`.

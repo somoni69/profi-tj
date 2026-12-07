@@ -4,21 +4,32 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Enums\AdminRole;
 use App\Modules\Auth\Models\User;
 use Illuminate\Console\Command;
 
 /**
- * Выдача is_admin (аудит L9): до этой команды первый вход в админку
- * требовал ручной правки БД. is_admin не fillable — только forceFill.
+ * Выдача роли админки (аудит L9 / M15). is_admin и role не fillable —
+ * только forceFill. Флаг is_admin выводится из роли в User::booted().
  */
 class MakeAdminCommand extends Command
 {
-    protected $signature = 'profi:make-admin {phone : Телефон пользователя (+992XXXXXXXXX)}';
+    protected $signature = 'profi:make-admin
+        {phone : Телефон пользователя (+992XXXXXXXXX)}
+        {--role=admin : Роль в админке: admin или moderator}';
 
-    protected $description = 'Выдать пользователю доступ в админку (is_admin)';
+    protected $description = 'Выдать пользователю роль admin или moderator';
 
     public function handle(): int
     {
+        $role = (string) $this->option('role');
+
+        if (! in_array($role, [AdminRole::Admin->value, AdminRole::Moderator->value], true)) {
+            $this->error('Роль должна быть admin или moderator.');
+
+            return self::FAILURE;
+        }
+
         $user = User::query()->where('phone', $this->argument('phone'))->first();
 
         if ($user === null) {
@@ -27,9 +38,10 @@ class MakeAdminCommand extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill(['is_admin' => true])->save();
+        $user->forceFill(['role' => $role])->save();
 
-        $this->info("is_admin выдан: {$user->phone} ({$user->name}).");
+        $fresh = $user->fresh();
+        $this->info("Роль {$fresh->role->value} выдана: {$fresh->phone} ({$fresh->name}).");
 
         return self::SUCCESS;
     }

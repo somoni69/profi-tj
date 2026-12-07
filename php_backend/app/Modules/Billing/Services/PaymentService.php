@@ -57,6 +57,8 @@ class PaymentService
      */
     public function createTopupInvoice(User $user, string $amountTjs, string $provider, ?string $idempotencyKey = null): PaymentInvoice
     {
+        $this->assertProviderCanTakeMoney($provider);
+
         $amount = Money::format(Money::toCents($amountTjs));
         $key = $idempotencyKey !== null && $idempotencyKey !== '' ? $idempotencyKey : null;
         $fingerprint = $this->topupFingerprint($provider, $amount);
@@ -114,7 +116,7 @@ class PaymentService
      * Очистка карантина (TTL + лимит строк) выполняется в finally — вне
      * транзакций: ошибка очистки не должна ронять обработку платежа.
      *
-     * @throws HttpException 403 — невалидная подпись; 404 — неизвестный инвойс/провайдер
+     * @throws HttpException 403 — невалидная подпись; 404 — неизвестный инвойс/провайдер; 503 — режим template или провайдер не настроен
      * @throws ValidationException 422 — сумма не совпадает / неизвестный статус
      */
     public function handleWebhook(string $provider, string $rawBody, ?string $signature): PaymentInvoice
@@ -131,6 +133,8 @@ class PaymentService
         if (! $this->providers->has($provider)) {
             abort(404, 'Неизвестный платёжный провайдер.');
         }
+
+        $this->assertProviderCanTakeMoney($provider);
 
         $adapter = $this->providers->make($provider);
 
@@ -477,6 +481,26 @@ class PaymentService
             Log::warning('payment.webhook_quarantine_prune_failed', [
                 'message' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * Шаблонный адаптер не принимает деньги. В live провайдер работает
+     * только с непустыми merchant_id, secret и base_url.
+     */
+    private function assertProviderCanTakeMoney(string $provider): void
+    {
+        if ((string) config('profi.payments.mode', 'template') !== 'live') {
+            abort(503, 'Пополнение временно недоступно.');
+        }
+
+        $config = config('profi.payments.providers.'.$provider);
+        $merchantId = is_array($config) ? trim((string) ($config['merchant_id'] ?? '')) : '';
+        $secret = is_array($config) ? trim((string) ($config['secret'] ?? '')) : '';
+        $baseUrl = is_array($config) ? trim((string) ($config['base_url'] ?? '')) : '';
+
+        if ($merchantId === '' || $secret === '' || $baseUrl === '') {
+            abort(503, 'Платёжный провайдер не настроен.');
         }
     }
 }

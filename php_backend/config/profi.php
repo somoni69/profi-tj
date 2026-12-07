@@ -51,6 +51,10 @@ return [
     ],
 
     'payments' => [
+        // template — пополнение выключено: шаблонный checkout банка клиенту не отдаётся.
+        // live — только после сверки адаптера с документацией провайдера и непустых
+        // merchant_id, secret и base_url у этого провайдера.
+        'mode' => env('PAYMENTS_MODE', 'template'),
         // Допустимое расхождение времени вебхука (сек) для защиты от replay.
         'webhook_tolerance_seconds' => (int) env('PAYMENTS_WEBHOOK_TOLERANCE', 300),
         // Карантин неопознанных/невалидных вебхуков: TTL и потолок по числу строк.

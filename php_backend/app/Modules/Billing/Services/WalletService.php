@@ -29,8 +29,9 @@ use RuntimeException;
  * - каждое движение средств — INSERT в wallet_transactions внутри
  *   DB::transaction() с Wallet::lockForUpdate() (на SQLite lock no-op,
  *   на PostgreSQL — SELECT ... FOR UPDATE);
- * - бонусный баланс списывается первым; при смешанном списании — ДВЕ
- *   строки ledger (bonus и real), каждая со своим balance_after;
+ * - бонусный баланс, если на нём уже есть средства, списывается первым;
+ *   приветственные 100 сомони не начисляются (метода выдачи бонуса нет);
+ * - при смешанном списании — ДВЕ строки ledger (bonus и real), каждая со своим balance_after;
  * - нехватка средств → InsufficientBalanceException (HTTP 402), балансы
  *   не изменяются;
  * - UPDATE/DELETE ledger запрещены (хуки модели), повторные вызовы

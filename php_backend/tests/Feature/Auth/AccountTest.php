@@ -6,6 +6,8 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
+use App\Modules\Billing\Models\Wallet;
+use App\Modules\Billing\Models\WalletTransaction;
 use Illuminate\Support\Facades\Event;
 use Tests\Feature\Auth\Support\FakeWalletService;
 
@@ -107,6 +109,22 @@ it('уже активированный мастер не получает со�
     Event::assertNotDispatched(SpecialistActivated::class);
 });
 
+it('не начисляет приветственный бонус при активации мастера', function () {
+    [$user, $token] = authUser();
+
+    $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))
+        ->assertOk();
+
+    expect(WalletTransaction::query()->where('user_id', $user->id)->count())->toBe(0);
+
+    $wallet = Wallet::query()->where('user_id', $user->id)->first();
+
+    if ($wallet !== null) {
+        expect($wallet->bonus_balance_tjs)->toBe('0.00')
+            ->and($wallet->balance_tjs)->toBe('0.00');
+    }
+});
+
 it('валидирует active_role', function () {
     [$user, $token] = authUser();
 
@@ -126,7 +144,6 @@ it('DELETE /auth/account анонимизирует, отзывает токен
         'avatar_url' => 'https://cdn.example/avatar.jpg',
         'fcm_token' => 'fcm-secret',
     ]);
-    $originalPhone = $user->phone;
     $user->createToken('other-device');
 
     $this->deleteJson('/api/v1/auth/account', [], bearer($token))->assertNoContent();
@@ -137,7 +154,7 @@ it('DELETE /auth/account анонимизирует, отзывает токен
         ->and($fresh->status->value)->toBe('deleted')
         ->and($fresh->avatar_url)->toBeNull()
         ->and($fresh->fcm_token)->toBeNull()
-        ->and($fresh->phone)->not->toBe($originalPhone) // null после nullable-миграции, сейчас tombstone
+        ->and($fresh->phone)->toBeNull()
         ->and($fresh->deleted_at)->not->toBeNull();
 
     $this->assertDatabaseCount('personal_access_tokens', 0);

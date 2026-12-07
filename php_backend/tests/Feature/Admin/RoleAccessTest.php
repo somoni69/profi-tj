@@ -140,6 +140,36 @@ it('hides destructive actions from a moderator', function (): void {
         ->assertDontSee('Отклонить');
 });
 
+it('hides the client phone and address from a moderator', function (): void {
+    $client = User::factory()->create();
+    $order = Order::factory()->create([
+        'client_id' => $client->id,
+        'address_text' => 'ул. Секретная 7',
+    ]);
+
+    $this->actingAs(roleUser('moderator'));
+
+    $this->get(OrderResource::getUrl('view', ['record' => $order]))
+        ->assertOk()
+        ->assertDontSee($client->phone)
+        ->assertDontSee('ул. Секретная 7');
+});
+
+it('shows the client phone and address to an admin', function (): void {
+    $client = User::factory()->create();
+    $order = Order::factory()->create([
+        'client_id' => $client->id,
+        'address_text' => 'ул. Секретная 7',
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(OrderResource::getUrl('view', ['record' => $order]))
+        ->assertOk()
+        ->assertSee($client->phone)
+        ->assertSee('ул. Секретная 7');
+});
+
 it('shows destructive actions to an admin', function (): void {
     $order = Order::factory()->create();
     $report = Report::factory()->create();

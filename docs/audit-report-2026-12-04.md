@@ -90,20 +90,22 @@
 
 ## 4. Что осталось (долг, осознанно)
 
-1. **Локальные админки и модерация.** Модератор видит заказы с телефонами клиентов. Если это не нужно — сузить `OrderResource` до admin-only (одна строка).
-2. **`profi:make-admin`** не умеет выдавать роль `moderator` — назначается через `users.role` вручную.
+Обновление 07.12.2026: пункты 1, 2 и 7 закрыты в коде. Приветственные 100 сомони отменены и в roadmap запрещены — не возвращать `creditWelcomeBonus` и выдачу бонуса из админки.
+
+1. **Локальные админки и модерация.** Закрыто: телефон заказчика и адрес заказа в карточке Filament видит только `admin`.
+2. **`profi:make-admin`.** Закрыто: `profi:make-admin {phone} {--role=admin|moderator}`.
 3. **Raw SQL `UPDATE users SET is_admin = 1`** больше не выдаёт прав (флаг выводится из роли) — использовать `role`.
 4. **Квота гостевых жалоб на IP в бэкенде (10/сут)** общая для всего сайта, если лендинг не передаёт IP: обязательно задать `NEXT_PUBLIC_TRUSTED_IP_HEADER` на Vercel.
 5. **Счётчик жалоб на лендинге — в памяти процесса:** при нескольких инстансах счётчики свои; для боевого режима нужен общий счётчик (Redis).
-6. **Форматы вебхуков Smartpay/Alif/DC Next/Эсхата** — адаптеры-шаблоны; выверять по боевой документации провайдеров.
-7. **Локализация Laravel-сообщений** — английские (`php_backend/lang/` отсутствует); при `APP_LOCALE=ru` ошибки валидации приходят на английском.
+6. **Форматы вебхуков Smartpay/Alif/DC Next/Эсхата** — адаптеры-шаблоны. Пока `PAYMENTS_MODE=template` (дефолт), пополнение и вебхук отвечают 503 и деньги не двигают. `live` — только после сверки с документацией банка.
+7. **Локализация Laravel-сообщений.** Закрыто для русского: `php_backend/lang/ru`. API всегда на `ru`, заголовок `Accept-Language: tg` тексты валидации не переключает.
 8. **`GET /orders/{id}/bids` в мобильном клиенте:** отметка «просмотрено» теперь отдельный `POST`; если запрос не прошёл (оффлайн), мастер не увидит «клиент просмотрел» до следующего открытия заказа клиентом — на деньги и лимиты не влияет.
 
 ## 5. Чек-лист интегратора
 
 1. `php artisan migrate` на боевой БД: `users.role` (+ backfill `is_admin → admin`), `idempotency_records.operation` (nullable, без backfill).
-2. Env на Railway: `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS`, `PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS`.
+2. Env на Railway: `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS`, `PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS`, `PAYMENTS_MODE=template` (не ставить `live`, пока адаптер не сверен с банком).
 3. Env на Vercel (лендинг): `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_TRUSTED_IP_HEADER=x-vercel-forwarded-for`.
 4. `OTP_FIXED_CODE` в production **не задавать**; `SESSION_SECURE_COOKIE=true` (дефолт), для локальной разработки по HTTP — `false` в локальном `.env`.
 5. Сборка образа требует BuildKit (`docker buildx build`) — строка `COPY --from=composer:2@sha256:…` не собирается legacy-билдером.
-6. Локализация Laravel-сообщений (`lang/ru`) — отдельная задача.
+6. `php artisan migrate` подхватит уже существующую nullable-колонку `users.phone`. Удалённый аккаунт хранит `phone = null`.

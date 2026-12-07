@@ -11,6 +11,7 @@ use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
 use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Services\OrderService;
 use Filament\Actions;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
@@ -80,7 +81,10 @@ class OrderResource extends Resource
                 Infolists\Components\TextEntry::make('title')->label('Заголовок')->columnSpanFull(),
                 Infolists\Components\TextEntry::make('description')->label('Описание')->columnSpanFull(),
                 Infolists\Components\TextEntry::make('client.name')->label('Заказчик'),
-                Infolists\Components\TextEntry::make('client.phone')->label('Телефон')->copyable(),
+                Infolists\Components\TextEntry::make('client.phone')
+                    ->label('Телефон')
+                    ->copyable()
+                    ->visible(fn (): bool => AdminAccess::isAdmin()),
                 Infolists\Components\TextEntry::make('category.name_ru')->label('Категория'),
                 Infolists\Components\TextEntry::make('city.name_ru')->label('Город'),
                 Infolists\Components\TextEntry::make('district.name_ru')->label('Район')->placeholder('—'),
@@ -112,7 +116,10 @@ class OrderResource extends Resource
                     }),
                 Infolists\Components\TextEntry::make('bids_count')->label('Откликов'),
                 Infolists\Components\TextEntry::make('chosenSpecialist.name')->label('Выбранный мастер')->placeholder('—'),
-                Infolists\Components\TextEntry::make('address_text')->label('Адрес')->placeholder('—'),
+                Infolists\Components\TextEntry::make('address_text')
+                    ->label('Адрес')
+                    ->placeholder('—')
+                    ->visible(fn (): bool => AdminAccess::isAdmin()),
                 Infolists\Components\TextEntry::make('desired_date')->label('Желаемая дата')->dateTime('d.m.Y H:i')->placeholder('—'),
                 Infolists\Components\TextEntry::make('created_at')->label('Создан')->dateTime('d.m.Y H:i'),
             ])->columns(2),
@@ -237,7 +244,7 @@ class OrderResource extends Resource
                     return;
                 }
 
-                app(\App\Modules\Orders\Services\OrderService::class)->cancelByAdmin($record);
+                app(OrderService::class)->cancelByAdmin($record);
 
                 Notification::make()
                     ->success()
