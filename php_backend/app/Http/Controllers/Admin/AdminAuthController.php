@@ -53,7 +53,7 @@ class AdminAuthController
             abort(403, 'Нет доступа в админку.');
         }
 
-        $token = $user->createToken('admin-panel')->plainTextToken;
+        $token = $user->createToken('admin-panel', ['panel'])->plainTextToken;
 
         return response()->json([
             'data' => [

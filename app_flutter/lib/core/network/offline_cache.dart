@@ -33,6 +33,9 @@ class OfflineCache {
       if (entry is Map<String, dynamic> && entry['at'] is int) {
         final age = DateTime.now().millisecondsSinceEpoch - (entry['at'] as int);
         if (age <= ttl.inMilliseconds) return entry['data'];
+        await _prefs.remove('$_prefix$key');
+      } else {
+        await _prefs.remove('$_prefix$key');
       }
 
       rethrow;

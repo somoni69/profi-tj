@@ -6,6 +6,8 @@ use App\Enums\AdminRole;
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\MasterLeadResource;
 use App\Filament\Resources\OrderResource;
+use App\Filament\Resources\OrderResource\Pages\ViewOrder;
+use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
 use App\Filament\Resources\PassportVerificationResource;
 use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
@@ -13,7 +15,9 @@ use App\Filament\Resources\UserResource;
 use App\Filament\Resources\WalletTransactionResource;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Reviews\Models\Report;
+use Livewire\Livewire;
 
 /*
 | Роли в админке (долг M15): users.role вместо одного флага is_admin.
@@ -138,6 +142,45 @@ it('hides destructive actions from a moderator', function (): void {
         ->assertOk()
         ->assertDontSee('Удовлетворить')
         ->assertDontSee('Отклонить');
+});
+
+it('hides a specialist phone on a bid from a moderator', function (): void {
+    $specialist = User::factory()->specialist()->create(['phone' => '+992900777001']);
+    $order = Order::factory()->create();
+    $bid = OrderBid::factory()->create([
+        'order_id' => $order->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    $this->actingAs(roleUser('moderator'));
+
+    Livewire::test(BidsRelationManager::class, [
+        'ownerRecord' => $order,
+        'pageClass' => ViewOrder::class,
+    ])
+        ->assertOk()
+        ->assertCanSeeTableRecords([$bid])
+        ->assertCanNotRenderTableColumn('specialist.phone')
+        ->assertDontSee('+992900777001');
+});
+
+it('shows a specialist phone on a bid to an admin', function (): void {
+    $specialist = User::factory()->specialist()->create(['phone' => '+992900777002']);
+    $order = Order::factory()->create();
+    OrderBid::factory()->create([
+        'order_id' => $order->id,
+        'specialist_id' => $specialist->id,
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    Livewire::test(BidsRelationManager::class, [
+        'ownerRecord' => $order,
+        'pageClass' => ViewOrder::class,
+    ])
+        ->assertOk()
+        ->assertCanRenderTableColumn('specialist.phone')
+        ->assertSee('+992900777002');
 });
 
 it('hides the client phone and address from a moderator', function (): void {

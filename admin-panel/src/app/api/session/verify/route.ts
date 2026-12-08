@@ -1,9 +1,23 @@
-import { ADMIN_COOKIE, adminCookieOptions, backend, passthrough } from "@/lib/admin-backend";
+import { ADMIN_COOKIE, adminCookieOptions, backend, checkAdminOtpLimit, passthrough, trustedClientIp } from "@/lib/admin-backend";
 import { cookies } from "next/headers";
+
+const MAX_BODY_BYTES = 4096;
 
 export async function POST(request: Request): Promise<Response> {
   const body = await request.text();
-  const response = await backend("/api/v1/admin/verify", { method: "POST", body });
+  if (body.length > MAX_BODY_BYTES) {
+    return Response.json({ message: "Слишком большое тело." }, { status: 413 });
+  }
+
+  const limit = checkAdminOtpLimit(request.headers);
+  if (!limit.allowed) {
+    return Response.json(
+      { message: "Слишком много запросов кода." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
+    );
+  }
+
+  const response = await backend("/api/v1/admin/verify", { method: "POST", body }, trustedClientIp(request.headers));
 
   if (!response.ok) return passthrough(response);
 

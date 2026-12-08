@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { loadDesk, useAdminNotice } from "@/lib/store";
+import { loadDesk, resetDesk, useAdminNotice } from "@/lib/store";
 import { Logo } from "./Logo";
 
 interface AdminSession {
@@ -72,6 +72,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   async function logout() {
+    resetDesk();
     await fetch("/api/session", { method: "DELETE" });
     router.replace("/login");
   }

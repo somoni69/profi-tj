@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -50,6 +52,16 @@ class VerificationState extends Equatable {
       [loading, info, passportPath, selfiePath, submitting, submitted, error];
 }
 
+Future<void> _deleteQuietly(String? path) async {
+  if (path == null || path.isEmpty) return;
+  try {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
+  } on Exception {
+    // Успешная отправка важнее локальной уборки.
+  }
+}
+
 class VerificationCubit extends Cubit<VerificationState> {
   VerificationCubit(this._repository) : super(const VerificationState());
 
@@ -84,10 +96,14 @@ class VerificationCubit extends Cubit<VerificationState> {
     }
     emit(state.copyWith(submitting: true, submitted: false));
     try {
+      final passportPath = state.passportPath;
+      final selfiePath = state.selfiePath;
       final info = await _repository.submit(
-        passportPhotoPath: state.passportPath!,
-        selfiePhotoPath: state.selfiePath!,
+        passportPhotoPath: passportPath!,
+        selfiePhotoPath: selfiePath!,
       );
+      await _deleteQuietly(passportPath);
+      await _deleteQuietly(selfiePath);
       if (isClosed) return;
       emit(state.copyWith(submitting: false, submitted: true, info: info));
     } on Failure catch (failure) {

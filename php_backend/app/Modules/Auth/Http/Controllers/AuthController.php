@@ -58,7 +58,8 @@ class AuthController
         // Идемпотентно: кошелёк создаётся один раз (реализация агента C).
         $wallets->createWallet($user);
 
-        $token = $user->createToken('api')->plainTextToken;
+        // Без «*»: иначе токен приложения проходит и в JSON-админку.
+        $token = $user->createToken('api', ['api'])->plainTextToken;
 
         return response()->json([
             'data' => [

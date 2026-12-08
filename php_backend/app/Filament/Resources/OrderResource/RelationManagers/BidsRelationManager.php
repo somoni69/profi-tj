@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\OrderResource\RelationManagers;
 
 use App\Enums\BidStatus;
+use App\Filament\Support\AdminAccess;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -35,7 +36,8 @@ class BidsRelationManager extends RelationManager
                     ->label('Мастер')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('specialist.phone')
-                    ->label('Телефон'),
+                    ->label('Телефон')
+                    ->visible(fn (): bool => AdminAccess::isAdmin()),
                 Tables\Columns\TextColumn::make('proposed_price_tjs')
                     ->label('Цена')
                     ->suffix(' TJS')

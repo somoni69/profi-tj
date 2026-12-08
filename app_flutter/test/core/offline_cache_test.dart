@@ -141,6 +141,7 @@ void main() {
       online = false;
 
       await expectLater(repo.categories(), throwsA(isA<NetworkFailure>()));
+      expect(prefs.getString('offline_cache.catalog.categories'), isNull);
     });
 
     test('обрыв сети без кэша → NetworkFailure', () async {

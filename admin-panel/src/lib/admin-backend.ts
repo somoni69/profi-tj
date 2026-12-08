@@ -2,6 +2,75 @@ import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE = "profi_admin_token";
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const IPV4_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$/;
+const IPV6_PATTERN = /^[0-9a-f:]+$/i;
+
+const POST_ACTIONS: Record<string, readonly string[]> = {
+  users: ["block", "unblock"],
+  orders: ["cancel"],
+  verifications: ["approve", "reject"],
+  reports: ["resolve", "dismiss"],
+  leads: ["contacted"],
+};
+
+const OTP_WINDOW_MS = 10 * 60 * 1000;
+const OTP_MAX_IP = 5;
+const OTP_MAX_ANON = 20;
+
+type Bucket = { count: number; resetAt: number };
+const otpBuckets = new Map<string, Bucket>();
+
+export function resetAdminOtpLimit(): void {
+  otpBuckets.clear();
+}
+
+function isValidIp(value: string): boolean {
+  if (value.length > 45) return false;
+  if (IPV4_PATTERN.test(value)) {
+    return value.split(".").every((part) => Number(part) <= 255);
+  }
+  return value.includes(":") && IPV6_PATTERN.test(value);
+}
+
+/** IP только из заголовка платформы. Клиентский X-Forwarded-For не читаем. */
+export function trustedClientIp(headers: Headers): string | null {
+  const headerName = process.env.TRUSTED_IP_HEADER?.trim();
+  if (!headerName) return null;
+  const raw = headers.get(headerName)?.trim();
+  if (!raw) return null;
+  const candidate = raw.split(",").pop()?.trim() ?? "";
+  return isValidIp(candidate) ? candidate : null;
+}
+
+export function checkAdminOtpLimit(headers: Headers): { allowed: boolean; retryAfter: number } {
+  const now = Date.now();
+  const ip = trustedClientIp(headers);
+  const key = ip ? `ip:${ip}` : "anon";
+  const max = ip ? OTP_MAX_IP : OTP_MAX_ANON;
+  const bucket = otpBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    otpBuckets.set(key, { count: 1, resetAt: now + OTP_WINDOW_MS });
+    return { allowed: true, retryAfter: 0 };
+  }
+  bucket.count += 1;
+  if (bucket.count > max) {
+    return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
+  }
+  return { allowed: true, retryAfter: 0 };
+}
+
+export function isAllowedDeskAction(method: "POST" | "PATCH", path: string[]): boolean {
+  if (path.some((part) => part === "" || part === "." || part === ".." || part.includes("/") || part.includes("\\"))) {
+    return false;
+  }
+  const [resource, id, action] = path;
+  if (!id || !UUID_PATTERN.test(id)) return false;
+  if (method === "PATCH") return path.length === 2 && resource === "categories";
+  if (path.length !== 3 || !action) return false;
+  return POST_ACTIONS[resource]?.includes(action) ?? false;
+}
+
 export function apiBase(): string | null {
   const url = process.env.API_URL?.trim().replace(/\/$/, "");
   return url ? url : null;
@@ -23,7 +92,7 @@ export function adminCookieOptions(): {
   };
 }
 
-export async function backend(path: string, init: RequestInit = {}): Promise<Response> {
+export async function backend(path: string, init: RequestInit = {}, clientIp?: string | null): Promise<Response> {
   const base = apiBase();
   if (!base) {
     return Response.json({ message: "API не настроен." }, { status: 503 });
@@ -35,12 +104,24 @@ export async function backend(path: string, init: RequestInit = {}): Promise<Res
   headers.set("Accept", "application/json");
   if (init.body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (clientIp) headers.set("X-Forwarded-For", clientIp);
 
   return fetch(`${base}${path}`, { ...init, headers, cache: "no-store" });
 }
 
-export async function passthrough(response: Response): Promise<Response> {
-  const body = await response.text();
+export async function passthrough(response: Response, stripToken = false): Promise<Response> {
+  let body = await response.text();
+  if (stripToken && body) {
+    try {
+      const payload = JSON.parse(body) as { data?: { token?: string } };
+      if (payload.data && "token" in payload.data) {
+        delete payload.data.token;
+        body = JSON.stringify(payload);
+      }
+    } catch {
+      // Ответ не JSON — отдаём как есть.
+    }
+  }
   return new Response(body, {
     status: response.status,
     headers: {

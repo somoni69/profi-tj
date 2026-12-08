@@ -56,7 +56,21 @@ export function useAdminNotice(): string {
   return useSyncExternalStore(subscribeAdmin, () => notice, () => "");
 }
 
+function clearRows() {
+  data = emptyData;
+  stats = emptyStats;
+  role = "moderator";
+}
+
+export function resetDesk(): void {
+  clearRows();
+  notice = "";
+  emit();
+}
+
 export async function loadDesk(): Promise<void> {
+  clearRows();
+  emit();
   const response = await fetch("/api/desk", { headers: { Accept: "application/json" } });
   if (response.status === 401) {
     window.location.href = "/login";

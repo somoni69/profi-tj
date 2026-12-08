@@ -59,6 +59,14 @@ Future<String> compressImageTo300Kb(String sourcePath) async {
     }
   }
 
+  if (bestPath != null && bestPath != sourcePath) {
+    try {
+      await source.delete();
+    } on Exception {
+      // Исходник уже исчез — сжатый файл всё равно отдаём.
+    }
+  }
+
   return bestPath ?? sourcePath;
 }
 

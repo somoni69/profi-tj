@@ -9,6 +9,13 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use Laravel\Sanctum\Sanctum;
 
+it('rejects an application token even for an admin', function (): void {
+    $admin = User::factory()->admin()->create();
+    $token = $admin->createToken('api', ['api'])->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/admin/desk')->assertForbidden();
+});
+
 it('rejects a guest and a client on the admin desk', function (): void {
     $this->getJson('/api/v1/admin/desk')->assertUnauthorized();
 
@@ -59,7 +66,7 @@ it('hides phones and write actions from a moderator', function (): void {
     $client = User::factory()->create(['phone' => '+992900111222', 'name' => 'Клиент Тест']);
     Order::factory()->create(['client_id' => $client->id, 'title' => 'Починить кран']);
 
-    Sanctum::actingAs(User::factory()->create(['role' => 'moderator']));
+    Sanctum::actingAs(User::factory()->create(['role' => 'moderator']), ['panel']);
 
     $desk = $this->getJson('/api/v1/admin/desk')->assertOk();
 
@@ -76,7 +83,7 @@ it('lets an admin block a client and hides the phone from the order list', funct
     $order = Order::factory()->create(['client_id' => $client->id]);
     $category = Category::factory()->create(['is_active' => true]);
 
-    Sanctum::actingAs(User::factory()->admin()->create());
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
 
     $desk = $this->getJson('/api/v1/admin/desk')->assertOk();
     expect(json_encode($desk->json('data.orders')))->not->toContain('+992900111333')
@@ -96,7 +103,7 @@ it('records which admin resolved a report', function (): void {
     $admin = User::factory()->admin()->create();
     $report = Report::factory()->create();
 
-    Sanctum::actingAs($admin);
+    Sanctum::actingAs($admin, ['panel']);
 
     $this->postJson("/api/v1/admin/reports/{$report->id}/resolve")->assertOk();
 

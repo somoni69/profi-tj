@@ -18,7 +18,9 @@ class EnsurePanelRole
     {
         $user = $request->user();
 
-        if ($user === null || $user->role?->canAccessPanel() !== true) {
+        $token = $user?->currentAccessToken();
+
+        if ($user === null || $user->role?->canAccessPanel() !== true || $token === null || ! $token->can('panel')) {
             abort(403, 'Нет доступа в админку.');
         }
 

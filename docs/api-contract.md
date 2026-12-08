@@ -107,7 +107,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 - `POST /admin/otp` public — `{phone}` → 202 `{data: {expires_in, retry_after}}`. Те же лимиты, что у `/auth/send-otp`.
 - `POST /admin/verify` public — `{phone, code}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}` только если пользователь уже есть, роль `admin` или `moderator`, статус `active`. Иначе 403, учётка не создаётся.
-- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum` и роль панели. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые.
+- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые.
 - Запись только у `admin`: блок/разблок пользователя, вкл/выкл категории, отмена заказа, решение KYC и жалобы, лид «связались». Модератор на этих маршрутах получает 403.
 
 Фото паспорта в этот JSON не входят.
