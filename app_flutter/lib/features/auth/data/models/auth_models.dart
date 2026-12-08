@@ -20,21 +20,22 @@ abstract class UserModel with _$UserModel {
     DateTime? createdAt,
   }) = _UserModel;
 
-  factory UserModel.fromJson(Map<String, dynamic> json) => _$UserModelFromJson(json);
+  factory UserModel.fromJson(Map<String, dynamic> json) =>
+      _$UserModelFromJson(json);
 }
 
 extension UserModelX on UserModel {
   User toEntity() => User(
-        id: id,
-        phone: phone,
-        name: name,
-        avatarUrl: avatarUrl,
-        cityId: cityId,
-        activeRole: userRoleFromApi(activeRole),
-        isSpecialistActivated: isSpecialistActivated,
-        locale: locale,
-        status: status,
-      );
+    id: id,
+    phone: phone,
+    name: name,
+    avatarUrl: avatarUrl,
+    cityId: cityId,
+    activeRole: userRoleFromApi(activeRole),
+    isSpecialistActivated: isSpecialistActivated,
+    locale: locale,
+    status: status,
+  );
 }
 
 @freezed
@@ -50,8 +51,11 @@ abstract class OtpChallengeModel with _$OtpChallengeModel {
 }
 
 extension OtpChallengeModelX on OtpChallengeModel {
-  OtpChallenge toEntity() =>
-      OtpChallenge(channel: channel, expiresIn: expiresIn, retryAfter: retryAfter);
+  OtpChallenge toEntity() => OtpChallenge(
+    channel: channel,
+    expiresIn: expiresIn,
+    retryAfter: retryAfter,
+  );
 }
 
 @freezed

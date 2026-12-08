@@ -80,7 +80,10 @@ class SettingsPage extends StatelessWidget {
                   LiquidGlassSegment(value: 'tg', label: Text(l10n.languageTg)),
                 ],
                 selected: state.locale.languageCode,
-                onChanged: settings.setLocale,
+                onChanged: (code) {
+                  settings.setLocale(code);
+                  getIt<AuthCubit>().updateLocale(code);
+                },
               ),
               SectionTitle(l10n.themeSetting),
               LiquidGlassSegmentedControl<ThemeMode>(

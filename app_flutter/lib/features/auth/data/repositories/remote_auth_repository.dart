@@ -18,16 +18,29 @@ class RemoteAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> verifyOtp(String phone, String code) async {
-    final data = await _api.post('/auth/verify-otp', body: {'phone': phone, 'code': code});
+    final data = await _api.post(
+      '/auth/verify-otp',
+      body: {'phone': phone, 'code': code},
+    );
     return AuthSessionModel.fromJson(jsonMap(data)).toEntity();
   }
 
   @override
-  Future<User> me() async => UserModel.fromJson(jsonMap(await _api.get('/auth/me'))).toEntity();
+  Future<User> me() async =>
+      UserModel.fromJson(jsonMap(await _api.get('/auth/me'))).toEntity();
 
   @override
   Future<User> switchRole(UserRole role) async {
-    final data = await _api.patch('/auth/role', body: {'active_role': role.apiValue});
+    final data = await _api.patch(
+      '/auth/role',
+      body: {'active_role': role.apiValue},
+    );
+    return UserModel.fromJson(jsonMap(data)).toEntity();
+  }
+
+  @override
+  Future<User> updateLocale(String locale) async {
+    final data = await _api.patch('/auth/locale', body: {'locale': locale});
     return UserModel.fromJson(jsonMap(data)).toEntity();
   }
 

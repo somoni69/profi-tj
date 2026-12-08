@@ -253,13 +253,20 @@ class _ChatViewState extends State<_ChatView> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: LiquidGlassSurface(
-                  sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
-                  borderRadius: BorderRadius.circular(24),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: LiquidGlassSurface(
+                        sigma: LiquidGlassTokens.sigma(
+                          context,
+                          LiquidGlassTokens.blurMd,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
                         child: TextField(
                           key: const Key('chat_input_field'),
                           controller: _controller,
@@ -269,19 +276,22 @@ class _ChatViewState extends State<_ChatView> {
                           decoration: InputDecoration(
                             hintText: l10n.messageHint,
                             counterText: '',
+                            filled: true,
+                            fillColor: Theme.of(context).colorScheme.surface,
+                            border: InputBorder.none,
                           ),
                           onSubmitted: (_) => _send(),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      LiquidGlassFab(
-                        key: const Key('chat_send_button'),
-                        onPressed: _send,
-                        icon: Icons.send,
-                        semanticLabel: l10n.send,
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    LiquidGlassFab(
+                      key: const Key('chat_send_button'),
+                      onPressed: _send,
+                      icon: Icons.send,
+                      semanticLabel: l10n.send,
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -38,22 +38,30 @@ class User extends Equatable {
     UserRole? activeRole,
     bool? isSpecialistActivated,
     String? locale,
-  }) =>
-      User(
-        id: id,
-        phone: phone,
-        name: name ?? this.name,
-        avatarUrl: avatarUrl,
-        cityId: cityId ?? this.cityId,
-        activeRole: activeRole ?? this.activeRole,
-        isSpecialistActivated: isSpecialistActivated ?? this.isSpecialistActivated,
-        locale: locale ?? this.locale,
-        status: status,
-      );
+  }) => User(
+    id: id,
+    phone: phone,
+    name: name ?? this.name,
+    avatarUrl: avatarUrl,
+    cityId: cityId ?? this.cityId,
+    activeRole: activeRole ?? this.activeRole,
+    isSpecialistActivated: isSpecialistActivated ?? this.isSpecialistActivated,
+    locale: locale ?? this.locale,
+    status: status,
+  );
 
   @override
-  List<Object?> get props =>
-      [id, phone, name, avatarUrl, cityId, activeRole, isSpecialistActivated, locale, status];
+  List<Object?> get props => [
+    id,
+    phone,
+    name,
+    avatarUrl,
+    cityId,
+    activeRole,
+    isSpecialistActivated,
+    locale,
+    status,
+  ];
 }
 
 class OtpChallenge extends Equatable {

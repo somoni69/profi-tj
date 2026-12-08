@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { POST } from "@/app/api/leads/route";
+import { POST, resetLeadRateLimit } from "@/app/api/leads/route";
 
 const VALID_LEAD = {
   name: "Далер",
@@ -20,6 +20,7 @@ function makeRequest(body: unknown): Request {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  resetLeadRateLimit();
 });
 
 describe("POST /api/leads", () => {
@@ -144,5 +145,25 @@ describe("POST /api/leads", () => {
     await POST(request);
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers["X-Forwarded-For"]).toBe("203.0.113.10");
+  });
+
+  it("шестая заявка без IP упирается в общий лимит и не идёт в бэкенд", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    for (let i = 0; i < 20; i += 1) {
+      const response = await POST(makeRequest(VALID_LEAD));
+      expect(response.status).toBe(201);
+    }
+
+    const blocked = await POST(makeRequest(VALID_LEAD));
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(20);
   });
 });

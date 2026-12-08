@@ -601,6 +601,10 @@ class AppL10nRu extends AppL10n {
   String get topupMinAmount => 'Минимальная сумма — 10 сомони';
 
   @override
+  String get topupUnsafeUrl =>
+      'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.';
+
+  @override
   String get verificationTitle => 'Верификация паспорта';
 
   @override

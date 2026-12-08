@@ -71,7 +71,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
-- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit 10/сутки на IP. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
+- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit: 10/сутки на IP, 10/сутки на пользователя (если вошёл), 15/сутки на один объект жалобы. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
 
 ## Лимиты
 
@@ -86,7 +86,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 | `POST /chats/{id}/messages` | 20/мин | пользователь |
 | `POST /wallet/topup` | 10/мин | пользователь |
 | `POST /webhooks/payments/{provider}` | 30/мин | IP |
-| `POST /reports` | 10/сут | IP |
+| `POST /reports` | 10/сут + 10/сут + 15/сут | IP / пользователь / объект |
 | `PATCH /auth/*` | 20/мин | пользователь |
 
 Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).

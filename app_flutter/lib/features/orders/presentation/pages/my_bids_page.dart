@@ -86,8 +86,9 @@ class _MyBidsList extends StatelessWidget {
   Widget _content(BuildContext context, MyBidsState state) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading)
+    if (state.loading) {
       return const LoadingView(key: ValueKey('my-bids-loading'));
+    }
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('my-bids-error'),

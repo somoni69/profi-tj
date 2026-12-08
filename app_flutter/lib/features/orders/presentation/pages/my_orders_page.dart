@@ -81,8 +81,9 @@ class _MyOrdersList extends StatelessWidget {
   Widget _content(BuildContext context, MyOrdersState state) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading)
+    if (state.loading) {
       return const LoadingView(key: ValueKey('my-orders-loading'));
+    }
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('my-orders-error'),

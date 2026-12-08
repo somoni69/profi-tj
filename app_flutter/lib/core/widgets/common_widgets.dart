@@ -223,8 +223,9 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (url == null || url!.isEmpty)
+    if (url == null || url!.isEmpty) {
       return InitialsAvatar(name: name, radius: radius);
+    }
     return ClipOval(
       child: CachedNetworkImage(
         imageUrl: url!,

@@ -28,15 +28,12 @@ class AuthState extends Equatable {
   final User? user;
   final Failure? error;
 
-  bool get isAuthenticated => status == AuthStatus.authenticated && user != null;
+  bool get isAuthenticated =>
+      status == AuthStatus.authenticated && user != null;
   bool get isGuest => !isAuthenticated;
   UserRole get role => user?.activeRole ?? UserRole.client;
 
-  AuthState copyWith({
-    AuthStatus? status,
-    User? user,
-    Failure? error,
-  }) =>
+  AuthState copyWith({AuthStatus? status, User? user, Failure? error}) =>
       AuthState(
         status: status ?? this.status,
         user: user ?? this.user,
@@ -55,11 +52,11 @@ class AuthCubit extends Cubit<AuthState> {
     required SharedPreferences prefs,
     required SessionEvents events,
     DemoStore? demoStore,
-  })  : _repository = repository, // ignore: prefer_initializing_formals
-        _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
-        _prefs = prefs, // ignore: prefer_initializing_formals
-        _demoStore = demoStore, // ignore: prefer_initializing_formals
-        super(const AuthState()) {
+  }) : _repository = repository, // ignore: prefer_initializing_formals
+       _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
+       _prefs = prefs, // ignore: prefer_initializing_formals
+       _demoStore = demoStore, // ignore: prefer_initializing_formals
+       super(const AuthState()) {
     _unauthorizedSub = events.onUnauthorized.listen((_) => _forceLogout());
   }
 
@@ -86,10 +83,12 @@ class AuthCubit extends Cubit<AuthState> {
           emit(const AuthState(status: AuthStatus.guest));
           return;
         }
-        user = UserModel.fromJson(jsonDecode(raw) as Map<String, dynamic>).toEntity();
+        user = UserModel.fromJson(jsonDecode(raw) as Map<String, dynamic>)
+            .toEntity();
         _demoStore.currentUser = user;
       } else {
         user = await _repository.me();
+        user = await _syncDeviceLocale(user);
       }
       _persistUser(user);
       emit(AuthState(status: AuthStatus.authenticated, user: user));
@@ -103,8 +102,9 @@ class AuthCubit extends Cubit<AuthState> {
         emit(const AuthState(status: AuthStatus.guest));
         return;
       }
-      final user =
-          UserModel.fromJson(jsonDecode(cached) as Map<String, dynamic>).toEntity();
+      final user = UserModel.fromJson(
+        jsonDecode(cached) as Map<String, dynamic>,
+      ).toEntity();
       _demoStore?.currentUser = user;
       emit(AuthState(status: AuthStatus.authenticated, user: user));
     }
@@ -115,6 +115,31 @@ class AuthCubit extends Cubit<AuthState> {
     _demoStore?.currentUser = session.user;
     _persistUser(session.user);
     emit(AuthState(status: AuthStatus.authenticated, user: session.user));
+  }
+
+  /// Язык на устройстве — источник для пушей. Сервер иначе хранит локаль
+  /// с момента регистрации (PATCH /auth/locale).
+  Future<User> _syncDeviceLocale(User user) async {
+    final deviceLocale = _prefs.getString('settings_locale');
+    if (deviceLocale != 'ru' && deviceLocale != 'tg') return user;
+    if (deviceLocale == user.locale) return user;
+    try {
+      return await _repository.updateLocale(deviceLocale!);
+    } on Failure {
+      return user;
+    }
+  }
+
+  Future<void> updateLocale(String code) async {
+    if (!state.isAuthenticated) return;
+    try {
+      final updated = await _repository.updateLocale(code);
+      _persistUser(updated);
+      if (isClosed) return;
+      emit(state.copyWith(user: updated));
+    } on Failure {
+      // Локальный язык уже переключён. Пуши догонят при следующем входе.
+    }
   }
 
   Future<void> switchRole(UserRole role) async {

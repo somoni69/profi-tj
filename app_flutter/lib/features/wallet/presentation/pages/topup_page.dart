@@ -9,6 +9,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/utils/checkout_url.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/wallet_repository.dart';
@@ -60,9 +61,14 @@ class _TopupViewState extends State<_TopupView> {
       listener: (context, state) async {
         final cubit = context.read<WalletCubit>();
         if (state.invoice?.checkoutUrl != null) {
-          final url = Uri.parse(state.invoice!.checkoutUrl!);
+          final raw = state.invoice!.checkoutUrl!;
           cubit.acknowledgeInvoice();
-          await launchUrl(url, mode: LaunchMode.externalApplication);
+          final url = Uri.tryParse(raw);
+          if (url != null && isSafeCheckoutUrl(raw)) {
+            await launchUrl(url, mode: LaunchMode.externalApplication);
+          } else if (context.mounted) {
+            showAppSnackBar(context, l10n.topupUnsafeUrl);
+          }
         } else if (state.demoTopup) {
           cubit.acknowledgeInvoice();
           await showGlassDialog<void>(

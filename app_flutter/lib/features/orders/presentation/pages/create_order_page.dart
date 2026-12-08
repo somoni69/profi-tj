@@ -41,8 +41,9 @@ class CreateOrderPage extends StatelessWidget {
               getIt<AuthCubit>(),
               getIt<SharedPreferences>(),
             )..restore();
-            if (initialCategoryId != null)
+            if (initialCategoryId != null) {
               cubit.setCategory(initialCategoryId!);
+            }
             return cubit;
           },
         ),
@@ -210,7 +211,10 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
               SafeArea(
                 top: false,
                 child: LiquidGlassSurface(
-                  sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
+                  sigma: LiquidGlassTokens.sigma(
+                    context,
+                    LiquidGlassTokens.blurMd,
+                  ),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),

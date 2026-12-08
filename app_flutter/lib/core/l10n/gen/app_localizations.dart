@@ -1189,6 +1189,12 @@ abstract class AppL10n {
   /// **'Минимальная сумма — 10 сомони'**
   String get topupMinAmount;
 
+  /// No description provided for @topupUnsafeUrl.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.'**
+  String get topupUnsafeUrl;
+
   /// No description provided for @verificationTitle.
   ///
   /// In ru, this message translates to:

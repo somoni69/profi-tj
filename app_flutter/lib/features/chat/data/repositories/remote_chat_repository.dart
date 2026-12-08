@@ -15,26 +15,46 @@ class RemoteChatRepository implements ChatRepository {
   Future<Page<ChatThread>> threads({int page = 1}) async {
     // Конверт {data, links, meta}: data — треды, meta — пагинация.
     final body = await _api.getBody('/chats', query: {'page': page});
-    final threads =
-        jsonList(body['data']).map((e) => ChatThreadModel.fromJson(e).toEntity()).toList();
+    final threads = jsonList(body['data'])
+        .map((e) => ChatThreadModel.fromJson(e).toEntity())
+        .toList();
     return pageFrom(threads, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
   Future<List<ChatMessage>> messages(String chatId) async {
-    final data = await _api.get('/chats/$chatId/messages');
-    final messages = jsonList(data)
-        .map((e) => ChatMessageModel.fromJson(e).toEntity())
-        .toList();
-    // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые:
-    // нормализуем здесь, чтобы send() дописывал в конец корректно.
+    // GET отдаёт пагинацию по 20, свежие сверху. Без обхода страниц
+    // история длиннее первой страницы пропадает.
+    final messages = <ChatMessage>[];
+    var page = 1;
+    var lastPage = 1;
+    const maxPages = 20;
+    while (page <= lastPage && page <= maxPages) {
+      final body = await _api.getBody(
+        '/chats/$chatId/messages',
+        query: {'page': page},
+      );
+      messages.addAll(
+        jsonList(body['data'])
+            .map((e) => ChatMessageModel.fromJson(e).toEntity()),
+      );
+      final meta = body['meta'];
+      lastPage = meta is Map
+          ? (meta['last_page'] as num?)?.toInt() ?? page
+          : page;
+      page++;
+    }
+    // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые.
     messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
     return messages;
   }
 
   @override
   Future<ChatMessage> send(String chatId, String body) async {
-    final data = await _api.post('/chats/$chatId/messages', body: {'body': body});
+    final data = await _api.post(
+      '/chats/$chatId/messages',
+      body: {'body': body},
+    );
     return ChatMessageModel.fromJson(jsonMap(data)).toEntity();
   }
 
@@ -43,12 +63,17 @@ class RemoteChatRepository implements ChatRepository {
     // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
     // отклика/обмена контактами. Ищем уже существующий тред с этим мастером.
     final existing = (await threads()).items;
-    final matches = existing.where((t) => t.interlocutorId == specialistId).toList();
+    final matches = existing
+        .where((t) => t.interlocutorId == specialistId)
+        .toList();
     if (matches.isEmpty) {
       throw const ServerFailure(message: 'chat opens after bid');
     }
-    matches.sort((a, b) =>
-        (b.lastMessageAt ?? DateTime(0)).compareTo(a.lastMessageAt ?? DateTime(0)));
+    matches.sort(
+      (a, b) => (b.lastMessageAt ?? DateTime(0)).compareTo(
+        a.lastMessageAt ?? DateTime(0),
+      ),
+    );
     return matches.first;
   }
 }

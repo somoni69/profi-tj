@@ -5,6 +5,10 @@ abstract interface class AuthRepository {
   Future<AuthSession> verifyOtp(String phone, String code);
   Future<User> me();
   Future<User> switchRole(UserRole role);
+
+  /// PATCH /auth/locale — локаль пушей и профиля на сервере (ru|tg).
+  Future<User> updateLocale(String locale);
+
   Future<void> logout();
   Future<void> deleteAccount();
 }

@@ -115,8 +115,9 @@ class _OrderDetailsView extends StatelessWidget {
         review.$1,
         review.$2.isEmpty ? null : review.$2,
       );
-      if (sent && context.mounted)
+      if (sent && context.mounted) {
         showAppSnackBar(context, l10n.reviewSubmitted);
+      }
     }
   }
 
@@ -285,13 +286,16 @@ class _OrderDetailsView extends StatelessWidget {
                         key: const Key('order_bids_load_more'),
                         onPressed: state.loadingMoreBids
                             ? null
-                            : () =>
-                                context.read<OrderDetailsCubit>().loadMoreBids(),
+                            : () => context
+                                  .read<OrderDetailsCubit>()
+                                  .loadMoreBids(),
                         child: state.loadingMoreBids
                             ? const SizedBox(
                                 height: 18,
                                 width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : Text(l10n.loadMore),
                       ),

@@ -57,8 +57,9 @@ class _CategoriesView extends StatelessWidget {
 
   /// Содержимое каталога: список с каскадным появлением.
   Widget _content(BuildContext context, CatalogState state) {
-    if (state.loading)
+    if (state.loading) {
       return const LoadingView(key: ValueKey('catalog-loading'));
+    }
     if (state.error != null) {
       return ErrorView(
         key: const ValueKey('catalog-error'),
@@ -194,7 +195,5 @@ class _CategoriesView extends StatelessWidget {
 /// минимальную цену подкатегорий, иначе в каталоге «от 0 сомони».
 double _leadPriceFrom(Category category) {
   if (category.children.isEmpty) return category.leadPrice;
-  return category.children
-      .map(_leadPriceFrom)
-      .reduce((a, b) => a < b ? a : b);
+  return category.children.map(_leadPriceFrom).reduce((a, b) => a < b ? a : b);
 }

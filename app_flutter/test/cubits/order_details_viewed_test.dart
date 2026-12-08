@@ -13,15 +13,20 @@ import '../helpers/harness.dart';
 /// бэкенда (sent → viewed_by_client, идемпотентно).
 class _FakeOrdersRepository implements OrdersRepository {
   _FakeOrdersRepository({List<Bid>? bids, this.failMarkViewed = false})
-      : bids = bids ?? <Bid>[];
+    : bids = bids ?? <Bid>[];
 
   List<Bid> bids;
+  List<Bid> moreBids = const [];
   final bool failMarkViewed;
   int markViewedCalls = 0;
 
   @override
-  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async =>
-      Page(items: bids, currentPage: page);
+  Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async {
+    if (page > 1) {
+      return Page(items: moreBids, currentPage: page);
+    }
+    return Page(items: bids, currentPage: page, hasMore: moreBids.isNotEmpty);
+  }
 
   @override
   Future<int> markBidsViewed(String orderId) async {
@@ -41,13 +46,13 @@ class _FakeOrdersRepository implements OrdersRepository {
 
   @override
   Future<Order> byId(String orderId) async => Order(
-        id: orderId,
-        title: 'Течёт кран',
-        description: 'Кран течёт',
-        categoryId: 'cat-1',
-        createdAt: DateTime.now(),
-        clientId: 'client-1',
-      );
+    id: orderId,
+    title: 'Течёт кран',
+    description: 'Кран течёт',
+    categoryId: 'cat-1',
+    createdAt: DateTime.now(),
+    clientId: 'client-1',
+  );
 
   @override
   Future<Order> create({
@@ -61,8 +66,7 @@ class _FakeOrdersRepository implements OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths = const [],
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<Page<Order>> myOrders({int page = 1}) => throw UnimplementedError();
@@ -73,19 +77,20 @@ class _FakeOrdersRepository implements OrdersRepository {
     String? cityId,
     String? districtId,
     int page = 1,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
-  Future<Bid> createBid(String orderId,
-      {double? proposedPrice, required String message}) =>
-      throw UnimplementedError();
+  Future<Bid> createBid(
+    String orderId, {
+    double? proposedPrice,
+    required String message,
+  }) => throw UnimplementedError();
 
   @override
   Future<Page<Bid>> myBids({int page = 1}) => throw UnimplementedError();
 
   @override
-  Future<Order> choose(String orderId, String bidId) => throw UnimplementedError();
+  Future<Order> choose(String orderId, String bidId) => byId(orderId);
 
   @override
   Future<Bid> openContact(String orderId, String bidId) =>
@@ -98,18 +103,20 @@ class _FakeOrdersRepository implements OrdersRepository {
   Future<Order> cancel(String orderId) => throw UnimplementedError();
 
   @override
-  Future<void> leaveReview(String orderId,
-      {required int rating, String? comment}) =>
-      throw UnimplementedError();
+  Future<void> leaveReview(
+    String orderId, {
+    required int rating,
+    String? comment,
+  }) => throw UnimplementedError();
 }
 
 Bid _bid(String id, {BidStatus status = BidStatus.sent}) => Bid(
-      id: id,
-      orderId: 'order-1',
-      message: 'Приеду сегодня',
-      status: status,
-      createdAt: DateTime.now(),
-    );
+  id: id,
+  orderId: 'order-1',
+  message: 'Приеду сегодня',
+  status: status,
+  createdAt: DateTime.now(),
+);
 
 void main() {
   group('Отметка «клиент просмотрел отклики»', () {
@@ -150,8 +157,10 @@ void main() {
     });
 
     test('сбой отметки не ломает показ списка', () async {
-      final repo =
-          _FakeOrdersRepository(bids: [_bid('bid-1')], failMarkViewed: true);
+      final repo = _FakeOrdersRepository(
+        bids: [_bid('bid-1')],
+        failMarkViewed: true,
+      );
       final cubit = OrderDetailsCubit(repo, 'order-1');
       addTearDown(cubit.close);
 
@@ -162,27 +171,61 @@ void main() {
       expect(cubit.state.error, isNull);
       expect(cubit.state.loading, isFalse);
     });
+
+    test(
+      'догрузка помечает новые отклики и сбрасывает страницу после выбора',
+      () async {
+        final repo = _FakeOrdersRepository(
+          bids: [_bid('bid-1', status: BidStatus.viewedByClient)],
+        );
+        repo.moreBids = [_bid('bid-2')];
+        final cubit = OrderDetailsCubit(repo, 'order-1');
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        expect(repo.markViewedCalls, 0);
+        expect(cubit.state.bidsHasMore, isTrue);
+
+        await cubit.loadMoreBids();
+
+        expect(repo.markViewedCalls, 1);
+        expect(cubit.state.bids, hasLength(2));
+        expect(cubit.state.bids.last.status, BidStatus.viewedByClient);
+        expect(cubit.state.bidsPage, 2);
+
+        repo.moreBids = const [];
+        repo.bids = [_bid('bid-1', status: BidStatus.accepted)];
+        final chosen = await cubit.choose('bid-2');
+
+        expect(chosen, isTrue);
+        expect(cubit.state.bidsPage, 1);
+        expect(cubit.state.bidsHasMore, isFalse);
+        expect(cubit.state.bids, hasLength(1));
+      },
+    );
   });
 
   group('Demo-режим', () {
     setUp(() => setupDemoDependencies());
     tearDown(tearDownDependencies);
 
-    test('владелец помечает отклики просмотренными при открытии заказа',
-        () async {
-      await loginDemo();
-      final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
-      addTearDown(cubit.close);
+    test(
+      'владелец помечает отклики просмотренными при открытии заказа',
+      () async {
+        await loginDemo();
+        final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
+        addTearDown(cubit.close);
 
-      await cubit.load();
+        await cubit.load();
 
-      final store = getIt<DemoStore>();
-      final sent = store.bidsForOrder('order-201');
-      expect(sent.where((b) => b.status == BidStatus.sent), isEmpty);
-      expect(
-        cubit.state.bids.every((b) => b.status != BidStatus.sent),
-        isTrue,
-      );
-    });
+        final store = getIt<DemoStore>();
+        final sent = store.bidsForOrder('order-201');
+        expect(sent.where((b) => b.status == BidStatus.sent), isEmpty);
+        expect(
+          cubit.state.bids.every((b) => b.status != BidStatus.sent),
+          isTrue,
+        );
+      },
+    );
   });
 }

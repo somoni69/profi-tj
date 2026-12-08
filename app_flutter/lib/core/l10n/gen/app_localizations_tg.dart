@@ -603,6 +603,10 @@ class AppL10nTg extends AppL10n {
   String get topupMinAmount => 'Ҳадди ақали маблағ — 10 сомонӣ';
 
   @override
+  String get topupUnsafeUrl =>
+      'Пайванди пардохт аз хизматрасонии бонкӣ нест. Пуркунӣ кушода нашуд.';
+
+  @override
   String get verificationTitle => 'Тасдиқи шиноснома';
 
   @override

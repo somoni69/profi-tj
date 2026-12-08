@@ -24,7 +24,10 @@ void main() {
 
   void fillDraft(OrderDraftCubit cubit) {
     cubit.setCategory('sub-plumber');
-    cubit.updateDetails(title: 'Течёт кран', description: 'Нужно заменить кран на кухне');
+    cubit.updateDetails(
+      title: 'Течёт кран',
+      description: 'Нужно заменить кран на кухне',
+    );
     cubit.updatePlace(
       cityId: 'city-dushanbe',
       districtId: 'dist-sino',
@@ -63,7 +66,10 @@ void main() {
       expect(order!.title, 'Течёт кран');
       expect(order.categoryLeadPrice, 5);
       expect(order.districtNameRu, 'Сино');
-      expect(getIt<SharedPreferences>().getString(OrderDraftCubit.draftKey), isNull);
+      expect(
+        getIt<SharedPreferences>().getString(OrderDraftCubit.draftKey),
+        isNull,
+      );
     });
 
     test('черновик восстанавливается между сессиями', () {
@@ -78,6 +84,13 @@ void main() {
       expect(second.state.cityId, 'city-dushanbe');
       expect(second.state.districtId, 'dist-sino');
       expect(second.state.urgency, Urgency.today);
+      expect(second.state.address, isEmpty);
+      expect(second.state.photos, isEmpty);
+      final saved = getIt<SharedPreferences>().getString(
+        OrderDraftCubit.draftKey,
+      );
+      expect(saved, isNot(contains('ул. Рудаки')));
+      expect(saved, isNot(contains('photos')));
     });
 
     test('неполный черновик → validationError', () async {

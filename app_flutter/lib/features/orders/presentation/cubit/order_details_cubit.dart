@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/paged.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 
@@ -37,25 +38,33 @@ class OrderDetailsState extends Equatable {
     bool? loadingMoreBids,
     bool? busy,
     Failure? error,
-  }) =>
-      OrderDetailsState(
-        loading: loading ?? this.loading,
-        order: order ?? this.order,
-        bids: bids ?? this.bids,
-        bidsHasMore: bidsHasMore ?? this.bidsHasMore,
-        bidsPage: bidsPage ?? this.bidsPage,
-        loadingMoreBids: loadingMoreBids ?? this.loadingMoreBids,
-        busy: busy ?? this.busy,
-        error: error,
-      );
+  }) => OrderDetailsState(
+    loading: loading ?? this.loading,
+    order: order ?? this.order,
+    bids: bids ?? this.bids,
+    bidsHasMore: bidsHasMore ?? this.bidsHasMore,
+    bidsPage: bidsPage ?? this.bidsPage,
+    loadingMoreBids: loadingMoreBids ?? this.loadingMoreBids,
+    busy: busy ?? this.busy,
+    error: error,
+  );
 
   @override
-  List<Object?> get props =>
-      [loading, order, bids, bidsHasMore, bidsPage, loadingMoreBids, busy, error];
+  List<Object?> get props => [
+    loading,
+    order,
+    bids,
+    bidsHasMore,
+    bidsPage,
+    loadingMoreBids,
+    busy,
+    error,
+  ];
 }
 
 class OrderDetailsCubit extends Cubit<OrderDetailsState> {
-  OrderDetailsCubit(this._repository, this.orderId) : super(const OrderDetailsState());
+  OrderDetailsCubit(this._repository, this.orderId)
+    : super(const OrderDetailsState());
 
   final OrdersRepository _repository;
   final String orderId;
@@ -78,13 +87,15 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
         // Специалист видит заказ без откликов клиента.
       }
       if (isClosed) return;
-      emit(state.copyWith(
-        loading: false,
-        order: order,
-        bids: bids,
-        bidsHasMore: bidsHasMore,
-        bidsPage: bidsPage,
-      ));
+      emit(
+        state.copyWith(
+          loading: false,
+          order: order,
+          bids: bids,
+          bidsHasMore: bidsHasMore,
+          bidsPage: bidsPage,
+        ),
+      );
       // Список откликов доступен только владельцу заказа (иначе 404) — значит
       // показ списка и есть момент, когда клиент подтверждает просмотр.
       if (bidsLoaded) await _markBidsViewed();
@@ -110,29 +121,38 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     }
     if (isClosed) return;
     // Локально отражаем подтверждённый просмотр (статус «Просмотрен»).
-    emit(state.copyWith(
-      bids: [
-        for (final b in state.bids)
-          if (b.status == BidStatus.sent)
-            b.copyWith(status: BidStatus.viewedByClient)
-          else
-            b,
-      ],
-    ));
+    emit(
+      state.copyWith(
+        bids: [
+          for (final b in state.bids)
+            if (b.status == BidStatus.sent)
+              b.copyWith(status: BidStatus.viewedByClient)
+            else
+              b,
+        ],
+      ),
+    );
   }
 
   Future<void> loadMoreBids() async {
     if (!state.bidsHasMore || state.loadingMoreBids) return;
     emit(state.copyWith(loadingMoreBids: true));
     try {
-      final page = await _repository.bidsForOrder(orderId, page: state.bidsPage + 1);
+      final page = await _repository.bidsForOrder(
+        orderId,
+        page: state.bidsPage + 1,
+      );
       if (isClosed) return;
-      emit(state.copyWith(
-        loadingMoreBids: false,
-        bids: [...state.bids, ...page.items],
-        bidsHasMore: page.hasMore,
-        bidsPage: page.currentPage,
-      ));
+      emit(
+        state.copyWith(
+          loadingMoreBids: false,
+          bids: [...state.bids, ...page.items],
+          bidsHasMore: page.hasMore,
+          bidsPage: page.currentPage,
+        ),
+      );
+      // Вторая страница тоже содержит непросмотренные отклики.
+      await _markBidsViewed();
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loadingMoreBids: false, error: failure));
@@ -145,7 +165,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.choose(orderId, bidId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids.items));
+      _emitBidPage(bids, order: order);
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
@@ -161,7 +181,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.byId(orderId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids.items));
+      _emitBidPage(bids, order: order);
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
@@ -176,13 +196,29 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       final order = await _repository.cancel(orderId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order, bids: bids.items));
+      _emitBidPage(bids, order: order);
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, error: failure));
       return false;
     }
+  }
+
+  /// После выбора, открытия контакта или отмены список откликов
+  /// перечитывается с первой страницы. Иначе номер страницы остаётся
+  /// старым и следующая догрузка перескакивает через данные.
+  void _emitBidPage(Page<Bid> page, {required Order order}) {
+    emit(
+      state.copyWith(
+        busy: false,
+        order: order,
+        bids: page.items,
+        bidsHasMore: page.hasMore,
+        bidsPage: page.currentPage,
+        loadingMoreBids: false,
+      ),
+    );
   }
 
   Future<bool> complete() async {

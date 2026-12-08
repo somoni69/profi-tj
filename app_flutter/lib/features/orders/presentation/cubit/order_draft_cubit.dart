@@ -72,49 +72,46 @@ class OrderDraftState extends Equatable {
     Order? publishedOrder,
     Failure? error,
     bool? validationError,
-  }) =>
-      OrderDraftState(
-        step: step ?? this.step,
-        categoryId: categoryId ?? this.categoryId,
-        title: title ?? this.title,
-        description: description ?? this.description,
-        photos: photos ?? this.photos,
-        cityId: cityId ?? this.cityId,
-        districtId: districtId ?? this.districtId,
-        address: address ?? this.address,
-        desiredDate: desiredDate ?? this.desiredDate,
-        urgency: urgency ?? this.urgency,
-        budgetInput: budgetInput ?? this.budgetInput,
-        publishing: publishing ?? this.publishing,
-        authRequired: authRequired ?? this.authRequired,
-        publishedOrder: publishedOrder ?? this.publishedOrder,
-        error: error,
-        validationError: validationError ?? this.validationError,
-      );
+  }) => OrderDraftState(
+    step: step ?? this.step,
+    categoryId: categoryId ?? this.categoryId,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    photos: photos ?? this.photos,
+    cityId: cityId ?? this.cityId,
+    districtId: districtId ?? this.districtId,
+    address: address ?? this.address,
+    desiredDate: desiredDate ?? this.desiredDate,
+    urgency: urgency ?? this.urgency,
+    budgetInput: budgetInput ?? this.budgetInput,
+    publishing: publishing ?? this.publishing,
+    authRequired: authRequired ?? this.authRequired,
+    publishedOrder: publishedOrder ?? this.publishedOrder,
+    error: error,
+    validationError: validationError ?? this.validationError,
+  );
 
   Map<String, dynamic> toDraftJson() => {
-        'step': step,
-        'category_id': categoryId,
-        'title': title,
-        'description': description,
-        'photos': photos,
-        'city_id': cityId,
-        'district_id': districtId,
-        'address': address,
-        'desired_date': desiredDate?.toIso8601String(),
-        'urgency': urgency.name,
-        'budget': budgetInput,
-      };
+    'step': step,
+    'category_id': categoryId,
+    'title': title,
+    'description': description,
+    'city_id': cityId,
+    'district_id': districtId,
+    'desired_date': desiredDate?.toIso8601String(),
+    'urgency': urgency.name,
+    'budget': budgetInput,
+  };
 
-  static OrderDraftState fromDraftJson(Map<String, dynamic> json) => OrderDraftState(
+  static OrderDraftState fromDraftJson(Map<String, dynamic> json) =>
+      OrderDraftState(
         step: (json['step'] as int?) ?? 0,
         categoryId: json['category_id'] as String?,
         title: (json['title'] as String?) ?? '',
         description: (json['description'] as String?) ?? '',
-        photos: (json['photos'] as List?)?.cast<String>() ?? const [],
         cityId: json['city_id'] as String?,
         districtId: json['district_id'] as String?,
-        address: (json['address'] as String?) ?? '',
+        address: '',
         desiredDate: json['desired_date'] == null
             ? null
             : DateTime.tryParse(json['desired_date'] as String),
@@ -127,16 +124,29 @@ class OrderDraftState extends Equatable {
 
   @override
   List<Object?> get props => [
-        step, categoryId, title, description, photos, cityId, districtId, address,
-        desiredDate, urgency, budgetInput, publishing, authRequired, publishedOrder,
-        error, validationError,
-      ];
+    step,
+    categoryId,
+    title,
+    description,
+    photos,
+    cityId,
+    districtId,
+    address,
+    desiredDate,
+    urgency,
+    budgetInput,
+    publishing,
+    authRequired,
+    publishedOrder,
+    error,
+    validationError,
+  ];
 }
 
 /// Черновик заказа (3 шага). Guest может заполнить всё; сохраняется локально.
 class OrderDraftCubit extends Cubit<OrderDraftState> {
   OrderDraftCubit(this._repository, this._authCubit, this._prefs)
-      : super(const OrderDraftState());
+    : super(const OrderDraftState());
 
   static const draftKey = 'order_draft';
   static const maxPhotos = 5;
@@ -160,7 +170,8 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     }
   }
 
-  void _persist() => _prefs.setString(draftKey, jsonEncode(state.toDraftJson()));
+  void _persist() =>
+      _prefs.setString(draftKey, jsonEncode(state.toDraftJson()));
 
   void setCategory(String categoryId) {
     emit(state.copyWith(categoryId: categoryId, validationError: false));
@@ -173,7 +184,13 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   }
 
   void updateDetails({String? title, String? description}) {
-    emit(state.copyWith(title: title, description: description, validationError: false));
+    emit(
+      state.copyWith(
+        title: title,
+        description: description,
+        validationError: false,
+      ),
+    );
     _persist();
   }
 
@@ -197,19 +214,21 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     String? budgetInput,
   }) {
     final cityChanged = cityId != null && cityId != state.cityId;
-    emit(OrderDraftState(
-      step: state.step,
-      categoryId: state.categoryId,
-      title: state.title,
-      description: state.description,
-      photos: state.photos,
-      cityId: cityId ?? state.cityId,
-      districtId: districtId ?? (cityChanged ? null : state.districtId),
-      address: address ?? state.address,
-      desiredDate: desiredDate ?? state.desiredDate,
-      urgency: urgency ?? state.urgency,
-      budgetInput: budgetInput ?? state.budgetInput,
-    ));
+    emit(
+      OrderDraftState(
+        step: state.step,
+        categoryId: state.categoryId,
+        title: state.title,
+        description: state.description,
+        photos: state.photos,
+        cityId: cityId ?? state.cityId,
+        districtId: districtId ?? (cityChanged ? null : state.districtId),
+        address: address ?? state.address,
+        desiredDate: desiredDate ?? state.desiredDate,
+        urgency: urgency ?? state.urgency,
+        budgetInput: budgetInput ?? state.budgetInput,
+      ),
+    );
     _persist();
   }
 

@@ -7,9 +7,9 @@ namespace App\Modules\Reviews;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Reviews\Events\ReviewCreated;
-use App\Modules\Reviews\Services\EloquentReviewFeed;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
 use App\Modules\Reviews\Listeners\AnonymizeReviewsOnAccountDeleted;
+use App\Modules\Reviews\Services\EloquentReviewFeed;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -38,7 +38,26 @@ class ReviewsServiceProvider extends ServiceProvider
 
         Event::listen(AccountDeleted::class, AnonymizeReviewsOnAccountDeleted::class);
 
-        RateLimiter::for('reports', fn (Request $request): Limit => Limit::perDay(10)->by($request->ip()));
+        // IP можно подменить через X-Forwarded-For (trustProxies на Railway).
+        // Поэтому кроме IP есть потолок на пользователя и на сам объект жалобы.
+        RateLimiter::for('reports', function (Request $request): array {
+            $limits = [
+                Limit::perDay(10)->by('ip:'.$request->ip()),
+            ];
+
+            $user = $request->user();
+            if ($user !== null) {
+                $limits[] = Limit::perDay(10)->by('user:'.$user->getAuthIdentifier());
+            }
+
+            $type = (string) $request->input('reportable_type');
+            $id = (string) $request->input('reportable_id');
+            if ($type !== '' && $id !== '') {
+                $limits[] = Limit::perDay(15)->by('target:'.$type.':'.$id);
+            }
+
+            return $limits;
+        });
 
         Route::middleware('api')
             ->prefix('api/v1')

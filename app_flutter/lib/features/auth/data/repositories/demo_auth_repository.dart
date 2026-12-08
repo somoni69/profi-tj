@@ -14,7 +14,11 @@ class DemoAuthRepository implements AuthRepository {
   @override
   Future<OtpChallenge> sendOtp(String phone) async {
     if (!PhoneValidator.isValid(phone)) throw const ValidationFailure();
-    return const OtpChallenge(channel: 'telegram', expiresIn: 300, retryAfter: 60);
+    return const OtpChallenge(
+      channel: 'telegram',
+      expiresIn: 300,
+      retryAfter: 60,
+    );
   }
 
   @override
@@ -35,6 +39,15 @@ class DemoAuthRepository implements AuthRepository {
 
   @override
   Future<User> switchRole(UserRole role) async => _store.switchRole(role);
+
+  @override
+  Future<User> updateLocale(String locale) async {
+    final user = _store.currentUser;
+    if (user == null) throw const UnauthorizedFailure();
+    final updated = user.copyWith(locale: locale);
+    _store.currentUser = updated;
+    return updated;
+  }
 
   @override
   Future<void> logout() async => _store.logout();

@@ -47,25 +47,32 @@ class OtpState extends Equatable {
     int? resendSeconds,
     bool? invalidCode,
     Failure? error,
-  }) =>
-      OtpState(
-        step: step ?? this.step,
-        phoneInput: phoneInput ?? this.phoneInput,
-        phone: phone ?? this.phone,
-        challenge: challenge ?? this.challenge,
-        sending: sending ?? this.sending,
-        verifying: verifying ?? this.verifying,
-        verified: verified ?? this.verified,
-        resendSeconds: resendSeconds ?? this.resendSeconds,
-        invalidCode: invalidCode ?? this.invalidCode,
-        error: error,
-      );
+  }) => OtpState(
+    step: step ?? this.step,
+    phoneInput: phoneInput ?? this.phoneInput,
+    phone: phone ?? this.phone,
+    challenge: challenge ?? this.challenge,
+    sending: sending ?? this.sending,
+    verifying: verifying ?? this.verifying,
+    verified: verified ?? this.verified,
+    resendSeconds: resendSeconds ?? this.resendSeconds,
+    invalidCode: invalidCode ?? this.invalidCode,
+    error: error,
+  );
 
   @override
   List<Object?> get props => [
-        step, phoneInput, phone, challenge, sending, verifying, verified,
-        resendSeconds, invalidCode, error,
-      ];
+    step,
+    phoneInput,
+    phone,
+    challenge,
+    sending,
+    verifying,
+    verified,
+    resendSeconds,
+    invalidCode,
+    error,
+  ];
 }
 
 /// OTP-флоу: телефон +992 → код (demo: 1111), resend timer 60с.
@@ -89,11 +96,9 @@ class OtpCubit extends Cubit<OtpState> {
   /// Вернуться к шагу ввода телефона (сохранив набранный номер).
   void editPhone() {
     _timer?.cancel();
-    emit(state.copyWith(
-      step: OtpStep.phone,
-      invalidCode: false,
-      resendSeconds: 0,
-    ));
+    emit(
+      state.copyWith(step: OtpStep.phone, invalidCode: false, resendSeconds: 0),
+    );
   }
 
   Future<void> sendCode() async {
@@ -106,13 +111,15 @@ class OtpCubit extends Cubit<OtpState> {
     try {
       final challenge = await _repository.sendOtp(phone);
       if (isClosed) return;
-      emit(state.copyWith(
-        step: OtpStep.code,
-        phone: phone,
-        challenge: challenge,
-        sending: false,
-        resendSeconds: challenge.retryAfter,
-      ));
+      emit(
+        state.copyWith(
+          step: OtpStep.code,
+          phone: phone,
+          challenge: challenge,
+          sending: false,
+          resendSeconds: challenge.retryAfter,
+        ),
+      );
       _startTimer();
     } on Failure catch (failure) {
       if (isClosed) return;
@@ -126,11 +133,13 @@ class OtpCubit extends Cubit<OtpState> {
     try {
       final challenge = await _repository.sendOtp(state.phone!);
       if (isClosed) return;
-      emit(state.copyWith(
-        challenge: challenge,
-        sending: false,
-        resendSeconds: challenge.retryAfter,
-      ));
+      emit(
+        state.copyWith(
+          challenge: challenge,
+          sending: false,
+          resendSeconds: challenge.retryAfter,
+        ),
+      );
       _startTimer();
     } on Failure catch (failure) {
       if (isClosed) return;

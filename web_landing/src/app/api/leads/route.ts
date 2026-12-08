@@ -15,6 +15,40 @@ import { masterLeadFromPayload } from "@/lib/validation";
  */
 const MAX_BODY_BYTES = 4096;
 
+/** Не больше 5 заявок за 10 минут с одного IP. */
+const RATE_LIMIT_MAX = 5;
+/** Если IP неизвестен — общий котёл, чтобы анонимный поток тоже упирался в потолок. */
+const RATE_LIMIT_MAX_ANON = 20;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+
+type Bucket = { count: number; resetAt: number };
+
+const buckets = new Map<string, Bucket>();
+
+/** Сброс для тестов: счётчик живёт в памяти модуля. */
+export function resetLeadRateLimit(): void {
+  buckets.clear();
+}
+
+function checkRateLimit(headers: Headers): { allowed: boolean; retryAfter: number } {
+  const now = Date.now();
+  const ip = getTrustedClientIp(headers);
+  const key = ip ? `ip:${ip}` : "anon";
+  const max = ip ? RATE_LIMIT_MAX : RATE_LIMIT_MAX_ANON;
+  const bucket = buckets.get(key);
+
+  if (!bucket || bucket.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfter: 0 };
+  }
+
+  bucket.count += 1;
+  if (bucket.count > max) {
+    return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
+  }
+  return { allowed: true, retryAfter: 0 };
+}
+
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > MAX_BODY_BYTES) {
@@ -39,6 +73,16 @@ export async function POST(request: Request) {
       { status: "error", message: "Некорректный JSON" },
       { status: 400 },
     );
+  }
+
+  const limit = checkRateLimit(request.headers);
+  if (!limit.allowed) {
+    const response = NextResponse.json(
+      { status: "error", message: "Слишком много заявок. Попробуйте через несколько минут." },
+      { status: 429 },
+    );
+    response.headers.set("Retry-After", String(limit.retryAfter));
+    return response;
   }
 
   // Валидируем и нормализуем: в бэкенд уходит только проверенный объект

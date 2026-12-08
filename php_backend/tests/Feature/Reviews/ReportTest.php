@@ -181,3 +181,23 @@ it('rate-limits reports by IP', function (): void {
         'reason' => 'spam',
     ])->assertStatus(429);
 });
+
+it('rate-limits reports on one object even when the IP changes', function (): void {
+    $target = User::factory()->create();
+
+    foreach (range(1, 15) as $i) {
+        $this->withServerVariables(['REMOTE_ADDR' => "10.2.0.{$i}"])
+            ->postJson('/api/v1/reports', [
+                'reportable_type' => 'user',
+                'reportable_id' => $target->id,
+                'reason' => 'spam',
+            ])->assertCreated();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.2.0.16'])
+        ->postJson('/api/v1/reports', [
+            'reportable_type' => 'user',
+            'reportable_id' => $target->id,
+            'reason' => 'spam',
+        ])->assertStatus(429);
+});
