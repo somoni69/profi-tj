@@ -6,7 +6,7 @@ import Reveal from "@/components/Reveal";
 import { ButtonLink } from "@/components/ui/Button";
 import { CITIES, ROOT_CATEGORIES, leadPriceFrom } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
-import { buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
+import { buildHomeJsonLd, buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
 
 const MIN_LEAD_PRICE = Math.min(...ROOT_CATEGORIES.map(leadPriceFrom));
 
@@ -84,28 +84,11 @@ const FAQ = [
 ];
 
 export default function HomePage() {
-  const faqJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQ.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  };
-  const organizationJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Profi TJ",
-    url: getSiteUrl(),
-    areaServed: { "@type": "Country", name: "Таджикистан" },
-  };
-
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd([faqJsonLd, organizationJsonLd]) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeJsonLd(getSiteUrl(), FAQ)) }}
       />
 
       {/* Hero */}

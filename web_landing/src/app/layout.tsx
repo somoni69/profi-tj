@@ -46,7 +46,8 @@ export const metadata: Metadata = {
     images: [{ url: "/brand/og_image.png", width: 1024, height: 1024, alt: "Profi TJ" }],
   },
   twitter: {
-    card: "summary_large_image",
+    // Картинка квадратная 1024×1024: summary, а не обрезанный large image.
+    card: "summary",
     title: "Profi TJ — проверенные мастера в Таджикистане",
     description:
       "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выбор по рейтингу и отзывам.",

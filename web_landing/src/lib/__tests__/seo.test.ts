@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { findCategory, findCity } from "@/lib/catalog";
 import { DEMO_SPECIALISTS, getDemoSpecialists } from "@/lib/demo-data";
 import {
+  buildHomeJsonLd,
   buildJsonLd,
   buildSeoDescription,
   buildSeoMetadata,
@@ -41,6 +42,8 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
     expect(meta.openGraph.locale).toBe("ru_RU");
     expect(meta.openGraph.siteName).toBe("Profi TJ");
     expect(meta.title).toBe(buildSeoTitle(city, category));
+    expect(meta.twitter.card).toBe("summary");
+    expect(meta.twitter.images).toEqual([`${SITE}/brand/og_image.png`]);
   });
 
   it("не объявляет несуществующую tg-альтернативу (B-M12)", () => {
@@ -52,6 +55,18 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
   it("склоняет город: «в Худжанде», «в Канибадаме»", () => {
     expect(buildSeoTitle(findCity("khujand")!, category)).toContain("в Худжанде");
     expect(buildSeoTitle(findCity("kanibadam")!, category)).toContain("в Канибадаме");
+  });
+});
+
+describe("JSON-LD главной", () => {
+  it("отдаёт Organization с логотипом, WebSite и FAQ без SearchAction", () => {
+    const blocks = buildHomeJsonLd(SITE, [{ q: "Сколько стоит?", a: "Бесплатно." }]);
+    expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "FAQPage"]);
+    expect(blocks[0].logo).toBe(`${SITE}/brand/icon_512x512.png`);
+    expect(blocks[1]).toMatchObject({ name: "Profi TJ", inLanguage: "ru-RU", url: SITE });
+    expect(JSON.stringify(blocks)).not.toContain("SearchAction");
+    const questions = (blocks[2].mainEntity as { name: string }[]);
+    expect(questions[0].name).toBe("Сколько стоит?");
   });
 });
 
@@ -98,6 +113,8 @@ describe("SEO metadata builder: статические страницы (гла�
     expect(meta.title).toBe("Длинный заголовок страницы");
     expect(meta.openGraph.title).toBe("Короткий OG-заголовок");
     expect(meta.openGraph.description).toBe("Короткое OG-описание");
+    expect(meta.twitter.title).toBe("Короткий OG-заголовок");
+    expect(meta.twitter.description).toBe("Короткое OG-описание");
   });
 });
 
@@ -141,6 +158,7 @@ describe("JSON-LD: ProfessionalService + ItemList + BreadcrumbList", () => {
         "@type": "AggregateRating",
         ratingValue: specialists[index].rating_avg,
       });
+      expect(entry.item.url).toBe(`${SITE}/specialists/${specialists[index].id}`);
     });
   });
 

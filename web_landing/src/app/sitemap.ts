@@ -10,18 +10,18 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
-  const now = new Date();
 
   // /master — страница сбора лидов, не SEO-посадочная (аудит M24).
+  // lastModified не ставим «сейчас» на каждый пересбор: карта обновляется
+  // раз в час, и ложная свежесть всех URL сбивает обход.
   const staticPages: MetadataRoute.Sitemap = [
-    { url: `${siteUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: `${siteUrl}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${siteUrl}/`, changeFrequency: "weekly", priority: 1 },
+    { url: `${siteUrl}/privacy`, changeFrequency: "yearly", priority: 0.2 },
   ];
 
   const categoryPages: MetadataRoute.Sitemap = CITIES.flatMap((city) =>
     allCategories().map((category) => ({
       url: `${siteUrl}${categoryPagePath(city.slug, category.slug)}`,
-      lastModified: now,
       changeFrequency: "daily" as const,
       priority: category.children.length > 0 ? 0.8 : 0.7,
     })),
@@ -39,7 +39,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           .filter((specialist) => isUuid(specialist.id))
           .map((specialist) => ({
             url: `${siteUrl}${specialistPagePath(specialist.id)}`,
-            lastModified: now,
             changeFrequency: "weekly" as const,
             priority: 0.6,
           }))

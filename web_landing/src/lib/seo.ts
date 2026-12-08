@@ -2,6 +2,7 @@
 
 import type { CatalogCategory, CatalogCity } from "./catalog";
 import { findCategory, findCategoryWithParent, findCity } from "./catalog";
+import { isAllowedMediaUrl, isUuid } from "./config";
 import { OG_ALTERNATE_LOCALES, OG_LOCALE } from "./i18n";
 import type { SpecialistCard, SpecialistProfile } from "./types";
 
@@ -43,9 +44,8 @@ export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): str
 export function buildSeoDescription(city: CatalogCity, category: CatalogCategory): string {
   const lead = Number(category.leadPriceTjs);
   return (
-    `${category.name.ru} в ${city.nameIn.ru}: анкеты мастеров с бейджем «Паспорт проверен», ` +
-    `рейтинги и отзывы по реальным заказам. Отклик мастера от ${lead} сомони. ` +
-    `Оставьте заявку и выберите усто по рейтингу.`
+    `${category.name.ru} в ${city.nameIn.ru}: мастера с бейджем «Паспорт проверен», ` +
+    `рейтинги и отзывы по заказам. Отклик мастера от ${lead} сомони.`
   );
 }
 
@@ -62,8 +62,23 @@ export interface SeoMetadata {
     alternateLocale: string[];
     // Next shallow-merge заменяет openGraph целиком (аудит M22) —
     // images должны быть в каждом page-метадатом, не только в layout.
-    images: { url: string; width: number; height: number; alt: string }[];
+    images: { url: string; width?: number; height?: number; alt: string }[];
     type: "website" | "profile";
+  };
+  twitter: {
+    card: "summary";
+    title: string;
+    description: string;
+    images: string[];
+  };
+}
+
+function twitterCard(title: string, description: string, imageUrl: string): SeoMetadata["twitter"] {
+  return {
+    card: "summary",
+    title,
+    description,
+    images: [imageUrl],
   };
 }
 
@@ -76,6 +91,7 @@ export function buildSeoMetadata(params: {
   const url = `${siteUrl}${categoryPagePath(city.slug, category.slug)}`;
   const title = buildSeoTitle(city, category);
   const description = buildSeoDescription(city, category);
+  const image = ogImage(siteUrl);
   return {
     title,
     description,
@@ -90,9 +106,10 @@ export function buildSeoMetadata(params: {
       siteName: SITE_NAME,
       locale: OG_LOCALE,
       alternateLocale: OG_ALTERNATE_LOCALES,
-      images: [ogImage(siteUrl)],
+      images: [image],
       type: "website",
     },
+    twitter: twitterCard(title, description, image.url),
   };
 }
 
@@ -116,6 +133,9 @@ export function buildStaticMetadata(params: {
 }): SeoMetadata {
   const { title, description, path, siteUrl, type = "website" } = params;
   const url = `${siteUrl}${path}`;
+  const image = ogImage(siteUrl);
+  const ogTitle = params.ogTitle ?? title;
+  const ogDescription = params.ogDescription ?? description;
   return {
     title,
     description,
@@ -124,15 +144,16 @@ export function buildStaticMetadata(params: {
       languages: { "ru-RU": url },
     },
     openGraph: {
-      title: params.ogTitle ?? title,
-      description: params.ogDescription ?? description,
+      title: ogTitle,
+      description: ogDescription,
       url,
       siteName: SITE_NAME,
       locale: OG_LOCALE,
       alternateLocale: OG_ALTERNATE_LOCALES,
-      images: [ogImage(siteUrl)],
+      images: [image],
       type,
     },
+    twitter: twitterCard(ogTitle, ogDescription, image.url),
   };
 }
 
@@ -160,6 +181,8 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
     address: { "@type": "PostalAddress", addressLocality: city.name.ru, addressCountry: "TJ" },
     geo: { "@type": "GeoCoordinates", latitude: city.centerLat, longitude: city.centerLng },
     areaServed: { "@type": "City", name: city.name.ru },
+    image: `${siteUrl}${OG_IMAGE_PATH}`,
+    inLanguage: "ru-RU",
     provider: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
   };
 
@@ -172,10 +195,18 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
       const person: Record<string, unknown> = {
         "@type": "Person",
         name: specialist.name,
-        description: specialist.bio ?? "",
         jobTitle: category.name.ru,
-        address: { "@type": "PostalAddress", addressLocality: specialist.city?.name_ru },
       };
+      if (specialist.bio) person.description = specialist.bio;
+      if (specialist.city?.name_ru) {
+        person.address = {
+          "@type": "PostalAddress",
+          addressLocality: specialist.city.name_ru,
+        };
+      }
+      if (isUuid(specialist.id)) {
+        person.url = `${siteUrl}${specialistPagePath(specialist.id)}`;
+      }
       if (specialist.reviews_count > 0) {
         person.aggregateRating = {
           "@type": "AggregateRating",
@@ -211,6 +242,40 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
   };
 
   return [service, itemList, breadcrumbList];
+}
+
+/** JSON-LD главной: организация, сайт и FAQ. Поисковой строки с URL нет, SearchAction не объявляем. */
+export function buildHomeJsonLd(
+  siteUrl: string,
+  faq: { q: string; a: string }[],
+): Record<string, unknown>[] {
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: siteUrl,
+      logo: `${siteUrl}/brand/icon_512x512.png`,
+      areaServed: { "@type": "Country", name: "Таджикистан" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: siteUrl,
+      inLanguage: "ru-RU",
+      publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      })),
+    },
+  ];
 }
 
 /** SEO публичной анкеты мастера /specialists/[id]. */
@@ -252,6 +317,9 @@ export function buildSpecialistMetadata(params: {
   const url = `${siteUrl}${specialistPagePath(profile.id)}`;
   const title = buildSpecialistTitle(profile);
   const description = buildSpecialistDescription(profile);
+  const image = isAllowedMediaUrl(profile.avatar_url)
+    ? { url: profile.avatar_url as string, alt: `Фото мастера ${profile.name}` }
+    : ogImage(siteUrl);
   return {
     title,
     description,
@@ -266,9 +334,10 @@ export function buildSpecialistMetadata(params: {
       siteName: SITE_NAME,
       locale: OG_LOCALE,
       alternateLocale: OG_ALTERNATE_LOCALES,
-      images: [ogImage(siteUrl)],
+      images: [image],
       type: "profile",
     },
+    twitter: twitterCard(title, description, image.url),
   };
 }
 
@@ -284,11 +353,13 @@ export function buildSpecialistJsonLd(params: {
     "@context": "https://schema.org",
     "@type": "Person",
     name: profile.name,
-    description: profile.bio ?? "",
     jobTitle: specialistServiceName(profile),
     url,
-    address: { "@type": "PostalAddress", addressLocality: profile.city?.name_ru },
   };
+  if (profile.bio) person.description = profile.bio;
+  if (profile.city?.name_ru) {
+    person.address = { "@type": "PostalAddress", addressLocality: profile.city.name_ru };
+  }
   if (profile.avatar_url) person.image = profile.avatar_url;
   if (profile.reviews_count > 0) {
     person.aggregateRating = {

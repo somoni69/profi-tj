@@ -17,6 +17,8 @@ describe("sitemap (аудит H4/M24)", () => {
     expect(urls.some((url) => url.includes("/specialists/"))).toBe(false);
     expect(urls.some((url) => url.endsWith("/master"))).toBe(false);
     expect(urls.some((url) => url.includes("/dushanbe/klining"))).toBe(true);
+    const entries = await sitemap();
+    expect(entries.every((entry) => entry.lastModified === undefined)).toBe(true);
   });
 
   it("с живым API содержит реальные анкеты мастеров и не пропускает не-UUID", async () => {

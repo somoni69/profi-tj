@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { getSiteUrl } from "@/lib/config";
+import { buildStaticMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildStaticMetadata({
   title: "Политика конфиденциальности | Profi TJ",
   description:
-    "Политика обработки персональных данных Profi TJ в соответствии с Законом РТ «О защите персональных данных» (№23310): какие данные собираются, KYC-фото паспорта, права пользователя, удаление аккаунта.",
-  alternates: { canonical: "/privacy" },
-};
+    "Политика обработки персональных данных Profi TJ: какие данные собираются, KYC-фото паспорта, права пользователя и удаление аккаунта.",
+  path: "/privacy",
+  siteUrl: getSiteUrl(),
+});
 
 const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
