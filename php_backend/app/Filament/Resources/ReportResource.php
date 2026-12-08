@@ -92,7 +92,10 @@ class ReportResource extends Resource
         return $infolist->schema([
             Infolists\Components\Section::make('Жалоба')->schema([
                 Infolists\Components\TextEntry::make('reporter.name')->label('Заявитель')->placeholder('Гость'),
-                Infolists\Components\TextEntry::make('reporter.phone')->label('Телефон')->copyable(),
+                Infolists\Components\TextEntry::make('reporter.phone')
+                    ->label('Телефон')
+                    ->copyable()
+                    ->visible(fn (): bool => AdminAccess::isAdmin()),
                 Infolists\Components\TextEntry::make('reportable_type')
                     ->label('Объект')
                     ->badge()
@@ -305,7 +308,9 @@ class ReportResource extends Resource
         $target = $report->reportable;
 
         return match (true) {
-            $target instanceof User => trim($target->name.' · '.$target->phone),
+            $target instanceof User => AdminAccess::isAdmin()
+                ? trim($target->name.' · '.$target->phone)
+                : ($target->name ?: 'Пользователь'),
             $target instanceof Order => $target->title,
             $target instanceof Review => 'Оценка '.$target->rating.'/5'.($target->comment ? ': '.$target->comment : ''),
             default => 'Объект удалён',

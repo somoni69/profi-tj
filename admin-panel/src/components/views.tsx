@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { DEMO_TODAY, deskStats, matchesQuery } from "@/lib/demo";
+import { matchesQuery } from "@/lib/search";
 import {
   invoiceStatusLabel,
   kycStatusLabel,
@@ -14,7 +14,7 @@ import {
   roleLabel,
   userStatusLabel,
 } from "@/lib/labels";
-import { adminActions, useAdminData } from "@/lib/store";
+import { adminActions, useAdminData, useAdminRole, useAdminStats } from "@/lib/store";
 import type { InvoiceStatus, KycStatus, OrderStatus, ReportStatus, UserStatus } from "@/lib/types";
 import { Badge, Button, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
 
@@ -44,18 +44,17 @@ function toneForInvoice(status: InvoiceStatus) {
 }
 
 export function DashboardView() {
-  const data = useAdminData();
-  const stats = deskStats(data, DEMO_TODAY);
+  const stats = useAdminStats();
   const cards = [
     { href: "/verifications", label: "Новые KYC-заявки", value: String(stats.pendingKyc), hint: "Ожидают проверки паспорта" },
-    { href: "/orders", label: "Заказы за сегодня", value: String(stats.ordersToday), hint: "Опубликованные 30 ноября" },
+    { href: "/orders", label: "Заказы за сегодня", value: String(stats.ordersToday), hint: "Созданные сегодня" },
     { href: "/invoices", label: "Пополнения за сегодня", value: `${stats.topupsToday} TJS`, hint: "Оплаченные счета" },
     { href: "/reports", label: "Открытые жалобы", value: String(stats.openReports), hint: "UGC-модерация" },
   ];
 
   return (
     <>
-      <PageHeader title="Обзор" hint="Счётчики как на дашборде Filament. Цифры из демо-среза 30 ноября 2026." />
+      <PageHeader title="Обзор" hint="Счётчики с сервера. Фото паспорта здесь не показываются." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
           <Link
@@ -75,6 +74,7 @@ export function DashboardView() {
 
 export function UsersView() {
   const { users } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   const [query, setQuery] = useState("");
   const rows = users.filter((user) => matchesQuery([user.name, user.phone, user.city, user.role], query));
   return (
@@ -110,8 +110,8 @@ export function UsersView() {
                 <Td label="Город">{user.city}</Td>
                 <Td label="Статус"><Badge tone={toneForUser(user.status)}>{userStatusLabel[user.status]}</Badge></Td>
                 <Td label="Действие">
-                  {user.isAdmin ? (
-                    <span className="text-muted">Администратор</span>
+                  {!canWrite || user.panel || user.status === "deleted" ? (
+                    <span className="text-muted">{user.isAdmin ? "Администратор" : user.panel ? "Модератор" : "—"}</span>
                   ) : user.status === "active" ? (
                     <Button tone="danger" onClick={() => adminActions.block(user.id)}>Заблокировать</Button>
                   ) : (
@@ -129,9 +129,10 @@ export function UsersView() {
 
 export function CategoriesView() {
   const { categories } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   return (
     <>
-      <PageHeader title="Категории" hint="Цены отклика и открытия контакта в сомони. На сервере их меняет Filament." />
+      <PageHeader title="Категории" hint="Цены отклика и открытия контакта в сомони. Включение пишет в каталог." />
       <Panel>
         <Table>
           <thead>
@@ -153,12 +154,16 @@ export function CategoriesView() {
                 <Td label="Отклик">{row.leadPrice}</Td>
                 <Td label="Контакт">{row.contactPrice}</Td>
                 <Td label="Статус">
-                  <Button
-                    tone={row.active ? "ghost" : "primary"}
-                    onClick={() => adminActions.toggleCategory(row.id, !row.active)}
-                  >
-                    {row.active ? "Активна" : "Скрыта"}
-                  </Button>
+                  {canWrite ? (
+                    <Button
+                      tone={row.active ? "ghost" : "primary"}
+                      onClick={() => adminActions.toggleCategory(row.id, !row.active)}
+                    >
+                      {row.active ? "Активна" : "Скрыта"}
+                    </Button>
+                  ) : (
+                    <span className="text-muted">{row.active ? "Активна" : "Скрыта"}</span>
+                  )}
                 </Td>
               </tr>
             ))}
@@ -171,11 +176,12 @@ export function CategoriesView() {
 
 export function OrdersView() {
   const { orders } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   const [query, setQuery] = useState("");
   const rows = orders.filter((row) => matchesQuery([row.title, row.clientName, row.city, row.category], query));
   return (
     <>
-      <PageHeader title="Заказы" hint="Отмена в боевой админке идёт через сервис заказов и возвращает деньги мастерам. Здесь меняется только статус демо-строки." />
+      <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
       <SearchBox label="Найти заказ, клиента или город" value={query} onChange={setQuery} />
       <Panel>
         <Table>
@@ -200,7 +206,7 @@ export function OrdersView() {
                 <Td label="Бюджет">{row.budget ?? "Договорная"}</Td>
                 <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
-                  {row.status === "published" || row.status === "in_progress" ? (
+                  {canWrite && (row.status === "published" || row.status === "in_progress") ? (
                     <Button tone="danger" onClick={() => adminActions.cancelOrder(row.id)}>Отменить</Button>
                   ) : (
                     <span className="text-muted">—</span>
@@ -252,6 +258,7 @@ function KycDecision({ id }: { id: string }) {
 
 export function VerificationsView() {
   const { verifications } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   return (
     <>
       <PageHeader title="Паспорта" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
@@ -277,7 +284,7 @@ export function VerificationsView() {
                   {row.reason ? <p className="mt-1 text-xs text-muted">{row.reason}</p> : null}
                 </Td>
                 <Td label="Решение">
-                  {row.status === "pending" ? (
+                  {canWrite && row.status === "pending" ? (
                     <KycDecision id={row.id} />
                   ) : (
                     <span className="text-muted">Решение принято</span>
@@ -294,6 +301,7 @@ export function VerificationsView() {
 
 export function ReportsView() {
   const { reports } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   return (
     <>
       <PageHeader title="Жалобы" hint="UGC-модерация: спам, мошенничество, оскорбления. Гость тоже может пожаловаться." />
@@ -316,7 +324,7 @@ export function ReportsView() {
                 <Td label="Комментарий">{row.comment}</Td>
                 <Td label="Статус"><Badge tone={toneForReport(row.status)}>{reportStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
-                  {row.status === "pending" ? (
+                  {canWrite && row.status === "pending" ? (
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button onClick={() => adminActions.resolveReport(row.id)}>Решить</Button>
                       <Button tone="ghost" onClick={() => adminActions.dismissReport(row.id)}>Отклонить</Button>
@@ -336,6 +344,7 @@ export function ReportsView() {
 
 export function LeadsView() {
   const { leads } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
   return (
     <>
       <PageHeader title="Лиды с лендинга" hint="Заявки «стать усто» до запуска приложения. Новую можно отметить как «связались»." />
@@ -360,7 +369,7 @@ export function LeadsView() {
                 <Td label="Категория">{row.category}</Td>
                 <Td label="Статус"><Badge tone={row.status === "new" ? "warning" : "success"}>{leadStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
-                  {row.status === "new" ? (
+                  {canWrite && row.status === "new" ? (
                     <Button onClick={() => adminActions.contactLead(row.id)}>Связались</Button>
                   ) : (
                     <span className="text-muted">—</span>

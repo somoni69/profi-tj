@@ -1,4 +1,4 @@
-export type UserStatus = "active" | "blocked";
+export type UserStatus = "active" | "blocked" | "deleted";
 export type UserRole = "client" | "specialist";
 export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled";
 export type KycStatus = "pending" | "approved" | "rejected";
@@ -9,6 +9,8 @@ export type LedgerType =
   | "topup"
   | "bid_charge"
   | "bid_refund"
+  | "vip_boost"
+  | "subscription"
   | "account_closure";
 
 export interface AdminUser {
@@ -20,6 +22,7 @@ export interface AdminUser {
   city: string;
   verified: boolean;
   isAdmin: boolean;
+  panel: boolean;
 }
 
 export interface CategoryRow {

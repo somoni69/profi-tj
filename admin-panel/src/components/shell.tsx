@@ -3,9 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { clearSession, readSession, type AdminSession } from "@/lib/session";
-import { useAdminNotice } from "@/lib/store";
+import { loadDesk, useAdminNotice } from "@/lib/store";
 import { Logo } from "./Logo";
+
+interface AdminSession {
+  name: string;
+  phone: string;
+  role: "admin" | "moderator";
+}
 
 const NAV = [
   { href: "/", label: "Обзор" },
@@ -19,49 +24,78 @@ const NAV = [
   { href: "/ledger", label: "Журнал" },
 ];
 
+const MODERATOR_NAV = new Set(["/", "/orders", "/reports"]);
+
 export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<AdminSession | null | undefined>(undefined);
+  const [offline, setOffline] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const notice = useAdminNotice();
 
   useEffect(() => {
-    setSession(readSession());
+    let cancelled = false;
+    void fetch("/api/session", { headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        if (cancelled) return;
+        if (response.status === 503) {
+          setOffline(true);
+          setSession(null);
+          return;
+        }
+        if (!response.ok) {
+          setSession(null);
+          return;
+        }
+        const payload = (await response.json()) as { data: AdminSession };
+        setSession(payload.data);
+        void loadDesk();
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOffline(true);
+          setSession(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (session === null) router.replace("/login");
-  }, [session, router]);
+    if (session === null && !offline) router.replace("/login");
+  }, [session, offline, router]);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
-  function logout() {
-    clearSession();
+  async function logout() {
+    await fetch("/api/session", { method: "DELETE" });
     router.replace("/login");
+  }
+
+  if (offline) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white px-6">
+        <div className="max-w-md rounded-2xl border border-amber-200 bg-accent-light p-8 text-center">
+          <h1 className="text-lg font-semibold text-navy">API админки не настроен</h1>
+          <p className="mt-3 text-sm text-muted">
+            Укажите серверный <code>API_URL</code> на Laravel. Пока его нет, панель не показывает данные.
+            Модерация в Filament остаётся по адресу <code>/admin</code>.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (!session) {
     return <div className="min-h-screen bg-white" />;
   }
 
-  // Панель — клиентский прототип без серверной авторизации: в production-сборке
-  // показываем заглушку вместо демо-данных, чтобы её нельзя было опубликовать.
-  if (process.env.NODE_ENV === "production") {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-white px-6">
-        <div className="max-w-md rounded-2xl border border-amber-200 bg-accent-light p-8 text-center">
-          <h1 className="text-lg font-semibold text-navy">Прототип, не боевая админка</h1>
-          <p className="mt-3 text-sm text-muted">
-            Панель работает на демо-данных в браузере и не имеет серверной авторизации.
-            Боевая модерация — в Laravel Filament по адресу <code>/admin</code>.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const nav = session.role === "admin" ? NAV : NAV.filter((item) => MODERATOR_NAV.has(item.href));
+  const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · заказы и жалобы";
 
   return (
     <div className="min-h-screen bg-slate-50 md:grid md:grid-cols-[240px_1fr]">
@@ -111,7 +145,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
           <p className="mt-3 text-xs font-medium tracking-[0.16em] text-muted uppercase">Админка</p>
         </div>
         <nav aria-label="Разделы админки" className="space-y-1 px-3 py-3 md:pt-0">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
@@ -137,8 +171,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
 
       <div className="min-w-0">
         <div className="hidden items-center justify-between border-b border-line bg-white px-6 py-3 md:flex">
-          <p className="rounded-lg border border-amber-200 bg-accent-light px-3 py-1.5 text-sm font-medium text-amber-800">
-            Демо-режим · данные вымышленные
+          <p className="rounded-lg border border-line bg-slate-50 px-3 py-1.5 text-sm font-medium text-navy">
+            {roleLabel}
           </p>
           <button
             type="button"
@@ -148,8 +182,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
             Выйти · {session.name}
           </button>
         </div>
-        <p className="border-b border-amber-200 bg-accent-light px-4 py-2 text-sm font-medium text-amber-800 md:hidden">
-          Демо-режим. Данные вымышленные.
+        <p className="border-b border-line bg-white px-4 py-2 text-sm font-medium text-navy md:hidden">
+          {roleLabel}
         </p>
         {notice ? (
           <p role="status" className="border-b border-line bg-success-light px-4 py-2 text-sm font-medium text-success md:px-6">

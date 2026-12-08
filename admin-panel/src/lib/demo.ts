@@ -17,15 +17,7 @@ export const DEMO_ADMIN = {
   name: "Фарзод",
 } as const;
 
-export function matchesQuery(parts: Array<string | null | undefined>, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  return parts
-    .filter((part): part is string => Boolean(part))
-    .join(" ")
-    .toLowerCase()
-    .includes(needle);
-}
+export { matchesQuery } from "./search";
 
 export function matchDemoAdmin(phone: string, code: string): boolean {
   const normalized = phone.replace(/[^\d+]/g, "");
@@ -45,6 +37,7 @@ export function createDemoData(): AdminData {
         city: "Душанбе",
         verified: false,
         isAdmin: true,
+        panel: true,
       },
       {
         id: "018f5a10-7c2a-7a11-8b01-000000000002",
@@ -55,6 +48,7 @@ export function createDemoData(): AdminData {
         city: "Душанбе",
         verified: false,
         isAdmin: false,
+        panel: false,
       },
       {
         id: "018f5a10-7c2a-7a11-8b01-000000000003",
@@ -65,6 +59,7 @@ export function createDemoData(): AdminData {
         city: "Душанбе",
         verified: true,
         isAdmin: false,
+        panel: false,
       },
       {
         id: "018f5a10-7c2a-7a11-8b01-000000000004",
@@ -75,6 +70,7 @@ export function createDemoData(): AdminData {
         city: "Худжанд",
         verified: false,
         isAdmin: false,
+        panel: false,
       },
       {
         id: "018f5a10-7c2a-7a11-8b01-000000000005",
@@ -85,6 +81,7 @@ export function createDemoData(): AdminData {
         city: "Бохтар",
         verified: false,
         isAdmin: false,
+        panel: false,
       },
     ],
     categories: [

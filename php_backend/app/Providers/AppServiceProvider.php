@@ -11,6 +11,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,6 +30,10 @@ class AppServiceProvider extends ServiceProvider
             'order' => Order::class,
             'review' => Review::class,
         ]);
+
+        Route::middleware('api')
+            ->prefix('api/v1')
+            ->group(base_path('routes/admin.php'));
 
         // Глобальный лимит API (аудит B-H6). Лимит 'api' вешается на всю
         // группу 'api' в bootstrap/app.php ($middleware->throttleApi()).

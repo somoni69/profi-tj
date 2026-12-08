@@ -12,6 +12,7 @@ import type {
 export const userStatusLabel: Record<UserStatus, string> = {
   active: "Активен",
   blocked: "Заблокирован",
+  deleted: "Удалён",
 };
 
 export const roleLabel: Record<UserRole, string> = {
@@ -54,6 +55,8 @@ export const ledgerTypeLabel: Record<LedgerType, string> = {
   topup: "Пополнение",
   bid_charge: "Отклик",
   bid_refund: "Возврат отклика",
+  vip_boost: "Поднятие",
+  subscription: "Подписка",
   account_closure: "Закрытие счёта",
 };
 

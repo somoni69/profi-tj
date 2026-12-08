@@ -155,6 +155,37 @@ it('hides the client phone and address from a moderator', function (): void {
         ->assertDontSee('ул. Секретная 7');
 });
 
+it('hides phones on a report from a moderator', function (): void {
+    $target = User::factory()->create();
+    $reporter = User::factory()->create();
+    $report = Report::factory()->create([
+        'reporter_id' => $reporter->id,
+        'reportable_type' => 'user',
+        'reportable_id' => $target->id,
+    ]);
+
+    $this->actingAs(roleUser('moderator'));
+
+    $this->get(ReportResource::getUrl('view', ['record' => $report]))
+        ->assertOk()
+        ->assertDontSee($target->phone)
+        ->assertDontSee($reporter->phone);
+});
+
+it('shows the reported user phone to an admin', function (): void {
+    $target = User::factory()->create();
+    $report = Report::factory()->create([
+        'reportable_type' => 'user',
+        'reportable_id' => $target->id,
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->get(ReportResource::getUrl('view', ['record' => $report]))
+        ->assertOk()
+        ->assertSee($target->phone);
+});
+
 it('shows the client phone and address to an admin', function (): void {
     $client = User::factory()->create();
     $order = Order::factory()->create([
