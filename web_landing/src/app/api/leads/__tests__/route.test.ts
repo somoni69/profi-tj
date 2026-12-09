@@ -166,4 +166,47 @@ describe("POST /api/leads", () => {
     expect(blocked.headers.get("Retry-After")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(20);
   });
+
+  it("с доверенным IP лимит жёстче и не обходится клиентским X-Forwarded-For", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubEnv("NEXT_PUBLIC_TRUSTED_IP_HEADER", "x-vercel-forwarded-for");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const request = () =>
+      new Request("http://localhost/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          // Подмена: клиентский заголовок не должен влиять на ключ лимита.
+          "X-Forwarded-For": "198.51.100.77",
+          "X-Vercel-Forwarded-For": "203.0.113.10",
+        },
+        body: JSON.stringify(VALID_LEAD),
+      });
+
+    for (let i = 0; i < 5; i += 1) {
+      expect((await POST(request())).status).toBe(201);
+    }
+
+    const blocked = await POST(request());
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    // Другой доверенный IP — свой счётчик, лимит не общий.
+    const other = new Request("http://localhost/api/leads", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Vercel-Forwarded-For": "203.0.113.11",
+      },
+      body: JSON.stringify(VALID_LEAD),
+    });
+    expect((await POST(other)).status).toBe(201);
+  });
 });

@@ -173,12 +173,15 @@ it('hides specialist phone before exchange and from the specialist himself', fun
         ->assertJsonPath('data.bids.0.specialist_phone', $this->master->phone);
 });
 
-it('returns 402 on open-contact when specialist balance is insufficient', function () {
+it('returns 422 on open-contact when the specialist cannot pay (M4)', function () {
+    // Списание идёт с кошелька МАСТЕРА, а вызывает его КЛИЕНТ: 402 «пополните
+    // кошелёк» он исправить не может — отдаём 422 на bid_id.
     $this->wallet->insufficient = true;
 
     $this->actingAs($this->client, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $this->bid->id])
-        ->assertStatus(402);
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['bid_id']);
 
     expect($this->bid->refresh()->status)->toBe(BidStatus::Sent);
 });

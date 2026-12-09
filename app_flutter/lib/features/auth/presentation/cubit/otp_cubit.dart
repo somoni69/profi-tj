@@ -121,6 +121,18 @@ class OtpCubit extends Cubit<OtpState> {
         ),
       );
       _startTimer();
+    } on RateLimitFailure catch (failure) {
+      if (isClosed) return;
+      // 429: ждать столько, сколько сказал сервер в `Retry-After`, а не
+      // минуту по умолчанию.
+      emit(
+        state.copyWith(
+          sending: false,
+          error: failure,
+          resendSeconds: failure.retryAfterSeconds,
+        ),
+      );
+      _startTimer();
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
@@ -138,6 +150,17 @@ class OtpCubit extends Cubit<OtpState> {
           challenge: challenge,
           sending: false,
           resendSeconds: challenge.retryAfter,
+        ),
+      );
+      _startTimer();
+    } on RateLimitFailure catch (failure) {
+      if (isClosed) return;
+      // 429: таймер повторной отправки — из заголовка `Retry-After`.
+      emit(
+        state.copyWith(
+          sending: false,
+          error: failure,
+          resendSeconds: failure.retryAfterSeconds,
         ),
       );
       _startTimer();

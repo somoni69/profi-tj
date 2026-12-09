@@ -12,6 +12,7 @@ class WalletState extends Equatable {
     this.toppingUp = false,
     this.invoice,
     this.demoTopup = false,
+    this.loadingMoreTransactions = false,
     this.error,
   });
 
@@ -24,6 +25,9 @@ class WalletState extends Equatable {
 
   /// Demo: честная заглушка «Оплата появится при запуске».
   final bool demoTopup;
+
+  /// Догружается следующая страница истории операций.
+  final bool loadingMoreTransactions;
   final Failure? error;
 
   WalletState copyWith({
@@ -32,6 +36,7 @@ class WalletState extends Equatable {
     bool? toppingUp,
     TopupInvoice? invoice,
     bool? demoTopup,
+    bool? loadingMoreTransactions,
     Failure? error,
   }) =>
       WalletState(
@@ -40,11 +45,21 @@ class WalletState extends Equatable {
         toppingUp: toppingUp ?? this.toppingUp,
         invoice: invoice ?? this.invoice,
         demoTopup: demoTopup ?? this.demoTopup,
+        loadingMoreTransactions:
+            loadingMoreTransactions ?? this.loadingMoreTransactions,
         error: error,
       );
 
   @override
-  List<Object?> get props => [loading, wallet, toppingUp, invoice, demoTopup, error];
+  List<Object?> get props => [
+        loading,
+        wallet,
+        toppingUp,
+        invoice,
+        demoTopup,
+        loadingMoreTransactions,
+        error,
+      ];
 }
 
 class WalletCubit extends Cubit<WalletState> {
@@ -61,6 +76,39 @@ class WalletCubit extends Cubit<WalletState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  /// Догрузить следующую страницу истории операций (GET /wallet?page=N).
+  /// Балансы приходят те же, поэтому меняется только список и meta пагинации.
+  Future<void> loadMoreTransactions() async {
+    final wallet = state.wallet;
+    if (wallet == null ||
+        !wallet.transactionsHasMore ||
+        state.loadingMoreTransactions) {
+      return;
+    }
+    emit(state.copyWith(loadingMoreTransactions: true));
+    try {
+      final next = await _repository.wallet(
+        page: wallet.transactionsCurrentPage + 1,
+      );
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          loadingMoreTransactions: false,
+          wallet: Wallet(
+            balance: next.balance,
+            bonusBalance: next.bonusBalance,
+            transactions: [...wallet.transactions, ...next.transactions],
+            transactionsHasMore: next.transactionsHasMore,
+            transactionsCurrentPage: next.transactionsCurrentPage,
+          ),
+        ),
+      );
+    } on Failure catch (failure) {
+      if (isClosed) return;
+      emit(state.copyWith(loadingMoreTransactions: false, error: failure));
     }
   }
 

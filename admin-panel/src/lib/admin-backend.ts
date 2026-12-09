@@ -21,6 +21,14 @@ const OTP_MAX_ANON = 20;
 type Bucket = { count: number; resetAt: number };
 const otpBuckets = new Map<string, Bucket>();
 
+/** Счётчики живут в памяти процесса: без уборки карта растёт при смене IP. */
+function purgeExpiredBuckets(now: number): void {
+  if (otpBuckets.size < 1000) return;
+  for (const [key, bucket] of otpBuckets) {
+    if (bucket.resetAt <= now) otpBuckets.delete(key);
+  }
+}
+
 export function resetAdminOtpLimit(): void {
   otpBuckets.clear();
 }
@@ -45,6 +53,7 @@ export function trustedClientIp(headers: Headers): string | null {
 
 export function checkAdminOtpLimit(headers: Headers): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
+  purgeExpiredBuckets(now);
   const ip = trustedClientIp(headers);
   const key = ip ? `ip:${ip}` : "anon";
   const max = ip ? OTP_MAX_IP : OTP_MAX_ANON;

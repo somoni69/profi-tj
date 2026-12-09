@@ -81,19 +81,34 @@ function flattenCategories(tree: Category[]): Category[] {
 
 /** Каталог кэшируется на минуту: ISR пересобирает сотни страниц подряд. */
 let catalogCache: { at: number; base: string; categories: Category[]; cities: City[] } | null = null;
+/** Пока запрос в полёте, параллельные вызовы ждут его, а не бьют в API ещё раз. */
+let catalogInflight: { base: string; promise: Promise<{ categories: Category[]; cities: City[] }> } | null =
+  null;
 
 async function loadCatalog(): Promise<{ categories: Category[]; cities: City[] }> {
   const base = getApiBaseUrl() ?? "";
   if (catalogCache && catalogCache.base === base && Date.now() - catalogCache.at < CATALOG_TTL_MS) {
     return catalogCache;
   }
+  if (catalogInflight && catalogInflight.base === base) {
+    return catalogInflight.promise;
+  }
 
-  const [categories, cities] = await Promise.all([
-    request<Category[]>("/catalog/categories"),
-    request<City[]>("/catalog/cities"),
-  ]);
-  catalogCache = { at: Date.now(), base, categories, cities };
-  return catalogCache;
+  const promise = (async () => {
+    const [categories, cities] = await Promise.all([
+      request<Category[]>("/catalog/categories"),
+      request<City[]>("/catalog/cities"),
+    ]);
+    catalogCache = { at: Date.now(), base, categories, cities };
+    return { categories, cities };
+  })();
+  catalogInflight = { base, promise };
+
+  try {
+    return await promise;
+  } finally {
+    if (catalogInflight?.promise === promise) catalogInflight = null;
+  }
 }
 
 export async function getCategories(): Promise<ApiResult<Category[]>> {

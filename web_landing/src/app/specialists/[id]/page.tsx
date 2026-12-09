@@ -9,6 +9,7 @@ import { getSpecialist } from "@/lib/api";
 import { findCategory, findCity } from "@/lib/catalog";
 import { getSiteUrl, getTelegramUrl, isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
+import { priceUnitLabel } from "@/lib/labels";
 import {
   buildSpecialistJsonLd,
   buildSpecialistMetadata,
@@ -16,18 +17,10 @@ import {
   serializeJsonLd,
   specialistPagePath,
 } from "@/lib/seo";
-import type { PriceUnit } from "@/lib/types";
 
 interface PageParams {
   id: string;
 }
-
-const UNIT_LABELS: Record<PriceUnit, string> = {
-  project: "за работу",
-  hour: "в час",
-  m2: "за м²",
-  item: "за шт.",
-};
 
 function initials(name: string): string {
   return name
@@ -183,7 +176,7 @@ export default async function SpecialistProfilePage({
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                   profile.is_available
-                    ? "bg-success-light text-success"
+                    ? "bg-success-light text-success-text"
                     : "bg-slate-100 text-muted"
                 }`}
               >
@@ -240,7 +233,7 @@ export default async function SpecialistProfilePage({
                     <span className="whitespace-nowrap font-semibold tabular-nums text-navy">
                       от {Number(service.price_from_tjs)} сомони{" "}
                       <span className="font-normal text-muted">
-                        {UNIT_LABELS[service.price_unit]}
+                        {priceUnitLabel(service.price_unit)}
                       </span>
                     </span>
                   </li>

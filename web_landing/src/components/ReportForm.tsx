@@ -97,7 +97,7 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
     if (state.ok) {
       return (
         <div role="status" className="rounded-xl border border-green-200 bg-success-light p-6">
-          <h2 className="text-lg font-semibold text-success">Жалоба отправлена</h2>
+          <h2 className="text-lg font-semibold text-success-text">Жалоба отправлена</h2>
           <p className="mt-2 text-sm text-navy">
             Спасибо! Администрация рассмотрит жалобу и при необходимости приостановит показ
             анкеты. Обычно это занимает до одного рабочего дня.

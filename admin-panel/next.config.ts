@@ -13,7 +13,24 @@ const securityHeaders = [
   },
   {
     key: "Content-Security-Policy",
-    value: "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    // Полная политика, как на лендинге: админка рендерит строки из API
+    // (имена, заголовки заказов, тексты жалоб), поэтому ограничиваем источники.
+    // 'unsafe-inline' для script/style — сознательный компромисс: Next.js
+    // отдаёт инлайн-скрипты и стили, nonce потребовал бы рендера на каждый запрос.
+    // connect-src 'self': браузер ходит только в свои Next-роуты, Laravel —
+    // серверным прокси.
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'none'",
+    ].join("; "),
   },
 ];
 

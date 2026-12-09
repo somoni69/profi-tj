@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { loadDesk, resetDesk, useAdminNotice } from "@/lib/store";
+import { dismissNotice, loadDesk, resetDesk, useAdminNotice } from "@/lib/store";
 import { Logo } from "./Logo";
 
 interface AdminSession {
@@ -71,6 +71,21 @@ export function DeskShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (session && session.role !== "admin" && !MODERATOR_NAV.has(pathname)) {
+      router.replace("/");
+    }
+  }, [session, pathname, router]);
+
   async function logout() {
     resetDesk();
     await fetch("/api/session", { method: "DELETE" });
@@ -126,19 +141,19 @@ export function DeskShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <button
-        type="button"
-        className={`nav-backdrop fixed inset-x-0 top-16 bottom-0 z-30 bg-navy/40 md:hidden ${
-          menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-        aria-label="Закрыть меню"
-        onClick={() => setMenuOpen(false)}
-      />
+      {menuOpen ? (
+        <button
+          type="button"
+          className="nav-backdrop fixed inset-x-0 top-16 bottom-0 z-30 bg-navy/40 opacity-100 md:hidden"
+          aria-label="Закрыть меню"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
 
       <aside
         id="admin-nav"
-        className={`nav-drawer fixed top-16 bottom-0 left-0 z-40 w-72 overflow-y-auto border-r border-line bg-white md:static md:top-auto md:translate-x-0 ${
-          menuOpen ? "translate-x-0" : "-translate-x-full"
+        className={`nav-drawer fixed top-16 bottom-0 left-0 z-40 w-72 overflow-y-auto border-r border-line bg-white md:static md:top-auto md:translate-x-0 md:visible ${
+          menuOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
         <div className="hidden px-5 py-5 md:block">
@@ -152,6 +167,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={`block rounded-lg px-3 py-3 text-sm font-medium transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] md:py-2 ${
                   active ? "bg-primary-light text-primary" : "text-navy hover:text-primary"
                 }`}
@@ -187,9 +203,23 @@ export function DeskShell({ children }: { children: ReactNode }) {
           {roleLabel}
         </p>
         {notice ? (
-          <p role="status" className="border-b border-line bg-success-light px-4 py-2 text-sm font-medium text-success md:px-6">
-            {notice}
-          </p>
+          <div
+            role={notice.tone === "error" ? "alert" : "status"}
+            className={`flex items-start justify-between gap-3 border-b border-line px-4 py-2 text-sm font-medium md:px-6 ${
+              notice.tone === "error"
+                ? "bg-danger-light text-danger-text"
+                : "bg-success-light text-success-text"
+            }`}
+          >
+            <span>{notice.text}</span>
+            <button
+              type="button"
+              className="shrink-0 underline"
+              onClick={dismissNotice}
+            >
+              Скрыть
+            </button>
+          </div>
         ) : null}
         <main key={pathname} className="page-enter px-4 py-4 md:px-6 md:py-6">
           {children}

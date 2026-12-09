@@ -11,6 +11,10 @@
   --color-accent-light: #fffbeb;
   --color-success: #16a34a;
   --color-success-light: #f0fdf4;
+  /* Текстовые варианты акцентов: ≥4.5:1 на своих светлых заливках (WCAG AA).
+     Яркие --color-accent/--color-success оставляем для иконок и заливок. */
+  --color-accent-text: #b45309;
+  --color-success-text: #15803d;
   /* slate-600: ≥4.5:1 и на белом, и на тонированных панелях */
   --color-muted: #475569;
   --color-line: #e2e8f0;

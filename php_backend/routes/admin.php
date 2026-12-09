@@ -17,15 +17,17 @@ Route::prefix('admin')->group(function (): void {
         Route::get('desk', [AdminDeskController::class, 'show']);
 
         Route::middleware(EnsurePanelRole::class.':write')->group(function (): void {
-            Route::post('users/{user}/block', [AdminDeskController::class, 'block']);
-            Route::post('users/{user}/unblock', [AdminDeskController::class, 'unblock']);
-            Route::patch('categories/{category}', [AdminDeskController::class, 'toggleCategory']);
-            Route::post('orders/{order}/cancel', [AdminDeskController::class, 'cancelOrder']);
-            Route::post('verifications/{verification}/approve', [AdminDeskController::class, 'approveKyc']);
-            Route::post('verifications/{verification}/reject', [AdminDeskController::class, 'rejectKyc']);
-            Route::post('reports/{report}/resolve', [AdminDeskController::class, 'resolveReport']);
-            Route::post('reports/{report}/dismiss', [AdminDeskController::class, 'dismissReport']);
-            Route::post('leads/{lead}/contacted', [AdminDeskController::class, 'contactLead']);
+            // whereUuid: не-UUID в параметре → 404 до похода в БД. На PostgreSQL
+            // сравнение uuid-колонки с невалидной строкой даёт SQLSTATE 22P02 (500).
+            Route::post('users/{user}/block', [AdminDeskController::class, 'block'])->whereUuid('user');
+            Route::post('users/{user}/unblock', [AdminDeskController::class, 'unblock'])->whereUuid('user');
+            Route::patch('categories/{category}', [AdminDeskController::class, 'toggleCategory'])->whereUuid('category');
+            Route::post('orders/{order}/cancel', [AdminDeskController::class, 'cancelOrder'])->whereUuid('order');
+            Route::post('verifications/{verification}/approve', [AdminDeskController::class, 'approveKyc'])->whereUuid('verification');
+            Route::post('verifications/{verification}/reject', [AdminDeskController::class, 'rejectKyc'])->whereUuid('verification');
+            Route::post('reports/{report}/resolve', [AdminDeskController::class, 'resolveReport'])->whereUuid('report');
+            Route::post('reports/{report}/dismiss', [AdminDeskController::class, 'dismissReport'])->whereUuid('report');
+            Route::post('leads/{lead}/contacted', [AdminDeskController::class, 'contactLead'])->whereUuid('lead');
         });
     });
 });

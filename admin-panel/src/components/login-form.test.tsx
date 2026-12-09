@@ -17,6 +17,7 @@ function jsonResponse(body: unknown, status: number) {
 afterEach(() => {
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
+  window.localStorage.clear();
 });
 
 describe("LoginForm", () => {
@@ -40,7 +41,11 @@ describe("LoginForm", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Неверный номер или код");
     expect(alert.textContent).not.toContain("1111");
-    expect(window.sessionStorage.getItem("profi-admin-session")).toBeNull();
+    // Токен живёт только в httpOnly-cookie: ни sessionStorage, ни localStorage,
+    // ни document.cookie не должны его получить.
+    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
+    expect(document.cookie).not.toContain("profi_admin_token");
     expect(document.body.textContent).not.toContain("1111");
   });
 });

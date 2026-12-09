@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Reviews\Jobs;
 
-use App\Modules\Reviews\DTOs\RatingSummary;
 use App\Modules\Reviews\Events\ReviewCreated;
 use App\Modules\Reviews\Events\SpecialistRatingUpdated;
-use App\Modules\Reviews\Models\Review;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,17 +49,8 @@ class RecalculateSpecialistRating implements ShouldQueue
 
     public function recalculate(): void
     {
-        $summary = RatingSummary::fromRatings(
-            Review::query()
-                ->where('specialist_id', $this->specialistId)
-                ->pluck('rating')
-                ->all(),
-        );
-
-        SpecialistRatingUpdated::dispatch(
-            $this->specialistId,
-            $summary->ratingAvg,
-            $summary->reviewsCount,
-        );
+        // Агрегат НЕ считаем здесь (аудит H3): снимок вне транзакции устаревает.
+        // Слушатель Specialist считает его под блокировкой строки анкеты.
+        SpecialistRatingUpdated::dispatch($this->specialistId);
     }
 }

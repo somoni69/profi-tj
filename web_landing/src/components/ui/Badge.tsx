@@ -10,7 +10,7 @@ export default function Badge({ variant = "verified", children }: BadgeProps) {
   const t = getDictionary();
   if (variant === "verified") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-success-light px-2.5 py-1 text-xs font-semibold text-success">
+      <span className="inline-flex items-center gap-1 rounded-full bg-success-light px-2.5 py-1 text-xs font-semibold text-success-text">
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
           <path
             fillRule="evenodd"
@@ -30,7 +30,7 @@ export default function Badge({ variant = "verified", children }: BadgeProps) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent-light px-2.5 py-1 text-xs font-semibold text-accent">
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent-light px-2.5 py-1 text-xs font-semibold text-accent-text">
       {children ?? "Пример анкеты"}
     </span>
   );

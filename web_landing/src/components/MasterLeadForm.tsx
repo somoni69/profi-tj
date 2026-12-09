@@ -71,7 +71,7 @@ export default function MasterLeadForm() {
     if (result.status === "submitted") {
       return (
         <div role="status" className="rounded-xl border border-green-200 bg-success-light p-6">
-          <h3 className="text-lg font-semibold text-success">Заявка отправлена!</h3>
+          <h3 className="text-lg font-semibold text-success-text">Заявка отправлена!</h3>
           <p className="mt-2 text-sm text-navy">
             Спасибо, {values.name.trim()}! Мы свяжемся с вами по номеру {values.phone.trim()} при
             запуске сервиса.
@@ -82,7 +82,7 @@ export default function MasterLeadForm() {
     if (result.status === "not_launched") {
       return (
         <div role="status" className="rounded-xl border border-amber-200 bg-accent-light p-6">
-          <h3 className="text-lg font-semibold text-accent">
+          <h3 className="text-lg font-semibold text-accent-text">
             {telegramUrl ? t.demo.notLaunched : "Сервис ещё не запущен"}
           </h3>
           <p className="mt-2 text-sm text-navy">

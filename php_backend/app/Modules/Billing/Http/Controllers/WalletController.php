@@ -6,6 +6,7 @@ namespace App\Modules\Billing\Http\Controllers;
 
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Http\Resources\WalletTransactionResource;
+use App\Modules\Billing\Models\Wallet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,7 +21,10 @@ class WalletController
      */
     public function show(Request $request): JsonResponse
     {
-        $wallet = $this->wallets->createWallet($request->user());
+        // Чтение — без записи (аудит M2): createWallet() на каждый GET безусловно
+        // делал INSERT и ловил unique-конфликт, чтобы откатиться к SELECT.
+        $wallet = Wallet::query()->where('user_id', $request->user()->id)->first()
+            ?? $this->wallets->createWallet($request->user());
 
         $transactions = $wallet->transactions()
             ->orderByDesc('created_at')

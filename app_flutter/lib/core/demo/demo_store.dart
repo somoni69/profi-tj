@@ -464,6 +464,14 @@ class DemoStore {
     );
   }
 
+  /// Тред по заказу. `null` — чата ещё нет (сервер создаёт его после отклика).
+  ChatThread? threadForOrder(String orderId) {
+    for (final thread in threads) {
+      if (thread.orderId == orderId) return thread;
+    }
+    return null;
+  }
+
   ChatMessage sendMessage(String chatId, String body) {
     final user = currentUser;
     if (user == null) throw const UnauthorizedFailure();

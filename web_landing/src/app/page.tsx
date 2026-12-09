@@ -146,11 +146,13 @@ export default function HomePage() {
       <section id="how-it-works" className="scroll-mt-20 bg-slate-50">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Как это работает</h2>
-          <ol className="relative mt-10 grid gap-8 sm:grid-cols-3 sm:gap-6">
+          <div className="relative mt-10">
+            {/* Разделитель лежит вне <ol>: прямым потомком списка может быть только <li>. */}
             <div
               aria-hidden="true"
               className="absolute left-5 right-5 top-5 hidden h-px bg-line sm:block"
             />
+            <ol className="grid gap-8 sm:grid-cols-3 sm:gap-6">
             {STEPS.map((step, index) => (
               <li key={step.title} className="relative">
                 <Reveal delay={index * 60}>
@@ -167,7 +169,8 @@ export default function HomePage() {
                 </Reveal>
               </li>
             ))}
-          </ol>
+            </ol>
+          </div>
         </div>
       </section>
 
@@ -238,7 +241,7 @@ export default function HomePage() {
         <Reveal className="bg-blueprint-dark rounded-2xl bg-navy p-8 text-white sm:p-12">
           <h2 className="max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">
             Станьте проверенным усто в Душанбе{" "}
-            <span className="text-accent">и откликайтесь на заказы рядом</span>
+            <span className="text-accent-text">и откликайтесь на заказы рядом</span>
           </h2>
           <p className="mt-3 max-w-2xl text-slate-300">
             После запуска сервиса активируем профиль, и вы будете получать заявки по своей

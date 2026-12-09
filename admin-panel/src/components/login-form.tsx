@@ -96,7 +96,7 @@ export function LoginForm() {
       </label>
       {sent && !error ? <p className="text-sm text-muted">Код отправлен. Введите его и войдите.</p> : null}
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-danger-text">
           {error}
         </p>
       ) : null}

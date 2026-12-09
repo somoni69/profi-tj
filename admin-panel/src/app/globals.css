@@ -11,6 +11,11 @@
   --color-success-light: #f0fdf4;
   --color-danger: #dc2626;
   --color-danger-light: #fef2f2;
+  /* Текстовые варианты акцентов: ≥4.5:1 на своих светлых заливках (WCAG AA).
+     Яркие --color-accent/--color-success/--color-danger оставляем для иконок и заливок. */
+  --color-accent-text: #b45309;
+  --color-success-text: #15803d;
+  --color-danger-text: #b91c1c;
   --color-muted: #475569;
   --color-line: #e2e8f0;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;

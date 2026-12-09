@@ -83,8 +83,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
         bidsHasMore = page.hasMore;
         bidsPage = page.currentPage;
         bidsLoaded = true;
-      } on Failure {
-        // Специалист видит заказ без откликов клиента.
+      } on NotFoundFailure {
+        // Специалист видит заказ без откликов клиента: список доступен только
+        // владельцу (бэкенд отдаёт 404). Это штатный путь, а не ошибка.
+        // Любой другой сбой (500/429/401) пробрасывается наружу — иначе
+        // страница показывала бы «Откликов пока нет» вместо ошибки с повтором.
       }
       if (isClosed) return;
       emit(

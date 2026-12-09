@@ -64,8 +64,20 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> post(String path, {Object? body}) =>
-      _run(() => _dio.post<dynamic>(path, data: body));
+  /// POST. [headers] — дополнительные заголовки запроса (например,
+  /// `Idempotency-Key` для денежных операций, docs/api-contract.md).
+  Future<dynamic> post(
+    String path, {
+    Object? body,
+    Map<String, String>? headers,
+  }) =>
+      _run(() => _dio.post<dynamic>(
+            path,
+            data: body,
+            options: headers == null || headers.isEmpty
+                ? null
+                : Options(headers: headers),
+          ));
 
   Future<dynamic> patch(String path, {Object? body}) =>
       _run(() => _dio.patch<dynamic>(path, data: body));
@@ -122,7 +134,7 @@ Failure mapDioException(DioException e) {
       }
       return ValidationFailure(message: message, errors: errors);
     case 429:
-      return const RateLimitFailure();
+      return RateLimitFailure(retryAfterSeconds: _retryAfterSeconds(response));
   }
   if (e.type == DioExceptionType.connectionTimeout ||
       e.type == DioExceptionType.sendTimeout ||
@@ -135,4 +147,17 @@ Failure mapDioException(DioException e) {
     return ServerFailure(statusCode: status, message: message);
   }
   return ServerFailure(statusCode: status, message: message);
+}
+
+/// `Retry-After` из ответа 429 (секунды, RFC 9110).
+///
+/// Сервер сам сообщает, когда можно повторить запрос; без заголовка или при
+/// неразборчивом значении остаётся дефолт 60 с — иначе таймер повторной
+/// отправки кода был бы неверным (аудит: заголовок не читался вовсе).
+int _retryAfterSeconds(Response<dynamic>? response) {
+  final values = response?.headers['retry-after'];
+  if (values == null || values.isEmpty) return 60;
+  final seconds = int.tryParse(values.first.trim());
+  if (seconds == null || seconds < 0) return 60;
+  return seconds;
 }

@@ -14,9 +14,9 @@ import {
   roleLabel,
   userStatusLabel,
 } from "@/lib/labels";
-import { adminActions, useAdminData, useAdminRole, useAdminStats } from "@/lib/store";
+import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStats, useAdminStatus } from "@/lib/store";
 import type { InvoiceStatus, KycStatus, OrderStatus, ReportStatus, UserStatus } from "@/lib/types";
-import { Badge, Button, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 function toneForUser(status: UserStatus) {
   return status === "active" ? "success" : "danger";
@@ -45,6 +45,7 @@ function toneForInvoice(status: InvoiceStatus) {
 
 export function DashboardView() {
   const stats = useAdminStats();
+  const status = useAdminStatus();
   const cards = [
     { href: "/verifications", label: "Новые KYC-заявки", value: String(stats.pendingKyc), hint: "Ожидают проверки паспорта" },
     { href: "/orders", label: "Заказы за сегодня", value: String(stats.ordersToday), hint: "Созданные сегодня" },
@@ -55,19 +56,21 @@ export function DashboardView() {
   return (
     <>
       <PageHeader title="Обзор" hint="Счётчики с сервера. Фото паспорта здесь не показываются." />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((card) => (
-          <Link
-            key={card.href}
-            href={card.href}
-            className="rounded-2xl bg-white p-5 ring-1 ring-line transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-light"
-          >
-            <p className="text-sm text-muted">{card.label}</p>
-            <p className="mt-2 text-3xl font-semibold tracking-tight text-navy">{card.value}</p>
-            <p className="mt-2 text-sm text-muted">{card.hint}</p>
-          </Link>
-        ))}
-      </div>
+      <DeskState status={status} onRetry={() => void loadDesk()}>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((card) => (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="rounded-2xl bg-white p-5 ring-1 ring-line transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-light"
+            >
+              <p className="text-sm text-muted">{card.label}</p>
+              <p className="mt-2 text-3xl font-semibold tracking-tight text-navy">{card.value}</p>
+              <p className="mt-2 text-sm text-muted">{card.hint}</p>
+            </Link>
+          ))}
+        </div>
+      </DeskState>
     </>
   );
 }
@@ -75,12 +78,15 @@ export function DashboardView() {
 export function UsersView() {
   const { users } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  const pending = useAdminPending();
   const [query, setQuery] = useState("");
   const rows = users.filter((user) => matchesQuery([user.name, user.phone, user.city, user.role], query));
   return (
     <>
       <PageHeader title="Пользователи" hint="Блокировка снимает доступ к API. Админа заблокировать из этой таблицы нельзя." />
       <SearchBox label="Найти по имени, телефону или городу" value={query} onChange={setQuery} />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -113,9 +119,9 @@ export function UsersView() {
                   {!canWrite || user.panel || user.status === "deleted" ? (
                     <span className="text-muted">{user.isAdmin ? "Администратор" : user.panel ? "Модератор" : "—"}</span>
                   ) : user.status === "active" ? (
-                    <Button tone="danger" onClick={() => adminActions.block(user.id)}>Заблокировать</Button>
+                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.block(user.id)}>Заблокировать</Button>
                   ) : (
-                    <Button tone="ghost" onClick={() => adminActions.unblock(user.id)}>Разблокировать</Button>
+                    <Button tone="ghost" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id)}>Разблокировать</Button>
                   )}
                 </Td>
               </tr>
@@ -123,6 +129,7 @@ export function UsersView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
@@ -130,9 +137,12 @@ export function UsersView() {
 export function CategoriesView() {
   const { categories } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Категории" hint="Цены отклика и открытия контакта в сомони. Включение пишет в каталог." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -157,6 +167,7 @@ export function CategoriesView() {
                   {canWrite ? (
                     <Button
                       tone={row.active ? "ghost" : "primary"}
+                      disabled={pending.has(`categories:${row.id}`)}
                       onClick={() => adminActions.toggleCategory(row.id, !row.active)}
                     >
                       {row.active ? "Активна" : "Скрыта"}
@@ -170,6 +181,7 @@ export function CategoriesView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
@@ -177,12 +189,15 @@ export function CategoriesView() {
 export function OrdersView() {
   const { orders } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  const pending = useAdminPending();
   const [query, setQuery] = useState("");
   const rows = orders.filter((row) => matchesQuery([row.title, row.clientName, row.city, row.category], query));
   return (
     <>
       <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
       <SearchBox label="Найти заказ, клиента или город" value={query} onChange={setQuery} />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -197,6 +212,11 @@ export function OrdersView() {
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={7}>Заказов не нашли. Измените запрос.</Td>
+              </tr>
+            ) : null}
             {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Заказ">{row.title}</Td>
@@ -207,7 +227,7 @@ export function OrdersView() {
                 <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && (row.status === "published" || row.status === "in_progress") ? (
-                    <Button tone="danger" onClick={() => adminActions.cancelOrder(row.id)}>Отменить</Button>
+                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => adminActions.cancelOrder(row.id)}>Отменить</Button>
                   ) : (
                     <span className="text-muted">—</span>
                   )}
@@ -217,6 +237,7 @@ export function OrdersView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
@@ -224,10 +245,11 @@ export function OrdersView() {
 function KycDecision({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
+  const busy = useAdminPending().has(`verifications:${id}`);
 
   return (
     <div className="flex w-full flex-col items-stretch gap-2 md:items-end">
-      <Button onClick={() => adminActions.approveKyc(id)}>Одобрить</Button>
+      <Button disabled={busy} onClick={() => adminActions.approveKyc(id)}>Одобрить</Button>
       <label className="block w-full text-left text-xs text-muted md:max-w-xs">
         Причина отказа
         <input
@@ -241,6 +263,7 @@ function KycDecision({ id }: { id: string }) {
       </label>
       <Button
         tone="danger"
+        disabled={busy}
         onClick={() => {
           if (!reason.trim()) {
             setMissing(true);
@@ -251,7 +274,7 @@ function KycDecision({ id }: { id: string }) {
       >
         Отклонить
       </Button>
-      {missing ? <p className="text-xs text-danger">Напишите причину отказа.</p> : null}
+      {missing ? <p className="text-xs text-danger-text">Напишите причину отказа.</p> : null}
     </div>
   );
 }
@@ -259,9 +282,11 @@ function KycDecision({ id }: { id: string }) {
 export function VerificationsView() {
   const { verifications } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Паспорта" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -274,6 +299,11 @@ export function VerificationsView() {
             </tr>
           </thead>
           <tbody>
+            {verifications.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={5}>Заявок на проверку нет.</Td>
+              </tr>
+            ) : null}
             {verifications.map((row) => (
               <tr key={row.id}>
                 <Td label="Мастер">{row.userName}</Td>
@@ -295,6 +325,7 @@ export function VerificationsView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
@@ -302,9 +333,12 @@ export function VerificationsView() {
 export function ReportsView() {
   const { reports } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Жалобы" hint="UGC-модерация: спам, мошенничество, оскорбления. Гость тоже может пожаловаться." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -317,6 +351,11 @@ export function ReportsView() {
             </tr>
           </thead>
           <tbody>
+            {reports.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={5}>Жалоб нет.</Td>
+              </tr>
+            ) : null}
             {reports.map((row) => (
               <tr key={row.id}>
                 <Td label="Объект">{row.target}</Td>
@@ -326,8 +365,8 @@ export function ReportsView() {
                 <Td label="Действие">
                   {canWrite && row.status === "pending" ? (
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Button onClick={() => adminActions.resolveReport(row.id)}>Решить</Button>
-                      <Button tone="ghost" onClick={() => adminActions.dismissReport(row.id)}>Отклонить</Button>
+                      <Button disabled={pending.has(`reports:${row.id}`)} onClick={() => adminActions.resolveReport(row.id)}>Решить</Button>
+                      <Button tone="ghost" disabled={pending.has(`reports:${row.id}`)} onClick={() => adminActions.dismissReport(row.id)}>Отклонить</Button>
                     </div>
                   ) : (
                     <span className="text-muted">—</span>
@@ -338,6 +377,7 @@ export function ReportsView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
@@ -345,9 +385,12 @@ export function ReportsView() {
 export function LeadsView() {
   const { leads } = useAdminData();
   const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Лиды с лендинга" hint="Заявки «стать усто» до запуска приложения. Новую можно отметить как «связались»." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -361,6 +404,11 @@ export function LeadsView() {
             </tr>
           </thead>
           <tbody>
+            {leads.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={6}>Заявок пока нет.</Td>
+              </tr>
+            ) : null}
             {leads.map((row) => (
               <tr key={row.id}>
                 <Td label="Имя">{row.name}</Td>
@@ -370,7 +418,7 @@ export function LeadsView() {
                 <Td label="Статус"><Badge tone={row.status === "new" ? "warning" : "success"}>{leadStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && row.status === "new" ? (
-                    <Button onClick={() => adminActions.contactLead(row.id)}>Связались</Button>
+                    <Button disabled={pending.has(`leads:${row.id}`)} onClick={() => adminActions.contactLead(row.id)}>Связались</Button>
                   ) : (
                     <span className="text-muted">—</span>
                   )}
@@ -380,15 +428,18 @@ export function LeadsView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
 
 export function InvoicesView() {
   const { invoices } = useAdminData();
+  const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Счета" hint="Пополнения кошелька. Зачисление делает вебхук банка, вручную сумму не меняем." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -401,6 +452,11 @@ export function InvoicesView() {
             </tr>
           </thead>
           <tbody>
+            {invoices.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={5}>Счетов пока нет.</Td>
+              </tr>
+            ) : null}
             {invoices.map((row) => (
               <tr key={row.id}>
                 <Td label="Мастер">{row.userName}</Td>
@@ -413,15 +469,18 @@ export function InvoicesView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }
 
 export function LedgerView() {
   const { ledger } = useAdminData();
+  const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Журнал кошелька" hint="Только чтение. Баланс меняется строками ledger, править сумму здесь нельзя." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
       <Panel>
         <Table>
           <thead>
@@ -435,6 +494,11 @@ export function LedgerView() {
             </tr>
           </thead>
           <tbody>
+            {ledger.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={6}>Движений по кошельку пока нет.</Td>
+              </tr>
+            ) : null}
             {ledger.map((row) => (
               <tr key={row.id}>
                 <Td label="Мастер">{row.userName}</Td>
@@ -448,6 +512,7 @@ export function LedgerView() {
           </tbody>
         </Table>
       </Panel>
+      </DeskState>
     </>
   );
 }

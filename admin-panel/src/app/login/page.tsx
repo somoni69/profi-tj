@@ -8,7 +8,7 @@ export default function LoginPage() {
         <Logo className="h-10 w-auto" />
         <h1 className="mt-6 text-2xl font-semibold text-navy">Вход в админку</h1>
         <p className="mt-2 text-sm text-muted">
-          Демо-аккаунт уже подставлен. Код подтверждения — 1111, как в локальном OTP.
+          Введите номер администратора или модератора. Код подтверждения придёт по SMS.
         </p>
         <div className="mt-6">
           <LoginForm />

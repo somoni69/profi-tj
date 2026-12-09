@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/chats', [ChatController::class, 'index']);
-    Route::get('/chats/{chat}/messages', [ChatController::class, 'messages']);
+    // whereUuid: не-UUID в {chat} → 404 до похода в БД (на PostgreSQL
+    // сравнение uuid-колонки с невалидной строкой даёт SQLSTATE 22P02 → 500).
+    Route::get('/chats/{chat}/messages', [ChatController::class, 'messages'])->whereUuid('chat');
     Route::post('/chats/{chat}/messages', [ChatController::class, 'storeMessage'])
+        ->whereUuid('chat')
         ->middleware('throttle:chat-messages');
 });

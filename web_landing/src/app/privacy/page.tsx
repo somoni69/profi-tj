@@ -78,7 +78,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
       <p
         role="note"
-        className="rounded-lg border border-amber-200 bg-accent-light px-4 py-3 text-sm font-medium text-accent"
+        className="rounded-lg border border-amber-200 bg-accent-light px-4 py-3 text-sm font-medium text-accent-text"
       >
         Черновик: структура подготовлена по Закону РТ «О защите персональных данных» (№23310).
         Финальный текст утверждает юрист.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Reviews;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Reviews\Contracts\RatingAggregator;
 use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Reviews\Events\ReviewCreated;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
@@ -29,6 +30,7 @@ class ReviewsServiceProvider extends ServiceProvider
     {
         $this->app->singleton(Services\ReviewService::class);
         $this->app->bind(ReviewFeed::class, EloquentReviewFeed::class);
+        $this->app->bind(RatingAggregator::class, Services\EloquentRatingAggregator::class);
     }
 
     public function boot(): void

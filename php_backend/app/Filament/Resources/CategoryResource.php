@@ -78,11 +78,15 @@ class CategoryResource extends Resource
                 Forms\Components\TextInput::make('contact_open_price_tjs')
                     ->label('Открытие контакта')
                     ->numeric()
-                    ->minValue(0)
+                    // Нулевая цена у подкатегории ломала открытие контакта (аудит H1):
+                    // WalletService::debit() бросал RuntimeException → 500.
+                    // У корневой категории (parent_id = null) 0 допустим — она не продаётся.
+                    ->minValue(fn (Forms\Get $get): float => filled($get('parent_id')) ? 0.01 : 0)
                     ->maxValue(15)
                     ->required()
                     ->default('10.00')
-                    ->suffix('TJS'),
+                    ->suffix('TJS')
+                    ->helperText('Подкатегории: больше 0 сомони; корневые: 0.'),
                 Forms\Components\TextInput::make('sort_order')
                     ->label('Порядок сортировки')
                     ->numeric()

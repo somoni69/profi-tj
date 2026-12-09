@@ -116,11 +116,14 @@ flutter run                 # demo-режим, если API_URL не задан
 
 ## Тесты и текущее состояние
 
-| Часть | Команда | Результат на момент MVP |
+| Часть | Команда | Результат на 09.12.2026 |
 |---|---|---|
-| Backend | `php artisan test` | 461 passed (2208 assertions) |
-| Web | `npx vitest run && npm run build` | 95 passed, 198 статических страниц (13 SSG-анкет) |
-| Flutter | `flutter analyze && flutter test` | 43 info (депрекация material.dart), 0 errors/warnings, 98 passed |
+| Backend | `php artisan test` | 664 passed (3177 assertions) |
+| Web | `npx vitest run && npm run build` | 177 passed, 203 статические страницы |
+| Admin | `npx vitest run && npm run build` | 27 passed |
+| Flutter | `flutter analyze && flutter test` | 60 info (депрекация material.dart), 0 errors/warnings, 202 passed |
+
+Линт (`npx next lint --max-warnings=0`) у обоих Next-приложений чистый и проверяется в CI.
 
 Покрыто: OTP-флоу и сессии, переключение роли, ledger и возвраты откликов,
 open-contact/choose и раскрытие телефона, черновик заказа и лимит фото, KYC-статусы, кошелёк и пополнение,

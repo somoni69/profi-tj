@@ -40,7 +40,7 @@ export default function MasterPage() {
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
           <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
             Станьте проверенным усто в Душанбе{" "}
-            <span className="text-accent">и получайте заказы рядом</span>
+            <span className="text-accent-text">и получайте заказы рядом</span>
           </h1>
           <p className="mt-4 max-w-2xl text-slate-300">
             Profi TJ запускается в Душанбе, Худжанде, Бохтаре, Кулябе, Канибадаме и Истаравшане.

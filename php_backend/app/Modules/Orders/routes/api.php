@@ -16,16 +16,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('orders/my', [OrderController::class, 'my']);
     Route::get('orders/feed', [OrderController::class, 'feed']);
 
-    Route::get('orders/{order}', [OrderController::class, 'show']);
+    // whereUuid: не-UUID в {order} даёт на PostgreSQL SQLSTATE 22P02 → 500.
+    // Ограничение маршрута отсекает такой сегмент до БД и отдаёт 404.
+    Route::get('orders/{order}', [OrderController::class, 'show'])->whereUuid('order');
 
-    Route::post('orders/{order}/bids', [OrderBidController::class, 'store']);
-    Route::get('orders/{order}/bids', [OrderBidController::class, 'index']);
+    Route::post('orders/{order}/bids', [OrderBidController::class, 'store'])->whereUuid('order');
+    Route::get('orders/{order}/bids', [OrderBidController::class, 'index'])->whereUuid('order');
     // GET /bids больше не меняет статус: отметка «просмотрено» — отдельный POST.
-    Route::post('orders/{order}/bids/viewed', [OrderBidController::class, 'markViewed']);
+    Route::post('orders/{order}/bids/viewed', [OrderBidController::class, 'markViewed'])->whereUuid('order');
     Route::get('bids/my', [OrderBidController::class, 'my']);
 
-    Route::post('orders/{order}/choose', [OrderActionController::class, 'choose']);
-    Route::post('orders/{order}/open-contact', [OrderActionController::class, 'openContact']);
-    Route::post('orders/{order}/complete', [OrderActionController::class, 'complete']);
-    Route::post('orders/{order}/cancel', [OrderActionController::class, 'cancel']);
+    Route::post('orders/{order}/choose', [OrderActionController::class, 'choose'])->whereUuid('order');
+    Route::post('orders/{order}/open-contact', [OrderActionController::class, 'openContact'])->whereUuid('order');
+    Route::post('orders/{order}/complete', [OrderActionController::class, 'complete'])->whereUuid('order');
+    Route::post('orders/{order}/cancel', [OrderActionController::class, 'cancel'])->whereUuid('order');
 });

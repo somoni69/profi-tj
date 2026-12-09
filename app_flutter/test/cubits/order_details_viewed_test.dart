@@ -12,16 +12,24 @@ import '../helpers/harness.dart';
 /// Репозиторий-дубл: считает вызовы отметки просмотра и повторяет поведение
 /// бэкенда (sent → viewed_by_client, идемпотентно).
 class _FakeOrdersRepository implements OrdersRepository {
-  _FakeOrdersRepository({List<Bid>? bids, this.failMarkViewed = false})
-    : bids = bids ?? <Bid>[];
+  _FakeOrdersRepository({
+    List<Bid>? bids,
+    this.failMarkViewed = false,
+    this.bidsFailure,
+  }) : bids = bids ?? <Bid>[];
 
   List<Bid> bids;
   List<Bid> moreBids = const [];
   final bool failMarkViewed;
+
+  /// Сбой GET /orders/{id}/bids (500/429/401 в проде, 404 — не владелец).
+  final Failure? bidsFailure;
   int markViewedCalls = 0;
 
   @override
   Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async {
+    final failure = bidsFailure;
+    if (failure != null) throw failure;
     if (page > 1) {
       return Page(items: moreBids, currentPage: page);
     }
@@ -203,6 +211,58 @@ void main() {
         expect(cubit.state.bids, hasLength(1));
       },
     );
+  });
+
+  group('Сбой списка откликов', () {
+    test('404 (не владелец) — штатный путь: без ошибки, список пуст',
+        () async {
+      final repo = _FakeOrdersRepository(
+        bidsFailure: const NotFoundFailure(),
+      );
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.bids, isEmpty);
+      expect(cubit.state.order, isNotNull);
+      expect(repo.markViewedCalls, 0);
+    });
+
+    test('500 — ошибка наружу, «откликов нет» не показываем', () async {
+      final repo = _FakeOrdersRepository(
+        bidsFailure: const ServerFailure(statusCode: 500),
+      );
+      final cubit = OrderDetailsCubit(repo, 'order-1');
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.error, isA<ServerFailure>());
+      expect((cubit.state.error! as ServerFailure).statusCode, 500);
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.bids, isEmpty);
+      expect(repo.markViewedCalls, 0);
+    });
+
+    test('429 и 401 тоже не глотаются', () async {
+      for (final failure in const [
+        RateLimitFailure(),
+        UnauthorizedFailure(),
+      ]) {
+        final repo = _FakeOrdersRepository(bidsFailure: failure);
+        final cubit = OrderDetailsCubit(repo, 'order-1');
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(cubit.state.error.runtimeType, failure.runtimeType);
+        expect(cubit.state.bids, isEmpty);
+        await cubit.close();
+      }
+    });
   });
 
   group('Demo-режим', () {

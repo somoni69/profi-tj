@@ -9,7 +9,7 @@ class DemoWalletRepository implements WalletRepository {
   final DemoStore _store;
 
   @override
-  Future<Wallet> wallet() async => _store.wallet();
+  Future<Wallet> wallet({int page = 1}) async => _store.wallet();
 
   @override
   Future<TopupInvoice> topup({required double amount, required String provider}) async {

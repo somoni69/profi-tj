@@ -30,4 +30,17 @@ final readonly class RatingSummary
 
         return new self(number_format($avg, 2, '.', ''), $count);
     }
+
+    /**
+     * Сводка из SQL-агрегата (AVG/COUNT): в PHP не поднимается ни одна строка
+     * отзыва (аудит H3 — job тянул все rating в память на каждый отзыв).
+     */
+    public static function fromAggregate(float|int|string|null $avg, int $count): self
+    {
+        if ($count <= 0 || $avg === null) {
+            return new self('0.00', 0);
+        }
+
+        return new self(number_format(round((float) $avg, 2), 2, '.', ''), $count);
+    }
 }

@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:profi_tj/core/network/paged.dart';
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
 import 'package:profi_tj/features/catalog/domain/entities.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
+import 'package:profi_tj/features/wallet/data/repositories/remote_wallet_repository.dart';
 
 import '../helpers/fake_http.dart';
 
@@ -125,6 +127,99 @@ void main() {
       expect(page.hasMore, isFalse);
       expect(page.currentPage, 2);
       expect(adapter.requests.single.uri.queryParameters['page'], '2');
+    });
+  });
+
+  group('GET /wallet — transactions в конверте {data, links, meta}', () {
+    Map<String, dynamic> tx(String id) => {
+          'id': id,
+          'type': 'topup',
+          'amount_tjs': '50.00',
+          'balance_type': 'real',
+          'balance_after_tjs': '50.00',
+          'description': 'Пополнение',
+          'created_at': '2026-11-20T10:00:00+05:00',
+        };
+
+    ResponseBody walletBody({
+      required int currentPage,
+      required int lastPage,
+      List<String> ids = const [],
+    }) =>
+        jsonResponse(200, {
+          'data': {
+            'balance_tjs': '50.00',
+            'bonus_balance_tjs': '0.00',
+            'transactions': {
+              'data': [for (final id in ids) tx(id)],
+              'links': {'first': null, 'last': null},
+              'meta': {
+                'current_page': currentPage,
+                'last_page': lastPage,
+                'per_page': 20,
+                'total': 45,
+              },
+            },
+          },
+        });
+
+    test('meta истории сохраняется: hasMore и currentPage', () async {
+      final adapter = FakeAdapter(
+        (_) async => walletBody(currentPage: 1, lastPage: 3, ids: ['tx-1']),
+      );
+      final repo = RemoteWalletRepository(fakeApi(adapter));
+
+      final wallet = await repo.wallet();
+
+      expect(wallet.transactions, hasLength(1));
+      expect(wallet.transactions.first.id, 'tx-1');
+      expect(wallet.transactionsHasMore, isTrue);
+      expect(wallet.transactionsCurrentPage, 1);
+      expect(wallet.balance, 50);
+      expect(adapter.requests.single.path, '/wallet');
+      expect(adapter.requests.single.uri.queryParameters['page'], '1');
+    });
+
+    test('вторая страница истории запрашивается явно', () async {
+      final adapter = FakeAdapter(
+        (_) async => walletBody(currentPage: 2, lastPage: 3, ids: ['tx-21']),
+      );
+      final repo = RemoteWalletRepository(fakeApi(adapter));
+
+      final wallet = await repo.wallet(page: 2);
+
+      expect(wallet.transactions.first.id, 'tx-21');
+      expect(wallet.transactionsCurrentPage, 2);
+      expect(wallet.transactionsHasMore, isTrue);
+      expect(adapter.requests.single.uri.queryParameters['page'], '2');
+    });
+
+    test('последняя страница: hasMore = false', () async {
+      final adapter = FakeAdapter(
+        (_) async => walletBody(currentPage: 3, lastPage: 3, ids: ['tx-41']),
+      );
+      final repo = RemoteWalletRepository(fakeApi(adapter));
+
+      final wallet = await repo.wallet(page: 3);
+
+      expect(wallet.transactionsHasMore, isFalse);
+      expect(wallet.transactionsCurrentPage, 3);
+    });
+
+    test('плоский список без meta — одна страница', () async {
+      final adapter = FakeAdapter((_) async => jsonResponse(200, {
+            'data': {
+              'balance_tjs': '50.00',
+              'transactions': [tx('tx-1'), tx('tx-2')],
+            },
+          }));
+      final repo = RemoteWalletRepository(fakeApi(adapter));
+
+      final wallet = await repo.wallet();
+
+      expect(wallet.transactions, hasLength(2));
+      expect(wallet.transactionsHasMore, isFalse);
+      expect(wallet.transactionsCurrentPage, 1);
     });
   });
 

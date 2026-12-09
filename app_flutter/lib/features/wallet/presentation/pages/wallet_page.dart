@@ -160,6 +160,23 @@ class _WalletView extends StatelessWidget {
               ),
             ),
           ),
+      if (wallet.transactionsHasMore)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: OutlinedButton(
+            key: const Key('wallet_transactions_load_more'),
+            onPressed: state.loadingMoreTransactions
+                ? null
+                : () => context.read<WalletCubit>().loadMoreTransactions(),
+            child: state.loadingMoreTransactions
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n.loadMore),
+          ),
+        ),
       const SizedBox(height: 24),
     ];
 

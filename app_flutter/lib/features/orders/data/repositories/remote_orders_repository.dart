@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/offline_cache.dart';
 import '../../../../core/network/paged.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../../../core/utils/json_helpers.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
@@ -18,14 +19,40 @@ class RemoteOrdersRepository implements OrdersRepository {
   final OfflineCache? _cache;
   Map<String, double>? _leadPrices;
   Map<String, double>? _contactPrices;
+  Future<void>? _pricesFuture;
 
   /// Цены отклика и открытия контактов берутся из дерева каталога.
-  Future<void> _ensurePrices() async {
-    if (_leadPrices != null) return;
-    final tree = await _catalog.categories();
-    final flat = flattenCategories(tree);
-    _leadPrices = {for (final c in flat) c.id: c.leadPrice};
-    _contactPrices = {for (final c in flat) c.id: c.contactOpenPrice};
+  ///
+  /// Параллельные вызовы (список заказов догружает N карточек сразу) ждут
+  /// один и тот же запрос каталога, а не каждый бьёт в `GET /catalog/categories`.
+  /// Сбой не кэшируется: следующий вызов попробует снова.
+  Future<void> _ensurePrices() {
+    if (_leadPrices != null) return Future<void>.value();
+    final inFlight = _pricesFuture;
+    if (inFlight != null) return inFlight;
+    final future = _loadPrices();
+    _pricesFuture = future;
+    return future;
+  }
+
+  Future<void> _loadPrices() async {
+    try {
+      final tree = await _catalog.categories();
+      final flat = flattenCategories(tree);
+      _leadPrices = {for (final c in flat) c.id: c.leadPrice};
+      _contactPrices = {for (final c in flat) c.id: c.contactOpenPrice};
+    } finally {
+      _pricesFuture = null;
+    }
+  }
+
+  /// Явный refresh: цены перечитываются из каталога, иначе синглтон отдавал бы
+  /// цену отклика, отличную от той, что спишет бэкенд (аудит).
+  Future<void> refreshPrices() {
+    _leadPrices = null;
+    _contactPrices = null;
+    _pricesFuture = null;
+    return _ensurePrices();
   }
 
   Future<Order> _withCategoryPrices(Order order) async {
@@ -107,10 +134,15 @@ class RemoteOrdersRepository implements OrdersRepository {
 
   @override
   Future<Bid> createBid(String orderId, {double? proposedPrice, required String message}) async {
-    final data = await _api.post('/orders/$orderId/bids', body: {
-      if (proposedPrice != null) 'proposed_price_tjs': proposedPrice.toStringAsFixed(2),
-      'message': message,
-    });
+    final data = await _api.post(
+      '/orders/$orderId/bids',
+      body: {
+        if (proposedPrice != null) 'proposed_price_tjs': proposedPrice.toStringAsFixed(2),
+        'message': message,
+      },
+      // Списание lead_price: повтор с тем же ключом и телом не спишет дважды.
+      headers: idempotencyHeaders(),
+    );
     return BidModel.fromJson(jsonMap(data)).toEntity();
   }
 
@@ -146,7 +178,13 @@ class RemoteOrdersRepository implements OrdersRepository {
 
   @override
   Future<Bid> openContact(String orderId, String bidId) async {
-    final data = await _api.post('/orders/$orderId/open-contact', body: {'bid_id': bidId});
+    final data = await _api.post(
+      '/orders/$orderId/open-contact',
+      body: {'bid_id': bidId},
+      // Списание contact_open_price: тот же bid_id с тем же ключом не спишет
+      // второй раз (docs/api-contract.md).
+      headers: idempotencyHeaders(),
+    );
     return BidModel.fromJson(jsonMap(data)).toEntity();
   }
 

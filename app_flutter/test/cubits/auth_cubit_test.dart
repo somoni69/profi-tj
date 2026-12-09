@@ -172,6 +172,49 @@ void main() {
       otp.codeChanged('1');
       expect(otp.state.invalidCode, isFalse);
     });
+
+    test('429 при отправке кода: таймер из Retry-After, а не 60', () async {
+      final repo = _MockAuthRepository();
+      when(() => repo.sendOtp('+992901234567'))
+          .thenThrow(const RateLimitFailure(retryAfterSeconds: 42));
+      final otp = OtpCubit(repo, getIt<AuthCubit>());
+      addTearDown(otp.close);
+
+      otp.phoneChanged('+992 90 123 45 67');
+      await otp.sendCode();
+
+      expect(otp.state.error, isA<RateLimitFailure>());
+      expect(otp.state.resendSeconds, 42);
+      expect(otp.state.step, OtpStep.phone);
+    });
+
+    test('429 при повторной отправке: таймер из Retry-After', () async {
+      final repo = _MockAuthRepository();
+      var calls = 0;
+      when(() => repo.sendOtp('+992901234567')).thenAnswer((_) async {
+        calls++;
+        if (calls == 1) {
+          return const OtpChallenge(
+            channel: 'telegram',
+            expiresIn: 300,
+            retryAfter: 0,
+          );
+        }
+        throw const RateLimitFailure(retryAfterSeconds: 15);
+      });
+      final otp = OtpCubit(repo, getIt<AuthCubit>());
+      addTearDown(otp.close);
+
+      otp.phoneChanged('+992901234567');
+      await otp.sendCode();
+      expect(otp.state.resendSeconds, 0);
+
+      await otp.resend();
+
+      expect(otp.state.error, isA<RateLimitFailure>());
+      expect(otp.state.resendSeconds, 15);
+      expect(otp.state.sending, isFalse);
+    });
   });
 
   group('Переключение роли', () {

@@ -16,6 +16,7 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../chat/domain/chat_repository.dart';
+import '../../../chat/domain/entities.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/order_details_cubit.dart';
@@ -323,6 +324,22 @@ class _OrderDetailsView extends StatelessWidget {
                     ),
                 ] else ...[
                   const SizedBox(height: 16),
+                  if (getIt<AuthCubit>().state.isAuthenticated)
+                    _OrderChatAction(
+                      // Чат создаёт сервер после отклика/обмена контактами, поэтому
+                      // после изменения заказа тред перечитывается: ключ по
+                      // состоянию заказа пересоздаёт виджет и его initState.
+                      key: ValueKey(
+                        Object.hash(
+                          order.id,
+                          order.status,
+                          order.bidsCount,
+                          order.clientPhone,
+                          order.chosenSpecialistId,
+                        ),
+                      ),
+                      orderId: order.id,
+                    ),
                   if (order.clientPhone != null) ...[
                     Row(
                       children: [
@@ -382,6 +399,67 @@ class _OrderDetailsView extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Кнопка «Написать» для мастера: открывает переписку по этому заказу.
+///
+/// Чат создаёт сервер — после отклика/обмена контактами (api-contract.md §Chat),
+/// поэтому до его появления действие скрыто: кнопка, ведущая в пустоту, хуже
+/// отсутствия кнопки. Сбой списка чатов тоже не показывает действие — экран
+/// заказа не должен падать из-за второстепенной переписки.
+class _OrderChatAction extends StatefulWidget {
+  const _OrderChatAction({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  State<_OrderChatAction> createState() => _OrderChatActionState();
+}
+
+class _OrderChatActionState extends State<_OrderChatAction> {
+  ChatThread? _thread;
+  bool _resolved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final thread = await getIt<ChatRepository>().threadForOrder(
+        widget.orderId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _thread = thread;
+        _resolved = true;
+      });
+    } on Failure catch (failure) {
+      if (!mounted) return;
+      setState(() => _resolved = true);
+      showAppSnackBar(context, failure.localized(context.l10n));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final thread = _thread;
+    // Пока список чатов не прочитан и когда треда нет — действия нет вовсе.
+    if (!_resolved || thread == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: FilledButton.icon(
+        key: const Key('order_chat_button'),
+        onPressed: () => context.push(
+          '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+        ),
+        icon: const Icon(Icons.chat_bubble_outline),
+        label: Text(context.l10n.writeMessage),
       ),
     );
   }

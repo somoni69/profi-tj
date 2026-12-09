@@ -61,6 +61,7 @@ jobs:
           cache: npm
           cache-dependency-path: web_landing/package-lock.json
       - run: npm ci
+      - run: npx next lint --max-warnings=0
       - run: npx vitest run
       - run: npm run build
 
@@ -80,6 +81,7 @@ jobs:
           cache: npm
           cache-dependency-path: admin-panel/package-lock.json
       - run: npm ci
+      - run: npx next lint --max-warnings=0
       - run: npx vitest run
       - run: npm run build
 

@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Публичная витрина мастеров (Guest Mode).
@@ -33,13 +34,21 @@ class SpecialistController
         $filters = $request->validate([
             'category_id' => ['nullable', 'uuid'],
             'city_id' => ['nullable', 'uuid'],
-            'district_id' => ['nullable', 'uuid'],
             'q' => ['nullable', 'string', 'max:120'],
             'sort' => ['nullable', 'in:rating,experience'],
             'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
             'radius_km' => ['nullable', 'numeric', 'min:1', 'max:200'],
         ]);
+
+        // У мастера в схеме нет района (только город + гео-точка), поэтому
+        // фильтр по району нечем наполнить. Раньше параметр молча игнорировался
+        // и клиент получал неотфильтрованный список — теперь честный 422.
+        if ($request->filled('district_id')) {
+            throw ValidationException::withMessages([
+                'district_id' => 'Фильтр по району не поддерживается: уточните район через lat/lng и radius_km.',
+            ]);
+        }
 
         $query = SpecialistProfile::query()
             ->whereHas('user', fn ($q) => $q->where('status', 'active')->where('is_specialist_activated', true))
@@ -58,8 +67,7 @@ class SpecialistController
             $query->whereHas('user', fn ($q) => $q->where('city_id', $filters['city_id']));
         }
 
-        // district_id: в схеме у мастера нет района (только город + гео-точка),
-        // район уточняется гео-фильтром lat/lng. Параметр принимается, no-op.
+        // Район уточняется гео-фильтром lat/lng + radius_km.
 
         if (! empty($filters['q'])) {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $filters['q']).'%';

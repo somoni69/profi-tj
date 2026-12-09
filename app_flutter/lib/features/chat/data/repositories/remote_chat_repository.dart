@@ -76,4 +76,21 @@ class RemoteChatRepository implements ChatRepository {
     );
     return matches.first;
   }
+
+  @override
+  Future<ChatThread?> threadForOrder(String orderId) async {
+    // GET /chats пагинирован по 20: без обхода страниц тред по «старому» заказу
+    // не найти. Верхняя граница — как в messages(), чтобы не ходить бесконечно.
+    var page = 1;
+    const maxPages = 20;
+    while (page <= maxPages) {
+      final result = await threads(page: page);
+      for (final thread in result.items) {
+        if (thread.orderId == orderId) return thread;
+      }
+      if (!result.hasMore) break;
+      page++;
+    }
+    return null;
+  }
 }

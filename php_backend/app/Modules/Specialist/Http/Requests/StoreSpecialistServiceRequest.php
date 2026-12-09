@@ -21,7 +21,9 @@ class StoreSpecialistServiceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => ['required', 'uuid', 'exists:categories,id'],
+            // Только активная категория (аудит M3): отключённая админом
+            // категория не должна принимать новые услуги мастеров.
+            'category_id' => ['required', 'uuid', Rule::exists('categories', 'id')->where('is_active', true)],
             'price_from_tjs' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'price_unit' => ['required', Rule::enum(PriceUnit::class)],
             'comment' => ['nullable', 'string', 'max:255'],

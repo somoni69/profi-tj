@@ -28,11 +28,17 @@ class FakeAdapter implements HttpClientAdapter {
   }
 }
 
-ResponseBody jsonResponse(int status, Object body) => ResponseBody.fromString(
+ResponseBody jsonResponse(
+  int status,
+  Object body, {
+  Map<String, List<String>>? headers,
+}) =>
+    ResponseBody.fromString(
       jsonEncode(body),
       status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
+        ...?headers,
       },
     );
 

@@ -42,14 +42,26 @@ class Wallet extends Equatable {
     required this.balance,
     required this.bonusBalance,
     this.transactions = const [],
+    this.transactionsHasMore = false,
+    this.transactionsCurrentPage = 1,
   });
 
   final double balance;
   final double bonusBalance;
   final List<WalletTransaction> transactions;
 
+  /// Есть ли следующая страница истории (meta пагинации `transactions`).
+  final bool transactionsHasMore;
+  final int transactionsCurrentPage;
+
   @override
-  List<Object?> get props => [balance, bonusBalance, transactions];
+  List<Object?> get props => [
+        balance,
+        bonusBalance,
+        transactions,
+        transactionsHasMore,
+        transactionsCurrentPage,
+      ];
 }
 
 class TopupInvoice extends Equatable {

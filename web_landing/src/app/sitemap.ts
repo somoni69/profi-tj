@@ -31,18 +31,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // рейтингами, просить поисковик индексировать их нельзя (аудит H4).
   // Ограничение выборки (MAX_SPECIALIST_PAGES) здесь то же, что на страницах
   // каталога: при очень большом каталоге карта содержит первые N анкет.
-  const result = await getSpecialists({});
-  const specialistPages: MetadataRoute.Sitemap =
-    result.source === "api"
-      ? result.data
-          // Идентификатор из БД уходит в URL — только корректные UUID (аудит W-M5).
-          .filter((specialist) => isUuid(specialist.id))
-          .map((specialist) => ({
-            url: `${siteUrl}${specialistPagePath(specialist.id)}`,
-            changeFrequency: "weekly" as const,
-            priority: 0.6,
-          }))
-      : [];
+  // API недоступен — отдаём статику и посадочные, а не 500: иначе падает
+  // и /sitemap.xml, и prerender при сборке.
+  let specialistPages: MetadataRoute.Sitemap = [];
+  try {
+    const result = await getSpecialists({});
+    if (result.source === "api") {
+      specialistPages = result.data
+        // Идентификатор из БД уходит в URL — только корректные UUID (аудит W-M5).
+        .filter((specialist) => isUuid(specialist.id))
+        .map((specialist) => ({
+          url: `${siteUrl}${specialistPagePath(specialist.id)}`,
+          changeFrequency: "weekly" as const,
+          priority: 0.6,
+        }));
+    }
+  } catch {
+    specialistPages = [];
+  }
 
   return [...staticPages, ...categoryPages, ...specialistPages];
 }

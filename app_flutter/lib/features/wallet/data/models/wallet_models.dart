@@ -60,10 +60,14 @@ abstract class WalletModel with _$WalletModel {
 }
 
 extension WalletModelX on WalletModel {
-  Wallet toEntity() => Wallet(
+  /// [hasMore]/[currentPage] — meta пагинации `transactions` (конверт
+  /// `{data, links, meta}`), её читает репозиторий из сырого ответа.
+  Wallet toEntity({bool hasMore = false, int currentPage = 1}) => Wallet(
         balance: balanceTjs,
         bonusBalance: bonusBalanceTjs,
         transactions: transactions.map((t) => t.toEntity()).toList(),
+        transactionsHasMore: hasMore,
+        transactionsCurrentPage: currentPage,
       );
 }
 

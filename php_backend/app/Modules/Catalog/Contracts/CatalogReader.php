@@ -11,7 +11,8 @@ interface CatalogReader
     public function pricing(string $categoryId): ?CategoryPricing;
 
     /**
-     * Сами id, их родители и их дети. Пустой вход — пустой список.
+     * Сами id, их родители и их дети — только активные категории.
+     * Пустой вход — пустой список.
      *
      * @param  list<string>  $categoryIds
      * @return list<string>

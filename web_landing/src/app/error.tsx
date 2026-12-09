@@ -1,11 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
+
 export default function Error({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    // Без лога сбой страницы в проде не оставляет следа: ни текста, ни digest.
+    console.error(error);
+  }, [error]);
+
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-20 text-center">
       <h1 className="text-2xl font-bold text-navy">Что-то пошло не так</h1>

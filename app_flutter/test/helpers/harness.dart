@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/demo/demo_store.dart';
 import 'package:profi_tj/core/glass/liquid_glass.dart';
@@ -31,6 +32,17 @@ Widget wrapWithL10n(Widget child, {Locale locale = const Locale('ru')}) {
     supportedLocales: AppL10n.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     home: child,
+  );
+}
+
+/// Обёртка с GoRouter: проверка навигации (push) из экрана.
+/// Вынесена сюда, чтобы тестовые файлы не тянули package:flutter/material.dart.
+Widget wrapWithRouter(GoRouter router, {Locale locale = const Locale('ru')}) {
+  return MaterialApp.router(
+    routerConfig: router,
+    locale: locale,
+    supportedLocales: AppL10n.supportedLocales,
+    localizationsDelegates: appLocalizationsDelegates,
   );
 }
 

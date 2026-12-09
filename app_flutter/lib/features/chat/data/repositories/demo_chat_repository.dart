@@ -31,4 +31,10 @@ class DemoChatRepository implements ChatRepository {
     if (_store.currentUser == null) throw const UnauthorizedFailure();
     return _store.openWithSpecialist(specialistId);
   }
+
+  @override
+  Future<ChatThread?> threadForOrder(String orderId) async {
+    if (_store.currentUser == null) throw const UnauthorizedFailure();
+    return _store.threadForOrder(orderId);
+  }
 }

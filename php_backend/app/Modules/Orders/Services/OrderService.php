@@ -11,6 +11,7 @@ use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\DTOs\BidCharge;
 use App\Modules\Billing\DTOs\BidRefund;
 use App\Modules\Billing\DTOs\ContactOpenCharge;
+use App\Modules\Billing\Exceptions\InsufficientBalanceException;
 use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
@@ -329,13 +330,27 @@ class OrderService
                 throw ValidationException::withMessages(['order' => 'Категория заказа не найдена.']);
             }
 
-            $this->wallet->chargeForContactOpen(new ContactOpenCharge(
-                specialistId: $specialist->id,
-                orderId: $locked->id,
-                bidId: $lockedBid->id,
-                amountTjs: $pricing->contactOpenPriceTjs,
-                orderTitle: $locked->title,
-            ));
+            // Нулевая цена открытия контакта (аудит H1): WalletService::debit()
+            // бросает RuntimeException на сумме <= 0 → постоянный 500.
+            // Контакт открываем, но деньги не трогаем.
+            if ((float) $pricing->contactOpenPriceTjs > 0) {
+                try {
+                    $this->wallet->chargeForContactOpen(new ContactOpenCharge(
+                        specialistId: $specialist->id,
+                        orderId: $locked->id,
+                        bidId: $lockedBid->id,
+                        amountTjs: $pricing->contactOpenPriceTjs,
+                        orderTitle: $locked->title,
+                    ));
+                } catch (InsufficientBalanceException) {
+                    // Списание идёт с кошелька МАСТЕРА, а вызывает его КЛИЕНТ
+                    // (аудит M4): 402 «пополните кошелёк» он исправить не может.
+                    throw ValidationException::withMessages([
+                        'bid_id' => 'Мастер не может оплатить открытие контакта: на его балансе недостаточно средств.',
+                    ]);
+                }
+            }
+
             $lockedBid->forceFill(['status' => BidStatus::ContactsExchanged])->save();
             $changed = true;
         }, 3);

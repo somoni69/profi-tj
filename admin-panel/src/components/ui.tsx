@@ -4,8 +4,8 @@ const tones = {
   neutral: "bg-slate-100 text-slate-700",
   primary: "bg-primary-light text-primary-dark",
   warning: "bg-accent-light text-amber-800",
-  success: "bg-success-light text-success",
-  danger: "bg-danger-light text-danger",
+  success: "bg-success-light text-success-text",
+  danger: "bg-danger-light text-danger-text",
 } as const;
 
 export function Badge({
@@ -27,27 +27,64 @@ export function Button({
   onClick,
   tone = "primary",
   type = "button",
+  disabled = false,
 }: {
   children: ReactNode;
   onClick?: () => void;
   tone?: "primary" | "ghost" | "danger";
   type?: "button" | "submit";
+  disabled?: boolean;
 }) {
   const look = {
     primary: "bg-primary text-white hover:bg-primary-dark",
     ghost: "border border-line bg-white text-navy hover:bg-primary-light hover:text-primary",
-    danger: "border border-red-200 bg-white text-danger hover:bg-danger-light",
+    danger: "border border-red-200 bg-white text-danger-text hover:bg-danger-light",
   }[tone];
 
   return (
     <button
       type={type}
       onClick={onClick}
-      className={`pressable min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] md:min-h-0 md:py-1.5 ${look}`}
+      disabled={disabled}
+      aria-busy={disabled || undefined}
+      className={`pressable min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] disabled:cursor-not-allowed disabled:opacity-60 md:min-h-0 md:py-1.5 ${look}`}
     >
       {children}
     </button>
   );
+}
+
+export function DeskState({
+  status,
+  onRetry,
+  children,
+}: {
+  status: "loading" | "ready" | "error";
+  onRetry?: () => void;
+  children: ReactNode;
+}) {
+  if (status === "loading") {
+    return (
+      <p role="status" className="rounded-2xl bg-white px-4 py-8 text-center text-sm text-muted ring-1 ring-line">
+        Загружаем данные…
+      </p>
+    );
+  }
+  if (status === "error") {
+    return (
+      <div role="alert" className="rounded-2xl bg-white px-4 py-8 text-center ring-1 ring-line">
+        <p className="text-sm text-navy">Не удалось загрузить данные.</p>
+        {onRetry ? (
+          <div className="mt-3 flex justify-center">
+            <Button tone="ghost" onClick={onRetry}>
+              Повторить
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+  return <>{children}</>;
 }
 
 export function SearchBox({

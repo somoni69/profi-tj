@@ -2,16 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import Badge from "@/components/ui/Badge";
 import { findCategory } from "@/lib/catalog";
+import { priceUnitLabel } from "@/lib/labels";
 import { isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { specialistPagePath } from "@/lib/seo";
 import type { SpecialistCard as SpecialistCardData } from "@/lib/types";
-
-const UNIT_LABELS: Record<string, string> = {
-  project: "за работу",
-  hour: "в час",
-  m2: "за м²",
-  item: "за шт.",
-};
 
 function initials(name: string): string {
   return name
@@ -110,7 +104,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
                 <span className="whitespace-nowrap font-medium tabular-nums text-navy">
                   от {Number(service.price_from_tjs)} сомони{" "}
                   <span className="font-normal text-muted">
-                    {UNIT_LABELS[service.price_unit] ?? ""}
+                    {priceUnitLabel(service.price_unit)}
                   </span>
                 </span>
               </li>

@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { adminActions, getAdminData, loadDesk, resetDesk, useAdminNotice, useAdminPending, useAdminStatus } from "./store";
+import { renderHook } from "@testing-library/react";
+
+const EMPTY_DESK = {
+  users: [],
+  categories: [],
+  orders: [],
+  verifications: [],
+  reports: [],
+  leads: [],
+  invoices: [],
+  ledger: [],
+};
+
+function deskPayload(role: "admin" | "moderator" = "admin") {
+  return {
+    data: {
+      role,
+      stats: { pendingKyc: 2, ordersToday: 3, topupsToday: "15.00", openReports: 1 },
+      ...EMPTY_DESK,
+      users: [{ id: "u1", name: "Далер", phone: "+992900000001", city: "Душанбе", role: "client", status: "active", verified: false, panel: false, isAdmin: false }],
+      orders: [{ id: "o1", title: "Ремонт", clientName: "Клиент", city: "Душанбе", category: "Сантехника", budget: null, status: "published" }],
+    },
+  };
+}
+
+function jsonResponse(body: unknown, status: number) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const locationStub = { href: "" };
+
+beforeEach(() => {
+  locationStub.href = "";
+  Object.defineProperty(window, "location", { value: locationStub, writable: true });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetDesk();
+});
+
+describe("loadDesk", () => {
+  it("переводит статус в ready и наполняет строки", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(deskPayload(), 200)));
+
+    const { result } = renderHook(() => ({ status: useAdminStatus(), notice: useAdminNotice() }));
+    expect(result.current.status).toBe("loading");
+
+    await loadDesk();
+
+    expect(result.current.status).toBe("ready");
+    expect(result.current.notice).toBeNull();
+    expect(getAdminData().users).toHaveLength(1);
+  });
+
+  it("на 401 уводит на /login и не ставит ошибку", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "Нужна авторизация." }, 401)));
+
+    const { result } = renderHook(() => ({ status: useAdminStatus(), notice: useAdminNotice() }));
+    await loadDesk();
+
+    expect(locationStub.href).toBe("/login");
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("на не-OK ответе ставит статус error и сообщение об ошибке", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "boom" }, 500)));
+
+    const { result } = renderHook(() => ({ status: useAdminStatus(), notice: useAdminNotice() }));
+    await loadDesk();
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.notice).toEqual({ text: "Не удалось загрузить данные.", tone: "error" });
+  });
+
+  it("при обрыве сети ставит статус error, а не молчит", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new Error("network down");
+    }));
+
+    const { result } = renderHook(() => ({ status: useAdminStatus(), notice: useAdminNotice() }));
+    await loadDesk();
+
+    expect(result.current.status).toBe("error");
+    expect(result.current.notice?.tone).toBe("error");
+  });
+
+  it("повторная загрузка не сбрасывает уже показанные строки", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(deskPayload(), 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    expect(getAdminData().users).toHaveLength(1);
+
+    const { result } = renderHook(() => useAdminStatus());
+    const pendingLoad = loadDesk();
+    // Строки на месте, пока идёт перезагрузка — таблица не мигает пустой.
+    expect(getAdminData().users).toHaveLength(1);
+    await pendingLoad;
+    expect(result.current).toBe("ready");
+  });
+});
+
+describe("mutate", () => {
+  it("успех: сообщение success и перезагрузка строк", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return jsonResponse(deskPayload(), 200);
+      return jsonResponse({ data: { ok: true } }, 200);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    const { result } = renderHook(() => useAdminNotice());
+
+    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => expect(result.current?.tone).toBe("success"));
+
+    expect(result.current?.text).toContain("Далер");
+    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toBe(true);
+  });
+
+  it("ошибка сервера: сообщение об ошибке с текстом бэкенда", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return jsonResponse(deskPayload(), 200);
+      return jsonResponse({ message: "Пользователь уже не активен." }, 422);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    const { result } = renderHook(() => useAdminNotice());
+
+    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => expect(result.current?.tone).toBe("error"));
+
+    expect(result.current?.text).toBe("Пользователь уже не активен.");
+  });
+
+  it("обрыв сети при сохранении не остаётся без ответа", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return jsonResponse(deskPayload(), 200);
+      throw new Error("network down");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    const { result } = renderHook(() => useAdminNotice());
+
+    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => expect(result.current?.tone).toBe("error"));
+
+    expect(result.current?.text).toContain("не сохранено");
+  });
+
+  it("повторный клик по тому же действию не шлёт второй запрос", async () => {
+    let resolvePost: ((value: Response) => void) | null = null;
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return Promise.resolve(jsonResponse(deskPayload(), 200));
+      return new Promise<Response>((resolve) => {
+        resolvePost = resolve;
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    const { result } = renderHook(() => useAdminPending());
+
+    adminActions.block("u1");
+    await vi.waitFor(() => expect(result.current.has("users:u1")).toBe(true));
+
+    adminActions.block("u1");
+    adminActions.block("u1");
+
+    const postCalls = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
+    expect(postCalls).toHaveLength(1);
+
+    resolvePost?.(jsonResponse({ data: { ok: true } }, 200));
+    await vi.waitFor(() => expect(result.current.has("users:u1")).toBe(false));
+  });
+
+  it("rejectKyc с пустой причиной не уходит на сервер", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(deskPayload(), 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await loadDesk();
+    const before = fetchMock.mock.calls.length;
+    adminActions.rejectKyc("v1", "   ");
+    await Promise.resolve();
+
+    expect(fetchMock.mock.calls.length).toBe(before);
+  });
+});

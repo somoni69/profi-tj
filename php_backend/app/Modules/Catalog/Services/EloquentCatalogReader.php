@@ -36,17 +36,32 @@ class EloquentCatalogReader implements CatalogReader
             return [];
         }
 
-        $parents = Category::query()
+        // Отключённые админом категории выпадают целиком (аудит M3): иначе
+        // мастер оставался в выдаче по деактивированной категории и видел
+        // заказы в ней.
+        $active = Category::query()
             ->whereIn('id', $ids)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->all();
+
+        if ($active === []) {
+            return [];
+        }
+
+        $parents = Category::query()
+            ->whereIn('id', $active)
+            ->where('is_active', true)
             ->pluck('parent_id')
             ->filter()
             ->all();
 
         $children = Category::query()
-            ->whereIn('parent_id', $ids)
+            ->whereIn('parent_id', $active)
+            ->where('is_active', true)
             ->pluck('id')
             ->all();
 
-        return collect($ids)->merge($parents)->merge($children)->unique()->values()->all();
+        return collect($active)->merge($parents)->merge($children)->unique()->values()->all();
     }
 }

@@ -151,7 +151,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
         </Button>
       </form>
       {hint && (
-        <p role="status" className="mt-2 text-sm text-accent">
+        <p role="status" className="mt-2 text-sm text-accent-text">
           {hint}
         </p>
       )}

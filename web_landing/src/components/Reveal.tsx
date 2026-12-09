@@ -29,6 +29,12 @@ export default function Reveal({
       setState("shown");
       return;
     }
+    // Без IntersectionObserver блок просто остаётся видимым: прогрессивное
+    // улучшение, а не падение страницы.
+    if (typeof IntersectionObserver === "undefined") {
+      setState("shown");
+      return;
+    }
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {

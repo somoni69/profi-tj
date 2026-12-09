@@ -28,11 +28,17 @@ class FakeAdapter implements HttpClientAdapter {
   }
 }
 
-ResponseBody jsonResponse(int status, Object body) => ResponseBody.fromString(
+ResponseBody jsonResponse(
+  int status,
+  Object body, {
+  Map<String, List<String>>? headers,
+}) =>
+    ResponseBody.fromString(
       jsonEncode(body),
       status,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
+        ...?headers,
       },
     );
 
@@ -139,6 +145,65 @@ void main() {
     final api404 = clientWith(FakeAdapter((_) async => jsonResponse(404, {})));
     await expectLater(
         api404.get('/specialists/none'), throwsA(isA<NotFoundFailure>()));
+  });
+
+  group('429: заголовок Retry-After', () {
+    Future<RateLimitFailure> rateLimitOf(Map<String, List<String>>? headers) async {
+      final api = clientWith(
+        FakeAdapter((_) async => jsonResponse(429, {}, headers: headers)),
+      );
+      try {
+        await api.get('/auth/send-otp');
+        fail('должно бросить RateLimitFailure');
+      } on RateLimitFailure catch (failure) {
+        return failure;
+      }
+    }
+
+    test('значение из заголовка попадает в retryAfterSeconds', () async {
+      final failure = await rateLimitOf({
+        'Retry-After': ['42'],
+      });
+      expect(failure.retryAfterSeconds, 42);
+    });
+
+    test('регистр имени заголовка не важен', () async {
+      final failure = await rateLimitOf({
+        'retry-after': ['7'],
+      });
+      expect(failure.retryAfterSeconds, 7);
+    });
+
+    test('без заголовка — дефолт 60', () async {
+      expect((await rateLimitOf(null)).retryAfterSeconds, 60);
+    });
+
+    test('неразборчивое значение — дефолт 60', () async {
+      final failure = await rateLimitOf({
+        'Retry-After': ['Wed, 21 Oct 2015 07:28:00 GMT'],
+      });
+      expect(failure.retryAfterSeconds, 60);
+    });
+  });
+
+  test('post: дополнительные заголовки не теряют Authorization и язык',
+      () async {
+    await tokens.writeToken('token-123');
+    locale.locale = 'tg';
+    final adapter = FakeAdapter((_) async => jsonResponse(200, {'data': {}}));
+    final api = clientWith(adapter);
+
+    await api.post(
+      '/orders/order-1/bids',
+      body: {'message': 'test'},
+      headers: const {'Idempotency-Key': 'key-1'},
+    );
+
+    final headers = adapter.lastRequest!.headers;
+    expect(headers['Idempotency-Key'], 'key-1');
+    expect(headers['Authorization'], 'Bearer token-123');
+    expect(headers['Accept-Language'], 'tg');
+    expect(adapter.lastRequest!.method, 'POST');
   });
 
   test('таймаут соединения → NetworkFailure', () async {

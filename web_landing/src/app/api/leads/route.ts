@@ -25,6 +25,14 @@ type Bucket = { count: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
+/** Счётчики живут в памяти процесса: без уборки карта растёт при смене IP. */
+function purgeExpiredBuckets(now: number): void {
+  if (buckets.size < 1000) return;
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+}
+
 /** Сброс для тестов: счётчик живёт в памяти модуля. */
 export function resetLeadRateLimit(): void {
   buckets.clear();
@@ -32,6 +40,7 @@ export function resetLeadRateLimit(): void {
 
 function checkRateLimit(headers: Headers): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
+  purgeExpiredBuckets(now);
   const ip = getTrustedClientIp(headers);
   const key = ip ? `ip:${ip}` : "anon";
   const max = ip ? RATE_LIMIT_MAX : RATE_LIMIT_MAX_ANON;
