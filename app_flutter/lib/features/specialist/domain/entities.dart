@@ -134,6 +134,8 @@ class SpecialistProfile extends Equatable {
     this.reviews = const [],
     this.serviceRadiusKm = 15,
     this.districtId,
+    this.baseLatitude,
+    this.baseLongitude,
   });
 
   final SpecialistCard card;
@@ -142,12 +144,18 @@ class SpecialistProfile extends Equatable {
   final int serviceRadiusKm;
   final String? districtId;
 
+  /// Точка выезда. Публичная анкета её не показывает: только свой профиль.
+  final double? baseLatitude;
+  final double? baseLongitude;
+
   SpecialistProfile copyWith({
     SpecialistCard? card,
     List<PortfolioPhoto>? portfolio,
     List<Review>? reviews,
     int? serviceRadiusKm,
     String? districtId,
+    double? baseLatitude,
+    double? baseLongitude,
   }) =>
       SpecialistProfile(
         card: card ?? this.card,
@@ -155,8 +163,18 @@ class SpecialistProfile extends Equatable {
         reviews: reviews ?? this.reviews,
         serviceRadiusKm: serviceRadiusKm ?? this.serviceRadiusKm,
         districtId: districtId ?? this.districtId,
+        baseLatitude: baseLatitude ?? this.baseLatitude,
+        baseLongitude: baseLongitude ?? this.baseLongitude,
       );
 
   @override
-  List<Object?> get props => [card, portfolio, reviews, serviceRadiusKm, districtId];
+  List<Object?> get props => [
+        card,
+        portfolio,
+        reviews,
+        serviceRadiusKm,
+        districtId,
+        baseLatitude,
+        baseLongitude,
+      ];
 }

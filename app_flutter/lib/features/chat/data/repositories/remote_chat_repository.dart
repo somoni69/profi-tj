@@ -22,31 +22,24 @@ class RemoteChatRepository implements ChatRepository {
   }
 
   @override
-  Future<List<ChatMessage>> messages(String chatId) async {
-    // GET отдаёт пагинацию по 20, свежие сверху. Без обхода страниц
-    // история длиннее первой страницы пропадает.
-    final messages = <ChatMessage>[];
-    var page = 1;
-    var lastPage = 1;
-    const maxPages = 20;
-    while (page <= lastPage && page <= maxPages) {
-      final body = await _api.getBody(
-        '/chats/$chatId/messages',
-        query: {'page': page},
-      );
-      messages.addAll(
-        jsonList(body['data'])
-            .map((e) => ChatMessageModel.fromJson(e).toEntity()),
-      );
-      final meta = body['meta'];
-      lastPage = meta is Map
-          ? (meta['last_page'] as num?)?.toInt() ?? page
-          : page;
-      page++;
-    }
+  Future<Page<ChatMessage>> messages(String chatId, {int page = 1}) async {
+    // Одна страница за вызов: свежие — page 1, старые догружает экран
+    // при прокрутке вверх. Обход всех страниц на каждый load() держал
+    // открытие чата на десятках секунд.
+    final body = await _api.getBody(
+      '/chats/$chatId/messages',
+      query: {'page': page},
+    );
+    final messages = jsonList(body['data'])
+        .map((e) => ChatMessageModel.fromJson(e).toEntity())
+        .toList();
     // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые.
     messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-    return messages;
+    final meta = body['meta'];
+    return pageFrom(
+      messages,
+      meta is Map ? Map<String, dynamic>.from(meta) : null,
+    );
   }
 
   @override
@@ -61,26 +54,27 @@ class RemoteChatRepository implements ChatRepository {
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) async {
     // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
-    // отклика/обмена контактами. Ищем уже существующий тред с этим мастером.
-    final existing = (await threads()).items;
-    final matches = existing
-        .where((t) => t.interlocutorId == specialistId)
-        .toList();
-    if (matches.isEmpty) {
-      throw const ServerFailure(message: 'chat opens after bid');
+    // отклика. Тред может быть глубже первой страницы GET /chats.
+    var page = 1;
+    const maxPages = 20;
+    ChatThread? latest;
+    while (page <= maxPages) {
+      final result = await threads(page: page);
+      for (final thread in result.items) {
+        if (thread.interlocutorId != specialistId) continue;
+        if (latest == null || _isLater(thread, latest)) latest = thread;
+      }
+      if (!result.hasMore) break;
+      page++;
     }
-    matches.sort(
-      (a, b) => (b.lastMessageAt ?? DateTime(0)).compareTo(
-        a.lastMessageAt ?? DateTime(0),
-      ),
-    );
-    return matches.first;
+    if (latest == null) throw const ChatNotOpenFailure();
+    return latest;
   }
 
   @override
   Future<ChatThread?> threadForOrder(String orderId) async {
     // GET /chats пагинирован по 20: без обхода страниц тред по «старому» заказу
-    // не найти. Верхняя граница — как в messages(), чтобы не ходить бесконечно.
+    // не найти. Верхняя граница — чтобы не ходить бесконечно.
     var page = 1;
     const maxPages = 20;
     while (page <= maxPages) {
@@ -93,4 +87,13 @@ class RemoteChatRepository implements ChatRepository {
     }
     return null;
   }
+}
+
+/// Более позднее сообщение выигрывает. Пустая дата — старше любой известной.
+bool _isLater(ChatThread candidate, ChatThread current) {
+  final candidateAt = candidate.lastMessageAt;
+  final currentAt = current.lastMessageAt;
+  if (candidateAt == null) return false;
+  if (currentAt == null) return true;
+  return candidateAt.isAfter(currentAt);
 }

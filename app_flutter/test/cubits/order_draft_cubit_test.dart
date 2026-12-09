@@ -76,6 +76,7 @@ void main() {
       final first = createCubit();
       fillDraft(first);
       first.setStep(2);
+      first.addPhoto('/tmp/kitchen.jpg');
 
       final second = createCubit()..restore();
       expect(second.state.step, 2);
@@ -84,13 +85,13 @@ void main() {
       expect(second.state.cityId, 'city-dushanbe');
       expect(second.state.districtId, 'dist-sino');
       expect(second.state.urgency, Urgency.today);
-      expect(second.state.address, isEmpty);
-      expect(second.state.photos, isEmpty);
+      expect(second.state.address, 'ул. Рудаки 10');
+      expect(second.state.photos, ['/tmp/kitchen.jpg']);
       final saved = getIt<SharedPreferences>().getString(
         OrderDraftCubit.draftKey,
       );
-      expect(saved, isNot(contains('ул. Рудаки')));
-      expect(saved, isNot(contains('photos')));
+      expect(saved, contains('ул. Рудаки'));
+      expect(saved, contains('kitchen.jpg'));
     });
 
     test('неполный черновик → validationError', () async {

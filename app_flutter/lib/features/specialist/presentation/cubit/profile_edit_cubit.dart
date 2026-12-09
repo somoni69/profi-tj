@@ -81,6 +81,8 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     String? cityId,
     int? serviceRadiusKm,
     bool? isAvailable,
+    double? baseLatitude,
+    double? baseLongitude,
   }) async {
     emit(state.copyWith(saving: true, saved: false));
     try {
@@ -90,6 +92,8 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
         cityId: cityId,
         serviceRadiusKm: serviceRadiusKm,
         isAvailable: isAvailable,
+        baseLatitude: baseLatitude,
+        baseLongitude: baseLongitude,
       );
       if (isClosed) return;
       emit(state.copyWith(saving: false, saved: true, profile: profile));

@@ -532,7 +532,7 @@ abstract class AppL10n {
   /// No description provided for @experienceYears.
   ///
   /// In ru, this message translates to:
-  /// **'Опыт {years} лет'**
+  /// **'{years, plural, one{Опыт {years} год} few{Опыт {years} года} many{Опыт {years} лет} other{Опыт {years} года}}'**
   String experienceYears(int years);
 
   /// No description provided for @aboutSpecialist.
@@ -595,6 +595,12 @@ abstract class AppL10n {
   /// **'Контакты доступны после входа и обмена контактами'**
   String get contactsRequireAuth;
 
+  /// No description provided for @chatOpensAfterBid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чат откроется после отклика'**
+  String get chatOpensAfterBid;
+
   /// No description provided for @availableNow.
   ///
   /// In ru, this message translates to:
@@ -610,7 +616,7 @@ abstract class AppL10n {
   /// No description provided for @completedOrders.
   ///
   /// In ru, this message translates to:
-  /// **'Выполнено заказов: {count}'**
+  /// **'{count, plural, one{Выполнен {count} заказ} few{Выполнено {count} заказа} many{Выполнено {count} заказов} other{Выполнено {count} заказа}}'**
   String completedOrders(int count);
 
   /// No description provided for @newOrderTitle.
@@ -808,7 +814,7 @@ abstract class AppL10n {
   /// No description provided for @bidsCount.
   ///
   /// In ru, this message translates to:
-  /// **'Откликов: {count}'**
+  /// **'{count, plural, one{{count} отклик} few{{count} отклика} many{{count} откликов} other{{count} отклика}}'**
   String bidsCount(int count);
 
   /// No description provided for @orderBidsTitle.
@@ -1428,6 +1434,42 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Радиус выезда, км'**
   String get radiusLabel;
+
+  /// No description provided for @baseLocationLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Точка выезда'**
+  String get baseLocationLabel;
+
+  /// No description provided for @baseLocationHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'По ней заказы рядом находят вас в радиусе выезда'**
+  String get baseLocationHint;
+
+  /// No description provided for @baseLocationUnset.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не задана — в подбор по расстоянию вы не попадёте'**
+  String get baseLocationUnset;
+
+  /// No description provided for @baseLocationCityCenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центр города'**
+  String get baseLocationCityCenter;
+
+  /// No description provided for @baseLocationNoCity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала выберите город'**
+  String get baseLocationNoCity;
+
+  /// No description provided for @baseLocationNoCenter.
+  ///
+  /// In ru, this message translates to:
+  /// **'У этого города нет координат центра'**
+  String get baseLocationNoCenter;
 
   /// No description provided for @availabilityLabel.
   ///

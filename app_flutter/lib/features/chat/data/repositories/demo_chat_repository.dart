@@ -17,9 +17,10 @@ class DemoChatRepository implements ChatRepository {
   }
 
   @override
-  Future<List<ChatMessage>> messages(String chatId) async {
+  Future<Page<ChatMessage>> messages(String chatId, {int page = 1}) async {
     if (_store.currentUser == null) throw const UnauthorizedFailure();
-    return _store.messages[chatId] ?? const [];
+    if (page > 1) return const Page(items: []);
+    return Page(items: _store.messages[chatId] ?? const []);
   }
 
   @override

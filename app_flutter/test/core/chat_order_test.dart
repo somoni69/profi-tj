@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/demo/demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/api_client.dart';
 import 'package:profi_tj/features/chat/data/repositories/demo_chat_repository.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
@@ -8,11 +9,23 @@ import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.
 class MockApiClient extends Mock implements ApiClient {}
 
 /// Тред в форме GET /chats (api-contract.md §Chat).
-Map<String, dynamic> _thread(String id, String orderId) => {
+Map<String, dynamic> _thread(
+  String id,
+  String orderId, {
+  String interlocutorId = 'client-1',
+  String? lastMessageAt,
+}) =>
+    {
       'id': id,
       'order': {'id': orderId, 'title': 'Починить кран'},
-      'interlocutor': {'id': 'client-1', 'name': 'Мадина'},
+      'interlocutor': {'id': interlocutorId, 'name': 'Мадина'},
       'unread_count': 0,
+      if (lastMessageAt != null)
+        'last_message': {
+          'body': 'Приеду',
+          'created_at': lastMessageAt,
+          'sender_id': interlocutorId,
+        },
     };
 
 Map<String, dynamic> _envelope(
@@ -35,10 +48,10 @@ void main() {
   setUpAll(() => registerFallbackValue(<String, dynamic>{}));
 
   // H16 (аудит 27.11.2026): сервер отдаёт сообщения desc («свежие сверху»),
-  // UI рендерит старые→новые и скроллит к низу. Репозиторий обязан
-  // нормализовать порядок, иначе внизу оказывается старейшее сообщение.
+  // UI рендерит старые→новые. Репозиторий нормализует одну страницу и не
+  // обходит историю: старые страницы запрашивает экран при скролле вверх.
   test(
-    'remote chat messages нормализует desc-порядок сервера в old→new',
+    'remote chat messages: страница 1 без обхода истории, порядок old→new',
     () async {
       final api = MockApiClient();
       final repo = RemoteChatRepository(api);
@@ -81,15 +94,82 @@ void main() {
         };
       });
 
-      final messages = await repo.messages('c1');
+      final first = await repo.messages('c1');
 
-      expect(messages.map((m) => m.id).toList(), [
-        'oldest',
-        'middle',
-        'newest',
-      ]);
+      expect(first.items.map((m) => m.id).toList(), ['middle', 'newest']);
+      expect(first.hasMore, isTrue);
+      expect(first.currentPage, 1);
+      verify(() => api.getBody('/chats/c1/messages', query: {'page': 1})).called(1);
+
+      final older = await repo.messages('c1', page: 2);
+      expect(older.items.map((m) => m.id).toList(), ['oldest']);
+      expect(older.hasMore, isFalse);
+      verify(() => api.getBody('/chats/c1/messages', query: {'page': 2})).called(1);
     },
   );
+
+  group('openWithSpecialist', () {
+    test('remote: тред на второй странице находится', () async {
+      final api = MockApiClient();
+      when(() => api.getBody('/chats', query: any(named: 'query')))
+          .thenAnswer((invocation) async {
+        final query = invocation.namedArguments[#query] as Map<String, dynamic>;
+        return (query['page'] as int) == 1
+            ? _envelope(
+                [_thread('chat-1', 'order-1', interlocutorId: 'spec-other')],
+                currentPage: 1,
+                lastPage: 2,
+              )
+            : _envelope(
+                [_thread('chat-2', 'order-2', interlocutorId: 'spec-target')],
+                currentPage: 2,
+                lastPage: 2,
+              );
+      });
+      final repo = RemoteChatRepository(api);
+
+      final thread = await repo.openWithSpecialist('spec-target');
+
+      expect(thread.id, 'chat-2');
+      verify(() => api.getBody('/chats', query: {'page': 2})).called(1);
+    });
+
+    test('remote: из нескольких тредов берётся самый свежий', () async {
+      final api = MockApiClient();
+      when(() => api.getBody('/chats', query: any(named: 'query')))
+          .thenAnswer((_) async => _envelope([
+                _thread(
+                  'chat-old',
+                  'order-1',
+                  interlocutorId: 'spec-target',
+                  lastMessageAt: '2026-11-01T10:00:00Z',
+                ),
+                _thread(
+                  'chat-new',
+                  'order-2',
+                  interlocutorId: 'spec-target',
+                  lastMessageAt: '2026-11-20T10:00:00Z',
+                ),
+              ]));
+      final repo = RemoteChatRepository(api);
+
+      expect((await repo.openWithSpecialist('spec-target')).id, 'chat-new');
+    });
+
+    test('remote: чата нет — ChatNotOpenFailure, не английский текст', () async {
+      final api = MockApiClient();
+      when(() => api.getBody('/chats', query: any(named: 'query')))
+          .thenAnswer((_) async => _envelope([
+                _thread('chat-1', 'order-1', interlocutorId: 'spec-other'),
+              ]));
+      final repo = RemoteChatRepository(api);
+
+      expect(
+        () => repo.openWithSpecialist('spec-missing'),
+        throwsA(isA<ChatNotOpenFailure>()),
+      );
+    });
+  });
 
   // Мастер открывает переписку по заказу: GET /chats отдаёт треды независимо
   // от роли, поэтому тред ищется по order.id.

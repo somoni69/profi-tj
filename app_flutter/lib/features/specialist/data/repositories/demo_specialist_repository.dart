@@ -51,7 +51,10 @@ class DemoSpecialistRepository implements SpecialistRepository {
       .firstWhere((s) => s.card.id == userId, orElse: () => throw const NotFoundFailure());
 
   @override
-  Future<List<Review>> reviews(String userId) async => (await byId(userId)).reviews;
+  Future<Page<Review>> reviews(String userId, {int page = 1}) async {
+    if (page > 1) return Page(items: const [], currentPage: page);
+    return Page(items: (await byId(userId)).reviews);
+  }
 
   @override
   Future<SpecialistProfile> myProfile() async => _store.ensureMyProfile();
@@ -63,6 +66,8 @@ class DemoSpecialistRepository implements SpecialistRepository {
     String? cityId,
     int? serviceRadiusKm,
     bool? isAvailable,
+    double? baseLatitude,
+    double? baseLongitude,
   }) async {
     final profile = _store.ensureMyProfile();
     final city = cityId == null
@@ -70,6 +75,8 @@ class DemoSpecialistRepository implements SpecialistRepository {
         : _store.cities.where((c) => c.id == cityId).firstOrNull;
     final updated = profile.copyWith(
       serviceRadiusKm: serviceRadiusKm,
+      baseLatitude: baseLatitude,
+      baseLongitude: baseLongitude,
       card: profile.card.copyWith(
         bio: bio,
         experienceYears: experienceYears,

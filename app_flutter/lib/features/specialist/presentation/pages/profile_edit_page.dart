@@ -92,6 +92,8 @@ class _ProfileFormState extends State<_ProfileForm> {
   late final TextEditingController _radiusController;
   late String? _cityId;
   late bool _isAvailable;
+  double? _baseLat;
+  double? _baseLng;
 
   @override
   void initState() {
@@ -106,6 +108,35 @@ class _ProfileFormState extends State<_ProfileForm> {
     );
     _cityId = profile.card.cityId;
     _isAvailable = profile.card.isAvailable;
+    _baseLat = profile.baseLatitude;
+    _baseLng = profile.baseLongitude;
+    // Без точки выезда мастер не попадает в гео-подбор. Пока своей точки нет,
+    // берём центр выбранного города — его можно сменить кнопкой.
+    if (_baseLat == null || _baseLng == null) {
+      final city = _cityById(_cityId);
+      _baseLat ??= city?.centerLat;
+      _baseLng ??= city?.centerLng;
+    }
+  }
+
+  City? _cityById(String? id) =>
+      widget.state.cities.where((city) => city.id == id).firstOrNull;
+
+  void _applyCityCenter() {
+    final l10n = context.l10n;
+    final city = _cityById(_cityId);
+    if (city == null) {
+      showAppSnackBar(context, l10n.baseLocationNoCity);
+      return;
+    }
+    if (city.centerLat == null || city.centerLng == null) {
+      showAppSnackBar(context, l10n.baseLocationNoCenter);
+      return;
+    }
+    setState(() {
+      _baseLat = city.centerLat;
+      _baseLng = city.centerLng;
+    });
   }
 
   @override
@@ -117,103 +148,24 @@ class _ProfileFormState extends State<_ProfileForm> {
   }
 
   Future<void> _addServiceDialog() async {
-    final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
     final cubit = context.read<ProfileEditCubit>();
     final leaves = flattenCategories(widget.state.categories)
         .where((c) => c.parentId != null)
         .toList();
     if (leaves.isEmpty) return;
-    var categoryId = leaves.first.id;
-    var unit = 'project';
-    final priceController = TextEditingController();
-    final added = await showGlassDialog<bool>(
+    // Контроллер живёт в диалоге и освобождается в его dispose — после
+    // анимации закрытия, когда TextField уже размонтирован.
+    final result = await showGlassDialog<_NewService>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          insetPadding: EdgeInsets.zero,
-          title: Text(l10n.addService),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                key: const Key('service_category_dropdown'),
-                initialValue: categoryId,
-                isExpanded: true,
-                // Меню внутри стеклянного диалога — сплошное (без второго стекла).
-                dropdownColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(16),
-                menuMaxHeight: 320,
-                decoration: InputDecoration(labelText: l10n.serviceCategory),
-                items: [
-                  for (final category in leaves)
-                    DropdownMenuItem(
-                      value: category.id,
-                      child: Text(
-                        category.nameFor(locale),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (value) =>
-                    setDialogState(() => categoryId = value ?? categoryId),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('service_price_field'),
-                controller: priceController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(labelText: l10n.servicePriceFrom),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: const Key('service_unit_dropdown'),
-                initialValue: unit,
-                dropdownColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(16),
-                menuMaxHeight: 320,
-                decoration: InputDecoration(labelText: l10n.servicePriceFrom),
-                items: [
-                  for (final u in const ['project', 'hour', 'm2', 'item'])
-                    DropdownMenuItem(
-                      value: u,
-                      child: Text(priceUnitLabel(l10n, u)),
-                    ),
-                ],
-                onChanged: (value) =>
-                    setDialogState(() => unit = value ?? unit),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              key: const Key('service_add_confirm'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.add),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _AddServiceDialog(leaves: leaves, locale: locale),
     );
-    final price = parseMoney(priceController.text);
-    priceController.dispose();
-    if (added == true && price != null) {
-      await cubit.addService(
-        categoryId: categoryId,
-        priceFrom: price,
-        priceUnit: unit,
-      );
-    }
+    if (result == null) return;
+    await cubit.addService(
+      categoryId: result.categoryId,
+      priceFrom: result.price,
+      priceUnit: result.unit,
+    );
   }
 
   Future<void> _addPortfolioPhoto() async {
@@ -261,9 +213,39 @@ class _ProfileFormState extends State<_ProfileForm> {
             for (final city in state.cities)
               GlassOption(value: city.id, label: city.nameFor(locale)),
           ],
-          onChanged: (value) => setState(() => _cityId = value),
+          onChanged: (value) => setState(() {
+            _cityId = value;
+            final city = _cityById(value);
+            if (city?.centerLat != null && city?.centerLng != null) {
+              _baseLat = city!.centerLat;
+              _baseLng = city.centerLng;
+            }
+          }),
         ),
         const SizedBox(height: 12),
+        Text(l10n.baseLocationLabel, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          _baseLat == null || _baseLng == null
+              ? l10n.baseLocationUnset
+              : '${_baseLat!.toStringAsFixed(5)}, ${_baseLng!.toStringAsFixed(5)}',
+          key: const Key('profile_base_location'),
+        ),
+        Text(
+          l10n.baseLocationHint,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('profile_city_center_button'),
+            onPressed: _applyCityCenter,
+            child: Text(l10n.baseLocationCityCenter),
+          ),
+        ),
+        const SizedBox(height: 4),
         TextField(
           key: const Key('profile_radius_field'),
           controller: _radiusController,
@@ -289,6 +271,8 @@ class _ProfileFormState extends State<_ProfileForm> {
                   cityId: _cityId,
                   serviceRadiusKm: int.tryParse(_radiusController.text),
                   isAvailable: _isAvailable,
+                  baseLatitude: _baseLat,
+                  baseLongitude: _baseLng,
                 ),
           child: AppStateSwitcher(
             child: state.saving
@@ -352,7 +336,10 @@ class _ProfileFormState extends State<_ProfileForm> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: AppNetworkImage(url: photo.url),
+                    child: AppNetworkImage(
+                      url: photo.url,
+                      logicalWidth: 110,
+                    ),
                   ),
                   Positioned(
                     top: 0,
@@ -370,6 +357,136 @@ class _ProfileFormState extends State<_ProfileForm> {
           ],
         ),
         const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+class _NewService {
+  const _NewService({
+    required this.categoryId,
+    required this.price,
+    required this.unit,
+  });
+
+  final String categoryId;
+  final double price;
+  final String unit;
+}
+
+/// Диалог сам владеет полем цены: dispose после анимации закрытия,
+/// а пустая цена диалог не закрывает.
+class _AddServiceDialog extends StatefulWidget {
+  const _AddServiceDialog({required this.leaves, required this.locale});
+
+  final List<Category> leaves;
+  final String locale;
+
+  @override
+  State<_AddServiceDialog> createState() => _AddServiceDialogState();
+}
+
+class _AddServiceDialogState extends State<_AddServiceDialog> {
+  late String _categoryId = widget.leaves.first.id;
+  String _unit = 'project';
+  final _priceController = TextEditingController();
+  bool _invalidPrice = false;
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final price = parseMoney(_priceController.text);
+    if (price == null) {
+      setState(() => _invalidPrice = true);
+      return;
+    }
+    Navigator.of(context).pop(
+      _NewService(categoryId: _categoryId, price: price, unit: _unit),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final surface = Theme.of(context).colorScheme.surfaceContainerLowest;
+    return AlertDialog(
+      insetPadding: EdgeInsets.zero,
+      title: Text(l10n.addService),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            key: const Key('service_category_dropdown'),
+            initialValue: _categoryId,
+            isExpanded: true,
+            dropdownColor: surface,
+            borderRadius: BorderRadius.circular(16),
+            menuMaxHeight: 320,
+            decoration: InputDecoration(labelText: l10n.serviceCategory),
+            items: [
+              for (final category in widget.leaves)
+                DropdownMenuItem(
+                  value: category.id,
+                  child: Text(
+                    category.nameFor(widget.locale),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _categoryId = value);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('service_price_field'),
+            controller: _priceController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: l10n.servicePriceFrom,
+              errorText: _invalidPrice ? l10n.errorValidation : null,
+            ),
+            onChanged: (_) {
+              if (_invalidPrice) setState(() => _invalidPrice = false);
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            key: const Key('service_unit_dropdown'),
+            initialValue: _unit,
+            dropdownColor: surface,
+            borderRadius: BorderRadius.circular(16),
+            menuMaxHeight: 320,
+            decoration: InputDecoration(labelText: l10n.servicePriceFrom),
+            items: [
+              for (final unit in const ['project', 'hour', 'm2', 'item'])
+                DropdownMenuItem(
+                  value: unit,
+                  child: Text(priceUnitLabel(l10n, unit)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => _unit = value);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('service_add_confirm'),
+          onPressed: _submit,
+          child: Text(l10n.add),
+        ),
       ],
     );
   }

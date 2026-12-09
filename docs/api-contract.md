@@ -63,7 +63,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 ## Chat
 
 - `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу).
-- `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403.
+- `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403. Колонка `attachment_s3_key` в таблице есть, в ответ не входит: загрузки вложений нет.
 - `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
 - Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). Списание идёт с кошелька **мастера**, поэтому нехватка средств у него отвечает клиенту **422 (`errors.bid_id`)** — «мастер не может оплатить открытие контакта»; 402 остаётся только у `POST /orders/{id}/bids`, где платит сам вызывающий. У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
 

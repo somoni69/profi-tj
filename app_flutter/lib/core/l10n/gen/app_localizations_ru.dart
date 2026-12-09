@@ -251,7 +251,15 @@ class AppL10nRu extends AppL10n {
 
   @override
   String experienceYears(int years) {
-    return 'Опыт $years лет';
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'Опыт $years года',
+      many: 'Опыт $years лет',
+      few: 'Опыт $years года',
+      one: 'Опыт $years год',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -286,6 +294,9 @@ class AppL10nRu extends AppL10n {
       'Контакты доступны после входа и обмена контактами';
 
   @override
+  String get chatOpensAfterBid => 'Чат откроется после отклика';
+
+  @override
   String get availableNow => 'Принимает заказы';
 
   @override
@@ -293,7 +304,15 @@ class AppL10nRu extends AppL10n {
 
   @override
   String completedOrders(int count) {
-    return 'Выполнено заказов: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Выполнено $count заказа',
+      many: 'Выполнено $count заказов',
+      few: 'Выполнено $count заказа',
+      one: 'Выполнен $count заказ',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -394,7 +413,15 @@ class AppL10nRu extends AppL10n {
 
   @override
   String bidsCount(int count) {
-    return 'Откликов: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count отклика',
+      many: '$count откликов',
+      few: '$count отклика',
+      one: '$count отклик',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -727,6 +754,26 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get radiusLabel => 'Радиус выезда, км';
+
+  @override
+  String get baseLocationLabel => 'Точка выезда';
+
+  @override
+  String get baseLocationHint =>
+      'По ней заказы рядом находят вас в радиусе выезда';
+
+  @override
+  String get baseLocationUnset =>
+      'Не задана — в подбор по расстоянию вы не попадёте';
+
+  @override
+  String get baseLocationCityCenter => 'Центр города';
+
+  @override
+  String get baseLocationNoCity => 'Сначала выберите город';
+
+  @override
+  String get baseLocationNoCenter => 'У этого города нет координат центра';
 
   @override
   String get availabilityLabel => 'Принимаю заказы';

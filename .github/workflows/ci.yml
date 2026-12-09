@@ -45,6 +45,51 @@ jobs:
           fi
           echo 'build-контекст чист'
 
+  backend-pgsql:
+    name: Backend (Laravel, PostgreSQL + PostGIS)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: php_backend
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: profi
+          POSTGRES_PASSWORD: profi
+          POSTGRES_DB: profi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U profi -d profi_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # phpunit.xml не перетирает уже заданные переменные (force не включён),
+      # поэтому sqlite из xml уступает этому прогону.
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: profi_test
+      DB_USERNAME: profi
+      DB_PASSWORD: profi
+      DB_URL: ""
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, mbstring, intl, bcmath, gd, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      - run: php artisan test
+
   web:
     name: Web (Next.js, vitest)
     runs-on: ubuntu-latest

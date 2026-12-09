@@ -23,6 +23,19 @@ class ValidationFailure extends Failure {
 
   final String? message;
   final Map<String, List<String>> errors;
+
+  /// Первая непустая строка из `errors` Laravel 422. `message` у Laravel
+  /// часто английский («The given data was invalid.»), а текст для
+  /// пользователя лежит в карте полей.
+  String? get fieldError {
+    for (final messages in errors.values) {
+      for (final raw in messages) {
+        final text = raw.trim();
+        if (text.isNotEmpty) return text;
+      }
+    }
+    return null;
+  }
 }
 
 class RateLimitFailure extends Failure {
@@ -33,6 +46,11 @@ class RateLimitFailure extends Failure {
 
 class NotFoundFailure extends Failure {
   const NotFoundFailure();
+}
+
+/// Чата с мастером ещё нет: сервер создаёт тред после отклика.
+class ChatNotOpenFailure extends Failure {
+  const ChatNotOpenFailure();
 }
 
 class ServerFailure extends Failure {
@@ -51,9 +69,15 @@ extension FailureMessage on Failure {
         NetworkFailure() => l10n.errorNetwork,
         UnauthorizedFailure() => l10n.errorUnauthorized,
         InsufficientBalanceFailure() => l10n.errorInsufficientBalance,
-        ValidationFailure(:final message) => message ?? l10n.errorValidation,
+        ValidationFailure(:final fieldError, :final message) =>
+          fieldError ??
+              (message != null && message.trim().isNotEmpty
+                  ? message.trim()
+                  : null) ??
+              l10n.errorValidation,
         RateLimitFailure() => l10n.errorRateLimit,
         NotFoundFailure() => l10n.errorNotFound,
+        ChatNotOpenFailure() => l10n.chatOpensAfterBid,
         ServerFailure(:final message) => message ?? l10n.errorUnknown,
         UnknownFailure() => l10n.errorUnknown,
       };

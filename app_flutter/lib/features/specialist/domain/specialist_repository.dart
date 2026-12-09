@@ -11,7 +11,9 @@ abstract interface class SpecialistRepository {
   });
 
   Future<SpecialistProfile> byId(String userId);
-  Future<List<Review>> reviews(String userId);
+
+  /// GET /specialists/{id}/reviews — конверт `{data, links, meta}`.
+  Future<Page<Review>> reviews(String userId, {int page = 1});
 
   Future<SpecialistProfile> myProfile();
   Future<SpecialistProfile> updateProfile({
@@ -20,6 +22,8 @@ abstract interface class SpecialistRepository {
     String? cityId,
     int? serviceRadiusKm,
     bool? isAvailable,
+    double? baseLatitude,
+    double? baseLongitude,
   });
 
   Future<ServiceItem> addService({

@@ -156,7 +156,10 @@ class _PhoneStep extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final cubit = context.read<OtpCubit>();
-    final phoneError = state.error is ValidationFailure;
+    // Пустой ValidationFailure — локальная проверка номера. Ответ 422
+    // с картой errors показывает текст поля, а не общую «неверный телефон».
+    final phoneError = state.error is ValidationFailure &&
+        (state.error! as ValidationFailure).errors.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -182,7 +185,7 @@ class _PhoneStep extends StatelessWidget {
           ),
           onChanged: cubit.phoneChanged,
         ),
-        if (state.error != null && state.error is! ValidationFailure) ...[
+        if (state.error != null && !phoneError) ...[
           const SizedBox(height: 8),
           Text(
             state.error!.localized(l10n),

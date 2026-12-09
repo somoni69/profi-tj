@@ -250,7 +250,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String experienceYears(int years) {
-    return 'Таҷриба $years сол';
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'Таҷриба $years сол',
+      one: 'Таҷриба $years сол',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -285,6 +291,9 @@ class AppL10nTg extends AppL10n {
       'Тамосҳо пас аз вуруд ва мубодилаи тамос дастрасанд';
 
   @override
+  String get chatOpensAfterBid => 'Чат пас аз посухи усто кушода мешавад';
+
+  @override
   String get availableNow => 'Фармоиш қабул мекунад';
 
   @override
@@ -292,7 +301,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String completedOrders(int count) {
-    return 'Фармоишҳои иҷрошуда: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Фармоишҳои иҷрошуда: $count',
+      one: '$count фармоиши иҷрошуда',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -395,7 +410,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String bidsCount(int count) {
-    return 'Посухҳо: $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Посухҳо: $count',
+      one: '$count посух',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -729,6 +750,26 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get radiusLabel => 'Радиуси сафар, км';
+
+  @override
+  String get baseLocationLabel => 'Нуқтаи рафтан';
+
+  @override
+  String get baseLocationHint =>
+      'Аз рӯи он фармоишҳои наздик шуморо дар радиус меёбанд';
+
+  @override
+  String get baseLocationUnset =>
+      'Муайян нест — ба интихоби масофа дохил намешавед';
+
+  @override
+  String get baseLocationCityCenter => 'Маркази шаҳр';
+
+  @override
+  String get baseLocationNoCity => 'Аввал шаҳрро интихоб кунед';
+
+  @override
+  String get baseLocationNoCenter => 'Ин шаҳр координатаи марказ надорад';
 
   @override
   String get availabilityLabel => 'Фармоиш қабул мекунам';

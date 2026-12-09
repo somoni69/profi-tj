@@ -57,8 +57,10 @@ class _OrderDetailsView extends StatelessWidget {
       if (context.mounted) {
         context.push('/chat/${thread.id}?title=${Uri.encodeComponent(name)}');
       }
-    } on Failure {
-      if (context.mounted) showAppSnackBar(context, l10n.contactsRequireAuth);
+    } on Failure catch (failure) {
+      if (context.mounted) {
+        showAppSnackBar(context, failure.localized(l10n));
+      }
     }
   }
 
@@ -161,10 +163,15 @@ class _OrderDetailsView extends StatelessWidget {
           // Смена состояния (спиннер → содержимое) — плавным перекрёстным
           // затуханием, а не скачком.
           return AppStateSwitcher(
-            child: ListView(
+            child: CustomScrollView(
               key: const ValueKey('order-content'),
-              padding: LiquidGlassInsets.content(context),
-              children: [
+              slivers: [
+                SliverPadding(
+                  padding: LiquidGlassInsets.content(context),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverList(
+                        delegate: SliverChildListDelegate([
                 const DemoNoticeBar(),
                 Text(
                   order.title,
@@ -244,42 +251,56 @@ class _OrderDetailsView extends StatelessWidget {
                           height: 96,
                           child: AppNetworkImage(
                             url: order.attachments[index].url,
+                            logicalWidth: 96,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ],
+                        ]),
+                      ),
+                      if (isOwner && state.bids.isNotEmpty)
+                        SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final bid = state.bids[index];
+                              return BidCardWidget(
+                                bid: bid,
+                                busy: state.busy,
+                                onChoose: order.status == OrderStatus.published
+                                    ? () => _choose(context, bid.id)
+                                    : null,
+                                onOpenContact:
+                                    (order.status == OrderStatus.published ||
+                                            order.status ==
+                                                OrderStatus.inProgress) &&
+                                        (bid.status == BidStatus.sent ||
+                                            bid.status ==
+                                                BidStatus.viewedByClient)
+                                    ? () => _openContact(context, bid.id)
+                                    : null,
+                                onWrite: bid.specialist == null
+                                    ? null
+                                    : () => _writeToSpecialist(
+                                        context,
+                                        bid.specialist!.id,
+                                        bid.specialist!.name,
+                                      ),
+                              );
+                            },
+                            childCount: state.bids.length,
+                          ),
+                        ),
+                      SliverList(
+                        delegate: SliverChildListDelegate([
                 if (isOwner) ...[
                   SectionTitle(l10n.orderBidsTitle),
                   if (state.bids.isEmpty)
                     Text(
                       l10n.noBidsYet,
                       style: Theme.of(context).textTheme.bodySmall,
-                    )
-                  else
-                    for (final bid in state.bids)
-                      BidCardWidget(
-                        bid: bid,
-                        busy: state.busy,
-                        onChoose: order.status == OrderStatus.published
-                            ? () => _choose(context, bid.id)
-                            : null,
-                        onOpenContact:
-                            (order.status == OrderStatus.published ||
-                                    order.status == OrderStatus.inProgress) &&
-                                (bid.status == BidStatus.sent ||
-                                    bid.status == BidStatus.viewedByClient)
-                            ? () => _openContact(context, bid.id)
-                            : null,
-                        onWrite: bid.specialist == null
-                            ? null
-                            : () => _writeToSpecialist(
-                                context,
-                                bid.specialist!.id,
-                                bid.specialist!.name,
-                              ),
-                      ),
+                    ),
                   if (state.bidsHasMore)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -395,6 +416,11 @@ class _OrderDetailsView extends StatelessWidget {
                   ],
                 ],
                 const SizedBox(height: 24),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );

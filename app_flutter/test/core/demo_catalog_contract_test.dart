@@ -30,6 +30,16 @@ void main() {
       expect(city.nameRu, backend['name_ru'], reason: city.slug);
       expect(city.nameTg, backend['name_tg'], reason: city.slug);
       expect(
+        city.centerLat,
+        closeTo(double.parse(backend['center_lat'] as String), 1e-6),
+        reason: city.slug,
+      );
+      expect(
+        city.centerLng,
+        closeTo(double.parse(backend['center_lng'] as String), 1e-6),
+        reason: city.slug,
+      );
+      expect(
         city.districts.map((d) => d.nameRu).toSet(),
         (backend['districts'] as List)
             .map((d) => (d as Map<String, dynamic>)['name_ru'])

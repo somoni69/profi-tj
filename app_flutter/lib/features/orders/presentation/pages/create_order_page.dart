@@ -584,6 +584,8 @@ class _DetailsStep extends StatelessWidget {
                       File(path),
                       width: 88,
                       height: 88,
+                      cacheWidth: _decodePixels(context, 88),
+                      cacheHeight: _decodePixels(context, 88),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
                         width: 88,
@@ -722,4 +724,9 @@ class _PlaceStep extends StatelessWidget {
       ],
     );
   }
+}
+
+int _decodePixels(BuildContext context, int logical) {
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  return (logical * ratio).round().clamp(1, 2048);
 }

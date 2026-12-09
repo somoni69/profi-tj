@@ -98,6 +98,8 @@ class OrderDraftState extends Equatable {
     'description': description,
     'city_id': cityId,
     'district_id': districtId,
+    'address': address,
+    'photos': photos,
     'desired_date': desiredDate?.toIso8601String(),
     'urgency': urgency.name,
     'budget': budgetInput,
@@ -111,7 +113,11 @@ class OrderDraftState extends Equatable {
         description: (json['description'] as String?) ?? '',
         cityId: json['city_id'] as String?,
         districtId: json['district_id'] as String?,
-        address: '',
+        address: (json['address'] as String?) ?? '',
+        photos: [
+          for (final path in (json['photos'] as List?) ?? const [])
+            if (path is String) path,
+        ],
         desiredDate: json['desired_date'] == null
             ? null
             : DateTime.tryParse(json['desired_date'] as String),

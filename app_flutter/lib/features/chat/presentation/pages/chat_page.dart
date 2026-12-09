@@ -41,7 +41,7 @@ class _ChatView extends StatefulWidget {
   State<_ChatView> createState() => _ChatViewState();
 }
 
-class _ChatViewState extends State<_ChatView> {
+class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
 
@@ -55,18 +55,96 @@ class _ChatViewState extends State<_ChatView> {
   bool _awaitingSent = false;
   String _pendingText = '';
 
+  /// Пока первая страница не прижата к низу, скролл вверх не догружает историю:
+  /// список стартует с offset 0, и ложный «верх» запросил бы старые страницы.
+  bool _readyForOlder = false;
+
+  /// Запрос старой страницы уже ушёл — повтор с того же края не шлём.
+  bool _olderInFlight = false;
+
+  /// maxScrollExtent до вставки старых сообщений: после вставки возвращаем
+  /// видимые пузыри на место, иначе список прыгает к началу истории.
+  double? _anchorExtent;
+
+  int _knownCount = 0;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_onScroll);
     SecureScreen.set(true);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     SecureScreen.set(false);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    context.read<ChatCubit>().refresh();
+  }
+
+  void _onScroll() {
+    if (!_readyForOlder || _olderInFlight) return;
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.pixels > 72) return;
+    final cubit = context.read<ChatCubit>();
+    if (!cubit.state.hasOlder || cubit.state.loading || cubit.state.loadingOlder) {
+      return;
+    }
+    _olderInFlight = true;
+    _anchorExtent = _scrollController.position.maxScrollExtent;
+    cubit.loadOlder();
+  }
+
+  bool get _nearBottom {
+    if (!_scrollController.hasClients) return true;
+    final position = _scrollController.position;
+    return position.maxScrollExtent - position.pixels < 96;
+  }
+
+  void _jumpToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      _readyForOlder = true;
+    });
+  }
+
+  void _animateToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  void _restoreAfterOlder() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_scrollController.hasClients && _anchorExtent != null) {
+        final delta =
+            _scrollController.position.maxScrollExtent - _anchorExtent!;
+        if (delta > 0) {
+          final target = _scrollController.position.pixels + delta;
+          _scrollController.jumpTo(
+            target.clamp(0, _scrollController.position.maxScrollExtent),
+          );
+        }
+      }
+      _anchorExtent = null;
+      _olderInFlight = false;
+    });
   }
 
   void _send() {
@@ -107,18 +185,6 @@ class _ChatViewState extends State<_ChatView> {
     });
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
   /// Список сообщений. Вынесен отдельным методом: переключатель состояния
   /// не должен тянуть за собой глубокую вложенность разметки.
   Widget _messagesList(
@@ -127,14 +193,27 @@ class _ChatViewState extends State<_ChatView> {
     ChatCubit cubit,
     String locale,
   ) {
+    final olderHeader = state.loadingOlder;
     return ListView.builder(
       key: const ValueKey('chat-content'),
       controller: _scrollController,
       // Нижний запас — чтобы последнее сообщение не пряталось за стеклом ввода.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: state.messages.length,
+      itemCount: state.messages.length + (olderHeader ? 1 : 0),
       itemBuilder: (context, index) {
-        final message = state.messages[index];
+        if (olderHeader && index == 0) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final message = state.messages[olderHeader ? index - 1 : index];
         final mine = message.senderId == cubit.currentUserId;
         final scheme = Theme.of(context).colorScheme;
         final bubble = Align(
@@ -213,6 +292,9 @@ class _ChatViewState extends State<_ChatView> {
                 Expanded(
                   child: BlocConsumer<ChatCubit, ChatState>(
                     listener: (context, state) {
+                      final grew = state.messages.length > _knownCount;
+                      final finishedOlder = _olderInFlight && !state.loadingOlder;
+                      _knownCount = state.messages.length;
                       if (state.error != null) {
                         // Отправка не удалась — возвращаем набранный текст.
                         if (_awaitingSent && _controller.text.isEmpty) {
@@ -220,8 +302,15 @@ class _ChatViewState extends State<_ChatView> {
                         }
                         _awaitingSent = false;
                         showAppSnackBar(context, state.error!.localized(l10n));
-                      } else {
-                        _scrollToBottom();
+                      }
+                      if (finishedOlder) {
+                        _restoreAfterOlder();
+                      } else if (!state.loading && state.error == null) {
+                        if (!_readyForOlder) {
+                          _jumpToBottom();
+                        } else if (grew && _nearBottom) {
+                          _animateToBottom();
+                        }
                       }
                       _trackNewMessage(context, state);
                     },

@@ -2,7 +2,7 @@ import Image from "next/image";
 
 export function Logo({
   variant = "light",
-  className = "h-8 w-auto",
+  className = "h-9 w-auto",
 }: {
   variant?: "light" | "dark";
   className?: string;

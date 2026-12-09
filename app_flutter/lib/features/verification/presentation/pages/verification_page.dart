@@ -82,7 +82,8 @@ class _VerificationView extends StatelessWidget {
           } else if (state.error != null) {
             showAppSnackBar(
               context,
-              state.error is ValidationFailure
+              state.error is ValidationFailure &&
+                      (state.error! as ValidationFailure).errors.isEmpty
                   ? l10n.attachBothPhotos
                   : state.error!.localized(l10n),
             );

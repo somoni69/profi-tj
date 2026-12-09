@@ -10,7 +10,6 @@ use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Support\Contracts\PushNotifierInterface;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Chat\Support\FakePushNotifier;
 
@@ -270,9 +269,7 @@ it('accepts a body of exactly 2000 characters', function (): void {
         ->assertCreated();
 });
 
-it('exposes attachment_url via public_media disk', function (): void {
-    Storage::fake('public_media');
-
+it('does not expose attachment_url until upload exists', function (): void {
     $client = User::factory()->create();
     $chat = Chat::factory()->create(['client_id' => $client->id]);
     ChatMessage::factory()->for($chat)->create([
@@ -285,8 +282,8 @@ it('exposes attachment_url via public_media disk', function (): void {
 
     $response = $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertOk();
 
-    expect($response->json('data.0.attachment_url'))->toBeString()
-        ->and($response->json('data.0.attachment_url'))->toContain('chat/photo.jpg');
+    expect($response->json('data.0'))->not->toHaveKey('attachment_url')
+        ->and($response->json('data.0.body'))->toBeString();
 });
 
 it('requires authentication for chat endpoints', function (): void {

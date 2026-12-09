@@ -53,6 +53,8 @@ class City extends Equatable with BilingualNames {
     required this.slug,
     required this.nameRu,
     required this.nameTg,
+    this.centerLat,
+    this.centerLng,
     this.districts = const [],
   });
 
@@ -62,10 +64,15 @@ class City extends Equatable with BilingualNames {
   final String nameRu;
   @override
   final String nameTg;
+
+  /// Центр города из каталога (`center_lat` / `center_lng`).
+  final double? centerLat;
+  final double? centerLng;
   final List<District> districts;
 
   @override
-  List<Object?> get props => [id, slug, nameRu, nameTg, districts];
+  List<Object?> get props =>
+      [id, slug, nameRu, nameTg, centerLat, centerLng, districts];
 }
 
 /// Плоский список всех категорий дерева (поиск, резолв цен).

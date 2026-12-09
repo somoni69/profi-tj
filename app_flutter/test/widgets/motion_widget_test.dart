@@ -166,6 +166,11 @@ void main() {
       await loginDemo();
       await getIt<AuthCubit>().switchRole(UserRole.specialist);
 
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(wrapWithL10n(const ProfileEditPage()));
       await tester.pumpAndSettle();
 

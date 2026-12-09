@@ -70,8 +70,10 @@ class _SpecialistViewState extends State<_SpecialistView> {
           '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
         );
       }
-    } on Failure {
-      if (context.mounted) showAppSnackBar(context, l10n.contactsRequireAuth);
+    } on Failure catch (failure) {
+      if (context.mounted) {
+        showAppSnackBar(context, failure.localized(l10n));
+      }
     }
   }
 
@@ -101,7 +103,14 @@ class _SpecialistViewState extends State<_SpecialistView> {
           ),
         ],
       ),
-      body: BlocBuilder<SpecialistProfileCubit, SpecialistProfileState>(
+      body: BlocListener<SpecialistProfileCubit, SpecialistProfileState>(
+        listenWhen: (previous, current) =>
+            current.reviewsError != null &&
+            current.reviewsError != previous.reviewsError,
+        listener: (context, state) {
+          showAppSnackBar(context, state.reviewsError!.localized(l10n));
+        },
+        child: BlocBuilder<SpecialistProfileCubit, SpecialistProfileState>(
         builder: (context, state) {
           if (state.loading) {
             return const AppStateSwitcher(
@@ -123,10 +132,15 @@ class _SpecialistViewState extends State<_SpecialistView> {
           // Смена состояния (спиннер → анкета) — плавным перекрёстным
           // затуханием, а не скачком.
           return AppStateSwitcher(
-            child: ListView(
+            child: CustomScrollView(
               key: const ValueKey('specialist-content'),
-              padding: LiquidGlassInsets.content(context),
-              children: [
+              slivers: [
+                SliverPadding(
+                  padding: LiquidGlassInsets.content(context),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverList(
+                        delegate: SliverChildListDelegate([
                 const DemoNoticeBar(),
                 Row(
                   children: [
@@ -230,54 +244,94 @@ class _SpecialistViewState extends State<_SpecialistView> {
                       for (final photo in profile.portfolio)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: AppNetworkImage(url: photo.url),
+                          child: AppNetworkImage(
+                            url: photo.url,
+                            logicalWidth: 110,
+                          ),
                         ),
                     ],
                   ),
                 ],
                 SectionTitle(l10n.reviewsTitle),
-                if (profile.reviews.isEmpty)
+                if (state.visibleReviews().isEmpty)
                   Text(
                     l10n.noReviews,
                     style: Theme.of(context).textTheme.bodySmall,
-                  )
-                else
-                  for (final review in profile.reviews)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.star,
-                                  size: 16,
-                                  color: scheme.secondary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text('${review.rating}'),
-                                const Spacer(),
-                                Text(
-                                  review.clientName ?? '',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                            if (review.comment != null) ...[
-                              const SizedBox(height: 6),
-                              Text(review.comment!),
-                            ],
-                            const SizedBox(height: 4),
-                            Text(
-                              formatDate(review.createdAt, locale),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
+                  ),
+                        ]),
                       ),
+                      if (state.visibleReviews().isNotEmpty)
+                        SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final review = state.visibleReviews()[index];
+                              return Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.star,
+                                            size: 16,
+                                            color: scheme.secondary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text('${review.rating}'),
+                                          const Spacer(),
+                                          Text(
+                                            review.clientName ?? '',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ),
+                                      if (review.comment != null) ...[
+                                        const SizedBox(height: 6),
+                                        Text(review.comment!),
+                                      ],
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        formatDate(review.createdAt, locale),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            childCount: state.visibleReviews().length,
+                          ),
+                        ),
+                      SliverList(
+                        delegate: SliverChildListDelegate([
+                if (state.reviewsHasMore ||
+                    (state.reviewsPage == 0 &&
+                        card.reviewsCount > state.visibleReviews().length))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const Key('specialist_reviews_more'),
+                      onPressed: state.loadingReviews
+                          ? null
+                          : () => context
+                              .read<SpecialistProfileCubit>()
+                              .loadMoreReviews(),
+                      child: state.loadingReviews
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l10n.loadMore),
                     ),
+                  ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
@@ -309,10 +363,16 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 24),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           );
         },
+        ),
       ),
     );
   }

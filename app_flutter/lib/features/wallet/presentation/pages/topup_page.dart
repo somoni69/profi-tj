@@ -89,7 +89,8 @@ class _TopupViewState extends State<_TopupView> {
         } else if (state.error != null) {
           showAppSnackBar(
             context,
-            state.error is ValidationFailure
+            state.error is ValidationFailure &&
+                    (state.error! as ValidationFailure).errors.isEmpty
                 ? l10n.topupMinAmount
                 : state.error!.localized(l10n),
           );

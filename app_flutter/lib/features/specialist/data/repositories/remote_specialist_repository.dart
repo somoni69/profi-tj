@@ -38,15 +38,28 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   }
 
   @override
-  Future<List<Review>> reviews(String userId) async {
-    final data = await _api.get('/specialists/$userId/reviews');
-    return jsonList(data).map((e) => ReviewModel.fromJson(e).toEntity()).toList();
+  Future<Page<Review>> reviews(String userId, {int page = 1}) async {
+    final body = await _api.getBody(
+      '/specialists/$userId/reviews',
+      query: {'page': page},
+    );
+    final items = jsonList(body['data'])
+        .map((e) => ReviewModel.fromJson(e).toEntity())
+        .toList();
+    final meta = body['meta'];
+    return pageFrom(
+      items,
+      meta is Map ? Map<String, dynamic>.from(meta) : null,
+    );
   }
 
   @override
   Future<SpecialistProfile> myProfile() async {
-    final data = await _api.get('/specialist/profile');
-    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+    final data = jsonMap(await _api.get('/specialist/profile'));
+    return _withBase(
+      SpecialistProfileModel.fromApiJson(data).toEntity(),
+      data,
+    );
   }
 
   @override
@@ -56,15 +69,22 @@ class RemoteSpecialistRepository implements SpecialistRepository {
     String? cityId,
     int? serviceRadiusKm,
     bool? isAvailable,
+    double? baseLatitude,
+    double? baseLongitude,
   }) async {
-    final data = await _api.put('/specialist/profile', body: {
+    final data = jsonMap(await _api.put('/specialist/profile', body: {
       'bio': ?bio,
       'experience_years': ?experienceYears,
       'city_id': ?cityId,
       'service_radius_km': ?serviceRadiusKm,
       'is_available': ?isAvailable,
-    });
-    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+      'base_latitude': ?baseLatitude,
+      'base_longitude': ?baseLongitude,
+    }));
+    return _withBase(
+      SpecialistProfileModel.fromApiJson(data).toEntity(),
+      data,
+    );
   }
 
   @override
@@ -100,4 +120,20 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   @override
   Future<void> removePortfolio(String photoId) async =>
       _api.delete('/specialist/portfolio/$photoId');
+}
+
+SpecialistProfile _withBase(SpecialistProfile profile, Map<String, dynamic> json) {
+  final latitude = _coord(json['base_latitude']);
+  final longitude = _coord(json['base_longitude']);
+  if (latitude == null && longitude == null) return profile;
+  return profile.copyWith(
+    baseLatitude: latitude ?? profile.baseLatitude,
+    baseLongitude: longitude ?? profile.baseLongitude,
+  );
+}
+
+double? _coord(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
 }

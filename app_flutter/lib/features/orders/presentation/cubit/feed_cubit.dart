@@ -79,15 +79,25 @@ class FeedCubit extends Cubit<FeedState> {
   final CatalogRepository _catalog;
 
   Future<void> load() async {
+    // Каталог уже на экране: обновление ленты и повтор после отклика
+    // не должны заново тянуть города и категории.
+    final reuseCatalog = state.categories.isNotEmpty && state.cities.isNotEmpty;
     emit(state.copyWith(loading: true));
     try {
-      final categories = await _catalog.categories();
-      final cities = await _catalog.cities();
-      final result = await _repository.feed(
+      final categoriesFuture = reuseCatalog
+          ? Future.value(state.categories)
+          : _catalog.categories();
+      final citiesFuture = reuseCatalog
+          ? Future.value(state.cities)
+          : _catalog.cities();
+      final feedFuture = _repository.feed(
         categoryId: state.categoryId,
         cityId: state.cityId,
         districtId: state.districtId,
       );
+      final categories = await categoriesFuture;
+      final cities = await citiesFuture;
+      final result = await feedFuture;
       if (isClosed) return;
       emit(state.copyWith(
         loading: false,

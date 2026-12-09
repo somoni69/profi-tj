@@ -91,6 +91,8 @@ extension CityModelX on CityModel {
         slug: slug,
         nameRu: nameRu,
         nameTg: nameTg,
+        centerLat: centerLat,
+        centerLng: centerLng,
         districts: districts.map((d) => d.toEntity()).toList(),
       );
 }

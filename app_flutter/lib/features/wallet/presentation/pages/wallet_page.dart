@@ -129,37 +129,7 @@ class _WalletView extends StatelessWidget {
       ),
       SectionTitle(l10n.transactionsTitle),
       if (wallet.transactions.isEmpty)
-        Text(l10n.noTransactions, style: Theme.of(context).textTheme.bodySmall)
-      else
-        for (final tx in wallet.transactions)
-          ListTile(
-            key: Key('transaction_${tx.id}'),
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              backgroundColor: tx.amount >= 0
-                  ? scheme.tertiaryContainer
-                  : scheme.errorContainer,
-              child: Icon(
-                tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
-                color: tx.amount >= 0
-                    ? scheme.onTertiaryContainer
-                    : scheme.onErrorContainer,
-                size: 20,
-              ),
-            ),
-            title: Text(transactionTypeLabel(l10n, tx.type)),
-            subtitle: Text(
-              '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance}'
-              ' • ${formatDateTime(tx.createdAt, locale)}',
-            ),
-            trailing: Text(
-              '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: tx.amount >= 0 ? scheme.tertiary : scheme.error,
-              ),
-            ),
-          ),
+        Text(l10n.noTransactions, style: Theme.of(context).textTheme.bodySmall),
       if (wallet.transactionsHasMore)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -179,6 +149,7 @@ class _WalletView extends StatelessWidget {
         ),
       const SizedBox(height: 24),
     ];
+    final transactions = wallet.transactions;
 
     return RefreshIndicator(
       key: const ValueKey('wallet-list'),
@@ -186,8 +157,50 @@ class _WalletView extends StatelessWidget {
       onRefresh: () => context.read<WalletCubit>().load(),
       child: RevealList(
         padding: LiquidGlassInsets.content(context),
-        itemCount: children.length,
-        itemBuilder: (context, index) => children[index],
+        itemCount: children.length + transactions.length,
+        itemBuilder: (context, index) {
+          // История — после заголовка секции (и пустого текста, если его нет).
+          // Строки собираются только для видимых индексов.
+          final historyStart = children.indexWhere(
+            (child) => child is SectionTitle,
+          );
+          final insertAt = historyStart + 1 +
+              (transactions.isEmpty ? 1 : 0);
+          if (index < insertAt) return children[index];
+          final txIndex = index - insertAt;
+          if (txIndex < transactions.length) {
+            final tx = transactions[txIndex];
+            return ListTile(
+              key: Key('transaction_${tx.id}'),
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: tx.amount >= 0
+                    ? scheme.tertiaryContainer
+                    : scheme.errorContainer,
+                child: Icon(
+                  tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
+                  color: tx.amount >= 0
+                      ? scheme.onTertiaryContainer
+                      : scheme.onErrorContainer,
+                  size: 20,
+                ),
+              ),
+              title: Text(transactionTypeLabel(l10n, tx.type)),
+              subtitle: Text(
+                '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance}'
+                ' • ${formatDateTime(tx.createdAt, locale)}',
+              ),
+              trailing: Text(
+                '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: tx.amount >= 0 ? scheme.tertiary : scheme.error,
+                ),
+              ),
+            );
+          }
+          return children[index - transactions.length];
+        },
       ),
     );
   }

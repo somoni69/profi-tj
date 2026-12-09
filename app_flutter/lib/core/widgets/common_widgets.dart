@@ -226,12 +226,15 @@ class AppAvatar extends StatelessWidget {
     if (url == null || url!.isEmpty) {
       return InitialsAvatar(name: name, radius: radius);
     }
+    final cachePx = _cachePixels(context, radius * 2);
     return ClipOval(
       child: CachedNetworkImage(
         imageUrl: url!,
         width: radius * 2,
         height: radius * 2,
         fit: BoxFit.cover,
+        memCacheWidth: cachePx,
+        maxWidthDiskCache: cachePx,
         placeholder: (_, _) => InitialsAvatar(name: name, radius: radius),
         errorWidget: (_, _, _) => InitialsAvatar(name: name, radius: radius),
       ),
@@ -244,17 +247,27 @@ class AppNetworkImage extends StatelessWidget {
     super.key,
     required this.url,
     this.fit = BoxFit.cover,
+    this.logicalWidth,
   });
 
   final String url;
   final BoxFit fit;
 
+  /// Ширина слота в логических пикселях. Декодирование — в физических,
+  /// иначе на слабом Android в память попадает исходный снимок.
+  final int? logicalWidth;
+
   @override
   Widget build(BuildContext context) {
     if (url.startsWith('http')) {
+      final cachePx = logicalWidth == null
+          ? null
+          : _cachePixels(context, logicalWidth!.toDouble());
       return CachedNetworkImage(
         imageUrl: url,
         fit: fit,
+        memCacheWidth: cachePx,
+        maxWidthDiskCache: cachePx,
         placeholder: (_, _) => Container(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
         ),
@@ -269,6 +282,11 @@ class AppNetworkImage extends StatelessWidget {
       child: const Icon(Icons.image_outlined),
     );
   }
+}
+
+int _cachePixels(BuildContext context, double logical) {
+  final ratio = MediaQuery.devicePixelRatioOf(context);
+  return (logical * ratio).round().clamp(1, 2048);
 }
 
 class PassportBadge extends StatelessWidget {
