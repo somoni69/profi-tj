@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/di/injection.dart';
@@ -11,7 +14,16 @@ import '../helpers/harness.dart';
 class MockVerificationRepository extends Mock implements VerificationRepository {}
 
 void main() {
-  setUp(() => setupDemoDependencies());
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    await setupDemoDependencies();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => Directory.systemTemp.path,
+    );
+  });
   tearDown(tearDownDependencies);
 
   group('VerificationCubit (demo)', () {
@@ -29,6 +41,29 @@ void main() {
       await cubit.submit();
       expect(cubit.state.error, isA<ValidationFailure>());
       expect(cubit.state.submitted, isFalse);
+    });
+
+    test('после отправки стирается только фото из временной папки', () async {
+      await loginDemo();
+      final temp = Directory.systemTemp;
+      final inside = File('${temp.path}/profi_kyc_test.jpg');
+      await inside.writeAsString('passport');
+      final outsideDir = await Directory.systemTemp.createTemp('profi_outside');
+      final outside = File('${outsideDir.path}/secret.jpg');
+      await outside.writeAsString('secret');
+      addTearDown(() async {
+        if (await outside.exists()) await outside.delete();
+        if (await outsideDir.exists()) await outsideDir.delete();
+      });
+
+      final cubit = VerificationCubit(getIt<VerificationRepository>());
+      addTearDown(cubit.close);
+      cubit.setPassport(inside.path);
+      cubit.setSelfie('${temp.path}/nested/../secret.jpg');
+      await cubit.submit();
+
+      expect(inside.existsSync(), isFalse);
+      expect(outside.existsSync(), isTrue);
     });
 
     test('паспорт + селфи → pending', () async {

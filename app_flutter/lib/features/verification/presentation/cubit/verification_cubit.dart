@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../domain/entities.dart';
@@ -52,14 +53,29 @@ class VerificationState extends Equatable {
       [loading, info, passportPath, selfiePath, submitting, submitted, error];
 }
 
+/// Стирает локальное KYC-фото только если канонический путь лежит внутри
+/// временной папки приложения. Чужой путь и `..` не удаляем.
 Future<void> _deleteQuietly(String? path) async {
   if (path == null || path.isEmpty) return;
+  if (path.split(RegExp(r'[\\/]')).contains('..')) return;
   try {
     final file = File(path);
-    if (await file.exists()) await file.delete();
+    if (!await file.exists()) return;
+    final canonical = await file.resolveSymbolicLinks();
+    final tempRoot = await Directory(
+      (await getTemporaryDirectory()).path,
+    ).resolveSymbolicLinks();
+    if (!_isInside(tempRoot, canonical)) return;
+    await File(canonical).delete();
   } on Exception {
     // Успешная отправка важнее локальной уборки.
   }
+}
+
+bool _isInside(String root, String file) {
+  final normalizedRoot = root.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+  final normalizedFile = file.replaceAll('\\', '/');
+  return normalizedFile.startsWith('$normalizedRoot/');
 }
 
 class VerificationCubit extends Cubit<VerificationState> {
