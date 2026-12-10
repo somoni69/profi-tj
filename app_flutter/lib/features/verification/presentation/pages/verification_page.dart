@@ -261,6 +261,13 @@ class _PhotoPicker extends StatelessWidget {
               File(path!),
               height: 140,
               fit: BoxFit.cover,
+              // Фото с камеры — мегапиксели: декодируем под слот, не целиком.
+              cacheWidth:
+                  (MediaQuery.sizeOf(context).width *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+              cacheHeight: (140 * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
               errorBuilder: (_, _, _) => Container(
                 height: 140,
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,

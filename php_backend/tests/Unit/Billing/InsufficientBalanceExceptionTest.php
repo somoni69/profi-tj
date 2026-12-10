@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 it('renders as HTTP 402 with contract error shape', function () {
     $exception = new InsufficientBalanceException('5.00', '2.00');
 
-    $response = $exception->render(new Request());
+    $response = $exception->render(new Request);
     $payload = $response->getData(true);
 
     expect($response->getStatusCode())->toBe(402)

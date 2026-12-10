@@ -96,7 +96,9 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     if (!_scrollController.hasClients) return;
     if (_scrollController.position.pixels > 72) return;
     final cubit = context.read<ChatCubit>();
-    if (!cubit.state.hasOlder || cubit.state.loading || cubit.state.loadingOlder) {
+    if (!cubit.state.hasOlder ||
+        cubit.state.loading ||
+        cubit.state.loadingOlder) {
       return;
     }
     _olderInFlight = true;
@@ -293,7 +295,8 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                   child: BlocConsumer<ChatCubit, ChatState>(
                     listener: (context, state) {
                       final grew = state.messages.length > _knownCount;
-                      final finishedOlder = _olderInFlight && !state.loadingOlder;
+                      final finishedOlder =
+                          _olderInFlight && !state.loadingOlder;
                       _knownCount = state.messages.length;
                       if (state.error != null) {
                         // Отправка не удалась — возвращаем набранный текст.
@@ -347,10 +350,11 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                   children: [
                     Expanded(
                       child: LiquidGlassSurface(
-                        sigma: LiquidGlassTokens.sigma(
-                          context,
-                          LiquidGlassTokens.blurMd,
-                        ),
+                        // Поле ввода непрозрачное: blur на слабых GPU не
+                        // виден и не нужен — как у нижней панели.
+                        sigma: LiquidGlassQuality.reducedOf(context)
+                            ? 0
+                            : LiquidGlassTokens.blurMd,
                         borderRadius: BorderRadius.circular(24),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,

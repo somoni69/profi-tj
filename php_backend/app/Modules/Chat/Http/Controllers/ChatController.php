@@ -21,11 +21,23 @@ class ChatController
 
     /**
      * GET /chats — чаты, где auth-пользователь клиент или мастер (пагинация).
+     * Необязательные фильтры specialist_id / order_id сужают список внутри
+     * participant-scope: клиент находит тред мастера или заказа одним
+     * запросом вместо обхода страниц.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $filters = $request->validate([
+            'specialist_id' => ['nullable', 'uuid'],
+            'order_id' => ['nullable', 'uuid'],
+        ]);
+
         return ChatResource::collection(
-            $this->chats->listForUser($request->user())->withQueryString(),
+            $this->chats->listForUser(
+                $request->user(),
+                specialistId: $filters['specialist_id'] ?? null,
+                orderId: $filters['order_id'] ?? null,
+            )->withQueryString(),
         );
     }
 

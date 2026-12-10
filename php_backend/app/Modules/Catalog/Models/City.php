@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Models;
 
-use Database\Factories\CityFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\CityFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +14,7 @@ class City extends Model
 {
     /** @use HasFactory<CityFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

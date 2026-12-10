@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist\Services;
 
-use App\Modules\Auth\Models\User;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;

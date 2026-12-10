@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Specialist\Models\SpecialistService;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

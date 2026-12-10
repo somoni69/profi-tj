@@ -11,31 +11,26 @@ import 'demo_data.dart';
 /// Мутабельное in-memory состояние demo-режима: имитирует бэкенд
 /// (ledger с бонусным списанием первым, отклики, чаты, KYC).
 class DemoStore {
-  DemoStore() {
-    specialists = DemoData.specialists();
-    orders = DemoData.orders();
-    bids = [
-      for (final b in DemoData.bids(specialists))
-        if (b.status == BidStatus.accepted || b.status == BidStatus.contactsExchanged)
-          b.copyWith(specialistPhone: _demoPhoneFor(b.specialist?.id ?? b.id))
-        else
-          b,
-    ];
-    transactions = DemoData.transactions();
-    threads = DemoData.chatThreads();
-    messages = DemoData.chatMessages();
-  }
-
   final List<Category> categories = DemoData.categories;
   final List<City> cities = DemoData.cities;
 
   User? currentUser;
-  late List<SpecialistProfile> specialists;
-  late List<Order> orders;
-  late List<Bid> bids;
-  late List<WalletTransaction> transactions;
-  late List<ChatThread> threads;
-  late Map<String, List<ChatMessage>> messages;
+  // Ленивая инициализация: первый кадр (каталог) не ждёт построения всех
+  // демо-сущностей — списки строятся при первом обращении к своей фиче.
+  late List<SpecialistProfile> specialists = DemoData.specialists();
+  late List<Order> orders = DemoData.orders();
+  late List<Bid> bids = _buildBids();
+  late List<WalletTransaction> transactions = DemoData.transactions();
+  late List<ChatThread> threads = DemoData.chatThreads();
+  late Map<String, List<ChatMessage>> messages = DemoData.chatMessages();
+
+  List<Bid> _buildBids() => [
+        for (final b in DemoData.bids(specialists))
+          if (b.status == BidStatus.accepted || b.status == BidStatus.contactsExchanged)
+            b.copyWith(specialistPhone: _demoPhoneFor(b.specialist?.id ?? b.id))
+          else
+            b,
+      ];
 
   double balance = 50;
   double bonusBalance = 0;

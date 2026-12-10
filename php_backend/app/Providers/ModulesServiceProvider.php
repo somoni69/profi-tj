@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Modules\Auth\AuthServiceProvider;
+use App\Modules\Billing\BillingServiceProvider;
+use App\Modules\Catalog\CatalogServiceProvider;
+use App\Modules\Chat\ChatServiceProvider;
+use App\Modules\Orders\OrdersServiceProvider;
+use App\Modules\Reviews\ReviewsServiceProvider;
+use App\Modules\Specialist\SpecialistServiceProvider;
+use App\Modules\Verification\VerificationServiceProvider;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -14,14 +22,14 @@ class ModulesServiceProvider extends ServiceProvider
 {
     /** @var array<int, class-string<ServiceProvider>> */
     private const MODULES = [
-        \App\Modules\Auth\AuthServiceProvider::class,
-        \App\Modules\Catalog\CatalogServiceProvider::class,
-        \App\Modules\Specialist\SpecialistServiceProvider::class,
-        \App\Modules\Verification\VerificationServiceProvider::class,
-        \App\Modules\Orders\OrdersServiceProvider::class,
-        \App\Modules\Billing\BillingServiceProvider::class,
-        \App\Modules\Chat\ChatServiceProvider::class,
-        \App\Modules\Reviews\ReviewsServiceProvider::class,
+        AuthServiceProvider::class,
+        CatalogServiceProvider::class,
+        SpecialistServiceProvider::class,
+        VerificationServiceProvider::class,
+        OrdersServiceProvider::class,
+        BillingServiceProvider::class,
+        ChatServiceProvider::class,
+        ReviewsServiceProvider::class,
     ];
 
     public function register(): void

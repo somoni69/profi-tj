@@ -180,20 +180,18 @@ it('returns 404 for reviews of an unknown specialist', function (): void {
         ->assertNotFound();
 });
 
-it('returns 422 for a non-uuid specialist id without hitting the database', function (): void {
+it('returns 404 for a non-uuid specialist id without hitting the database', function (): void {
     $this->getJson('/api/v1/specialists/not-a-uuid/reviews')
-        ->assertStatus(422)
-        ->assertJsonValidationErrors('userId');
+        ->assertNotFound();
 });
 
-it('returns 422 for a non-uuid order id without hitting the database', function (): void {
+it('returns 404 for a non-uuid order id without hitting the database', function (): void {
     $client = User::factory()->create();
 
     Sanctum::actingAs($client);
 
     $this->postJson('/api/v1/orders/not-a-uuid/reviews', ['rating' => 5])
-        ->assertStatus(422)
-        ->assertJsonValidationErrors('order');
+        ->assertNotFound();
 
     expect(Review::query()->count())->toBe(0);
 });

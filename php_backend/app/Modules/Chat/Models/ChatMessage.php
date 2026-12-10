@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Chat\Models;
 
 use App\Modules\Auth\Models\User;
-use Database\Factories\ChatMessageFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\ChatMessageFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +15,7 @@ class ChatMessage extends Model
 {
     /** @use HasFactory<ChatMessageFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     public $timestamps = false;

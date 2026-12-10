@@ -6,8 +6,8 @@ namespace App\Modules\Reviews\Models;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
-use Database\Factories\ReviewFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\ReviewFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +19,7 @@ class Review extends Model
 {
     /** @use HasFactory<ReviewFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

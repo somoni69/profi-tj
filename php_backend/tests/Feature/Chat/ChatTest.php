@@ -124,6 +124,64 @@ it('returns a paginated envelope for the chat list', function (): void {
         ->assertJsonPath('meta.last_page', 2);
 });
 
+it('finds a thread beyond the first page by specialist_id filter', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    $target = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+    // 25 чужих тредов того же клиента вытесняют целевой за первую страницу.
+    Chat::factory()->count(25)->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $this->getJson('/api/v1/chats?specialist_id='.$specialist->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $target->id)
+        ->assertJsonPath('meta.total', 1);
+});
+
+it('finds a thread by order_id filter', function (): void {
+    $client = User::factory()->create();
+    $order = Order::factory()->for($client, 'client')->create();
+    $target = Chat::factory()->for($order)->create(['client_id' => $client->id]);
+    Chat::factory()->count(25)->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $this->getJson('/api/v1/chats?order_id='.$order->id)
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $target->id);
+});
+
+it('does not leak a thread to a non-participant filtering by specialist_id', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+    ]);
+    $stranger = User::factory()->create();
+
+    Sanctum::actingAs($stranger);
+
+    $this->getJson('/api/v1/chats?specialist_id='.$specialist->id)
+        ->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('meta.total', 0);
+});
+
+it('rejects a non-uuid chat list filter with 422', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+
+    $this->getJson('/api/v1/chats?specialist_id=not-a-uuid')
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('specialist_id');
+});
+
 it('limits chat messages to the configured rate limit', function (): void {
     $client = User::factory()->create();
     $chat = Chat::factory()->create(['client_id' => $client->id]);

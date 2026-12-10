@@ -16,7 +16,7 @@ API-контракт — [docs/api-contract.md](docs/api-contract.md).
 |---|---|---|
 | `php_backend/` | Laravel 12, PHP 8.4, Pest, PostgreSQL + PostGIS, Redis, Filament | Модульный монолит: API `/api/v1`, админка, ledger кошелька, KYC, модерация |
 | `web_landing/` | Next.js 15 (App Router), TypeScript, Tailwind v4, Vitest | SEO-лендинг и публичные страницы мастеров (`/specialists/[id]`, Schema.org), промо-регистрация усто |
-| `admin-panel/` | Next.js 15, TypeScript, Tailwind v4, Vitest | **Прототип** фронта операторской панели: клиентский гвард, демо-данные, публичный деплой запрещён. Боевая модерация на сервере — Filament в `php_backend` |
+| `admin-panel/` | Next.js 15, TypeScript, Tailwind v4, Vitest | Операторская панель на JSON API Laravel (`POST /api/desk/*`): вход по OTP существующего `admin`/`moderator`, токен Sanctum (`ability: panel`) только в httpOnly-cookie на сервере Next. Вторая поверхность модерации рядом с Filament; матрица паритета — в [docs/api-contract.md](docs/api-contract.md). Фото паспорта панель не показывает (только Filament, временная ссылка 5 минут) |
 | `app_flutter/` | Flutter 3.50 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
 | `docs/` | Markdown + PDF | Бизнес-роадмап, API-контракт, стартовый роадмап (PDF) |
 | `ROADMAP.md` | Markdown | Продуктово-инженерная спека по спринтам, Dockerfile для Railway |
@@ -92,7 +92,7 @@ npm test
 npm run build
 ```
 
-Панель — **прототип**, не публиковать: «вход» сверяется в браузере с константой из `src/lib/demo.ts`, все данные и действия вымышленные, запросов к бэкенду нет. В production-сборке панель показывает заглушку вместо демо-данных. Демо-доступ (только для локальной разработки, в UI не показывается): `+992900000001`, код `1111`. На сервере модерация — в Filament (`/admin`).
+Панель подключена к боевому API: вход — одноразовый код существующего пользователя с ролью `admin` или `moderator` (учётку панель не создаёт), токен Sanctum остаётся в httpOnly-cookie `profi_admin_token` на сервере Next и в JS не попадает. Модератор видит заказы и жалобы без телефонов и без кнопок записи; запись — только у `admin`. Нужен `API_URL` на уже поднятый Laravel (см. `admin-panel/.env.example`); без него панель честно показывает, что API не настроен. Рядом живёт Filament (`/admin` в `php_backend`) — единственная поверхность с фото паспорта и полным CRUD; операторские действия и права обеих панелей сверяются по матрице паритета в [docs/api-contract.md](docs/api-contract.md).
 
 ### Mobile (`app_flutter/`)
 
@@ -116,12 +116,12 @@ flutter run                 # demo-режим, если API_URL не задан
 
 ## Тесты и текущее состояние
 
-| Часть | Команда | Результат на 09.12.2026 |
+| Часть | Команда | Результат на 10.12.2026 |
 |---|---|---|
-| Backend | `php artisan test` | 664 passed (3177 assertions) |
-| Web | `npx vitest run && npm run build` | 177 passed, 203 статические страницы |
+| Backend | `php artisan test` (+ Pint в CI) | 669 passed (3188 assertions); Pint чист |
+| Web | `npx vitest run && npm run build` | 178 passed, 203 статические страницы |
 | Admin | `npx vitest run && npm run build` | 27 passed |
-| Flutter | `flutter analyze && flutter test` | 60 info (депрекация material.dart), 0 errors/warnings, 202 passed |
+| Flutter | `flutter analyze && flutter test` | 61 info (депрекация material.dart), 0 errors/warnings, 221 passed |
 
 Линт (`npx next lint --max-warnings=0`) у обоих Next-приложений чистый и проверяется в CI.
 

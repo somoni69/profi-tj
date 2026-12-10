@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders\Models;
 
-use Database\Factories\OrderAttachmentFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\OrderAttachmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +14,7 @@ class OrderAttachment extends Model
 {
     /** @use HasFactory<OrderAttachmentFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

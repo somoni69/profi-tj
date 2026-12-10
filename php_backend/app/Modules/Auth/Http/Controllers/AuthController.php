@@ -13,7 +13,6 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\OtpService;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 /**
  * Публичные эндпоинты входа: send-otp / verify-otp (Guest Mode).

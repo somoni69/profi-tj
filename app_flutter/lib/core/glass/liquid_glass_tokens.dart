@@ -32,10 +32,12 @@ class LiquidGlassTokens {
   static const double blurLg = 24;
   static const double blurXl = 36;
 
-  /// Sigma с учётом уровня качества: на reduced крупные blur уменьшаются.
+  /// Sigma с учётом уровня качества: на reduced blur не выше [blurSm] —
+  /// полноэкранный blur 16 на слабом GPU даёт заметный фриз открытия
+  /// диалога/шита, а frosted-вид от заливки сохраняется.
   static double sigma(BuildContext context, double full) {
     if (!LiquidGlassQuality.reducedOf(context)) return full;
-    if (full >= blurXl) return blurMd;
+    if (full >= blurXl) return blurSm;
     if (full >= blurLg) return blurSm;
     if (full >= blurMd) return blurSm;
     return full;

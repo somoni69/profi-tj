@@ -32,7 +32,6 @@ abstract class ChatMessageModel with _$ChatMessageModel {
     required String id,
     required String senderId,
     @Default('') String body,
-    String? attachmentUrl,
     DateTime? readAt,
     required DateTime createdAt,
   }) = _ChatMessageModel;
@@ -46,7 +45,6 @@ extension ChatMessageModelX on ChatMessageModel {
         id: id,
         senderId: senderId,
         body: body,
-        attachmentUrl: attachmentUrl,
         readAt: readAt,
         createdAt: createdAt,
       );

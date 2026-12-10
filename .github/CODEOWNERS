@@ -1,0 +1,60 @@
+# Владение файлами по AGENTS.md (агенты A-H). Сейчас репозиторий ведёт
+# один владелец; файл фиксирует зоны ответственности для ревью и будущих
+# совместных задач. Порядок важен: последнее совпавшее правило побеждает.
+
+# Core (A): каркас, конфиги, миграции, Docker, CI
+* @somoni69
+/php_backend/composer.json @somoni69
+/php_backend/composer.lock @somoni69
+/php_backend/bootstrap/ @somoni69
+/php_backend/config/ @somoni69
+/php_backend/database/ @somoni69
+/php_backend/Dockerfile @somoni69
+/php_backend/docker/ @somoni69
+/php_backend/routes/admin.php @somoni69
+/php_backend/app/Http/Controllers/Admin/ @somoni69
+/.github/ @somoni69
+
+# Auth (B)
+/php_backend/app/Modules/Auth/ @somoni69
+/php_backend/tests/Unit/Auth/ @somoni69
+/php_backend/tests/Feature/Auth/ @somoni69
+
+# Billing (C)
+/php_backend/app/Modules/Billing/ @somoni69
+/php_backend/tests/Unit/Billing/ @somoni69
+/php_backend/tests/Feature/Billing/ @somoni69
+
+# Orders / Catalog / Specialist (D)
+/php_backend/app/Modules/Orders/ @somoni69
+/php_backend/app/Modules/Catalog/ @somoni69
+/php_backend/app/Modules/Specialist/ @somoni69
+/php_backend/tests/Unit/Orders/ @somoni69
+/php_backend/tests/Feature/Orders/ @somoni69
+/php_backend/tests/Unit/Catalog/ @somoni69
+/php_backend/tests/Feature/Catalog/ @somoni69
+/php_backend/tests/Unit/Specialist/ @somoni69
+/php_backend/tests/Feature/Specialist/ @somoni69
+
+# Filament + Next-админка (E)
+/php_backend/app/Filament/ @somoni69
+/php_backend/app/Providers/Filament/ @somoni69
+/php_backend/tests/Feature/Admin/ @somoni69
+/admin-panel/ @somoni69
+
+# Chat / Reviews / Verification (H)
+/php_backend/app/Modules/Chat/ @somoni69
+/php_backend/app/Modules/Reviews/ @somoni69
+/php_backend/app/Modules/Verification/ @somoni69
+/php_backend/tests/Unit/Chat/ @somoni69
+/php_backend/tests/Feature/Chat/ @somoni69
+/php_backend/tests/Unit/Reviews/ @somoni69
+/php_backend/tests/Feature/Reviews/ @somoni69
+/php_backend/tests/Unit/Verification/ @somoni69
+/php_backend/tests/Feature/Verification/ @somoni69
+
+# Web (F)
+/web_landing/ @somoni69
+
+# Flutter (G)
+/app_flutter/ @somoni69

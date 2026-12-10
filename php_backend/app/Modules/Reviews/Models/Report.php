@@ -7,8 +7,8 @@ namespace App\Modules\Reviews\Models;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Modules\Auth\Models\User;
-use Database\Factories\ReportFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +21,7 @@ class Report extends Model
 {
     /** @use HasFactory<ReportFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

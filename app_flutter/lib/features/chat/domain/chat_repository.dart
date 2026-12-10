@@ -12,8 +12,9 @@ abstract interface class ChatRepository {
   Future<ChatMessage> send(String chatId, String body);
 
   /// Demo: открыть/создать чат с мастером из каталога.
-  /// Remote: чат создаётся сервером после отклика. Если треда нет ни на
-  /// одной странице списка — бросает ChatNotOpenFailure.
+  /// Remote: чат создаётся сервером после отклика; ищется серверным
+  /// фильтром `GET /chats?specialist_id=`. Если треда нет —
+  /// бросает ChatNotOpenFailure.
   Future<ChatThread> openWithSpecialist(String specialistId);
 
   /// Тред по заказу для текущего пользователя.
@@ -22,6 +23,7 @@ abstract interface class ChatRepository {
   /// `{id, order: {id,title}, interlocutor, …}`), поэтому мастер находит
   /// переписку по `order.id` точно так же, как клиент.
   ///
+  /// Серверный фильтр `GET /chats?order_id=` внутри participant-scope.
   /// `null` — чата ещё нет: сервер создаёт его после отклика/обмена
   /// контактами, поэтому отсутствие треда — штатное состояние, а не ошибка.
   Future<ChatThread?> threadForOrder(String orderId);

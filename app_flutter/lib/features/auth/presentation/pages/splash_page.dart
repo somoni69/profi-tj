@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../cubit/auth_cubit.dart';
 import '../../../../core/settings/settings_cubit.dart';
 import '../../../../core/widgets/common_widgets.dart';
 
@@ -92,6 +93,37 @@ class _SplashPageState extends State<SplashPage>
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // Пока bootstrap не завершён — нейтральный загрузочный экран вместо
+    // онбординга: первый кадр не ждёт токен, а пользователь не видит
+    // мигание кнопок для уже онборденного устройства.
+    if (context.watch<AuthCubit>().state.status == AuthStatus.initializing) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(
+                    Icons.handyman_outlined,
+                    size: 36,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const CircularProgressIndicator(),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: SafeArea(
         child: Padding(

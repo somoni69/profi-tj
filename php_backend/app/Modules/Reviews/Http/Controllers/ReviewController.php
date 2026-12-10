@@ -13,7 +13,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 class ReviewController
 {
@@ -26,9 +25,9 @@ class ReviewController
      */
     public function store(StoreReviewRequest $request, string $order): JsonResponse
     {
-        // Не-UUID в пути — 422 без обращения к БД: на PostgreSQL такой id
-        // даёт SQLSTATE 22P02 (500) и мусор в логах.
-        $this->assertUuid($order, 'order');
+        // Не-UUID в пути — 404 без обращения к БД (единая семантика с Orders/
+        // Chat/Specialist): на PostgreSQL такой id даёт SQLSTATE 22P02 (500).
+        $this->assertUuid($order);
 
         $review = $this->reviews->createForOrder(
             $order,
@@ -48,7 +47,7 @@ class ReviewController
      */
     public function index(Request $request, string $userId): AnonymousResourceCollection
     {
-        $this->assertUuid($userId, 'userId');
+        $this->assertUuid($userId);
 
         abort_unless(
             User::query()->withTrashed()->whereKey($userId)->exists(),
@@ -67,14 +66,13 @@ class ReviewController
     }
 
     /**
-     * Формат идентификатора проверяем до БД: не-UUID → 422, а не 500.
+     * Формат идентификатора проверяем до БД: не-UUID → 404, а не 500.
+     * Семантика единая с остальными path-идентификаторами (whereUuid в
+     * Orders/Chat/admin, SpecialistController::show): несуществующий или
+     * некорректный id неотличим от отсутствующего объекта.
      */
-    private function assertUuid(string $value, string $key): void
+    private function assertUuid(string $value): void
     {
-        if (! Str::isUuid($value)) {
-            throw ValidationException::withMessages([
-                $key => 'Некорректный идентификатор.',
-            ]);
-        }
+        abort_unless(Str::isUuid($value), 404);
     }
 }

@@ -7,8 +7,8 @@ namespace App\Modules\Specialist\Models;
 use App\Enums\PriceUnit;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
-use Database\Factories\SpecialistServiceFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\SpecialistServiceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +17,7 @@ class SpecialistService extends Model
 {
     /** @use HasFactory<SpecialistServiceFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

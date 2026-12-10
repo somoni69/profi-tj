@@ -7,8 +7,8 @@ namespace App\Modules\Orders\Models;
 use App\Enums\BidStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\WalletTransaction;
-use Database\Factories\OrderBidFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\OrderBidFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +20,7 @@ class OrderBid extends Model
 {
     /** @use HasFactory<OrderBidFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

@@ -54,46 +54,29 @@ class RemoteChatRepository implements ChatRepository {
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) async {
     // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
-    // отклика. Тред может быть глубже первой страницы GET /chats.
-    var page = 1;
-    const maxPages = 20;
-    ChatThread? latest;
-    while (page <= maxPages) {
-      final result = await threads(page: page);
-      for (final thread in result.items) {
-        if (thread.interlocutorId != specialistId) continue;
-        if (latest == null || _isLater(thread, latest)) latest = thread;
-      }
-      if (!result.hasMore) break;
-      page++;
-    }
-    if (latest == null) throw const ChatNotOpenFailure();
-    return latest;
+    // отклика. Тред ищется серверным фильтром specialist_id одним запросом;
+    // список отсортирован по last_message_at DESC, поэтому первый тред —
+    // самый свежий из переписки с этим мастером.
+    final result = await _threadsQuery({'specialist_id': specialistId});
+    if (result.items.isEmpty) throw const ChatNotOpenFailure();
+    return result.items.first;
   }
 
   @override
   Future<ChatThread?> threadForOrder(String orderId) async {
-    // GET /chats пагинирован по 20: без обхода страниц тред по «старому» заказу
-    // не найти. Верхняя граница — чтобы не ходить бесконечно.
-    var page = 1;
-    const maxPages = 20;
-    while (page <= maxPages) {
-      final result = await threads(page: page);
-      for (final thread in result.items) {
-        if (thread.orderId == orderId) return thread;
-      }
-      if (!result.hasMore) break;
-      page++;
-    }
-    return null;
+    // Серверный фильтр order_id внутри participant-scope: тред, в котором
+    // текущий пользователь участник. Нет треда — null (штатное состояние
+    // до отклика/обмена контактами), а не ошибка.
+    final result = await _threadsQuery({'order_id': orderId});
+    if (result.items.isEmpty) return null;
+    return result.items.first;
   }
-}
 
-/// Более позднее сообщение выигрывает. Пустая дата — старше любой известной.
-bool _isLater(ChatThread candidate, ChatThread current) {
-  final candidateAt = candidate.lastMessageAt;
-  final currentAt = current.lastMessageAt;
-  if (candidateAt == null) return false;
-  if (currentAt == null) return true;
-  return candidateAt.isAfter(currentAt);
+  Future<Page<ChatThread>> _threadsQuery(Map<String, Object?> query) async {
+    final body = await _api.getBody('/chats', query: query);
+    final items = jsonList(body['data'])
+        .map((e) => ChatThreadModel.fromJson(e).toEntity())
+        .toList();
+    return pageFrom(items, body['meta'] as Map<String, dynamic>?);
+  }
 }

@@ -6,8 +6,8 @@ namespace App\Modules\Verification\Models;
 
 use App\Enums\VerificationStatus;
 use App\Modules\Auth\Models\User;
-use Database\Factories\PassportVerificationFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\PassportVerificationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +20,7 @@ class PassportVerification extends Model
 {
     /** @use HasFactory<PassportVerificationFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

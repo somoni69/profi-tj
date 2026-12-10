@@ -16,6 +16,7 @@ class MasterLead extends Model
 {
     /** @use HasFactory<MasterLeadFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

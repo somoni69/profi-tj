@@ -1,0 +1,25 @@
+# Dependabot: обновления зависимостей по расписанию, не по памяти.
+# pub у Flutter не поддерживается Dependabot — версии dart-зависимостей
+# обновляются вручную через flutter pub upgrade.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/web_landing"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/admin-panel"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "composer"
+    directory: "/php_backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

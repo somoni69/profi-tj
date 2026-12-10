@@ -10,7 +10,6 @@ use App\Modules\Auth\Http\Requests\UpdateLocaleRequest;
 use App\Modules\Auth\Http\Requests\UpdateRoleRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
 use App\Modules\Auth\Services\AccountService;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 

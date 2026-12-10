@@ -109,46 +109,42 @@ void main() {
   );
 
   group('openWithSpecialist', () {
-    test('remote: тред на второй странице находится', () async {
+    test('remote: один фильтрованный запрос вместо обхода страниц', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))
           .thenAnswer((invocation) async {
         final query = invocation.namedArguments[#query] as Map<String, dynamic>;
-        return (query['page'] as int) == 1
-            ? _envelope(
-                [_thread('chat-1', 'order-1', interlocutorId: 'spec-other')],
-                currentPage: 1,
-                lastPage: 2,
-              )
-            : _envelope(
-                [_thread('chat-2', 'order-2', interlocutorId: 'spec-target')],
-                currentPage: 2,
-                lastPage: 2,
-              );
+        // Сервер фильтрует по specialist_id внутри participant-scope и
+        // сортирует по last_message_at DESC — клиент берёт первый элемент.
+        expect(query, {'specialist_id': 'spec-target'});
+        return _envelope([
+          _thread('chat-2', 'order-2', interlocutorId: 'spec-target'),
+        ]);
       });
       final repo = RemoteChatRepository(api);
 
       final thread = await repo.openWithSpecialist('spec-target');
 
       expect(thread.id, 'chat-2');
-      verify(() => api.getBody('/chats', query: {'page': 2})).called(1);
+      verify(() => api.getBody('/chats', query: {'specialist_id': 'spec-target'}))
+          .called(1);
     });
 
-    test('remote: из нескольких тредов берётся самый свежий', () async {
+    test('remote: серверная сортировка — первый тред самый свежий', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))
           .thenAnswer((_) async => _envelope([
-                _thread(
-                  'chat-old',
-                  'order-1',
-                  interlocutorId: 'spec-target',
-                  lastMessageAt: '2026-11-01T10:00:00Z',
-                ),
                 _thread(
                   'chat-new',
                   'order-2',
                   interlocutorId: 'spec-target',
                   lastMessageAt: '2026-11-20T10:00:00Z',
+                ),
+                _thread(
+                  'chat-old',
+                  'order-1',
+                  interlocutorId: 'spec-target',
+                  lastMessageAt: '2026-11-01T10:00:00Z',
                 ),
               ]));
       final repo = RemoteChatRepository(api);
@@ -159,9 +155,7 @@ void main() {
     test('remote: чата нет — ChatNotOpenFailure, не английский текст', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))
-          .thenAnswer((_) async => _envelope([
-                _thread('chat-1', 'order-1', interlocutorId: 'spec-other'),
-              ]));
+          .thenAnswer((_) async => _envelope([]));
       final repo = RemoteChatRepository(api);
 
       expect(
@@ -174,13 +168,14 @@ void main() {
   // Мастер открывает переписку по заказу: GET /chats отдаёт треды независимо
   // от роли, поэтому тред ищется по order.id.
   group('threadForOrder', () {
-    test('remote: находит тред по order.id', () async {
+    test('remote: находит тред по серверному фильтру order_id', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))
-          .thenAnswer((_) async => _envelope([
-                _thread('chat-1', 'order-1'),
-                _thread('chat-2', 'order-2'),
-              ]));
+          .thenAnswer((invocation) async {
+        final query = invocation.namedArguments[#query] as Map<String, dynamic>;
+        expect(query, {'order_id': 'order-2'});
+        return _envelope([_thread('chat-2', 'order-2')]);
+      });
       final repo = RemoteChatRepository(api);
 
       final thread = await repo.threadForOrder('order-2');
@@ -188,34 +183,16 @@ void main() {
       expect(thread, isNotNull);
       expect(thread!.id, 'chat-2');
       expect(thread.interlocutorName, 'Мадина');
+      verify(() => api.getBody('/chats', query: {'order_id': 'order-2'})).called(1);
     });
 
     test('remote: чата ещё нет — null, а не исключение', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))
-          .thenAnswer((_) async => _envelope([_thread('chat-1', 'order-1')]));
+          .thenAnswer((_) async => _envelope([]));
       final repo = RemoteChatRepository(api);
 
       expect(await repo.threadForOrder('order-404'), isNull);
-    });
-
-    test('remote: тред на второй странице пагинации находится', () async {
-      final api = MockApiClient();
-      when(() => api.getBody('/chats', query: any(named: 'query')))
-          .thenAnswer((invocation) async {
-        final query = invocation.namedArguments[#query] as Map<String, dynamic>;
-        return (query['page'] as int) == 1
-            ? _envelope([_thread('chat-1', 'order-1')],
-                currentPage: 1, lastPage: 2)
-            : _envelope([_thread('chat-2', 'order-2')],
-                currentPage: 2, lastPage: 2);
-      });
-      final repo = RemoteChatRepository(api);
-
-      final thread = await repo.threadForOrder('order-2');
-
-      expect(thread?.id, 'chat-2');
-      verify(() => api.getBody('/chats', query: {'page': 2})).called(1);
     });
 
     test('demo: тред по заказу есть', () async {

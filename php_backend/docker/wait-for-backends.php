@@ -11,7 +11,6 @@ declare(strict_types=1);
  * хост, порт, имя базы и пользователя — реквизиты подключения, которые в лог
  * Railway попадать не должны.
  */
-
 $attempts = 30;
 $pauseSeconds = 2;
 
@@ -24,7 +23,7 @@ if ($databaseUrl === '' || $redisUrl === '') {
 }
 
 /**
- * @param array<string, mixed> $parts
+ * @param  array<string, mixed>  $parts
  */
 function decoded(array $parts, string $key): string
 {
@@ -41,11 +40,11 @@ function safeErrorLabel(Throwable $e): string
     $code = $e->getCode();
 
     if (is_string($code) && $code !== '') {
-        return $class . ' (SQLSTATE ' . $code . ')';
+        return $class.' (SQLSTATE '.$code.')';
     }
 
     if (is_int($code) && $code !== 0) {
-        return $class . ' (code ' . $code . ')';
+        return $class.' (code '.$code.')';
     }
 
     return $class;
@@ -86,7 +85,7 @@ function pingRedis(string $url): void
         throw new RuntimeException('REDIS_URL has no host');
     }
 
-    $redis = new Redis();
+    $redis = new Redis;
     $redis->connect($parts['host'], (int) ($parts['port'] ?? 6379), 3.0);
 
     $user = decoded($parts, 'user');
@@ -127,6 +126,7 @@ for ($i = 1; $i <= $attempts; $i++) {
             exit(1);
         }
         sleep($pauseSeconds);
+
         continue;
     }
 
@@ -138,6 +138,7 @@ for ($i = 1; $i <= $attempts; $i++) {
             exit(1);
         }
         sleep($pauseSeconds);
+
         continue;
     }
 

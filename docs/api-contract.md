@@ -62,15 +62,15 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Chat
 
-- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу).
+- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу). Необязательные фильтры `specialist_id`, `order_id` (UUID; не-UUID → 422): сужают список внутри participant-scope — тред по мастеру/заказу находится одним запросом без обхода страниц; чужой тред фильтром не открывается (пустой список).
 - `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403. Колонка `attachment_s3_key` в таблице есть, в ответ не входит: загрузки вложений нет.
 - `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
 - Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). Списание идёт с кошелька **мастера**, поэтому нехватка средств у него отвечает клиенту **422 (`errors.bid_id`)** — «мастер не может оплатить открытие контакта»; 402 остаётся только у `POST /orders/{id}/bids`, где платит сам вызывающий. У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
 
 ## Reviews / Reports
 
-- `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job).
-- `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`.
+- `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job). Не-UUID в `{id}` → 404 (единая семантика с Orders/Chat/Specialist path-идентификаторами).
+- `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`. Не-UUID в `{userId}` → 404.
 - `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit: 10/сутки на IP, 10/сутки на пользователя (если вошёл), 15/сутки на один объект жалобы. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
 
 ## Лимиты
@@ -111,6 +111,29 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 - Запись только у `admin`: блок/разблок пользователя, вкл/выкл категории, отмена заказа, решение KYC и жалобы, лид «связались». Модератор на этих маршрутах получает 403.
 
 Фото паспорта в этот JSON не входят.
+
+### Матрица паритета двух админок (Filament `/admin` ↔ Next desk)
+
+Обе поверхности — один и тот же Laravel и одна роль `users.role` (`admin`|`moderator`); расхождение прав между ними — баг, а не фича.
+
+| Операция | Filament | Next desk | Кто может |
+|---|---|---|---|
+| Вход | OTP-форма Filament (`Login`) | `POST /admin/otp` + `/admin/verify`, токен `panel` в httpOnly-cookie | только существующий active `admin`/`moderator` |
+| Пользователи: просмотр | список+карточка | список в `GET /admin/desk` | admin; moderator — пусто |
+| Пользователи: block/unblock | правка статуса через Edit | отдельные действия block/unblock | admin |
+| Категории | полный CRUD (создание/правка/удаление) | только вкл/выкл активности (`toggleCategory`) | admin |
+| Заказы: просмотр | список+карточка с откликами; телефон клиента/адрес — только admin (колонки скрыты от moderator) | список без телефонов для moderator | moderator — чтение без ПДн телефонов |
+| Заказы: отмена | действие cancel (visible+guard admin) | `POST /admin/orders/{id}/cancel` | admin |
+| KYC: просмотр фото | да, `private_kyc` через `temporaryUrl(+5 min)` | **нет** (фото в JSON не входят) | admin |
+| KYC: approve/reject | да, с причиной отказа | да, вслепую (без фото!) — осмысленное решение принимать в Filament | admin |
+| KYC: revoke одобренной | да (`revoke`) | нет | admin |
+| Жалобы: просмотр | очередь | список | moderator — чтение |
+| Жалобы: resolve/dismiss | да (visible+guard admin, повторное решение запрещено) | да | admin |
+| Лиды мастеров | список+«связались» | список+«связались» | admin |
+| Счета пополнений | список+карточка | список | admin; moderator — пусто |
+| Журнал кошелька | список+карточка | список | admin; moderator — пусто |
+
+Известные осознанные асимметрии: отзыв одобренного KYC и CRUD категорий/пользователей — только Filament; desk-решение по KYC не показывает фото (решение должно приниматься после просмотра в Filament). Токен приложения (`ability: api`) ни одну поверхность не открывает.
 
 ## Demo-режим (web/flutter, пока бэкенд не поднят)
 

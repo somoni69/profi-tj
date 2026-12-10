@@ -6,8 +6,8 @@ namespace App\Modules\Chat\Models;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
-use Database\Factories\ChatFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\ChatFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +21,7 @@ class Chat extends Model
 {
     /** @use HasFactory<ChatFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [

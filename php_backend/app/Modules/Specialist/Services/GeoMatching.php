@@ -58,7 +58,7 @@ final class GeoMatching
      * Ограничить Eloquent-запрос радиусом и добавить select distance_km.
      * Колонки lat/lng обязательны; geography-колонка используется только на pgsql.
      *
-     * @param Builder<covariant Model> $query
+     * @param  Builder<covariant Model>  $query
      * @return Builder<covariant Model>
      */
     public function scopeWithinRadius(
@@ -126,7 +126,7 @@ final class GeoMatching
     /**
      * SQL-выражение Haversine + биндинги для не-pgsql драйверов.
      *
-     * @param Builder<covariant Model> $query
+     * @param  Builder<covariant Model>  $query
      * @return array{0: string, 1: array<int, float>}
      */
     private function haversineExpression(Builder $query, string $latColumn, string $lngColumn, float $lat, float $lng): array

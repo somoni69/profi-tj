@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Catalog\Models\District;
 use App\Modules\Catalog\Models\City;
+use App\Modules\Catalog\Models\District;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Chat\Models\Chat;
 use App\Modules\Auth\Models\User;
+use App\Modules\Chat\Models\Chat;
 use App\Modules\Orders\Models\Order;
 use Illuminate\Database\Eloquent\Factories\Factory;
 

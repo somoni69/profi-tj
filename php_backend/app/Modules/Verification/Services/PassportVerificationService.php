@@ -174,9 +174,14 @@ class PassportVerificationService
             ->values()
             ->all();
 
-        if ($keys !== []) {
-            Storage::disk('private_kyc')->delete($keys);
+        if ($keys === []) {
+            // Повторная доставка: ключи уже null — не пишем повторно,
+            // иначе update бампит updated_at и «идемпотентность» видна
+            // только в пределах одной секунды (flaky-тест B-L8).
+            return;
         }
+
+        Storage::disk('private_kyc')->delete($keys);
 
         PassportVerification::query()
             ->where('user_id', $userId)

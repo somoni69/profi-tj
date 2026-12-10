@@ -29,6 +29,7 @@ jobs:
       - run: |
           cp .env.example .env
           php artisan key:generate --force
+      - run: php vendor/bin/pint --test
       - run: php artisan test
       # Guard: секреты и локальная БД не должны попасть в build-контекст Docker.
       # Проверяем правила .dockerignore (без Docker — сборку образа не гоняем).
@@ -149,3 +150,6 @@ jobs:
       # Депрекация material.dart (43 info) не должна валить CI — только errors/warnings.
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # Compile-smoke: analyze+test не компилируют Gradle/манифест Android.
+      # Debug APK ловит битую конфигурацию сборки до релизного дня.
+      - run: flutter build apk --debug

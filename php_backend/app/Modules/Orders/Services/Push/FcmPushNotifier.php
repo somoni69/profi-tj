@@ -90,7 +90,7 @@ class FcmPushNotifier implements PushNotifierInterface
     /**
      * OAuth2 access token по service-account JWT (RS256). Кэш ~55 минут.
      *
-     * @param array{client_email: string, private_key: string} $credentials
+     * @param  array{client_email: string, private_key: string}  $credentials
      */
     private function accessToken(array $credentials): string
     {

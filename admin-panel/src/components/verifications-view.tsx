@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import { kycStatusLabel } from "@/lib/labels";
+import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
+import { toneForKyc } from "./view-tones";
+import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+function KycDecision({ id }: { id: string }) {
+  const [reason, setReason] = useState("");
+  const [missing, setMissing] = useState(false);
+  const busy = useAdminPending().has(`verifications:${id}`);
+
+  return (
+    <div className="flex w-full flex-col items-stretch gap-2 md:items-end">
+      <Button disabled={busy} onClick={() => adminActions.approveKyc(id)}>Одобрить</Button>
+      <label className="block w-full text-left text-xs text-muted md:max-w-xs">
+        Причина отказа
+        <input
+          value={reason}
+          onChange={(event) => {
+            setReason(event.target.value);
+            setMissing(false);
+          }}
+          className="mt-1 w-full rounded-lg border border-line px-2 py-2 text-sm text-navy"
+        />
+      </label>
+      <Button
+        tone="danger"
+        disabled={busy}
+        onClick={() => {
+          if (!reason.trim()) {
+            setMissing(true);
+            return;
+          }
+          adminActions.rejectKyc(id, reason);
+        }}
+      >
+        Отклонить
+      </Button>
+      {missing ? <p className="text-xs text-danger-text">Напишите причину отказа.</p> : null}
+    </div>
+  );
+}
+
+export function VerificationsView() {
+  const { verifications } = useAdminData();
+  const canWrite = useAdminRole() === "admin";
+  const status = useAdminStatus();
+  return (
+    <>
+      <PageHeader title="Паспорта" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
+      <DeskState status={status} onRetry={() => void loadDesk()}>
+      <Panel>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Мастер</Th>
+              <Th>Телефон</Th>
+              <Th>Подана</Th>
+              <Th>Статус</Th>
+              <Th>Решение</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {verifications.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={5}>Заявок на проверку нет.</Td>
+              </tr>
+            ) : null}
+            {verifications.map((row) => (
+              <tr key={row.id}>
+                <Td label="Мастер">{row.userName}</Td>
+                <Td label="Телефон">{row.phone}</Td>
+                <Td label="Подана">{row.submittedOn}</Td>
+                <Td label="Статус">
+                  <Badge tone={toneForKyc(row.status)}>{kycStatusLabel[row.status]}</Badge>
+                  {row.reason ? <p className="mt-1 text-xs text-muted">{row.reason}</p> : null}
+                </Td>
+                <Td label="Решение">
+                  {canWrite && row.status === "pending" ? (
+                    <KycDecision id={row.id} />
+                  ) : (
+                    <span className="text-muted">Решение принято</span>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </Panel>
+      </DeskState>
+    </>
+  );
+}

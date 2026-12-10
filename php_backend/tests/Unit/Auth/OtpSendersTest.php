@@ -16,7 +16,7 @@ it('TelegramGatewaySender без токена возвращает неуспе�
     config(['profi.otp.telegram_gateway.token' => null]);
     Http::fake();
 
-    $result = (new TelegramGatewaySender())->send(SENDER_PHONE, '1234');
+    $result = (new TelegramGatewaySender)->send(SENDER_PHONE, '1234');
 
     expect($result->success)->toBeFalse()->and($result->channel)->toBe('sms');
     Http::assertNothingSent();
@@ -26,7 +26,7 @@ it('TelegramGatewaySender шлёт POST в Gateway API и парсит ok=true',
     config(['profi.otp.telegram_gateway.token' => 'tg-token']);
     Http::fake(['gatewayapi.telegram.org/*' => Http::response(['ok' => true, 'result' => []])]);
 
-    $result = (new TelegramGatewaySender())->send(SENDER_PHONE, '1234');
+    $result = (new TelegramGatewaySender)->send(SENDER_PHONE, '1234');
 
     expect($result->success)->toBeTrue()->and($result->channel)->toBe('telegram');
 
@@ -42,18 +42,18 @@ it('TelegramGatewaySender при ok=false или HTTP-ошибке возвра�
     config(['profi.otp.telegram_gateway.token' => 'tg-token']);
     Http::fake(['gatewayapi.telegram.org/*' => Http::response(['ok' => false], 400)]);
 
-    expect((new TelegramGatewaySender())->send(SENDER_PHONE, '1234')->success)->toBeFalse();
+    expect((new TelegramGatewaySender)->send(SENDER_PHONE, '1234')->success)->toBeFalse();
 
     Http::fake(['gatewayapi.telegram.org/*' => Http::response([], 500)]);
 
-    expect((new TelegramGatewaySender())->send(SENDER_PHONE, '1234')->success)->toBeFalse();
+    expect((new TelegramGatewaySender)->send(SENDER_PHONE, '1234')->success)->toBeFalse();
 });
 
 it('OsonSmsSender без credentials возвращает неуспех', function () {
     config(['profi.otp.osonsms.login' => null, 'profi.otp.osonsms.password' => null]);
     Http::fake();
 
-    $result = (new OsonSmsSender())->send(SENDER_PHONE, '1234');
+    $result = (new OsonSmsSender)->send(SENDER_PHONE, '1234');
 
     expect($result->success)->toBeFalse()->and($result->channel)->toBe('sms');
     Http::assertNothingSent();
@@ -67,7 +67,7 @@ it('OsonSmsSender шлёт подписанный запрос в api.osonsms.co
     ]);
     Http::fake(['api.osonsms.com/*' => Http::response(['status' => 'ok', 'msg_id' => '1'])]);
 
-    $result = (new OsonSmsSender())->send(SENDER_PHONE, '1234');
+    $result = (new OsonSmsSender)->send(SENDER_PHONE, '1234');
 
     expect($result->success)->toBeTrue()->and($result->channel)->toBe('sms');
 
@@ -88,7 +88,7 @@ it('OsonSmsSender при error в ответе возвращает неуспе
     ]);
     Http::fake(['api.osonsms.com/*' => Http::response(['error' => ['code' => 401, 'message' => 'bad login']])]);
 
-    expect((new OsonSmsSender())->send(SENDER_PHONE, '1234')->success)->toBeFalse();
+    expect((new OsonSmsSender)->send(SENDER_PHONE, '1234')->success)->toBeFalse();
 });
 
 it('SendOtpJob доставляет код через OsonSmsSender', function () {
@@ -110,7 +110,7 @@ it('LogOtpSender логирует код и не делает HTTP-запрос�
         && $context['code'] === '1111');
     Http::fake();
 
-    $result = (new LogOtpSender())->send(SENDER_PHONE, '1111');
+    $result = (new LogOtpSender)->send(SENDER_PHONE, '1111');
 
     expect($result->success)->toBeTrue();
     Http::assertNothingSent();

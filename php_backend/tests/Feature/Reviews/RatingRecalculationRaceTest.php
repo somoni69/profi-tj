@@ -9,6 +9,7 @@ use App\Modules\Reviews\Events\SpecialistRatingUpdated;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\SpecialistProfile;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 /*
@@ -89,12 +90,12 @@ it('does not load review rows into php when recalculating', function (): void {
 
     Review::factory()->count(5)->create(['specialist_id' => $specialist->id, 'rating' => 4]);
 
-    \Illuminate\Support\Facades\DB::flushQueryLog();
-    \Illuminate\Support\Facades\DB::enableQueryLog();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
 
     (new RecalculateSpecialistRating($specialist->id))->handle();
 
-    $selects = collect(\Illuminate\Support\Facades\DB::getQueryLog())
+    $selects = collect(DB::getQueryLog())
         ->pluck('query')
         ->filter(fn (string $query): bool => str_contains(strtolower($query), 'from "reviews"'));
 

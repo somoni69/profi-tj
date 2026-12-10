@@ -193,12 +193,12 @@ class Login extends BaseLogin
         ];
     }
 
-    public function getTitle(): string | Htmlable
+    public function getTitle(): string|Htmlable
     {
         return 'Вход — Profi TJ Admin';
     }
 
-    public function getHeading(): string | Htmlable
+    public function getHeading(): string|Htmlable
     {
         return 'Вход в админ-панель';
     }

@@ -156,3 +156,12 @@ it('builds kyc photo urls with a local fallback and a placeholder for missing ke
         ->and(KycPhoto::url(null))->toBeNull()
         ->and(KycPhoto::html(null, 'Паспорт')->toHtml())->toContain('недоступно');
 });
+
+it('never falls back to a public url in a production environment', function () {
+    Storage::disk('private_kyc')->put('kyc/test.jpg', 'fake-image');
+    config(['filesystems.disks.private_kyc.driver' => 'local']);
+    $this->app->detectEnvironment(fn () => 'production');
+
+    expect(KycPhoto::url('kyc/test.jpg'))->toBeNull()
+        ->and(KycPhoto::html('kyc/test.jpg', 'Паспорт')->toHtml())->toContain('недоступно');
+});

@@ -15,7 +15,18 @@ const IPV6_PATTERN = /^[0-9a-f:]+$/i;
 
 export function getApiBaseUrl(): string | null {
   const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
-  if (!raw) return null;
+  if (!raw) {
+    // Production-сборка платформы (Vercel) без API URL не имеет права молча
+    // уйти в демо-данные: сайт с выдуманными анкетами в индексе — хуже
+    // падающей сборки. В локальной разработке demo-режим сохраняется.
+    if (process.env.VERCEL_ENV === "production") {
+      throw new Error(
+        "NEXT_PUBLIC_API_URL не задан в production (VERCEL_ENV=production): " +
+          "деплой остановлен, чтобы не публиковать демо-каталог как боевой.",
+      );
+    }
+    return null;
+  }
   return raw.replace(/\/+$/, "");
 }
 

@@ -19,7 +19,7 @@ beforeEach(function () {
         ]);
     }
 
-    $this->invoice = new PaymentInvoice();
+    $this->invoice = new PaymentInvoice;
     $this->invoice->id = (string) Str::uuid7();
     $this->invoice->amount_tjs = '50.00';
     $this->invoice->provider = 'smartpay';
@@ -27,7 +27,7 @@ beforeEach(function () {
 
 it('builds a signed checkout url for every provider', function (string $provider, string $class, string $path) {
     /** @var PaymentProviderInterface $adapter */
-    $adapter = new $class();
+    $adapter = new $class;
     $this->invoice->provider = $provider;
 
     $url = $adapter->checkoutUrl($this->invoice);
@@ -63,14 +63,14 @@ it('builds a signed checkout url for every provider', function (string $provider
 ]);
 
 it('builds deterministic checkout urls', function () {
-    $adapter = new SmartpayAdapter();
+    $adapter = new SmartpayAdapter;
 
     expect($adapter->checkoutUrl($this->invoice))
         ->toBe($adapter->checkoutUrl($this->invoice));
 });
 
 it('verifies webhook signatures in constant time', function () {
-    $adapter = new SmartpayAdapter();
+    $adapter = new SmartpayAdapter;
     $body = '{"invoice_id":"abc","amount_tjs":"50.00","status":"paid"}';
     $valid = hash_hmac('sha256', $body, 'secret-smartpay');
 
@@ -83,14 +83,14 @@ it('verifies webhook signatures in constant time', function () {
 
 it('rejects webhooks when provider secret is not configured', function () {
     config(['profi.payments.providers.smartpay.secret' => null]);
-    $adapter = new SmartpayAdapter();
+    $adapter = new SmartpayAdapter;
     $body = '{}';
 
     expect($adapter->verifyWebhookSignature($body, hash_hmac('sha256', $body, '')))->toBeFalse();
 });
 
 it('registry resolves all four adapters and rejects unknown providers', function () {
-    $registry = new PaymentProviderRegistry();
+    $registry = new PaymentProviderRegistry;
 
     expect($registry->providers())->toBe(['smartpay', 'alif', 'dcnext', 'eskhata'])
         ->and($registry->make('smartpay'))->toBeInstanceOf(SmartpayAdapter::class)

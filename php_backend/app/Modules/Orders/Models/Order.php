@@ -10,8 +10,9 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
-use Database\Factories\OrderFactory;
+use App\Modules\Reviews\Models\Review;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,7 @@ class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     protected $fillable = [
@@ -96,7 +98,7 @@ class Order extends Model
 
     public function review(): HasOne
     {
-        return $this->hasOne(\App\Modules\Reviews\Models\Review::class);
+        return $this->hasOne(Review::class);
     }
 
     protected static function newFactory(): OrderFactory

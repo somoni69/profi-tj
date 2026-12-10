@@ -7,8 +7,8 @@ namespace App\Modules\Billing\Models;
 use App\Enums\BalanceType;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
-use Database\Factories\WalletTransactionFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\WalletTransactionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +25,7 @@ class WalletTransaction extends Model
 {
     /** @use HasFactory<WalletTransactionFactory> */
     use HasFactory;
+
     use HasVersion7Uuids;
 
     public $timestamps = false;

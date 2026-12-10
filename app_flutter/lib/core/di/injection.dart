@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,7 +53,10 @@ Future<void> configureDependencies({
   final sp = prefs ?? await SharedPreferences.getInstance();
   getIt.registerSingleton<SharedPreferences>(sp);
   getIt.registerSingleton<TokenStorage>(tokenStorage ?? SecureTokenStorage());
-  getIt.registerSingleton<SessionEvents>(SessionEvents(), dispose: (e) => e.dispose());
+  getIt.registerSingleton<SessionEvents>(
+    SessionEvents(),
+    dispose: (e) => e.dispose(),
+  );
   getIt.registerSingleton<LocaleProvider>(LocaleProvider());
   getIt.registerSingleton<ImagePickerService>(DeviceImagePickerService());
 
@@ -64,11 +69,15 @@ Future<void> configureDependencies({
     getIt.registerSingleton<DemoStore>(store);
     getIt.registerSingleton<AuthRepository>(DemoAuthRepository(store));
     getIt.registerSingleton<CatalogRepository>(DemoCatalogRepository(store));
-    getIt.registerSingleton<SpecialistRepository>(DemoSpecialistRepository(store));
+    getIt.registerSingleton<SpecialistRepository>(
+      DemoSpecialistRepository(store),
+    );
     getIt.registerSingleton<OrdersRepository>(DemoOrdersRepository(store));
     getIt.registerSingleton<WalletRepository>(DemoWalletRepository(store));
     getIt.registerSingleton<ChatRepository>(DemoChatRepository(store));
-    getIt.registerSingleton<VerificationRepository>(DemoVerificationRepository(store));
+    getIt.registerSingleton<VerificationRepository>(
+      DemoVerificationRepository(store),
+    );
     getIt.registerSingleton<ReportsRepository>(DemoReportsRepository(store));
   } else {
     final api = ApiClient(
@@ -83,12 +92,17 @@ Future<void> configureDependencies({
     final catalog = RemoteCatalogRepository(api, cache);
     getIt.registerSingleton<CatalogRepository>(catalog);
     getIt.registerSingleton<AuthRepository>(RemoteAuthRepository(api));
-    getIt.registerSingleton<SpecialistRepository>(RemoteSpecialistRepository(api));
+    getIt.registerSingleton<SpecialistRepository>(
+      RemoteSpecialistRepository(api),
+    );
     getIt.registerSingleton<OrdersRepository>(
-        RemoteOrdersRepository(api, catalog, cache));
+      RemoteOrdersRepository(api, catalog, cache),
+    );
     getIt.registerSingleton<WalletRepository>(RemoteWalletRepository(api));
     getIt.registerSingleton<ChatRepository>(RemoteChatRepository(api));
-    getIt.registerSingleton<VerificationRepository>(RemoteVerificationRepository(api));
+    getIt.registerSingleton<VerificationRepository>(
+      RemoteVerificationRepository(api),
+    );
     getIt.registerSingleton<ReportsRepository>(RemoteReportsRepository(api));
   }
 
@@ -100,5 +114,7 @@ Future<void> configureDependencies({
     demoStore: isDemoMode ? getIt<DemoStore>() : null,
   );
   getIt.registerSingleton<AuthCubit>(auth, dispose: (c) => c.close());
-  await auth.bootstrap();
+  // Bootstrap не блокирует первый кадр: роутер держит splash, пока статус
+  // auth = initializing (замер на TECNO: холодный старт 1257 → 960 мс).
+  unawaited(auth.bootstrap());
 }

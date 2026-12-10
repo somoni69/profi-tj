@@ -11,8 +11,8 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Models\SpecialistProfile;
-use Database\Factories\UserFactory;
 use App\Support\Concerns\HasVersion7Uuids;
+use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +34,7 @@ class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens;
+
     use HasFactory;
     use HasVersion7Uuids;
     use Notifiable;

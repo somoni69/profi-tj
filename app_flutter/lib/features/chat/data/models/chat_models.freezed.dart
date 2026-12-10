@@ -565,7 +565,7 @@ as String,
 /// @nodoc
 mixin _$ChatMessageModel {
 
- String get id; String get senderId; String get body; String? get attachmentUrl; DateTime? get readAt; DateTime get createdAt;
+ String get id; String get senderId; String get body; DateTime? get readAt; DateTime get createdAt;
 /// Create a copy of ChatMessageModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -579,20 +579,20 @@ $ChatMessageModelCopyWith<ChatMessageModel> get copyWith => _$ChatMessageModelCo
 @override
 bool operator ==(Object other) {
   final _this = this as ChatMessageModel;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatMessageModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.attachmentUrl, _this.attachmentUrl) || other.attachmentUrl == _this.attachmentUrl)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatMessageModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ChatMessageModel;
-  return Object.hash(runtimeType,_this.id,_this.senderId,_this.body,_this.attachmentUrl,_this.readAt,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.senderId,_this.body,_this.readAt,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as ChatMessageModel;
-  return 'ChatMessageModel(id: ${_this.id}, senderId: ${_this.senderId}, body: ${_this.body}, attachmentUrl: ${_this.attachmentUrl}, readAt: ${_this.readAt}, createdAt: ${_this.createdAt})';
+  return 'ChatMessageModel(id: ${_this.id}, senderId: ${_this.senderId}, body: ${_this.body}, readAt: ${_this.readAt}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -603,7 +603,7 @@ abstract mixin class $ChatMessageModelCopyWith<$Res>  {
   factory $ChatMessageModelCopyWith(ChatMessageModel value, $Res Function(ChatMessageModel) _then) = _$ChatMessageModelCopyWithImpl;
 @useResult
 $Res call({
- String id, String senderId, String body, String? attachmentUrl, DateTime? readAt, DateTime createdAt
+ String id, String senderId, String body, DateTime? readAt, DateTime createdAt
 });
 
 
@@ -620,13 +620,12 @@ class _$ChatMessageModelCopyWithImpl<$Res>
 
 /// Create a copy of ChatMessageModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? senderId = null,Object? body = null,Object? attachmentUrl = freezed,Object? readAt = freezed,Object? createdAt = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? senderId = null,Object? body = null,Object? readAt = freezed,Object? createdAt = null,}) {
   return _then(ChatMessageModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
-as String,attachmentUrl: freezed == attachmentUrl ? _self.attachmentUrl : attachmentUrl // ignore: cast_nullable_to_non_nullable
-as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as String,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));
@@ -713,10 +712,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String senderId,  String body,  String? attachmentUrl,  DateTime? readAt,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String senderId,  String body,  DateTime? readAt,  DateTime createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatMessageModel() when $default != null:
-return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.readAt,_that.createdAt);case _:
+return $default(_that.id,_that.senderId,_that.body,_that.readAt,_that.createdAt);case _:
   return orElse();
 
 }
@@ -734,10 +733,10 @@ return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.rea
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String senderId,  String body,  String? attachmentUrl,  DateTime? readAt,  DateTime createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String senderId,  String body,  DateTime? readAt,  DateTime createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _ChatMessageModel():
-return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.readAt,_that.createdAt);case _:
+return $default(_that.id,_that.senderId,_that.body,_that.readAt,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -754,10 +753,10 @@ return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.rea
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String senderId,  String body,  String? attachmentUrl,  DateTime? readAt,  DateTime createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String senderId,  String body,  DateTime? readAt,  DateTime createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatMessageModel() when $default != null:
-return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.readAt,_that.createdAt);case _:
+return $default(_that.id,_that.senderId,_that.body,_that.readAt,_that.createdAt);case _:
   return null;
 
 }
@@ -769,13 +768,12 @@ return $default(_that.id,_that.senderId,_that.body,_that.attachmentUrl,_that.rea
 @JsonSerializable()
 
 class _ChatMessageModel implements ChatMessageModel {
-  const _ChatMessageModel({required this.id, required this.senderId, this.body = '', this.attachmentUrl, this.readAt, required this.createdAt});
+  const _ChatMessageModel({required this.id, required this.senderId, this.body = '', this.readAt, required this.createdAt});
   factory _ChatMessageModel.fromJson(Map<String, dynamic> json) => _$ChatMessageModelFromJson(json);
 
 @override final  String id;
 @override final  String senderId;
 @override@JsonKey() final  String body;
-@override final  String? attachmentUrl;
 @override final  DateTime? readAt;
 @override final  DateTime createdAt;
 
@@ -792,18 +790,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatMessageModel&&(identical(other.id, id) || other.id == id)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.body, body) || other.body == body)&&(identical(other.attachmentUrl, attachmentUrl) || other.attachmentUrl == attachmentUrl)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatMessageModel&&(identical(other.id, id) || other.id == id)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.body, body) || other.body == body)&&(identical(other.readAt, readAt) || other.readAt == readAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,senderId,body,attachmentUrl,readAt,createdAt);
+    return Object.hash(runtimeType,id,senderId,body,readAt,createdAt);
 }
 
 @override
 String toString() {
-    return 'ChatMessageModel(id: $id, senderId: $senderId, body: $body, attachmentUrl: $attachmentUrl, readAt: $readAt, createdAt: $createdAt)';
+    return 'ChatMessageModel(id: $id, senderId: $senderId, body: $body, readAt: $readAt, createdAt: $createdAt)';
 }
 
 
@@ -814,7 +812,7 @@ abstract mixin class _$ChatMessageModelCopyWith<$Res> implements $ChatMessageMod
   factory _$ChatMessageModelCopyWith(_ChatMessageModel value, $Res Function(_ChatMessageModel) _then) = __$ChatMessageModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String senderId, String body, String? attachmentUrl, DateTime? readAt, DateTime createdAt
+ String id, String senderId, String body, DateTime? readAt, DateTime createdAt
 });
 
 
@@ -831,13 +829,12 @@ class __$ChatMessageModelCopyWithImpl<$Res>
 
 /// Create a copy of ChatMessageModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? senderId = null,Object? body = null,Object? attachmentUrl = freezed,Object? readAt = freezed,Object? createdAt = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? senderId = null,Object? body = null,Object? readAt = freezed,Object? createdAt = null,}) {
   return _then(_ChatMessageModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
-as String,attachmentUrl: freezed == attachmentUrl ? _self.attachmentUrl : attachmentUrl // ignore: cast_nullable_to_non_nullable
-as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
+as String,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,
   ));

@@ -58,10 +58,17 @@ class ChatService implements ChatServiceInterface
      *
      * @return LengthAwarePaginator<int, Chat>
      */
-    public function listForUser(User $user, int $perPage = 20): LengthAwarePaginator
+    public function listForUser(User $user, int $perPage = 20, ?string $specialistId = null, ?string $orderId = null): LengthAwarePaginator
     {
         return Chat::query()
             ->where(fn ($q) => $q->where('client_id', $user->id)->orWhere('specialist_id', $user->id))
+            // Точечный поиск треда (экран «Написать мастеру» / кнопка на заказе):
+            // фильтры накладываются ПОВЕРХ participant-scope, поэтому чужой
+            // тред по известному specialist_id/order_id не утечёт — просто
+            // получится пустой список. Клиенту не приходится обходить все
+            // страницы GET /chats в поисках треда нужного заказа.
+            ->when($specialistId !== null, fn ($q) => $q->where('specialist_id', $specialistId))
+            ->when($orderId !== null, fn ($q) => $q->where('order_id', $orderId))
             ->with([
                 'order:id,title',
                 'client:id,name,avatar_url',

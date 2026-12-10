@@ -9,7 +9,7 @@
 3. **Не копировать код из других проектов пользователя** (CRM и т.п.) — всё пишется с нуля по ROADMAP.md.
 4. **UUID v7** (`HasVersion7Uuids`) во всех публичных таблицах. Никаких autoincrement id.
 5. **Ledger неизменяем**: баланс только через строки `wallet_transactions` внутри `DB::transaction` + `lockForUpdate()`. Никаких `UPDATE wallets SET balance = balance ± X` вне ledger-сервиса. Бонусный баланс, если на нём уже есть средства, списывается первым. **Приветственные 100 сомони отменены полностью:** не начислять бонус при активации мастера, регистрации, рефералке и из админки. Не добавлять `creditWelcomeBonus`, `bonus_grant` и тексты «получи 100 сомони».
-6. **Модульный монолит**: кросс-модульные обращения только через `Contracts/` интерфейсы, DTO (`spatie/laravel-data`) и события. Прямые запросы в чужие таблицы запрещены (свой модуль — свои модели).
+6. **Модульный монолит**: кросс-модульные обращения только через `Contracts/` интерфейсы, DTO (`spatie/laravel-data`) и события. Прямые запросы в чужие таблицы запрещены (свой модуль — свои модели). Разрешённые исключения (ревизия 10.12.2026, рефакторинг не делается): модель `Auth\Models\User` как общая identity во всех модулях; Eloquent-связи по FK (`User→City/Order/OrderBid/SpecialistProfile`, `Chat→Order`, `Review→Order`, `OrderBid→WalletTransaction`, `SpecialistService→Category`); exists/uuid-валидации чужих справочников в FormRequest (`Orders` → `Catalog`). Всё остальное между модулями — только контракты/DTO/события; новые прямые импорты чужих сервисных моделей не добавлять.
 7. **Локализация ru/tg** с первого дня: `name_ru`/`name_tg`, ARB `ru`/`tg` во Flutter.
 8. **Guest Mode**: каталог, анкеты, черновик заказа — без авторизации. Телефон только при публикации/отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`.
 9. **KYC-фото** только в диск `private_kyc` (S3/R2), доступ через `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`.
@@ -29,7 +29,7 @@
 | B (Auth) | `app/Modules/Auth/**` (кроме Models/Contracts от A; свои Services/Http/Events/Jobs/routes можно), `tests/{Unit,Feature}/Auth/` | чужие модули, config/, database/, composer |
 | C (Billing) | `app/Modules/Billing/**` (аналогично), `tests/{Unit,Feature}/Billing/` | то же |
 | D (Orders/Catalog/Specialist) | `app/Modules/{Orders,Catalog,Specialist}/**`, `tests/{Unit,Feature}/{Orders,Catalog,Specialist}/` | то же |
-| E (Filament) | `app/Filament/**`, `app/Providers/Filament/**`, `tests/Feature/Admin/` | модули, database |
+| E (Filament) | `app/Filament/**`, `app/Providers/Filament/**`, `tests/Feature/Admin/`, `admin-panel/**` | модули, database |
 | H (Chat/Reviews/Verification) | `app/Modules/{Chat,Reviews,Verification}/**`, `tests/{Unit,Feature}/{Chat,Reviews,Verification}/` | то же |
 | F (web) | `web_landing/**` | всё остальное |
 | G (flutter) | `app_flutter/**` | всё остальное |

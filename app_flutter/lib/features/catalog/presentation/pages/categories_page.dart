@@ -121,7 +121,9 @@ class _CategoriesView extends StatelessWidget {
       key: const ValueKey('catalog-list'),
       padding: LiquidGlassInsets.content(context),
       itemCount: children.length,
-      itemBuilder: (context, index) => children[index],
+      // RepaintBoundary на элемент: статичная карточка растрируется один раз
+      // и дальше только компонуется при скролле, а не перерисовывается.
+      itemBuilder: (context, index) => RepaintBoundary(child: children[index]),
     );
   }
 

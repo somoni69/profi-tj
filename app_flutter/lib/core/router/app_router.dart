@@ -73,6 +73,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       final auth = authCubit.state;
       final path = state.uri.path;
 
+      // Пока bootstrap не завершён — держим splash: первый кадр не ждёт
+      // чтение токена/профиль, а splash показывает загрузку, а не онбординг.
+      if (auth.status == AuthStatus.initializing) {
+        return path == '/splash' ? null : '/splash';
+      }
       if (!settings.onboardingDone) {
         return path == '/splash' ? null : '/splash';
       }

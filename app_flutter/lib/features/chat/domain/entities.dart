@@ -52,7 +52,6 @@ class ChatMessage extends Equatable {
     required this.id,
     required this.senderId,
     required this.body,
-    this.attachmentUrl,
     this.readAt,
     required this.createdAt,
   });
@@ -60,10 +59,9 @@ class ChatMessage extends Equatable {
   final String id;
   final String senderId;
   final String body;
-  final String? attachmentUrl;
   final DateTime? readAt;
   final DateTime createdAt;
 
   @override
-  List<Object?> get props => [id, senderId, body, attachmentUrl, readAt, createdAt];
+  List<Object?> get props => [id, senderId, body, readAt, createdAt];
 }

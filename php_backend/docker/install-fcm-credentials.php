@@ -10,7 +10,6 @@ declare(strict_types=1);
  * file_put_contents с последующим chmod оставлял окно, в котором ключ был
  * читаем всеми (umask 022 → 0644).
  */
-
 $encoded = getenv('FCM_CREDENTIALS_BASE64');
 
 if (! is_string($encoded) || trim($encoded) === '') {
@@ -36,7 +35,7 @@ $path = '/tmp/fcm-credentials.json';
 
 // Пишем во временный файл и переносим на место: финальный путь появляется
 // уже с правами 0600, без промежуточного состояния «файл есть, а ключ читаем».
-$tmp = $path . '.tmp';
+$tmp = $path.'.tmp';
 
 if (file_exists($tmp) && ! unlink($tmp)) {
     fwrite(STDERR, "cannot remove stale {$tmp}\n");

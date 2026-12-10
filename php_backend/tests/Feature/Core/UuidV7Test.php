@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
@@ -18,13 +19,14 @@ use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
 use App\Modules\Specialist\Models\SpecialistService;
 use App\Modules\Verification\Models\PassportVerification;
+use Illuminate\Database\Eloquent\Factories\Factory;
 
 /*
 | Wave-1: все публичные PK — UUID версии 7 (time-ordered),
 | никакого autoincrement (ROADMAP §1.2).
 */
 
-it('generates uuid v7 primary keys', function (\Illuminate\Database\Eloquent\Factories\Factory $factory) {
+it('generates uuid v7 primary keys', function (Factory $factory) {
     $model = $factory->create();
 
     expect($model->getKey())->toBeUuidV7()
@@ -55,7 +57,7 @@ it('uses uuid v7 user_id keys for 1:1 tables', function () {
     $profile = $user->specialistProfile()->create([
         'bio' => 'Усто с опытом',
     ]);
-    $wallet = \App\Modules\Billing\Models\Wallet::factory()->create(['user_id' => $user->id]);
+    $wallet = Wallet::factory()->create(['user_id' => $user->id]);
 
     expect($user->id)->toBeUuidV7()
         ->and($profile->user_id)->toBe($user->id)

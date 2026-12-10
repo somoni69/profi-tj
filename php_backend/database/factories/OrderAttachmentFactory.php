@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderAttachment;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

@@ -36,7 +36,6 @@ _ChatMessageModel _$ChatMessageModelFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       senderId: json['sender_id'] as String,
       body: json['body'] as String? ?? '',
-      attachmentUrl: json['attachment_url'] as String?,
       readAt: json['read_at'] == null
           ? null
           : DateTime.parse(json['read_at'] as String),
@@ -48,7 +47,6 @@ Map<String, dynamic> _$ChatMessageModelToJson(_ChatMessageModel instance) =>
       'id': instance.id,
       'sender_id': instance.senderId,
       'body': instance.body,
-      'attachment_url': instance.attachmentUrl,
       'read_at': instance.readAt?.toIso8601String(),
       'created_at': instance.createdAt.toIso8601String(),
     };

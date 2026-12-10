@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Auth\Models\User;
+use App\Modules\Specialist\Models\SpecialistProfile;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

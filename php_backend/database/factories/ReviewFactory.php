@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Modules\Reviews\Models\Review;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Reviews\Models\Review;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

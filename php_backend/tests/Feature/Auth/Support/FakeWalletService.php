@@ -28,7 +28,7 @@ class FakeWalletService implements WalletServiceInterface
 
     public static function bind(): self
     {
-        $fake = new self();
+        $fake = new self;
         app()->instance(WalletServiceInterface::class, $fake);
 
         return $fake;
@@ -38,7 +38,7 @@ class FakeWalletService implements WalletServiceInterface
     {
         $this->createdWallets[] = $user->id;
 
-        return new Wallet();
+        return new Wallet;
     }
 
     public function chargeForBid(BidCharge $charge): WalletTransaction

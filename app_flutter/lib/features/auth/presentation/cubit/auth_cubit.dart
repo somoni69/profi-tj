@@ -69,7 +69,13 @@ class AuthCubit extends Cubit<AuthState> {
   late final StreamSubscription<void> _unauthorizedSub;
 
   Future<void> bootstrap() async {
-    final token = await _tokenStorage.readToken();
+    // Secure storage на части устройств читается медленно/зависает: splash
+    // не должен висеть вечно. По таймауту — гость без очистки токена
+    // (следующий запуск повторит чтение).
+    final token = await _tokenStorage.readToken().timeout(
+      const Duration(seconds: 5),
+      onTimeout: () => '',
+    );
     if (token == null || token.isEmpty) {
       emit(const AuthState(status: AuthStatus.guest));
       return;

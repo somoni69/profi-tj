@@ -27,7 +27,7 @@ const buckets = new Map<string, Bucket>();
 
 /** Счётчики живут в памяти процесса: без уборки карта растёт при смене IP. */
 function purgeExpiredBuckets(now: number): void {
-  if (buckets.size < 1000) return;
+  if (buckets.size < 256) return;
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
   }

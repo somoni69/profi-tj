@@ -79,10 +79,11 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
             children: [
               Expanded(
                 child: LiquidGlassSurface(
-                  sigma: LiquidGlassTokens.sigma(
-                    context,
-                    LiquidGlassTokens.blurMd,
-                  ),
+                  // Как AppBar: на слабых GPU (reduced) плавающая панель
+                  // не blur-ит скролл под собой каждый кадр — только заливка.
+                  sigma: LiquidGlassQuality.reducedOf(context)
+                      ? 0
+                      : LiquidGlassTokens.blurMd,
                   borderRadius: BorderRadius.circular(
                     LiquidGlassSplitBottomBar.barHeight / 2,
                   ),
@@ -192,7 +193,9 @@ class _TabSlot extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                active && item.activeIcon != null ? item.activeIcon! : item.icon,
+                active && item.activeIcon != null
+                    ? item.activeIcon!
+                    : item.icon,
                 size: 22,
                 color: color,
               ),
@@ -258,7 +261,9 @@ class _ActionButton extends StatelessWidget {
           width: 64,
           height: 64,
           child: LiquidGlassSurface(
-            sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
+            sigma: LiquidGlassQuality.reducedOf(context)
+                ? 0
+                : LiquidGlassTokens.blurMd,
             borderRadius: BorderRadius.circular(32),
             child: Center(child: Icon(icon, color: color, size: 26)),
           ),

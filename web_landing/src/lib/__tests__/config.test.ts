@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  getApiBaseUrl,
   getTelegramUrl,
   getTrustedClientIp,
   isAllowedMediaUrl,
@@ -51,6 +52,19 @@ describe("config: проверки входных данных", () => {
     expect(isAllowedMediaUrl("https://evil.example/a.jpg")).toBe(false);
     expect(isAllowedMediaUrl("http://media.profi.tj/a.jpg")).toBe(false);
     expect(isAllowedMediaUrl(null)).toBe(false);
+  });
+
+  it("getApiBaseUrl: production-платформа без API URL падает, dev — демо null", () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(() => getApiBaseUrl()).toThrow(/NEXT_PUBLIC_API_URL/);
+
+    vi.stubEnv("VERCEL_ENV", "preview");
+    expect(getApiBaseUrl()).toBeNull();
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.profi.tj/");
+    expect(getApiBaseUrl()).toBe("https://api.profi.tj");
   });
 
   it("getTrustedClientIp без заданного заголовка не возвращает IP", () => {
