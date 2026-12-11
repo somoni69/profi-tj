@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -146,8 +147,25 @@ class _FeedView extends StatelessWidget {
               child: Builder(
                 builder: (context) {
                   // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-                  return AppStateSwitcher(
-                    child: _content(context, state, cubit),
+                  return BlocListener<FeedCubit, FeedState>(
+                    // Ошибка догрузки не выбрасывает уже загруженный список:
+                    // сообщаем снекбаром. Ошибка первичной загрузки — снекбаром
+                    // только если список уже есть, иначе её показывает ErrorView.
+                    listenWhen: (previous, current) =>
+                        (current.loadMoreError != null &&
+                            current.loadMoreError != previous.loadMoreError) ||
+                        (current.error != null &&
+                            current.error != previous.error &&
+                            current.orders.isNotEmpty),
+                    listener: (context, state) {
+                      final failure = state.loadMoreError ?? state.error;
+                      if (failure != null) {
+                        showAppSnackBar(context, failure.localized(l10n));
+                      }
+                    },
+                    child: AppStateSwitcher(
+                      child: _content(context, state, cubit),
+                    ),
                   );
                 },
               ),
@@ -162,7 +180,9 @@ class _FeedView extends StatelessWidget {
   Widget _content(BuildContext context, FeedState state, FeedCubit cubit) {
     final l10n = context.l10n;
     if (state.loading) return const LoadingView(key: ValueKey('feed-loading'));
-    if (state.error != null) {
+    // Экран ошибки — только когда показать нечего: иначе сбой обновления
+    // выбрасывал бы уже загруженные заказы.
+    if (state.error != null && state.orders.isEmpty) {
       return ErrorView(
         key: const ValueKey('feed-error'),
         failure: state.error!,
@@ -187,6 +207,7 @@ class _FeedView extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: OutlinedButton(
+                key: const Key('feed_load_more'),
                 onPressed: state.loadingMore ? null : cubit.loadMore,
                 child: state.loadingMore
                     ? const SizedBox(

@@ -7,5 +7,13 @@ abstract interface class WalletRepository {
   Future<Wallet> wallet({int page = 1});
 
   /// amount ≥ 10 TJS, provider: smartpay|alif|dcnext|eskhata.
-  Future<TopupInvoice> topup({required double amount, required String provider});
+  ///
+  /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`):
+  /// его генерирует вызывающий (кубит), чтобы повтор после обрыва связи не
+  /// пополнил кошелёк дважды.
+  Future<TopupInvoice> topup({
+    required double amount,
+    required String provider,
+    required String idempotencyKey,
+  });
 }

@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/di/context_dependency.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -62,9 +63,10 @@ class _SpecialistViewState extends State<_SpecialistView> {
     if (!_requireAuth(context)) return;
     final l10n = context.l10n;
     try {
-      final thread = await getIt<ChatRepository>().openWithSpecialist(
-        widget.specialistId,
-      );
+      final thread = await dependencyOr<ChatRepository>(
+        context,
+        getIt<ChatRepository>(),
+      ).openWithSpecialist(widget.specialistId);
       if (context.mounted) {
         context.push(
           '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',

@@ -6,6 +6,7 @@ namespace App\Modules\Specialist\Models;
 
 use App\Modules\Auth\Models\User;
 use App\Support\Concerns\HasVersion7Uuids;
+use App\Support\Geo\GeoMatching;
 use Database\Factories\SpecialistProfileFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,12 @@ class SpecialistProfile extends Model
     public $incrementing = false;
 
     protected $keyType = 'string';
+
+    /**
+     * GEOGRAPHY-колонку нужно синхронизировать с парой координат после
+     * сохранения (инвариант «lat/lng ⇒ geography»).
+     */
+    protected bool $geographySyncPending = false;
 
     protected $fillable = [
         'user_id',
@@ -65,5 +72,37 @@ class SpecialistProfile extends Model
     protected static function newFactory(): SpecialistProfileFactory
     {
         return SpecialistProfileFactory::new();
+    }
+
+    /**
+     * Инвариант «lat/lng ⇒ geography»: GEOGRAPHY-колонка профиля всегда
+     * соответствует паре base_latitude/base_longitude.
+     *
+     * В saving строки ещё может не существовать (для новой анкеты), поэтому
+     * здесь только запоминаем намерение, а саму синхронизацию выполняем в
+     * saved. Повторного save() внутри хука нет. На не-pgsql драйверах всё —
+     * no-op (guard по драйверу внутри GeoMatching::syncGeographyPoint()).
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $profile): void {
+            $profile->geographySyncPending = $profile->isDirty('base_latitude')
+                || $profile->isDirty('base_longitude');
+        });
+
+        static::saved(function (self $profile): void {
+            if (! $profile->geographySyncPending) {
+                return;
+            }
+
+            $profile->geographySyncPending = false;
+
+            app(GeoMatching::class)->syncGeographyPoint(
+                $profile,
+                'base_location',
+                $profile->base_latitude !== null ? (float) $profile->base_latitude : null,
+                $profile->base_longitude !== null ? (float) $profile->base_longitude : null,
+            );
+        });
     }
 }

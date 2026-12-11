@@ -20,6 +20,7 @@ class FeedState extends Equatable {
     this.loadingMore = false,
     this.page = 1,
     this.error,
+    this.loadMoreError,
   });
 
   final bool loading;
@@ -32,7 +33,13 @@ class FeedState extends Equatable {
   final bool hasMore;
   final bool loadingMore;
   final int page;
+
+  /// Ошибка первичной загрузки — показать ленту нечем.
   final Failure? error;
+
+  /// Ошибка догрузки: уже загруженные заказы остаются на экране, сбой
+  /// сообщается снекбаром (список не выбрасывается).
+  final Failure? loadMoreError;
 
   List<District> get districts {
     final city = cities.where((c) => c.id == cityId).firstOrNull;
@@ -51,6 +58,7 @@ class FeedState extends Equatable {
     bool? loadingMore,
     int? page,
     Failure? error,
+    Failure? loadMoreError,
   }) =>
       FeedState(
         loading: loading ?? this.loading,
@@ -64,11 +72,24 @@ class FeedState extends Equatable {
         loadingMore: loadingMore ?? this.loadingMore,
         page: page ?? this.page,
         error: error,
+        loadMoreError: loadMoreError,
       );
 
   @override
-  List<Object?> get props =>
-      [loading, orders, categories, cities, categoryId, cityId, districtId, hasMore, loadingMore, page, error];
+  List<Object?> get props => [
+        loading,
+        orders,
+        categories,
+        cities,
+        categoryId,
+        cityId,
+        districtId,
+        hasMore,
+        loadingMore,
+        page,
+        error,
+        loadMoreError,
+      ];
 }
 
 /// Лента заказов специалиста с фильтрами категория/город/район.
@@ -132,7 +153,7 @@ class FeedCubit extends Cubit<FeedState> {
       ));
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loadingMore: false, error: failure));
+      emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
 

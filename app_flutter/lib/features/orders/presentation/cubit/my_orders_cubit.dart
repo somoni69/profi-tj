@@ -13,6 +13,7 @@ class MyOrdersState extends Equatable {
     this.loadingMore = false,
     this.page = 1,
     this.error,
+    this.loadMoreError,
   });
 
   final bool loading;
@@ -20,7 +21,13 @@ class MyOrdersState extends Equatable {
   final bool hasMore;
   final bool loadingMore;
   final int page;
+
+  /// Ошибка первичной загрузки — показать список нечем.
   final Failure? error;
+
+  /// Ошибка догрузки: уже загруженные заказы остаются на экране, сбой
+  /// сообщается снекбаром (список не выбрасывается).
+  final Failure? loadMoreError;
 
   MyOrdersState copyWith({
     bool? loading,
@@ -29,6 +36,7 @@ class MyOrdersState extends Equatable {
     bool? loadingMore,
     int? page,
     Failure? error,
+    Failure? loadMoreError,
   }) =>
       MyOrdersState(
         loading: loading ?? this.loading,
@@ -37,10 +45,19 @@ class MyOrdersState extends Equatable {
         loadingMore: loadingMore ?? this.loadingMore,
         page: page ?? this.page,
         error: error,
+        loadMoreError: loadMoreError,
       );
 
   @override
-  List<Object?> get props => [loading, orders, hasMore, loadingMore, page, error];
+  List<Object?> get props => [
+        loading,
+        orders,
+        hasMore,
+        loadingMore,
+        page,
+        error,
+        loadMoreError,
+      ];
 }
 
 class MyOrdersCubit extends Cubit<MyOrdersState> {
@@ -79,7 +96,7 @@ class MyOrdersCubit extends Cubit<MyOrdersState> {
       ));
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loadingMore: false, error: failure));
+      emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
 }

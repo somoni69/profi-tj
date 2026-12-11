@@ -42,8 +42,11 @@ void main() {
   test('topup, завершившийся после close, не бросает StateError', () async {
     final repo = MockWalletRepository();
     final completer = Completer<TopupInvoice>();
-    when(() => repo.topup(amount: any(named: 'amount'), provider: any(named: 'provider')))
-        .thenAnswer((_) => completer.future);
+    when(() => repo.topup(
+          amount: any(named: 'amount'),
+          provider: any(named: 'provider'),
+          idempotencyKey: any(named: 'idempotencyKey'),
+        )).thenAnswer((_) => completer.future);
 
     final cubit = WalletCubit(repo);
     final pending = cubit.topup(50, 'smartpay');

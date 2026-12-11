@@ -11,7 +11,7 @@ use App\Modules\Specialist\Http\Resources\SpecialistProfileResource;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
-use App\Modules\Specialist\Services\GeoMatching;
+use App\Support\Geo\GeoMatching;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;

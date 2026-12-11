@@ -22,7 +22,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
-use App\Modules\Specialist\Services\GeoMatching;
+use App\Support\Geo\GeoMatching;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -129,7 +129,9 @@ class OrderService
             $pricing = $this->catalog->pricing($locked->category_id);
 
             if ($pricing === null) {
-                throw ValidationException::withMessages(['category_id' => 'Категория не найдена.']);
+                // Категория заказа не найдена, отключена или корневая —
+                // цены отклика у неё нет.
+                throw ValidationException::withMessages(['category_id' => 'Категория заказа недоступна.']);
             }
 
             // Ledger-списание (бонус первым). InsufficientBalanceException → 402,
@@ -327,7 +329,7 @@ class OrderService
             $pricing = $this->catalog->pricing($locked->category_id);
 
             if ($pricing === null) {
-                throw ValidationException::withMessages(['order' => 'Категория заказа не найдена.']);
+                throw ValidationException::withMessages(['order' => 'Категория заказа недоступна.']);
             }
 
             // Нулевая цена открытия контакта (аудит H1): WalletService::debit()

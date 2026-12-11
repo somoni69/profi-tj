@@ -51,6 +51,38 @@ void main() {
     expect(generic, 'Проверьте введённые данные');
   });
 
+  testWidgets('403 и 409: сохраняется текст сервера, без него — своя фраза', (
+    tester,
+  ) async {
+    late String forbidden;
+    late String forbiddenGeneric;
+    late String conflict;
+    late String conflictGeneric;
+    await tester.pumpWidget(
+      wrapWithL10n(
+        Builder(
+          builder: (context) {
+            final l10n = context.l10n;
+            forbidden = const ForbiddenFailure(
+              message: '  Аккаунт заблокирован.  ',
+            ).localized(l10n);
+            forbiddenGeneric = const ForbiddenFailure().localized(l10n);
+            conflict = const ConflictFailure(
+              message: 'Заказ уже отменён.',
+            ).localized(l10n);
+            conflictGeneric = const ConflictFailure().localized(l10n);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    expect(forbidden, 'Аккаунт заблокирован.');
+    expect(forbiddenGeneric, 'Доступ запрещён');
+    expect(conflict, 'Заказ уже отменён.');
+    expect(conflictGeneric, 'Действие уже выполнено. Обновите экран.');
+  });
+
   testWidgets('годы, заказы и отклики склоняются', (tester) async {
     late String oneYear;
     late String fewYears;

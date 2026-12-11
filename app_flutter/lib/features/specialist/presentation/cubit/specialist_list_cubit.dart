@@ -13,57 +13,56 @@ class SpecialistListState extends Equatable {
     this.specialists = const [],
     this.cities = const [],
     this.cityId,
-    this.districtId,
     this.hasMore = false,
     this.loadingMore = false,
     this.page = 1,
     this.error,
+    this.loadMoreError,
   });
 
   final bool loading;
   final List<SpecialistCard> specialists;
   final List<City> cities;
   final String? cityId;
-  final String? districtId;
   final bool hasMore;
   final bool loadingMore;
   final int page;
   final Failure? error;
-
-  List<District> get districts {
-    final city = cities.where((c) => c.id == cityId).firstOrNull;
-    return city?.districts ?? const [];
-  }
+  final Failure? loadMoreError;
 
   SpecialistListState copyWith({
     bool? loading,
     List<SpecialistCard>? specialists,
     List<City>? cities,
     String? cityId,
-    String? districtId,
-    bool clearFilters = false,
     bool? hasMore,
     bool? loadingMore,
     int? page,
     Failure? error,
+    Failure? loadMoreError,
   }) =>
       SpecialistListState(
         loading: loading ?? this.loading,
         specialists: specialists ?? this.specialists,
         cities: cities ?? this.cities,
-        cityId: clearFilters ? null : (cityId ?? this.cityId),
-        districtId: clearFilters ? null : (districtId ?? this.districtId),
+        cityId: cityId ?? this.cityId,
         hasMore: hasMore ?? this.hasMore,
         loadingMore: loadingMore ?? this.loadingMore,
         page: page ?? this.page,
         error: error,
+        loadMoreError: loadMoreError,
       );
 
   @override
   List<Object?> get props =>
-      [loading, specialists, cities, cityId, districtId, hasMore, loadingMore, page, error];
+      [loading, specialists, cities, cityId, hasMore, loadingMore, page, error, loadMoreError];
 }
 
+/// Список мастеров категории: фильтр по городу + пагинация.
+///
+/// Фильтра по району нет: района у мастера в схеме нет, а `district_id` в
+/// `GET /specialists` бэкенд отклоняет (422, api-contract.md §Specialist).
+/// Район уточняется через гео-фильтры `lat`/`lng` + `radius_km`.
 class SpecialistListCubit extends Cubit<SpecialistListState> {
   SpecialistListCubit(this._repository, this._catalog, {this.categoryId, this.query})
       : super(const SpecialistListState());
@@ -80,7 +79,6 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
       final result = await _repository.list(
         categoryId: categoryId,
         cityId: state.cityId,
-        districtId: state.districtId,
         query: query,
       );
       if (isClosed) return;
@@ -104,7 +102,6 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
       final result = await _repository.list(
         categoryId: categoryId,
         cityId: state.cityId,
-        districtId: state.districtId,
         query: query,
         page: state.page + 1,
       );
@@ -117,17 +114,16 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
       ));
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loadingMore: false, error: failure));
+      emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
 
-  Future<void> applyFilters({String? cityId, String? districtId}) async {
+  Future<void> applyFilters({String? cityId}) async {
     emit(SpecialistListState(
       loading: true,
       cities: state.cities,
       specialists: state.specialists,
       cityId: cityId,
-      districtId: districtId,
     ));
     await load();
   }

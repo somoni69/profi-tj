@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
@@ -77,7 +78,24 @@ class _MyBidsList extends StatelessWidget {
     return BlocBuilder<MyBidsCubit, MyBidsState>(
       builder: (context, state) {
         // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-        return AppStateSwitcher(child: _content(context, state));
+        return BlocListener<MyBidsCubit, MyBidsState>(
+          // Ошибка догрузки не выбрасывает уже загруженные отклики: сообщаем
+          // снекбаром. Ошибка первичной загрузки — снекбаром только если
+          // список уже есть, иначе её показывает ErrorView.
+          listenWhen: (previous, current) =>
+              (current.loadMoreError != null &&
+                  current.loadMoreError != previous.loadMoreError) ||
+              (current.error != null &&
+                  current.error != previous.error &&
+                  current.bids.isNotEmpty),
+          listener: (context, state) {
+            final failure = state.loadMoreError ?? state.error;
+            if (failure != null) {
+              showAppSnackBar(context, failure.localized(context.l10n));
+            }
+          },
+          child: AppStateSwitcher(child: _content(context, state)),
+        );
       },
     );
   }
@@ -89,7 +107,9 @@ class _MyBidsList extends StatelessWidget {
     if (state.loading) {
       return const LoadingView(key: ValueKey('my-bids-loading'));
     }
-    if (state.error != null) {
+    // Экран ошибки — только когда показать нечем: иначе сбой обновления
+    // выбрасывал бы уже загруженные отклики.
+    if (state.error != null && state.bids.isEmpty) {
       return ErrorView(
         key: const ValueKey('my-bids-error'),
         failure: state.error!,
@@ -115,6 +135,7 @@ class _MyBidsList extends StatelessWidget {
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: OutlinedButton(
+                key: const Key('my_bids_load_more'),
                 onPressed: state.loadingMore
                     ? null
                     : () => context.read<MyBidsCubit>().loadMore(),

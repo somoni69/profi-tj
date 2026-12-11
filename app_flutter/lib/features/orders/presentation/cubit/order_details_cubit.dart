@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/paged.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 
@@ -16,6 +17,7 @@ class OrderDetailsState extends Equatable {
     this.loadingMoreBids = false,
     this.busy = false,
     this.error,
+    this.actionError,
   });
 
   final bool loading;
@@ -27,7 +29,16 @@ class OrderDetailsState extends Equatable {
   final int bidsPage;
   final bool loadingMoreBids;
   final bool busy;
+
+  /// Ошибка первичной загрузки: заказ показать нечем — экран ошибки.
   final Failure? error;
+
+  /// Ошибка действия на экране (выбор отклика, открытие контактов, отмена,
+  /// завершение, отзыв, догрузка откликов).
+  ///
+  /// Заказ и список откликов остаются на месте — сбой только сообщается
+  /// снекбаром, поэтому он и живёт отдельно от [error].
+  final Failure? actionError;
 
   OrderDetailsState copyWith({
     bool? loading,
@@ -38,6 +49,7 @@ class OrderDetailsState extends Equatable {
     bool? loadingMoreBids,
     bool? busy,
     Failure? error,
+    Failure? actionError,
   }) => OrderDetailsState(
     loading: loading ?? this.loading,
     order: order ?? this.order,
@@ -47,6 +59,7 @@ class OrderDetailsState extends Equatable {
     loadingMoreBids: loadingMoreBids ?? this.loadingMoreBids,
     busy: busy ?? this.busy,
     error: error,
+    actionError: actionError,
   );
 
   @override
@@ -59,6 +72,7 @@ class OrderDetailsState extends Equatable {
     loadingMoreBids,
     busy,
     error,
+    actionError,
   ];
 }
 
@@ -68,6 +82,10 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
 
   final OrdersRepository _repository;
   final String orderId;
+
+  /// Ключ идемпотентности открытия контактов: повтор того же открытия после
+  /// обрыва связи уходит с тем же ключом и не списывает цену второй раз.
+  final IdempotencyKeyStore _idempotency = IdempotencyKeyStore();
 
   Future<void> load() async {
     emit(state.copyWith(loading: true));
@@ -158,7 +176,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       await _markBidsViewed();
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loadingMoreBids: false, error: failure));
+      emit(state.copyWith(loadingMoreBids: false, actionError: failure));
     }
   }
 
@@ -172,7 +190,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, error: failure));
+      emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
   }
@@ -180,7 +198,15 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   Future<bool> openContact(String bidId) async {
     emit(state.copyWith(busy: true));
     try {
-      await _repository.openContact(orderId, bidId);
+      await _repository.openContact(
+        orderId,
+        bidId,
+        // Отпечаток действия: заказ и отклик. То же открытие — тот же ключ,
+        // другой отклик — новый (иначе сервер ответит 422).
+        idempotencyKey: _idempotency.keyFor('open-contact|$orderId|$bidId'),
+      );
+      // Списание прошло — следующее открытие получает новый ключ.
+      _idempotency.reset();
       final order = await _repository.byId(orderId);
       final bids = await _repository.bidsForOrder(orderId);
       if (isClosed) return false;
@@ -188,7 +214,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, error: failure));
+      emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
   }
@@ -203,7 +229,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, error: failure));
+      emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
   }
@@ -233,7 +259,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, error: failure));
+      emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
   }
@@ -247,7 +273,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, error: failure));
+      emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
   }

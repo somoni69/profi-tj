@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -13,7 +14,7 @@ import '../../domain/specialist_repository.dart';
 import '../cubit/specialist_list_cubit.dart';
 import '../widgets/specialist_card.dart';
 
-/// Список мастеров категории с фильтрами город/район. Guest-доступ.
+/// Список мастеров категории с фильтром по городу. Guest-доступ.
 class SpecialistsPage extends StatelessWidget {
   const SpecialistsPage({super.key, required this.categoryId});
 
@@ -46,11 +47,23 @@ class _SpecialistsView extends StatelessWidget {
           Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
         ],
       ),
-      body: BlocBuilder<SpecialistListCubit, SpecialistListState>(
-        builder: (context, state) {
-          // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-          return AppStateSwitcher(child: _content(context, state));
+      body: BlocListener<SpecialistListCubit, SpecialistListState>(
+        // Ошибка догрузки не выбрасывает уже загруженный список: снекбар.
+        listenWhen: (previous, current) =>
+            current.loadMoreError != null &&
+            current.loadMoreError != previous.loadMoreError,
+        listener: (context, state) {
+          final failure = state.loadMoreError;
+          if (failure != null) {
+            showAppSnackBar(context, failure.localized(l10n));
+          }
         },
+        child: BlocBuilder<SpecialistListCubit, SpecialistListState>(
+          builder: (context, state) {
+            // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+            return AppStateSwitcher(child: _content(context, state));
+          },
+        ),
       ),
     );
   }
@@ -60,7 +73,7 @@ class _SpecialistsView extends StatelessWidget {
     if (state.loading && state.specialists.isEmpty) {
       return const LoadingView(key: ValueKey('specialists-loading'));
     }
-    if (state.error != null) {
+    if (state.error != null && state.specialists.isEmpty) {
       return ErrorView(
         key: const ValueKey('specialists-error'),
         failure: state.error!,
@@ -83,46 +96,16 @@ class _SpecialistsView extends StatelessWidget {
             16,
             0,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: GlassPickerField<String?>(
-                  key: const Key('city_filter'),
-                  label: l10n.filterCity,
-                  value: state.cityId,
-                  options: [
-                    GlassOption(value: null, label: l10n.filterAll),
-                    for (final city in state.cities)
-                      GlassOption(value: city.id, label: city.nameFor(locale)),
-                  ],
-                  onChanged: (value) => cubit.applyFilters(cityId: value),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GlassPickerField<String?>(
-                  key: const Key('district_filter'),
-                  label: l10n.filterDistrict,
-                  value:
-                      state.districts.any((d) => d.id == state.districtId)
-                      ? state.districtId
-                      : null,
-                  enabled: state.districts.isNotEmpty,
-                  options: [
-                    GlassOption(value: null, label: l10n.filterAll),
-                    for (final district in state.districts)
-                      GlassOption(
-                        value: district.id,
-                        label: district.nameFor(locale),
-                      ),
-                  ],
-                  onChanged: (value) => cubit.applyFilters(
-                    cityId: state.cityId,
-                    districtId: value,
-                  ),
-                ),
-              ),
+          child: GlassPickerField<String?>(
+            key: const Key('city_filter'),
+            label: l10n.filterCity,
+            value: state.cityId,
+            options: [
+              GlassOption(value: null, label: l10n.filterAll),
+              for (final city in state.cities)
+                GlassOption(value: city.id, label: city.nameFor(locale)),
             ],
+            onChanged: (value) => cubit.applyFilters(cityId: value),
           ),
         ),
         Expanded(

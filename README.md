@@ -116,12 +116,12 @@ flutter run                 # demo-режим, если API_URL не задан
 
 ## Тесты и текущее состояние
 
-| Часть | Команда | Результат на 10.12.2026 |
+| Часть | Команда | Результат на 11.12.2026 |
 |---|---|---|
-| Backend | `php artisan test` (+ Pint в CI) | 669 passed (3188 assertions); Pint чист |
+| Backend | `php artisan test` (+ Pint в CI) | 685 passed (3224 assertions); Pint чист |
 | Web | `npx vitest run && npm run build` | 178 passed, 203 статические страницы |
 | Admin | `npx vitest run && npm run build` | 27 passed |
-| Flutter | `flutter analyze && flutter test` | 61 info (депрекация material.dart), 0 errors/warnings, 221 passed |
+| Flutter | `flutter analyze && flutter test` | 62 info (депрекация material.dart), 0 errors/warnings, 255 passed |
 
 Линт (`npx next lint --max-warnings=0`) у обоих Next-приложений чистый и проверяется в CI.
 
@@ -130,7 +130,7 @@ open-contact/choose и раскрытие телефона, черновик з�
 guest-навигация, локализация ru→tg, модалка отклика, SEO-метаданные и JSON-LD.
 
 Остаток до сторов (см. ROADMAP, Спринт 5.4): релизные билды `flutter build ipa` / `appbundle` →
-TestFlight / Google Play, push-уведомления (FCM/APNs), офлайн-кэш каталога и ленты.
+TestFlight / Google Play, push-уведомления (FCM/APNs) с боевым конфигом Firebase. Что ещё открыто по аудиту 11.12.2026 — [docs/audit-report.md](docs/audit-report.md).
 
 ---
 

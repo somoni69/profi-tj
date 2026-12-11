@@ -628,6 +628,19 @@ class AppL10nTg extends AppL10n {
       'Пайванди пардохт аз хизматрасонии бонкӣ нест. Пуркунӣ кушода нашуд.';
 
   @override
+  String get topupLinkOpenFailed => 'Пайванди пардохт кушода нашуд';
+
+  @override
+  String get specialistFeedLockedTitle => 'Аввал санҷидро гузаред';
+
+  @override
+  String get specialistFeedLockedMessage =>
+      'Лентаи фармоишҳо баъди тафтиши шиноснома аз ҷониби модератор мешавад. Акси шиноснома ва селфиро бор кун.';
+
+  @override
+  String get specialistFeedLockedCta => 'Санҷиди шиноснома';
+
+  @override
   String get verificationTitle => 'Тасдиқи шиноснома';
 
   @override
@@ -863,6 +876,12 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get errorUnknown => 'Хатогии номаълум';
+
+  @override
+  String get errorForbidden => 'Дастгирии рад шудааст';
+
+  @override
+  String get errorConflict => 'Амал иҷро шудааст. Экранро нав кун.';
 
   @override
   String ordersFeedCardClient(String name) {

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../domain/entities.dart';
 import '../../domain/wallet_repository.dart';
 
@@ -14,6 +15,7 @@ class WalletState extends Equatable {
     this.demoTopup = false,
     this.loadingMoreTransactions = false,
     this.error,
+    this.loadMoreError,
   });
 
   final bool loading;
@@ -28,7 +30,13 @@ class WalletState extends Equatable {
 
   /// Догружается следующая страница истории операций.
   final bool loadingMoreTransactions;
+
+  /// Ошибка первичной загрузки — экран целиком не показать нечем.
   final Failure? error;
+
+  /// Ошибка догрузки истории: уже показанные операции остаются на экране,
+  /// а сбой сообщается снекбаром (список не выбрасывается).
+  final Failure? loadMoreError;
 
   WalletState copyWith({
     bool? loading,
@@ -38,6 +46,7 @@ class WalletState extends Equatable {
     bool? demoTopup,
     bool? loadingMoreTransactions,
     Failure? error,
+    Failure? loadMoreError,
   }) =>
       WalletState(
         loading: loading ?? this.loading,
@@ -48,6 +57,7 @@ class WalletState extends Equatable {
         loadingMoreTransactions:
             loadingMoreTransactions ?? this.loadingMoreTransactions,
         error: error,
+        loadMoreError: loadMoreError,
       );
 
   @override
@@ -59,6 +69,7 @@ class WalletState extends Equatable {
         demoTopup,
         loadingMoreTransactions,
         error,
+        loadMoreError,
       ];
 }
 
@@ -66,6 +77,11 @@ class WalletCubit extends Cubit<WalletState> {
   WalletCubit(this._repository) : super(const WalletState());
 
   final WalletRepository _repository;
+
+  /// Ключ идемпотентности пополнения: повтор той же суммы у того же
+  /// провайдера после обрыва связи уходит с тем же ключом и не пополняет
+  /// кошелёк дважды.
+  final IdempotencyKeyStore _idempotency = IdempotencyKeyStore();
 
   Future<void> load() async {
     emit(state.copyWith(loading: true));
@@ -108,7 +124,9 @@ class WalletCubit extends Cubit<WalletState> {
       );
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loadingMoreTransactions: false, error: failure));
+      emit(
+        state.copyWith(loadingMoreTransactions: false, loadMoreError: failure),
+      );
     }
   }
 
@@ -119,8 +137,17 @@ class WalletCubit extends Cubit<WalletState> {
     }
     emit(state.copyWith(toppingUp: true, demoTopup: false));
     try {
-      final invoice = await _repository.topup(amount: amount, provider: provider);
+      final invoice = await _repository.topup(
+        amount: amount,
+        provider: provider,
+        // Отпечаток действия: сумма и провайдер. Та же сумма — тот же ключ,
+        // другая сумма — новый (иначе сервер ответит 422).
+        idempotencyKey: _idempotency.keyFor(
+          'topup|${amount.toStringAsFixed(2)}|$provider',
+        ),
+      );
       if (isClosed) return;
+      _idempotency.reset();
       emit(state.copyWith(
         toppingUp: false,
         invoice: invoice,

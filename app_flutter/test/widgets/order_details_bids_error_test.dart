@@ -64,6 +64,7 @@ class _BidsFailureRepository implements OrdersRepository {
     String orderId, {
     double? proposedPrice,
     required String message,
+    required String idempotencyKey,
   }) => throw UnimplementedError();
 
   @override
@@ -73,7 +74,11 @@ class _BidsFailureRepository implements OrdersRepository {
   Future<Order> choose(String orderId, String bidId) => throw UnimplementedError();
 
   @override
-  Future<Bid> openContact(String orderId, String bidId) =>
+  Future<Bid> openContact(
+    String orderId,
+    String bidId, {
+    required String idempotencyKey,
+  }) =>
       throw UnimplementedError();
 
   @override

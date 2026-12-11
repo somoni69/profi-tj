@@ -16,14 +16,12 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
-    String? districtId,
     String? query,
     int page = 1,
   }) async {
     final body = await _api.getBody('/specialists', query: {
       'category_id': ?categoryId,
       'city_id': ?cityId,
-      'district_id': ?districtId,
       if (query != null && query.isNotEmpty) 'q': query,
       'page': page,
     });

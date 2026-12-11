@@ -147,6 +147,42 @@ void main() {
         api404.get('/specialists/none'), throwsA(isA<NotFoundFailure>()));
   });
 
+  test('403 → ForbiddenFailure с текстом сервера', () async {
+    final adapter = FakeAdapter(
+        (_) async => jsonResponse(403, {'message': 'Аккаунт заблокирован.'}));
+    final api = clientWith(adapter);
+    try {
+      await api.get('/wallet');
+      fail('должно бросить ForbiddenFailure');
+    } on ForbiddenFailure catch (failure) {
+      expect(failure.message, 'Аккаунт заблокирован.');
+    }
+  });
+
+  test('409 → ConflictFailure с текстом сервера', () async {
+    final adapter = FakeAdapter(
+        (_) async => jsonResponse(409, {'message': 'Заказ уже отменён.'}));
+    final api = clientWith(adapter);
+    try {
+      await api.post('/orders/order-1/cancel');
+      fail('должно бросить ConflictFailure');
+    } on ConflictFailure catch (failure) {
+      expect(failure.message, 'Заказ уже отменён.');
+    }
+  });
+
+  test('403 не вызывает разлогин (только 401)', () async {
+    final adapter =
+        FakeAdapter((_) async => jsonResponse(403, {'message': 'Доступ запрещён.'}));
+    final api = clientWith(adapter);
+    var unauthorizedEvents = 0;
+    events.onUnauthorized.listen((_) => unauthorizedEvents++);
+
+    await expectLater(api.get('/wallet'), throwsA(isA<ForbiddenFailure>()));
+    await Future<void>.delayed(Duration.zero);
+    expect(unauthorizedEvents, 0);
+  });
+
   group('429: заголовок Retry-After', () {
     Future<RateLimitFailure> rateLimitOf(Map<String, List<String>>? headers) async {
       final api = clientWith(

@@ -96,6 +96,27 @@ void main() {
       // Лента показывает демо-заказы.
       expect(find.text('Починить стиральную машину Samsung'), findsOneWidget);
     });
+
+    testWidgets('из ленты открывается заказ (маршрут прокидывает чат)', (
+      tester,
+    ) async {
+      await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
+      await tester.pumpWidget(const ProfiApp());
+      await tester.pumpAndSettle();
+
+      await loginDemo();
+      await getIt<AuthCubit>().switchRole(UserRole.specialist);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.text('Починить стиральную машину Samsung').first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Починить стиральную машину Samsung').first);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
+    });
   });
 
   group('Локализация', () {

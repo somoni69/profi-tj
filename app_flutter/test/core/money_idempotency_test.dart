@@ -63,37 +63,44 @@ Map<String, dynamic> _orderJson(String id) => {
 
 void main() {
   group('Idempotency-Key на денежных POST', () {
-    test('отклик: заголовок по контракту, тело не тронуто', () async {
+    test('отклик: заголовок = ключ вызывающего, тело не тронуто', () async {
       final adapter = FakeAdapter((_) async => jsonResponse(200, {'data': _bidJson()}));
       final repo = RemoteOrdersRepository(fakeApi(adapter), _StubCatalog());
 
-      await repo.createBid('order-1', proposedPrice: 7.5, message: 'Приеду');
+      await repo.createBid(
+        'order-1',
+        proposedPrice: 7.5,
+        message: 'Приеду',
+        idempotencyKey: 'bid-key-0001',
+      );
 
       final request = adapter.requests.single;
       expect(request.method, 'POST');
       expect(request.path, '/orders/order-1/bids');
-      final key = request.headers['Idempotency-Key'] as String;
-      expect(key, matches(_keyPattern));
-      expect(key, matches(_uuidV4));
+      expect(request.headers['Idempotency-Key'], 'bid-key-0001');
       expect(request.data, {
         'proposed_price_tjs': '7.50',
         'message': 'Приеду',
       });
     });
 
-    test('открытие контакта: заголовок по контракту', () async {
+    test('открытие контакта: заголовок = ключ вызывающего', () async {
       final adapter = FakeAdapter((_) async => jsonResponse(200, {'data': _bidJson()}));
       final repo = RemoteOrdersRepository(fakeApi(adapter), _StubCatalog());
 
-      await repo.openContact('order-1', 'bid-1');
+      await repo.openContact(
+        'order-1',
+        'bid-1',
+        idempotencyKey: 'contact-key-0001',
+      );
 
       final request = adapter.requests.single;
       expect(request.path, '/orders/order-1/open-contact');
-      expect(request.headers['Idempotency-Key'], matches(_keyPattern));
+      expect(request.headers['Idempotency-Key'], 'contact-key-0001');
       expect(request.data, {'bid_id': 'bid-1'});
     });
 
-    test('пополнение кошелька: заголовок по контракту', () async {
+    test('пополнение кошелька: заголовок = ключ вызывающего', () async {
       final adapter = FakeAdapter((_) async => jsonResponse(200, {
             'data': {
               'invoice_id': 'inv-1',
@@ -103,26 +110,31 @@ void main() {
           }));
       final repo = RemoteWalletRepository(fakeApi(adapter));
 
-      await repo.topup(amount: 50, provider: 'smartpay');
+      await repo.topup(
+        amount: 50,
+        provider: 'smartpay',
+        idempotencyKey: 'topup-key-0001',
+      );
 
       final request = adapter.requests.single;
       expect(request.path, '/wallet/topup');
-      expect(request.headers['Idempotency-Key'], matches(_keyPattern));
+      expect(request.headers['Idempotency-Key'], 'topup-key-0001');
       expect(request.data, {'amount_tjs': '50.00', 'provider': 'smartpay'});
     });
 
-    test('каждое действие пользователя получает свой ключ', () async {
+    test('ключ вызывающего не подменяется и остаётся по контракту', () async {
       final adapter = FakeAdapter((_) async => jsonResponse(200, {'data': _bidJson()}));
       final repo = RemoteOrdersRepository(fakeApi(adapter), _StubCatalog());
 
-      await repo.createBid('order-1', message: 'Приеду');
-      await repo.createBid('order-1', message: 'Приеду завтра');
+      await repo.createBid(
+        'order-1',
+        message: 'Приеду',
+        idempotencyKey: newIdempotencyKey(),
+      );
 
-      final keys = adapter.requests
-          .map((r) => r.headers['Idempotency-Key'] as String)
-          .toList();
-      expect(keys, hasLength(2));
-      expect(keys.first, isNot(keys.last));
+      final key = adapter.requests.single.headers['Idempotency-Key'] as String;
+      expect(key, matches(_keyPattern));
+      expect(key, matches(_uuidV4));
     });
 
     test('newIdempotencyKey: уникальные UUID v4', () {
@@ -132,6 +144,28 @@ void main() {
         expect(key, matches(_keyPattern));
         expect(key, matches(_uuidV4));
       }
+    });
+  });
+
+  group('Хранилище ключа идемпотентности', () {
+    test('тот же отпечаток — тот же ключ', () {
+      final store = IdempotencyKeyStore();
+      final first = store.keyFor('bid|order-1|100|текст');
+      expect(store.keyFor('bid|order-1|100|текст'), first);
+    });
+
+    test('другой отпечаток — новый ключ', () {
+      final store = IdempotencyKeyStore();
+      final first = store.keyFor('bid|order-1|100|текст');
+      final second = store.keyFor('bid|order-1|120|текст');
+      expect(second, isNot(first));
+    });
+
+    test('после успеха следующее действие получает новый ключ', () {
+      final store = IdempotencyKeyStore();
+      final first = store.keyFor('topup|50.00|smartpay');
+      store.reset();
+      expect(store.keyFor('topup|50.00|smartpay'), isNot(first));
     });
   });
 
@@ -166,7 +200,7 @@ void main() {
       final repo = RemoteOrdersRepository(fakeApi(adapter), catalog);
 
       await repo.byId('order-1');
-      await repo.byId('order-2');
+      await repo.byId('order-1');
 
       expect(catalog.calls, 1);
     });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -65,7 +66,22 @@ class _TopupViewState extends State<_TopupView> {
           cubit.acknowledgeInvoice();
           final url = Uri.tryParse(raw);
           if (url != null && isSafeCheckoutUrl(raw)) {
-            await launchUrl(url, mode: LaunchMode.externalApplication);
+            // Ссылка может не открыться (нет приложения, запрет системы) —
+            // об этом пользователь должен узнать, а не молча получить
+            // неработающий экран оплаты.
+            try {
+              final opened = await launchUrl(
+                url,
+                mode: LaunchMode.externalApplication,
+              );
+              if (!opened && context.mounted) {
+                showAppSnackBar(context, l10n.topupLinkOpenFailed);
+              }
+            } on PlatformException {
+              if (context.mounted) {
+                showAppSnackBar(context, l10n.topupLinkOpenFailed);
+              }
+            }
           } else if (context.mounted) {
             showAppSnackBar(context, l10n.topupUnsafeUrl);
           }

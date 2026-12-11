@@ -92,6 +92,7 @@ class _FakeOrdersRepository implements OrdersRepository {
     String orderId, {
     double? proposedPrice,
     required String message,
+    required String idempotencyKey,
   }) => throw UnimplementedError();
 
   @override
@@ -101,7 +102,11 @@ class _FakeOrdersRepository implements OrdersRepository {
   Future<Order> choose(String orderId, String bidId) => byId(orderId);
 
   @override
-  Future<Bid> openContact(String orderId, String bidId) =>
+  Future<Bid> openContact(
+    String orderId,
+    String bidId, {
+    required String idempotencyKey,
+  }) =>
       throw UnimplementedError();
 
   @override

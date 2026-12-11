@@ -13,7 +13,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
-use App\Modules\Specialist\Services\GeoMatching;
+use App\Support\Geo\GeoMatching;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;

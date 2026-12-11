@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/di/context_dependency.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -44,18 +45,24 @@ class _OrderDetailsView extends StatelessWidget {
 
   final String orderId;
 
-  Future<void> _writeToSpecialist(
-    BuildContext context,
-    String specialistId,
-    String name,
-  ) async {
+  /// Открыть переписку по этому заказу.
+  ///
+  /// Тред ищем по заказу, а не по мастеру: у мастера несколько заказов, и
+  /// первый тред в переписке может быть по другому заказу — открывать его
+  /// здесь нельзя. Серверный фильтр `order_id` (api-contract.md §Chat).
+  Future<void> _writeToSpecialist(BuildContext context) async {
     final l10n = context.l10n;
     try {
-      final thread = await getIt<ChatRepository>().openWithSpecialist(
-        specialistId,
-      );
+      final thread = await dependencyOr<ChatRepository>(
+        context,
+        getIt<ChatRepository>(),
+      ).threadForOrder(orderId);
+      if (thread == null) throw const ChatNotOpenFailure();
       if (context.mounted) {
-        context.push('/chat/${thread.id}?title=${Uri.encodeComponent(name)}');
+        context.push(
+          '/chat/${thread.id}'
+          '?title=${Uri.encodeComponent(thread.interlocutorName)}',
+        );
       }
     } on Failure catch (failure) {
       if (context.mounted) {
@@ -127,305 +134,358 @@ class _OrderDetailsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: LiquidGlassAppBar(
-        title: Text(l10n.myOrdersTitle),
-        actions: [
-          IconButton(
-            key: const Key('report_order_button'),
-            tooltip: l10n.reportAction,
-            icon: const Icon(Icons.flag_outlined),
-            onPressed: () => context.push('/report/order/$orderId'),
-          ),
-        ],
-      ),
-      body: BlocBuilder<OrderDetailsCubit, OrderDetailsState>(
-        builder: (context, state) {
-          if (state.loading) {
-            return const AppStateSwitcher(
-              child: LoadingView(key: ValueKey('order-loading')),
-            );
-          }
-          if (state.error != null && state.order == null) {
-            return AppStateSwitcher(
-              child: ErrorView(
-                key: const ValueKey('order-error'),
-                failure: state.error!,
-                onRetry: () => context.read<OrderDetailsCubit>().load(),
+    // Пользователь и роль — из состояния сессии: прямой getIt<AuthCubit>().state
+    // не перерисовывает экран при смене роли.
+    return BlocBuilder<AuthCubit, AuthState>(
+      bloc: getIt<AuthCubit>(),
+      builder: (context, auth) {
+        final locale = Localizations.localeOf(context).languageCode;
+        return Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
+            title: Text(l10n.myOrdersTitle),
+            actions: [
+              IconButton(
+                key: const Key('report_order_button'),
+                tooltip: l10n.reportAction,
+                icon: const Icon(Icons.flag_outlined),
+                onPressed: () => context.push('/report/order/$orderId'),
               ),
-            );
-          }
-          final order = state.order!;
-          final user = getIt<AuthCubit>().state.user;
-          final isOwner = user != null && order.clientId == user.id;
-          // Смена состояния (спиннер → содержимое) — плавным перекрёстным
-          // затуханием, а не скачком.
-          return AppStateSwitcher(
-            child: CustomScrollView(
-              key: const ValueKey('order-content'),
-              slivers: [
-                SliverPadding(
-                  padding: LiquidGlassInsets.content(context),
-                  sliver: SliverMainAxisGroup(
+            ],
+          ),
+          body: BlocListener<OrderDetailsCubit, OrderDetailsState>(
+            // Ошибка действия — снекбар: заказ и список откликов остаются на
+            // месте. Первичная загрузка — это ErrorView, а не снекбар.
+            listenWhen: (previous, current) =>
+                current.actionError != null &&
+                current.actionError != previous.actionError,
+            listener: (context, state) =>
+                showAppSnackBar(context, state.actionError!.localized(l10n)),
+            child: BlocBuilder<OrderDetailsCubit, OrderDetailsState>(
+              builder: (context, state) {
+                if (state.loading) {
+                  return const AppStateSwitcher(
+                    child: LoadingView(key: ValueKey('order-loading')),
+                  );
+                }
+                if (state.error != null && state.order == null) {
+                  return AppStateSwitcher(
+                    child: ErrorView(
+                      key: const ValueKey('order-error'),
+                      failure: state.error!,
+                      onRetry: () => context.read<OrderDetailsCubit>().load(),
+                    ),
+                  );
+                }
+                final order = state.order!;
+                final user = auth.user;
+                final isOwner = user != null && order.clientId == user.id;
+                // Смена состояния (спиннер → содержимое) — плавным перекрёстным
+                // затуханием, а не скачком.
+                return AppStateSwitcher(
+                  child: CustomScrollView(
+                    key: const ValueKey('order-content'),
                     slivers: [
-                      SliverList(
-                        delegate: SliverChildListDelegate([
-                const DemoNoticeBar(),
-                Text(
-                  order.title,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    // Смена статуса заказа: старый статус уходит, новый появляется.
-                    AnimatedSwitcher(
-                      duration: AppMotion.duration(context, AppMotion.standard),
-                      switchInCurve: AppMotion.enter,
-                      switchOutCurve: AppMotion.exit,
-                      // Чипы разной ширины не должны прыгать по центру.
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [...previous, ?current],
-                      ),
-                      child: Chip(
-                        key: ValueKey(order.status),
-                        label: Text(orderStatusLabel(l10n, order.status)),
-                      ),
-                    ),
-                    Chip(label: Text(urgencyLabel(l10n, order.urgency))),
-                    if (order.budget != null)
-                      Chip(
-                        label: Text(l10n.budgetTjs(formatMoney(order.budget!))),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(order.description),
-                const SizedBox(height: 12),
-                if (order.addressText != null && order.addressText!.isNotEmpty)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.location_on_outlined),
-                    title: Text(order.addressText!),
-                    subtitle: Text(
-                      [
-                        locale == 'tg' ? order.cityNameTg : order.cityNameRu,
-                        locale == 'tg'
-                            ? (order.districtNameTg ?? order.districtNameRu)
-                            : order.districtNameRu,
-                      ].where((s) => s != null && s.isNotEmpty).join(', '),
-                    ),
-                  ),
-                if (order.desiredDate != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.calendar_today_outlined),
-                    title: Text(
-                      '${l10n.desiredDateLabel}: ${formatDate(order.desiredDate!, locale)}',
-                    ),
-                  ),
-                if (!isOwner)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline),
-                    title: Text(l10n.ordersFeedCardClient(order.clientName)),
-                  ),
-                if (order.attachments.isNotEmpty) ...[
-                  SectionTitle(l10n.addPhotos),
-                  SizedBox(
-                    height: 96,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: order.attachments.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) => ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox(
-                          width: 96,
-                          height: 96,
-                          child: AppNetworkImage(
-                            url: order.attachments[index].url,
-                            logicalWidth: 96,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                        ]),
-                      ),
-                      if (isOwner && state.bids.isNotEmpty)
-                        SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final bid = state.bids[index];
-                              return BidCardWidget(
-                                bid: bid,
-                                busy: state.busy,
-                                onChoose: order.status == OrderStatus.published
-                                    ? () => _choose(context, bid.id)
-                                    : null,
-                                onOpenContact:
-                                    (order.status == OrderStatus.published ||
-                                            order.status ==
-                                                OrderStatus.inProgress) &&
-                                        (bid.status == BidStatus.sent ||
-                                            bid.status ==
-                                                BidStatus.viewedByClient)
-                                    ? () => _openContact(context, bid.id)
-                                    : null,
-                                onWrite: bid.specialist == null
-                                    ? null
-                                    : () => _writeToSpecialist(
-                                        context,
-                                        bid.specialist!.id,
-                                        bid.specialist!.name,
-                                      ),
-                              );
-                            },
-                            childCount: state.bids.length,
-                          ),
-                        ),
-                      SliverList(
-                        delegate: SliverChildListDelegate([
-                if (isOwner) ...[
-                  SectionTitle(l10n.orderBidsTitle),
-                  if (state.bids.isEmpty)
-                    Text(
-                      l10n.noBidsYet,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  if (state.bidsHasMore)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton(
-                        key: const Key('order_bids_load_more'),
-                        onPressed: state.loadingMoreBids
-                            ? null
-                            : () => context
-                                  .read<OrderDetailsCubit>()
-                                  .loadMoreBids(),
-                        child: state.loadingMoreBids
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                      SliverPadding(
+                        padding: LiquidGlassInsets.content(context),
+                        sliver: SliverMainAxisGroup(
+                          slivers: [
+                            SliverList(
+                              delegate: SliverChildListDelegate([
+                                const DemoNoticeBar(),
+                                Text(
+                                  order.title,
+                                  style: Theme.of(context).textTheme.headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
-                              )
-                            : Text(l10n.loadMore),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  if (order.status == OrderStatus.published)
-                    OutlinedButton.icon(
-                      key: const Key('cancel_order_button'),
-                      onPressed: state.busy ? null : () => _cancel(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.error,
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    // Смена статуса заказа: старый статус уходит, новый появляется.
+                                    AnimatedSwitcher(
+                                      duration: AppMotion.duration(
+                                        context,
+                                        AppMotion.standard,
+                                      ),
+                                      switchInCurve: AppMotion.enter,
+                                      switchOutCurve: AppMotion.exit,
+                                      // Чипы разной ширины не должны прыгать по центру.
+                                      layoutBuilder: (current, previous) => Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: [...previous, ?current],
+                                      ),
+                                      child: Chip(
+                                        key: ValueKey(order.status),
+                                        label: Text(
+                                          orderStatusLabel(l10n, order.status),
+                                        ),
+                                      ),
+                                    ),
+                                    Chip(
+                                      label: Text(
+                                        urgencyLabel(l10n, order.urgency),
+                                      ),
+                                    ),
+                                    if (order.budget != null)
+                                      Chip(
+                                        label: Text(
+                                          l10n.budgetTjs(
+                                            formatMoney(order.budget!),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(order.description),
+                                const SizedBox(height: 12),
+                                if (order.addressText != null &&
+                                    order.addressText!.isNotEmpty)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(Icons.location_on_outlined),
+                                    title: Text(order.addressText!),
+                                    subtitle: Text(
+                                      [
+                                        locale == 'tg'
+                                            ? order.cityNameTg
+                                            : order.cityNameRu,
+                                        locale == 'tg'
+                                            ? (order.districtNameTg ??
+                                                order.districtNameRu)
+                                            : order.districtNameRu,
+                                      ]
+                                          .where((s) =>
+                                              s != null && s.isNotEmpty)
+                                          .join(', '),
+                                    ),
+                                  ),
+                                if (order.desiredDate != null)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(Icons.calendar_today_outlined),
+                                    title: Text(
+                                      '${l10n.desiredDateLabel}: '
+                                      '${formatDate(order.desiredDate!, locale)}',
+                                    ),
+                                  ),
+                                if (!isOwner)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(Icons.person_outline),
+                                    title: Text(
+                                      l10n.ordersFeedCardClient(order.clientName),
+                                    ),
+                                  ),
+                                if (order.attachments.isNotEmpty) ...[
+                                  SectionTitle(l10n.addPhotos),
+                                  SizedBox(
+                                    height: 96,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: order.attachments.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(width: 8),
+                                      itemBuilder: (context, index) => ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: SizedBox(
+                                          width: 96,
+                                          height: 96,
+                                          child: AppNetworkImage(
+                                            url: order.attachments[index].url,
+                                            logicalWidth: 96,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ]),
+                            ),
+                            if (isOwner && state.bids.isNotEmpty)
+                              SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final bid = state.bids[index];
+                                    return BidCardWidget(
+                                      bid: bid,
+                                      busy: state.busy,
+                                      onChoose:
+                                          order.status == OrderStatus.published
+                                              ? () => _choose(context, bid.id)
+                                              : null,
+                                      onOpenContact:
+                                          (order.status == OrderStatus.published ||
+                                                  order.status ==
+                                                      OrderStatus.inProgress) &&
+                                              (bid.status == BidStatus.sent ||
+                                                  bid.status ==
+                                                      BidStatus.viewedByClient)
+                                              ? () =>
+                                                  _openContact(context, bid.id)
+                                              : null,
+                                      onWrite: bid.specialist == null
+                                          ? null
+                                          : () => _writeToSpecialist(context),
+                                    );
+                                  },
+                                  childCount: state.bids.length,
+                                ),
+                              ),
+                            SliverList(
+                              delegate: SliverChildListDelegate([
+                                if (isOwner) ...[
+                                  SectionTitle(l10n.orderBidsTitle),
+                                  if (state.bids.isEmpty)
+                                    Text(
+                                      l10n.noBidsYet,
+                                      style:
+                                          Theme.of(context).textTheme.bodySmall,
+                                    ),
+                                  if (state.bidsHasMore)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: OutlinedButton(
+                                        key: const Key('order_bids_load_more'),
+                                        onPressed: state.loadingMoreBids
+                                            ? null
+                                            : () => context
+                                                .read<OrderDetailsCubit>()
+                                                .loadMoreBids(),
+                                        child: state.loadingMoreBids
+                                            ? const SizedBox(
+                                                height: 18,
+                                                width: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : Text(l10n.loadMore),
+                                      ),
+                                    ),
+                                  const SizedBox(height: 16),
+                                  if (order.status == OrderStatus.published)
+                                    OutlinedButton.icon(
+                                      key: const Key('cancel_order_button'),
+                                      onPressed: state.busy
+                                          ? null
+                                          : () => _cancel(context),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor:
+                                            Theme.of(context).colorScheme.error,
+                                        side: BorderSide(
+                                          color:
+                                              Theme.of(context).colorScheme.error,
+                                        ),
+                                      ),
+                                      icon: const Icon(Icons.cancel_outlined),
+                                      label: Text(l10n.cancelOrder),
+                                    ),
+                                  if (order.status == OrderStatus.inProgress)
+                                    FilledButton.icon(
+                                      key: const Key('complete_order_button'),
+                                      onPressed: state.busy
+                                          ? null
+                                          : () => _complete(context),
+                                      icon: const Icon(Icons.check_circle_outline),
+                                      label: Text(l10n.completeOrder),
+                                    ),
+                                ] else ...[
+                                  const SizedBox(height: 16),
+                                  if (auth.isAuthenticated)
+                                    _OrderChatAction(
+                                      // Чат создаёт сервер после отклика/обмена
+                                      // контактами, поэтому после изменения
+                                      // заказа тред перечитывается: ключ по
+                                      // состоянию заказа пересоздаёт виджет и его
+                                      // initState.
+                                      key: ValueKey(
+                                        Object.hash(
+                                          order.id,
+                                          order.status,
+                                          order.bidsCount,
+                                          order.clientPhone,
+                                          order.chosenSpecialistId,
+                                        ),
+                                      ),
+                                      orderId: order.id,
+                                    ),
+                                  if (order.clientPhone != null) ...[
+                                    Row(
+                                      children: [
+                                        const Icon(Icons.phone_outlined, size: 20),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            order.clientPhone!,
+                                            key: const Key('client_phone_text'),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        FilledButton.icon(
+                                          key: const Key('call_client_button'),
+                                          onPressed: () =>
+                                              callPhone(context, order.clientPhone!),
+                                          icon: const Icon(Icons.call, size: 18),
+                                          label: Text(l10n.callAction),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                  ],
+                                  if (order.status == OrderStatus.published &&
+                                      auth.role == UserRole.specialist) ...[
+                                    if (order.clientPhone == null &&
+                                        order.categoryContactOpenPrice > 0)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: Text(
+                                          l10n.contactOpenCostNotice(
+                                            formatMoney(
+                                              order.categoryContactOpenPrice,
+                                            ),
+                                          ),
+                                          style: Theme.of(context).textTheme.bodySmall,
+                                        ),
+                                      ),
+                                    FilledButton(
+                                      key: const Key('feed_order_bid_button'),
+                                      onPressed: () async {
+                                        if (!auth.isAuthenticated) {
+                                          context.push(
+                                            '/auth?returnTo='
+                                            '${Uri.encodeComponent('/order/${order.id}')}',
+                                          );
+                                          return;
+                                        }
+                                        await BidSheet.show(context, order);
+                                        if (context.mounted) {
+                                          context.read<OrderDetailsCubit>().load();
+                                        }
+                                      },
+                                      child: Text(l10n.bidAction),
+                                    ),
+                                  ],
+                                ],
+                                const SizedBox(height: 24),
+                              ]),
+                            ),
+                          ],
                         ),
-                      ),
-                      icon: const Icon(Icons.cancel_outlined),
-                      label: Text(l10n.cancelOrder),
-                    ),
-                  if (order.status == OrderStatus.inProgress)
-                    FilledButton.icon(
-                      key: const Key('complete_order_button'),
-                      onPressed: state.busy ? null : () => _complete(context),
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: Text(l10n.completeOrder),
-                    ),
-                ] else ...[
-                  const SizedBox(height: 16),
-                  if (getIt<AuthCubit>().state.isAuthenticated)
-                    _OrderChatAction(
-                      // Чат создаёт сервер после отклика/обмена контактами, поэтому
-                      // после изменения заказа тред перечитывается: ключ по
-                      // состоянию заказа пересоздаёт виджет и его initState.
-                      key: ValueKey(
-                        Object.hash(
-                          order.id,
-                          order.status,
-                          order.bidsCount,
-                          order.clientPhone,
-                          order.chosenSpecialistId,
-                        ),
-                      ),
-                      orderId: order.id,
-                    ),
-                  if (order.clientPhone != null) ...[
-                    Row(
-                      children: [
-                        const Icon(Icons.phone_outlined, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            order.clientPhone!,
-                            key: const Key('client_phone_text'),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        FilledButton.icon(
-                          key: const Key('call_client_button'),
-                          onPressed: () =>
-                              callPhone(context, order.clientPhone!),
-                          icon: const Icon(Icons.call, size: 18),
-                          label: Text(l10n.callAction),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (order.status == OrderStatus.published &&
-                      getIt<AuthCubit>().state.role == UserRole.specialist) ...[
-                    if (order.clientPhone == null &&
-                        order.categoryContactOpenPrice > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          l10n.contactOpenCostNotice(
-                            formatMoney(order.categoryContactOpenPrice),
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    FilledButton(
-                      key: const Key('feed_order_bid_button'),
-                      onPressed: () async {
-                        if (!getIt<AuthCubit>().state.isAuthenticated) {
-                          context.push(
-                            '/auth?returnTo=${Uri.encodeComponent('/order/${order.id}')}',
-                          );
-                          return;
-                        }
-                        await BidSheet.show(context, order);
-                        if (context.mounted) {
-                          context.read<OrderDetailsCubit>().load();
-                        }
-                      },
-                      child: Text(l10n.bidAction),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 24),
-                        ]),
                       ),
                     ],
                   ),
-                ),
-              ],
+                );
+              },
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -457,9 +517,10 @@ class _OrderChatActionState extends State<_OrderChatAction> {
 
   Future<void> _load() async {
     try {
-      final thread = await getIt<ChatRepository>().threadForOrder(
-        widget.orderId,
-      );
+      final thread = await dependencyOr<ChatRepository>(
+        context,
+        getIt<ChatRepository>(),
+      ).threadForOrder(widget.orderId);
       if (!mounted) return;
       setState(() {
         _thread = thread;

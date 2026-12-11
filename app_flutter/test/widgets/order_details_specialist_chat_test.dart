@@ -1,5 +1,3 @@
-import 'dart:ui' show Size;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -99,6 +97,38 @@ void main() {
       // Остальной экран мастера на месте.
       expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
       expect(find.byKey(const Key('feed_order_bid_button')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '«Написать» открывает тред по заказу, а не первый тред мастера',
+    (tester) async {
+      await setupDemoDependencies();
+      await loginDemo();
+      // Тред по другому заказу того же мастера идёт первым: по мастеру
+      // открывать его нельзя — переписка должна идти по заказу.
+      getIt<DemoStore>().threads = [
+        const ChatThread(
+          id: 'chat-other',
+          orderId: 'order-202',
+          orderTitle: 'Повесить люстру',
+          interlocutorId: 'spec-firdavs',
+          interlocutorName: 'Фирдавс Раҳимов',
+        ),
+        ...getIt<DemoStore>().threads,
+      ];
+      final router = _router('order-201');
+      addTearDown(router.dispose);
+      _tallView(tester);
+
+      await tester.pumpWidget(wrapWithRouter(router));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Написать').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('CHAT chat-1 Фирдавс Раҳимов'), findsOneWidget);
+      expect(find.textContaining('chat-other'), findsNothing);
     },
   );
 

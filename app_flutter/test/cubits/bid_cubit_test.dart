@@ -88,7 +88,11 @@ void main() {
       addTearDown(cubit.close);
       await cubit.submit();
       expect(cubit.state.error, isA<ValidationFailure>());
-      verifyNever(() => repo.createBid(any(), message: any(named: 'message')));
+      verifyNever(() => repo.createBid(
+        any(),
+        message: any(named: 'message'),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ));
     });
 
     test('402 от репозитория → insufficientBalance (предложить пополнение)', () async {
@@ -96,7 +100,8 @@ void main() {
       final order = feedOrder();
       when(() => repo.createBid(order.id,
               proposedPrice: any(named: 'proposedPrice'),
-              message: any(named: 'message')))
+              message: any(named: 'message'),
+              idempotencyKey: any(named: 'idempotencyKey')))
           .thenThrow(const InsufficientBalanceFailure());
       final cubit = BidCubit(repo, order);
       addTearDown(cubit.close);
@@ -118,7 +123,9 @@ void main() {
         createdAt: DateTime(2026, 1, 1),
       );
       when(() => repo.createBid(order.id,
-              proposedPrice: 120, message: 'Готов помочь'))
+              proposedPrice: 120,
+              message: 'Готов помочь',
+              idempotencyKey: any(named: 'idempotencyKey')))
           .thenAnswer((_) async => bid);
       final cubit = BidCubit(repo, order);
       addTearDown(cubit.close);

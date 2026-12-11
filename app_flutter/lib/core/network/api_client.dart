@@ -123,8 +123,16 @@ Failure mapDioException(DioException e) {
       return const UnauthorizedFailure();
     case 402:
       return const InsufficientBalanceFailure();
+    case 403:
+      // Текст сервера важнее общего «доступ запрещён»: например, аккаунт
+      // заблокирован — об этом пользователь должен узнать из ответа.
+      return ForbiddenFailure(message: message);
     case 404:
       return const NotFoundFailure();
+    case 409:
+      // Конфликт состояния: действие уже выполнено (например, заказ уже
+      // отменён). Серверный текст объясняет, что именно произошло.
+      return ConflictFailure(message: message);
     case 422:
       final errors = <String, List<String>>{};
       if (body is Map<String, dynamic> && body['errors'] is Map) {

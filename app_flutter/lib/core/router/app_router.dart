@@ -9,6 +9,7 @@ import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/pages/auth_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/catalog/presentation/pages/categories_page.dart';
+import '../../features/chat/domain/chat_repository.dart';
 import '../../features/chat/presentation/pages/chat_page.dart';
 import '../../features/chat/presentation/pages/chats_page.dart';
 import '../../features/orders/presentation/pages/create_order_page.dart';
@@ -22,9 +23,11 @@ import '../../features/profile/presentation/pages/settings_page.dart';
 import '../../features/specialist/presentation/pages/profile_edit_page.dart';
 import '../../features/specialist/presentation/pages/specialist_page.dart';
 import '../../features/specialist/presentation/pages/specialists_page.dart';
+import '../../features/verification/presentation/pages/specialist_activation_page.dart';
 import '../../features/verification/presentation/pages/verification_page.dart';
 import '../../features/wallet/presentation/pages/topup_page.dart';
 import '../../features/wallet/presentation/pages/wallet_page.dart';
+import '../di/injection.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
@@ -113,7 +116,13 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                   bloc: authCubit,
                   builder: (context, auth) => _RoleContentSwitcher(
                     child: auth.role == UserRole.specialist
-                        ? const FeedPage(key: ValueKey('feed'))
+                        // Лента заказов — только активированному мастеру:
+                        // до проверки паспорта вместо неё экран верификации.
+                        ? auth.canBrowseOrderFeed
+                            ? const FeedPage(key: ValueKey('feed'))
+                            : const SpecialistActivationPage(
+                                key: ValueKey('feed-activation'),
+                              )
                         : const CategoriesPage(key: ValueKey('categories')),
                   ),
                 ),
@@ -167,8 +176,10 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/specialist/:id',
-        builder: (_, state) =>
-            SpecialistPage(specialistId: state.pathParameters['id']!),
+        builder: (_, state) => RepositoryProvider<ChatRepository>.value(
+          value: getIt<ChatRepository>(),
+          child: SpecialistPage(specialistId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/order/create',
@@ -178,8 +189,10 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/order/:id',
-        builder: (_, state) =>
-            OrderDetailsPage(orderId: state.pathParameters['id']!),
+        builder: (_, state) => RepositoryProvider<ChatRepository>.value(
+          value: getIt<ChatRepository>(),
+          child: OrderDetailsPage(orderId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/verification',

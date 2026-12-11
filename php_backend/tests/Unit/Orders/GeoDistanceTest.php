@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Specialist\Services\GeoMatching;
+use App\Support\Geo\GeoMatching;
 
 /*
 | Unit: Haversine (чистая математика, без БД) — fallback гео-матчинга.

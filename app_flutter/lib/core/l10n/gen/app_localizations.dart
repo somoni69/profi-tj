@@ -1201,6 +1201,30 @@ abstract class AppL10n {
   /// **'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.'**
   String get topupUnsafeUrl;
 
+  /// No description provided for @topupLinkOpenFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть ссылку на оплату'**
+  String get topupLinkOpenFailed;
+
+  /// No description provided for @specialistFeedLockedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала пройдите верификацию'**
+  String get specialistFeedLockedTitle;
+
+  /// No description provided for @specialistFeedLockedMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лента заказов откроется после проверки паспорта модератором. Загрузите фото паспорта и селфи.'**
+  String get specialistFeedLockedMessage;
+
+  /// No description provided for @specialistFeedLockedCta.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пройти верификацию'**
+  String get specialistFeedLockedCta;
+
   /// No description provided for @verificationTitle.
   ///
   /// In ru, this message translates to:
@@ -1650,6 +1674,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Неизвестная ошибка'**
   String get errorUnknown;
+
+  /// No description provided for @errorForbidden.
+  ///
+  /// In ru, this message translates to:
+  /// **'Доступ запрещён'**
+  String get errorForbidden;
+
+  /// No description provided for @errorConflict.
+  ///
+  /// In ru, this message translates to:
+  /// **'Действие уже выполнено. Обновите экран.'**
+  String get errorConflict;
 
   /// No description provided for @ordersFeedCardClient.
   ///

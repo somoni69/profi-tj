@@ -14,7 +14,10 @@ class EloquentCatalogReader implements CatalogReader
     {
         $category = Category::query()->find($categoryId);
 
-        if ($category === null) {
+        // Цены есть только у конечных (листовых) активных категорий:
+        // корневая — группировка без своих цен, деактивированная — выключена
+        // админом. В обоих случаях цена отклика/контакта неизвестна → null.
+        if ($category === null || ! $category->is_active || $category->parent_id === null) {
             return null;
         }
 

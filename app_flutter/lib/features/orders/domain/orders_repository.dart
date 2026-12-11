@@ -20,7 +20,16 @@ abstract interface class OrdersRepository {
   Future<Order> byId(String orderId);
 
   /// 402 → [InsufficientBalanceFailure]; повторный отклик → ValidationFailure.
-  Future<Bid> createBid(String orderId, {double? proposedPrice, required String message});
+  ///
+  /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`):
+  /// его генерирует вызывающий (кубит), чтобы повтор после обрыва связи
+  /// не списал цену отклика дважды.
+  Future<Bid> createBid(
+    String orderId, {
+    double? proposedPrice,
+    required String message,
+    required String idempotencyKey,
+  });
 
   /// GET /orders/{id}/bids — конверт `{data, links, meta}` (api-contract.md
   /// §Пагинация). Эндпоинт доступен только владельцу заказа (иначе 404).
@@ -37,7 +46,13 @@ abstract interface class OrdersRepository {
 
   /// Клиент открывает контакты отклика: списывает contact_open_price с мастера,
   /// bid → contactsExchanged, возвращает отклик с specialistPhone. Идемпотентно.
-  Future<Bid> openContact(String orderId, String bidId);
+  ///
+  /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`).
+  Future<Bid> openContact(
+    String orderId,
+    String bidId, {
+    required String idempotencyKey,
+  });
 
   Future<Order> complete(String orderId);
   Future<Order> cancel(String orderId);

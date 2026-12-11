@@ -15,7 +15,6 @@ class DemoSpecialistRepository implements SpecialistRepository {
   Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
-    String? districtId,
     String? query,
     int page = 1,
   }) async {
@@ -27,7 +26,6 @@ class DemoSpecialistRepository implements SpecialistRepository {
     }
     return Page(items: _store.specialists.where((s) {
       if (cityId != null && s.card.cityId != cityId) return false;
-      if (districtId != null && s.districtId != districtId) return false;
       if (categoryIds != null &&
           !s.card.services.any((srv) => categoryIds!.contains(srv.categoryId))) {
         return false;

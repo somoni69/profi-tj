@@ -30,7 +30,11 @@ class RemoteWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<TopupInvoice> topup({required double amount, required String provider}) async {
+  Future<TopupInvoice> topup({
+    required double amount,
+    required String provider,
+    required String idempotencyKey,
+  }) async {
     final data = await _api.post(
       '/wallet/topup',
       body: {
@@ -38,7 +42,7 @@ class RemoteWalletRepository implements WalletRepository {
         'provider': provider,
       },
       // Тот же ключ с теми же суммой и провайдером вернёт тот же инвойс.
-      headers: idempotencyHeaders(),
+      headers: idempotencyHeaders(idempotencyKey),
     );
     return TopupInvoiceModel.fromJson(jsonMap(data)).toEntity();
   }

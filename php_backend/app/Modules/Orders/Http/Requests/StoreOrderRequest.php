@@ -51,7 +51,9 @@ class StoreOrderRequest extends FormRequest
                 if ($category !== null) {
                     if (! $category->is_active) {
                         $validator->errors()->add('category_id', 'Категория недоступна.');
-                    } elseif ($category->children()->exists()) {
+                    } elseif ($category->parent_id === null || $category->children()->exists()) {
+                        // Заказ создаётся только в конечной категории: у корневой
+                        // нет своих цен отклика и контакта.
                         $validator->errors()->add('category_id', 'Выберите подкатегорию (конечную категорию).');
                     }
                 }

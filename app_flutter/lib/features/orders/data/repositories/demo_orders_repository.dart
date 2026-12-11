@@ -45,7 +45,12 @@ class DemoOrdersRepository implements OrdersRepository {
   Future<Order> byId(String orderId) async => _store.orderById(orderId);
 
   @override
-  Future<Bid> createBid(String orderId, {double? proposedPrice, required String message}) async =>
+  Future<Bid> createBid(
+    String orderId, {
+    double? proposedPrice,
+    required String message,
+    required String idempotencyKey,
+  }) async =>
       _store.createBid(orderId, proposedPrice: proposedPrice, message: message);
 
   @override
@@ -63,7 +68,12 @@ class DemoOrdersRepository implements OrdersRepository {
   Future<Order> choose(String orderId, String bidId) async => _store.choose(orderId, bidId);
 
   @override
-  Future<Bid> openContact(String orderId, String bidId) async => _store.openContact(orderId, bidId);
+  Future<Bid> openContact(
+    String orderId,
+    String bidId, {
+    required String idempotencyKey,
+  }) async =>
+      _store.openContact(orderId, bidId);
 
   @override
   Future<Order> complete(String orderId) async => _store.complete(orderId);

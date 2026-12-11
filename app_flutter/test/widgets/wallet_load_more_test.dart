@@ -35,7 +35,11 @@ class _PagedWalletRepository implements WalletRepository {
   }
 
   @override
-  Future<TopupInvoice> topup({required double amount, required String provider}) =>
+  Future<TopupInvoice> topup({
+    required double amount,
+    required String provider,
+    required String idempotencyKey,
+  }) =>
       throw UnimplementedError();
 }
 

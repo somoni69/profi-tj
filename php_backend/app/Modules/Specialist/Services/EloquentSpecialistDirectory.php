@@ -7,6 +7,7 @@ namespace App\Modules\Specialist\Services;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
+use App\Support\Geo\GeoMatching;
 
 class EloquentSpecialistDirectory implements SpecialistDirectory
 {
@@ -21,37 +22,34 @@ class EloquentSpecialistDirectory implements SpecialistDirectory
             return [];
         }
 
-        $profiles = SpecialistProfile::query()
+        $query = SpecialistProfile::query()
             ->where('is_available', true)
             ->where('user_id', '!=', $exceptUserId)
-            ->whereHas('user', fn ($query) => $query
+            ->whereHas('user', fn ($userQuery) => $userQuery
                 ->where('status', 'active')
                 ->where('is_specialist_activated', true)
                 ->where('city_id', $cityId))
             ->whereIn('user_id', SpecialistService::query()
                 ->whereIn('category_id', $categoryIds)
-                ->select('user_id'))
-            ->with('user')
-            ->get();
+                ->select('user_id'));
 
-        $defaultRadius = (int) config('profi.geo.default_radius_km');
+        if ($latitude !== null && $longitude !== null) {
+            // Радиус подбора считает сама СУБД: у каждого мастера свой
+            // service_radius_km, профиль без координат в выборку не попадает.
+            app(GeoMatching::class)->scopeWithinOwnRadius(
+                $query,
+                $latitude,
+                $longitude,
+                'base_latitude',
+                'base_longitude',
+                'service_radius_km',
+                'base_location',
+            );
+        }
+
         $masters = [];
 
-        foreach ($profiles as $profile) {
-            if ($latitude !== null && $longitude !== null) {
-                $within = GeoMatching::isWithinRadius(
-                    $profile->base_latitude !== null ? (float) $profile->base_latitude : null,
-                    $profile->base_longitude !== null ? (float) $profile->base_longitude : null,
-                    $latitude,
-                    $longitude,
-                    (float) ($profile->service_radius_km ?: $defaultRadius),
-                );
-
-                if (! $within) {
-                    continue;
-                }
-            }
-
+        foreach ($query->with('user')->get() as $profile) {
             if ($profile->user !== null) {
                 $masters[] = $profile->user;
             }

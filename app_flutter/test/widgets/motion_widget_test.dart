@@ -58,10 +58,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Стартовое состояние: есть список мастеров и ровно одна строка фильтров.
+      // Стартовое состояние: есть список мастеров и строка фильтров.
       expect(find.byType(SpecialistCardWidget), findsWidgets);
       expect(find.byKey(const Key('city_filter')), findsOneWidget);
-      expect(find.byKey(const Key('district_filter')), findsOneWidget);
+      // Фильтра по району нет: `GET /specialists?district_id=` отвечает 422.
+      expect(find.byKey(const Key('district_filter')), findsNothing);
 
       // Фильтр по городу, где мастеров нет, переводит список в пустое состояние.
       final cubit = BlocProvider.of<SpecialistListCubit>(
@@ -77,11 +78,6 @@ void main() {
           find.byKey(const Key('city_filter')),
           findsOneWidget,
           reason: 'строка фильтра «город» дублируется во время перехода',
-        );
-        expect(
-          find.byKey(const Key('district_filter')),
-          findsOneWidget,
-          reason: 'строка фильтра «район» дублируется во время перехода',
         );
       }
 

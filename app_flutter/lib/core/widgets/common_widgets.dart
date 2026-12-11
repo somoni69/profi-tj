@@ -386,6 +386,9 @@ void showAppSnackBar(BuildContext context, String message) {
         elevation: 0,
         padding: EdgeInsets.zero,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        // Отступы у SnackBar работают только в «плавающем» режиме: с
+        // поведением по умолчанию (fixed) Flutter бросает assert.
+        behavior: SnackBarBehavior.floating,
         clipBehavior: Clip.none,
         content: LiquidGlassSurface(
           sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),

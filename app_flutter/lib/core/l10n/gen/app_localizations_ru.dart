@@ -632,6 +632,19 @@ class AppL10nRu extends AppL10n {
       'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.';
 
   @override
+  String get topupLinkOpenFailed => 'Не удалось открыть ссылку на оплату';
+
+  @override
+  String get specialistFeedLockedTitle => 'Сначала пройдите верификацию';
+
+  @override
+  String get specialistFeedLockedMessage =>
+      'Лента заказов откроется после проверки паспорта модератором. Загрузите фото паспорта и селфи.';
+
+  @override
+  String get specialistFeedLockedCta => 'Пройти верификацию';
+
+  @override
   String get verificationTitle => 'Верификация паспорта';
 
   @override
@@ -865,6 +878,12 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get errorUnknown => 'Неизвестная ошибка';
+
+  @override
+  String get errorForbidden => 'Доступ запрещён';
+
+  @override
+  String get errorConflict => 'Действие уже выполнено. Обновите экран.';
 
   @override
   String ordersFeedCardClient(String name) {

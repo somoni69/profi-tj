@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Specialist\Services;
+namespace App\Support\Geo;
 
-use App\Support\Geo\GeoSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Гео-матчинг мастеров и заказов.
+ *
+ * Нейтральный слой (app/Support/Geo): используется модулями Specialist и
+ * Orders напрямую — оба они работают с географией, и обмен через
+ * Contracts/DTO здесь невозможен без потери поведения.
  *
  * Два пути (guard по драйверу, как GeoSchema):
  * - pgsql: PostGIS ST_DWithin/ST_Distance по GEOGRAPHY-колонке;
@@ -105,6 +108,56 @@ final class GeoMatching
     }
 
     /**
+     * Ограничить запрос СОБСТВЕННЫМ радиусом каждой строки (service_radius_km).
+     *
+     * В отличие от scopeWithinRadius порог у каждого мастера свой, поэтому
+     * радиус сравнивается построчно: COALESCE(service_radius_km, дефолт).
+     * NULLIF(..., 0) повторяет семантику прежнего PHP-фильтра
+     * ($profile->service_radius_km ?: $defaultRadius): нулевой радиус —
+     * это «взять дефолт», а не «никого не звать».
+     * Мастера БЕЗ координат не отсекаются: расстояние неизвестно, подбор
+     * идёт по городу (прежняя семантика PHP-фильтра isWithinRadius(null,…)).
+     *
+     * @param  Builder<covariant Model>  $query
+     * @return Builder<covariant Model>
+     */
+    public function scopeWithinOwnRadius(
+        Builder $query,
+        float $lat,
+        float $lng,
+        string $latColumn,
+        string $lngColumn,
+        string $radiusColumn,
+        ?string $geographyColumn = null,
+    ): Builder {
+        $driver = $query->getConnection()->getDriverName();
+        $defaultRadiusKm = (float) config('profi.geo.default_radius_km');
+
+        if ($driver === 'pgsql' && $geographyColumn !== null) {
+            return $query->where(function (Builder $q) use ($geographyColumn, $radiusColumn, $lng, $lat, $defaultRadiusKm): void {
+                $q->whereNull($geographyColumn)
+                    ->orWhereRaw(
+                        "ST_Distance({$geographyColumn}, ST_MakePoint(?, ?)::geography) / 1000.0 <= COALESCE(NULLIF({$radiusColumn}, 0), ?)",
+                        [$lng, $lat, $defaultRadiusKm],
+                    );
+            });
+        }
+
+        // Haversine fallback (sqlite в тестах, mysql и пр.): тот же SQL-вызов
+        // с построчным порогом.
+        [$expression, $bindings] = $this->haversineExpression($query, $latColumn, $lngColumn, $lat, $lng);
+
+        return $query->where(function (Builder $q) use ($latColumn, $lngColumn, $radiusColumn, $expression, $bindings, $defaultRadiusKm): void {
+            $q->whereNull($latColumn)
+                ->orWhereNull($lngColumn)
+                ->orWhereRaw(
+                    "{$expression} <= COALESCE(NULLIF({$radiusColumn}, 0), ?)",
+                    [...$bindings, $defaultRadiusKm],
+                );
+        });
+    }
+
+    /**
      * Синхронизировать GEOGRAPHY-колонку с парой lat/lng (только pgsql).
      * Вызывается после сохранения заказа/профиля мастера.
      */
@@ -148,8 +201,10 @@ final class GeoMatching
         }
 
         // Универсальная SQL-формула (mysql/mariadb и пр.).
+        // acos() принимает только [-1, 1]: округление может дать 1.0000000002
+        // → greatest(-1.0, least(1.0, ...)) защищает от NaN.
         $expression = sprintf(
-            '(%F * acos(least(1.0, cos(radians(?)) * cos(radians(%s)) * cos(radians(%s) - radians(?)) + sin(radians(?)) * sin(radians(%s)))))',
+            '(%F * acos(greatest(-1.0, least(1.0, cos(radians(?)) * cos(radians(%s)) * cos(radians(%s) - radians(?)) + sin(radians(?)) * sin(radians(%s))))))',
             self::EARTH_RADIUS_KM,
             $latColumn,
             $lngColumn,

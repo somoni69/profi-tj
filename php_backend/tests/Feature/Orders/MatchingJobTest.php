@@ -23,7 +23,7 @@ beforeEach(function () {
     Queue::fake();
 
     $this->city = City::factory()->create(['name_ru' => 'Душанбе']);
-    $this->root = Category::factory()->create(['name_ru' => 'Ремонт техники', 'name_tg' => 'Таъмири техника']);
+    $this->root = Category::factory()->create(['parent_id' => null, 'name_ru' => 'Ремонт техники', 'name_tg' => 'Таъмири техника']);
     $this->leaf = Category::factory()->create(['parent_id' => $this->root->id, 'name_ru' => 'Кондиционеры', 'name_tg' => 'Кондитсионерҳо']);
 
     $this->client = User::factory()->create();
@@ -58,7 +58,10 @@ it('pushes matching masters in the city within radius with ru locale', function 
 });
 
 it('uses tg locale for tajik-speaking masters', function () {
-    $tgProfile = CreatesMasters::make([], ['city_id' => $this->city->id, 'locale' => 'tg']);
+    $tgProfile = CreatesMasters::make(
+        ['base_latitude' => 38.5600, 'base_longitude' => 68.7900],
+        ['city_id' => $this->city->id, 'locale' => 'tg'],
+    );
     SpecialistService::factory()->create(['user_id' => $tgProfile->user_id, 'category_id' => $this->leaf->id]);
 
     (new MatchSpecialistsJob($this->order))->handle();
@@ -72,7 +75,10 @@ it('uses tg locale for tajik-speaking masters', function () {
 });
 
 it('matches masters serving the parent category', function () {
-    $rootMaster = CreatesMasters::make([], ['city_id' => $this->city->id]);
+    $rootMaster = CreatesMasters::make(
+        ['base_latitude' => 38.5600, 'base_longitude' => 68.7900],
+        ['city_id' => $this->city->id],
+    );
     SpecialistService::factory()->create(['user_id' => $rootMaster->user_id, 'category_id' => $this->root->id]);
 
     (new MatchSpecialistsJob($this->order))->handle();
@@ -106,6 +112,7 @@ it('skips far, unavailable, non-activated, foreign-city and wrong-category maste
 });
 
 it('includes city masters without base coordinates', function () {
+    // Расстояние неизвестно — подбор идёт по городу (прежняя семантика).
     $noCoords = CreatesMasters::make([], ['city_id' => $this->city->id]);
     SpecialistService::factory()->create(['user_id' => $noCoords->user_id, 'category_id' => $this->leaf->id]);
 
@@ -149,7 +156,10 @@ it('does not push the client himself or for non-published orders', function () {
 it('renders negotiable budget text when budget is null', function () {
     $this->order->forceFill(['budget_tjs' => null])->save();
 
-    $master = CreatesMasters::make([], ['city_id' => $this->city->id]);
+    $master = CreatesMasters::make(
+        ['base_latitude' => 38.5600, 'base_longitude' => 68.7900],
+        ['city_id' => $this->city->id],
+    );
     SpecialistService::factory()->create(['user_id' => $master->user_id, 'category_id' => $this->leaf->id]);
 
     (new MatchSpecialistsJob($this->order))->handle();

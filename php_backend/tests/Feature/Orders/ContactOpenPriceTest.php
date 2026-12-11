@@ -32,8 +32,12 @@ beforeEach(function (): void {
     $this->city = City::factory()->create();
 });
 
-it('opens the contact without moving money when the contact price is zero', function (): void {
+it('does not open contacts for an order in a root category (no pricing)', function (): void {
+    // Заказ живёт только в конечной категории: у корня нет цены открытия
+    // контакта (pricing() → null), поэтому контакт не открывается и деньги
+    // не двигаются.
     $category = Category::factory()->create([
+        'parent_id' => null,
         'lead_price_tjs' => '5.00',
         'contact_open_price_tjs' => '0.00',
     ]);
@@ -54,16 +58,16 @@ it('opens the contact without moving money when the contact price is zero', func
 
     $this->actingAs($this->client, 'sanctum')
         ->postJson('/api/v1/orders/'.$order->id.'/open-contact', ['bid_id' => $bid->id])
-        ->assertOk()
-        ->assertJsonPath('data.status', 'contacts_exchanged');
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['order']);
 
-    expect($bid->refresh()->status)->toBe(BidStatus::ContactsExchanged)
+    expect($bid->refresh()->status)->toBe(BidStatus::Sent)
         ->and(WalletTransaction::query()->count())->toBe(0)
         ->and(Wallet::query()->count())->toBe(0);
 });
 
 it('rejects a leaf category with a zero contact price at the database level', function (): void {
-    $root = Category::factory()->create();
+    $root = Category::factory()->create(['parent_id' => null]);
 
     expect(fn () => Category::factory()->create([
         'parent_id' => $root->id,

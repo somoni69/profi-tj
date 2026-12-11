@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
@@ -54,7 +55,24 @@ class _WalletView extends StatelessWidget {
     return BlocBuilder<WalletCubit, WalletState>(
       builder: (context, state) {
         // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-        return AppStateSwitcher(child: _content(context, state));
+        return BlocListener<WalletCubit, WalletState>(
+          // Ошибка догрузки истории не выбрасывает уже показанные операции:
+          // сообщаем снекбаром. Ошибка первичной загрузки — снекбаром только
+          // если кошелёк уже есть, иначе её показывает ErrorView.
+          listenWhen: (previous, current) =>
+              (current.loadMoreError != null &&
+                  current.loadMoreError != previous.loadMoreError) ||
+              (current.error != null &&
+                  current.error != previous.error &&
+                  current.wallet != null),
+          listener: (context, state) {
+            final failure = state.loadMoreError ?? state.error;
+            if (failure != null) {
+              showAppSnackBar(context, failure.localized(context.l10n));
+            }
+          },
+          child: AppStateSwitcher(child: _content(context, state)),
+        );
       },
     );
   }

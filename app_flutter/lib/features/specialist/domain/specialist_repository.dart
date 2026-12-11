@@ -2,10 +2,13 @@ import '../../../core/network/paged.dart';
 import 'entities.dart';
 
 abstract interface class SpecialistRepository {
+  /// GET /specialists — фильтры `category_id, city_id, lat, lng, radius_km, q`.
+  ///
+  /// Района у мастера в схеме нет, поэтому `district_id` бэкенд не
+  /// поддерживает (422, api-contract.md §Specialist): в списке его нет.
   Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
-    String? districtId,
     String? query,
     int page = 1,
   });

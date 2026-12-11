@@ -86,7 +86,6 @@ class _PagingReviews implements SpecialistRepository {
   Future<Page<SpecialistCard>> list({
     String? categoryId,
     String? cityId,
-    String? districtId,
     String? query,
     int page = 1,
   }) =>

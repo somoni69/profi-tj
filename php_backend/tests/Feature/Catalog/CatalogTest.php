@@ -14,10 +14,10 @@ use Illuminate\Support\Facades\Cache;
 */
 
 it('returns the active category tree with nested children', function () {
-    $root = Category::factory()->create(['sort_order' => 1, 'name_ru' => 'Сантехника', 'name_tg' => 'Сантехника ТГ']);
+    $root = Category::factory()->create(['parent_id' => null, 'sort_order' => 1, 'name_ru' => 'Сантехника', 'name_tg' => 'Сантехника ТГ']);
     $child = Category::factory()->create(['parent_id' => $root->id, 'sort_order' => 1, 'lead_price_tjs' => '5.00']);
     Category::factory()->create(['parent_id' => $root->id, 'is_active' => false]); // неактивный ребёнок
-    Category::factory()->create(['is_active' => false]); // неактивный корень
+    Category::factory()->create(['parent_id' => null, 'is_active' => false]); // неактивный корень
 
     $response = $this->getJson('/api/v1/catalog/categories');
 
@@ -41,8 +41,8 @@ it('returns the active category tree with nested children', function () {
 });
 
 it('sorts categories by sort_order', function () {
-    $second = Category::factory()->create(['sort_order' => 2]);
-    $first = Category::factory()->create(['sort_order' => 1]);
+    $second = Category::factory()->create(['parent_id' => null, 'sort_order' => 2]);
+    $first = Category::factory()->create(['parent_id' => null, 'sort_order' => 1]);
 
     $this->getJson('/api/v1/catalog/categories')
         ->assertOk()
@@ -51,14 +51,14 @@ it('sorts categories by sort_order', function () {
 });
 
 it('caches the category tree and invalidates on change (L4)', function () {
-    $root = Category::factory()->create();
+    $root = Category::factory()->create(['parent_id' => null]);
 
     $this->getJson('/api/v1/catalog/categories')->assertOk()->assertJsonCount(1, 'data');
 
     expect(Cache::has(CatalogController::CATEGORIES_CACHE_KEY))->toBeTrue();
 
     // Инвалидация при создании: новая категория видна сразу, не через 5 минут.
-    Category::factory()->create(['name_ru' => 'Новая категория']);
+    Category::factory()->create(['parent_id' => null, 'name_ru' => 'Новая категория']);
     expect(Cache::has(CatalogController::CATEGORIES_CACHE_KEY))->toBeFalse();
     $this->getJson('/api/v1/catalog/categories')->assertOk()->assertJsonCount(2, 'data');
 });

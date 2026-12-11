@@ -33,7 +33,7 @@ jobs:
       - run: php artisan test
       # Guard: секреты и локальная БД не должны попасть в build-контекст Docker.
       # Проверяем правила .dockerignore (без Docker — сборку образа не гоняем).
-      - name: Guard: docker context excludes secrets and local DB
+      - name: "Guard: docker context excludes secrets and local DB"
         run: |
           set -euo pipefail
           for pattern in '.env' '.env.*' '*.sqlite' '*.sqlite-journal' 'database/*.sqlite' 'public/storage' 'storage/**'; do
@@ -90,6 +90,24 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
       - run: php artisan test
+
+  docker:
+    name: Docker образ и shell-скрипты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # Старт-скрипты — точка входа в прод (prepare-runtime.sh зовут все три):
+      # битая синтаксически правка должна падать в CI, а не на деплое Railway.
+      - name: Синтаксис shell-скриптов старта
+        run: |
+          set -euo pipefail
+          for script in php_backend/docker/*.sh; do sh -n "$script"; done
+          echo 'скрипты синтаксически валидны'
+      # Сборка образа без push: ловит сломанные Dockerfile/docker-слои до Railway.
+      - name: Сборка образа (без push)
+        run: docker buildx build --pull --load --tag profi-tj-backend:ci php_backend
 
   web:
     name: Web (Next.js, vitest)

@@ -37,7 +37,7 @@ function orderPayload(Category $category, City $city, array $overrides = []): ar
 
 beforeEach(function () {
     Storage::fake('public_media');
-    $this->root = Category::factory()->create();
+    $this->root = Category::factory()->create(['parent_id' => null]);
     $this->leaf = Category::factory()->create(['parent_id' => $this->root->id]);
     $this->city = City::factory()->create();
     $this->client = User::factory()->create();
@@ -151,6 +151,25 @@ it('validates order payload', function () {
         ->post('/api/v1/orders', orderPayload($this->leaf, $this->city, ['photos' => $photos]), ['Accept' => 'application/json'])
         ->assertStatus(422)
         ->assertJsonValidationErrors(['photos']);
+});
+
+it('rejects an order in a root category', function () {
+    // Корневая категория — группировка: своих цен у неё нет.
+    $emptyRoot = Category::factory()->create(['parent_id' => null]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders', orderPayload($emptyRoot, $this->city))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['category_id']);
+});
+
+it('rejects an order in a deactivated category', function () {
+    $inactive = Category::factory()->create(['is_active' => false]);
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders', orderPayload($inactive, $this->city))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['category_id']);
 });
 
 it('limits order creation to the configured rate limit', function () {

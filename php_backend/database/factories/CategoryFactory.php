@@ -20,7 +20,11 @@ class CategoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'parent_id' => null,
+            // Цены отклика и открытия контакта есть только у конечных
+            // (листовых) категорий: у корня их нет вовсе, поэтому заказ
+            // нельзя создать в корневой категории. Категория из фабрики —
+            // лист, а его корневой родитель создаётся автоматически.
+            'parent_id' => fn (): string => Category::factory()->create(['parent_id' => null])->id,
             'slug' => fake()->unique()->slug(2),
             'name_ru' => fake()->words(2, true),
             'name_tg' => fake()->words(2, true),
@@ -30,5 +34,13 @@ class CategoryFactory extends Factory
             'sort_order' => 0,
             'is_active' => true,
         ];
+    }
+
+    /**
+     * Корневая (группирующая) категория — без родителя.
+     */
+    public function root(): static
+    {
+        return $this->state(fn (): array => ['parent_id' => null]);
     }
 }

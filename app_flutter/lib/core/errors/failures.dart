@@ -48,6 +48,24 @@ class NotFoundFailure extends Failure {
   const NotFoundFailure();
 }
 
+/// HTTP 403 — доступ запрещён (например, заблокированный аккаунт).
+///
+/// Отдельный тип, а не [ServerFailure]: «аккаунт заблокирован» и «500» —
+/// разные ситуации, и пользователю нужен текст сервера, а не «ошибка
+/// сервера».
+class ForbiddenFailure extends Failure {
+  const ForbiddenFailure({this.message});
+
+  final String? message;
+}
+
+/// HTTP 409 — конфликт состояния (например, действие уже выполнено).
+class ConflictFailure extends Failure {
+  const ConflictFailure({this.message});
+
+  final String? message;
+}
+
 /// Чата с мастером ещё нет: сервер создаёт тред после отклика.
 class ChatNotOpenFailure extends Failure {
   const ChatNotOpenFailure();
@@ -78,6 +96,14 @@ extension FailureMessage on Failure {
         RateLimitFailure() => l10n.errorRateLimit,
         NotFoundFailure() => l10n.errorNotFound,
         ChatNotOpenFailure() => l10n.chatOpensAfterBid,
+        ForbiddenFailure(:final message) =>
+          (message != null && message.trim().isNotEmpty)
+              ? message.trim()
+              : l10n.errorForbidden,
+        ConflictFailure(:final message) =>
+          (message != null && message.trim().isNotEmpty)
+              ? message.trim()
+              : l10n.errorConflict,
         ServerFailure(:final message) => message ?? l10n.errorUnknown,
         UnknownFailure() => l10n.errorUnknown,
       };

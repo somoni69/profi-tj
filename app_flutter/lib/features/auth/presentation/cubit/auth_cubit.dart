@@ -33,6 +33,11 @@ class AuthState extends Equatable {
   bool get isGuest => !isAuthenticated;
   UserRole get role => user?.activeRole ?? UserRole.client;
 
+  /// Мастеру доступна лента заказов только с активированной анкетой:
+  /// откликаться можно после верификации паспорта (is_specialist_activated).
+  bool get canBrowseOrderFeed =>
+      role != UserRole.specialist || (user?.isSpecialistActivated ?? false);
+
   AuthState copyWith({AuthStatus? status, User? user, Failure? error}) =>
       AuthState(
         status: status ?? this.status,

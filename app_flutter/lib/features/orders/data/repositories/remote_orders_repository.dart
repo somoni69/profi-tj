@@ -133,7 +133,12 @@ class RemoteOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<Bid> createBid(String orderId, {double? proposedPrice, required String message}) async {
+  Future<Bid> createBid(
+    String orderId, {
+    double? proposedPrice,
+    required String message,
+    required String idempotencyKey,
+  }) async {
     final data = await _api.post(
       '/orders/$orderId/bids',
       body: {
@@ -141,7 +146,7 @@ class RemoteOrdersRepository implements OrdersRepository {
         'message': message,
       },
       // Списание lead_price: повтор с тем же ключом и телом не спишет дважды.
-      headers: idempotencyHeaders(),
+      headers: idempotencyHeaders(idempotencyKey),
     );
     return BidModel.fromJson(jsonMap(data)).toEntity();
   }
@@ -177,13 +182,17 @@ class RemoteOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<Bid> openContact(String orderId, String bidId) async {
+  Future<Bid> openContact(
+    String orderId,
+    String bidId, {
+    required String idempotencyKey,
+  }) async {
     final data = await _api.post(
       '/orders/$orderId/open-contact',
       body: {'bid_id': bidId},
       // Списание contact_open_price: тот же bid_id с тем же ключом не спишет
       // второй раз (docs/api-contract.md).
-      headers: idempotencyHeaders(),
+      headers: idempotencyHeaders(idempotencyKey),
     );
     return BidModel.fromJson(jsonMap(data)).toEntity();
   }

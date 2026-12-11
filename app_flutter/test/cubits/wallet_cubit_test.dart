@@ -56,7 +56,11 @@ void main() {
   group('WalletCubit (remote, mocktail)', () {
     test('инвойс с checkout_url → не demo-заглушка', () async {
       final repo = MockWalletRepository();
-      when(() => repo.topup(amount: 50, provider: 'dcnext')).thenAnswer(
+      when(() => repo.topup(
+            amount: 50,
+            provider: 'dcnext',
+            idempotencyKey: any(named: 'idempotencyKey'),
+          )).thenAnswer(
         (_) async => const TopupInvoice(
           invoiceId: 'inv-1',
           checkoutUrl: 'https://pay.example.com/checkout/inv-1',
@@ -181,7 +185,10 @@ void main() {
         await cubit.load();
         await cubit.loadMoreTransactions();
 
-        expect(cubit.state.error, isA<NetworkFailure>());
+        // Сбой догрузки — отдельное поле: первичная загрузка не сломана,
+        // уже показанная история остаётся на месте.
+        expect(cubit.state.loadMoreError, isA<NetworkFailure>());
+        expect(cubit.state.error, isNull);
         expect(cubit.state.loadingMoreTransactions, isFalse);
         expect(cubit.state.wallet!.transactions, hasLength(1));
       });
