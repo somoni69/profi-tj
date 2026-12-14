@@ -171,6 +171,20 @@ void main() {
     }
   });
 
+  test('403 account_blocked сбрасывает сессию', () async {
+    final adapter = FakeAdapter((_) async => jsonResponse(403, {
+          'message': 'Аккаунт заблокирован.',
+          'errors': {'code': 'account_blocked'},
+        }));
+    final api = clientWith(adapter);
+    var unauthorizedEvents = 0;
+    events.onUnauthorized.listen((_) => unauthorizedEvents++);
+
+    await expectLater(api.get('/wallet'), throwsA(isA<ForbiddenFailure>()));
+    await Future<void>.delayed(Duration.zero);
+    expect(unauthorizedEvents, 1);
+  });
+
   test('403 не вызывает разлогин (только 401)', () async {
     final adapter =
         FakeAdapter((_) async => jsonResponse(403, {'message': 'Доступ запрещён.'}));

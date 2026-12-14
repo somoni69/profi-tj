@@ -32,7 +32,10 @@ class ApiClient {
         },
         onError: (error, handler) {
           final failure = mapDioException(error);
-          if (failure is UnauthorizedFailure) events.emitUnauthorized();
+          if (failure is UnauthorizedFailure ||
+              (failure is ForbiddenFailure && failure.accountBlocked)) {
+            events.emitUnauthorized();
+          }
           handler.reject(
             DioException(
               requestOptions: error.requestOptions,
@@ -124,9 +127,12 @@ Failure mapDioException(DioException e) {
     case 402:
       return const InsufficientBalanceFailure();
     case 403:
-      // Текст сервера важнее общего «доступ запрещён»: например, аккаунт
-      // заблокирован — об этом пользователь должен узнать из ответа.
-      return ForbiddenFailure(message: message);
+      // Текст сервера важнее общего «доступ запрещён». Код account_blocked
+      // отдельно: это не «нет прав», а сессия, которую надо закрыть.
+      return ForbiddenFailure(
+        message: message,
+        accountBlocked: _isAccountBlocked(body),
+      );
     case 404:
       return const NotFoundFailure();
     case 409:
@@ -162,6 +168,18 @@ Failure mapDioException(DioException e) {
 /// Сервер сам сообщает, когда можно повторить запрос; без заголовка или при
 /// неразборчивом значении остаётся дефолт 60 с — иначе таймер повторной
 /// отправки кода был бы неверным (аудит: заголовок не читался вовсе).
+bool _isAccountBlocked(dynamic body) {
+  if (body is! Map) return false;
+  final errors = body['errors'];
+  if (errors is! Map) return false;
+  final code = errors['code'];
+  if (code == 'account_blocked') return true;
+  if (code is List) {
+    return code.map((item) => '$item').contains('account_blocked');
+  }
+  return false;
+}
+
 int _retryAfterSeconds(Response<dynamic>? response) {
   final values = response?.headers['retry-after'];
   if (values == null || values.isEmpty) return 60;

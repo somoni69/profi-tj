@@ -6,6 +6,7 @@ namespace App\Modules\Auth\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Modules\Auth\Exceptions\AccountBlockedException;
 use App\Modules\Auth\Http\Requests\SendOtpRequest;
 use App\Modules\Auth\Http\Requests\VerifyOtpRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
@@ -51,7 +52,7 @@ class AuthController
         );
 
         if ($user->status !== UserStatus::Active) {
-            abort(403, 'Аккаунт заблокирован.');
+            throw new AccountBlockedException;
         }
 
         // Идемпотентно: кошелёк создаётся один раз (реализация агента C).

@@ -20,7 +20,9 @@ it('rejects API requests with a blocked user token', function () {
 
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->getJson('/api/v1/auth/me')
-        ->assertStatus(403);
+        ->assertStatus(403)
+        ->assertJsonPath('errors.code', 'account_blocked')
+        ->assertJsonPath('message', 'Аккаунт заблокирован.');
 });
 
 it('rejects API requests with a deleted user token', function () {
@@ -31,7 +33,8 @@ it('rejects API requests with a deleted user token', function () {
 
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->getJson('/api/v1/auth/me')
-        ->assertStatus(403);
+        ->assertStatus(403)
+        ->assertJsonPath('errors.code', 'account_blocked');
 });
 
 it('keeps API access for active users', function () {

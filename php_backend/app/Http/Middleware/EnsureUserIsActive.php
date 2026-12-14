@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
+use App\Modules\Auth\Exceptions\AccountBlockedException;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,7 +32,7 @@ class EnsureUserIsActive
             $user = $request->user('sanctum');
 
             if ($user !== null && $user->status !== UserStatus::Active) {
-                abort(403, 'Аккаунт заблокирован.');
+                throw new AccountBlockedException;
             }
         }
 

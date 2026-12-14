@@ -54,9 +54,12 @@ class NotFoundFailure extends Failure {
 /// разные ситуации, и пользователю нужен текст сервера, а не «ошибка
 /// сервера».
 class ForbiddenFailure extends Failure {
-  const ForbiddenFailure({this.message});
+  const ForbiddenFailure({this.message, this.accountBlocked = false});
 
   final String? message;
+
+  /// Сервер прислал `errors.code = account_blocked`: сессию надо сбросить.
+  final bool accountBlocked;
 }
 
 /// HTTP 409 — конфликт состояния (например, действие уже выполнено).

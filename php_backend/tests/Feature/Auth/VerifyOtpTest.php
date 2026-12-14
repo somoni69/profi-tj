@@ -142,7 +142,8 @@ it('запрещает вход заблокированному аккаунт�
     sendOtpFor(VERIFY_PHONE);
 
     $this->postJson('/api/v1/auth/verify-otp', ['phone' => VERIFY_PHONE, 'code' => '1111'])
-        ->assertStatus(403);
+        ->assertStatus(403)
+        ->assertJsonPath('errors.code', 'account_blocked');
 
     $this->assertDatabaseCount('personal_access_tokens', 0);
 });
