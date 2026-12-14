@@ -12,7 +12,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /auth/me` → UserResource.
 - `GET /user` — алиас `GET /auth/me` (тот же `UserResource`, `auth:sanctum`, ответ идентичен). Оставлен для клиентов, которые зовут профиль по короткому пути. Поля `is_admin` в ответе нет — ни в корне, ни в `data`; отдаются только поля `UserResource`. Раньше маршрут был вне контракта — теперь задокументирован.
 - `PATCH /auth/role` — `{active_role: "client"|"specialist"}` → UserResource. Первая активация specialist: `is_specialist_activated=true`, создаёт specialist_profile. Деньги при активации не начисляются. Приветственный бонус (в том числе 100 сомони) не существует: ни регистрация, ни активация, ни админка его не начисляют.
-- `PATCH /auth/fcm-token` — `{fcm_token}` → 204.
+- `PATCH /auth/fcm-token` — `{fcm_token: string}` → 204; `{fcm_token: null}` → 204 — очистка токена (клиент шлёт при logout, пока access token ещё жив). Отсутствующий ключ `fcm_token` — 422. Лимит `auth-update`.
 - `PATCH /auth/locale` — `{locale: "ru"|"tg"}` → UserResource (смена локали после регистрации).
 - `POST /auth/logout` → 204 (удаляет текущий токен).
 - `DELETE /auth/account` → 204. Анонимизация: phone/name/avatar → null/«Удалённый аккаунт», status=deleted, токены удаляются, KYC-фото удаляются из S3. Заказы/отзывы обезличиваются.
@@ -62,9 +62,9 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Chat
 
-- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу). Необязательные фильтры `specialist_id`, `order_id` (UUID; не-UUID → 422): сужают список внутри participant-scope — тред по мастеру/заказу находится одним запросом без обхода страниц; чужой тред фильтром не открывается (пустой список).
-- `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403. Колонка `attachment_s3_key` в таблице есть, в ответ не входит: загрузки вложений нет.
-- `POST /chats/{id}/messages` — `{body ≤2000}` → message. Доступ: только участники (client заказа и specialist отклика).
+- `GET /chats` → `[{id, order: {id,title}, interlocutor: {id,name,avatar_url}, last_message: {body,has_attachment,created_at,sender_id}?, unread_count}]`. Пагинация (20 на страницу). Необязательные фильтры `specialist_id`, `order_id` (UUID; не-UUID → 422): сужают список внутри participant-scope — тред по мастеру/заказу находится одним запросом без обхода страниц; чужой тред фильтром не открывается (пустой список).
+- `GET /chats/{id}/messages` → пагинация 20 на страницу `[{id, sender_id, body, attachment_url?, read_at, created_at}]`; чтение помечает входящие read. Не-участнику — 404 (объект не существует для него), а не 403. `attachment_url` — только при фото-вложении (публичный URL диска `public_media`); сам ключ `attachment_s3_key` в ответ не входит. В `GET /chats` у фото без подписи `last_message.body` — «Фото».
+- `POST /chats/{id}/messages` — текст `{body ≤2000}` или multipart с фото: необязательное поле `attachment` (файл `image`, `jpg/jpeg/png/webp`, ≤5 МБ) и необязательная подпись `body ≤2000`. Без вложения текст обязателен; с вложением допустим пустой (в БД пишется пустая строка). Фото кладётся на `public_media` в `chat/{chat_id}/`, при сбое создания файл удаляется. Push собеседнику: текст или слово «Фото» при пустой подписи. → message (201). Доступ: только участники (client заказа и specialist отклика); не-участнику — 404 до валидации, файл при этом не сохраняется.
 - Контакты: телефон клиента доступен специалисту в `GET /orders/{id}` после `contacts_exchanged` (choose или явное открытие контакта клиентом `POST /orders/{id}/open-contact {bid_id}` — списывает contact_open_price, если ещё не было обмена). Списание идёт с кошелька **мастера**, поэтому нехватка средств у него отвечает клиенту **422 (`errors.bid_id`)** — «мастер не может оплатить открытие контакта»; 402 остаётся только у `POST /orders/{id}/bids`, где платит сам вызывающий. У `open-contact` тот же необязательный `Idempotency-Key`: повтор с тем же `bid_id` не списывает второй раз, другой `bid_id` с тем же ключом — 422. Телефон мастера доступен клиенту в `specialist_phone` отклика (`POST /orders/{id}/open-contact`, `POST /orders/{id}/choose`, `GET /orders/{id}` владельца, `GET /orders/{id}/bids`) при status `contacts_exchanged|accepted`. В `GET /bids/my` телефона нет.
 
 ## Reviews / Reports
@@ -99,7 +99,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 ## Push (FCM)
 
-События: новый заказ по матчингу, новый отклик клиенту, отклик принят/отклонён, KYC approved/rejected, пополнение баланса. Job `SendPushJob` через `PushNotifierInterface` (лог-драйвер в local/testing).
+События: новый заказ по матчингу (`order_published`), новый отклик клиенту, отклик принят (`bid_accepted`), отклик отклонён при выборе другого мастера (`bid_rejected`), контакты открыты, KYC approved/rejected/revoked, пополнение баланса (`topup_credited`), сообщение в чате (`chat_message`). Два пути доставки: события модуля Orders идут через очередь (`SendPushJob` → `PushNotifierInterface`, лог-драйвер в local/testing, FCM в проде); KYC (`PassportDecision`), пополнение (`PaymentService`) и чат шлют через `PushNotifierInterface` напрямую, best-effort — сбой push не ломает основную операцию.
 
 ## Admin JSON (панель `admin-panel`, не Filament)
 
