@@ -13,6 +13,13 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Только pgsql: SQLite в CI (setup-php) не умеет ADD CONSTRAINT
+        // через ALTER (локальная версия новее и умеет). На sqlite — no-op,
+        // как PostGIS-колонки (GeoSchema): CHECK нужен проду, не тестовой БД.
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            return;
+        }
+
         DB::statement(
             'ALTER TABLE categories ADD CONSTRAINT categories_contact_open_price_positive '
             .'CHECK (parent_id IS NULL OR contact_open_price_tjs > 0)'
@@ -21,6 +28,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            return;
+        }
+
         DB::statement('ALTER TABLE categories DROP CONSTRAINT categories_contact_open_price_positive');
     }
 };

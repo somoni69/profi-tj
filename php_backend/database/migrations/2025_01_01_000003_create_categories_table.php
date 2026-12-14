@@ -11,7 +11,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('categories', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->uuid('id');
+            // Табличный primary ДО строки FK: fluent ->primary() на колонке
+            // превращается в команду только в addImpliedCommands() при toSql —
+            // уже ПОСЛЕ foreign-команды. На PostgreSQL FK-ALTER тогда падает
+            // (PK ещё нет) — весь сьют в CI красным с первого теста.
+            $table->primary('id');
             $table->foreignUuid('parent_id')->nullable()->constrained('categories')->nullOnDelete();
             $table->string('slug', 120)->unique();
             $table->string('name_ru', 150);
