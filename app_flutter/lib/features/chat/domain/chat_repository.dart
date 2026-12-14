@@ -9,7 +9,15 @@ abstract interface class ChatRepository {
   /// сверху; `items` уже в порядке старые→новые. `page: 1` — свежие,
   /// следующие страницы — более старые (`hasMore`).
   Future<Page<ChatMessage>> messages(String chatId, {int page = 1});
-  Future<ChatMessage> send(String chatId, String body);
+
+  /// Отправка сообщения. [attachmentPath] — путь к уже сжатому фото
+  /// (ImagePickerService): уходит multipart-полем `attachment`, тело при
+  /// этом может быть пустым (фото без подписи).
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  });
 
   /// Demo: открыть/создать чат с мастером из каталога.
   /// Remote: чат создаётся сервером после отклика; ищется серверным

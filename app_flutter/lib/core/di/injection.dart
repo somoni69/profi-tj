@@ -13,6 +13,7 @@ import '../../features/catalog/domain/catalog_repository.dart';
 import '../../features/chat/data/repositories/demo_chat_repository.dart';
 import '../../features/chat/data/repositories/remote_chat_repository.dart';
 import '../../features/chat/domain/chat_repository.dart';
+import '../../features/orders/data/pending_bids_viewed.dart';
 import '../../features/orders/data/repositories/demo_orders_repository.dart';
 import '../../features/orders/data/repositories/remote_orders_repository.dart';
 import '../../features/orders/domain/orders_repository.dart';
@@ -33,6 +34,8 @@ import '../network/api_client.dart';
 import '../network/offline_cache.dart';
 import '../network/session_events.dart';
 import '../network/token_storage.dart';
+import '../push/push_registration_service.dart';
+import '../push/push_token_provider.dart';
 import '../settings/settings_cubit.dart';
 import '../utils/image_picker_service.dart';
 
@@ -52,6 +55,11 @@ Future<void> configureDependencies({
 
   final sp = prefs ?? await SharedPreferences.getInstance();
   getIt.registerSingleton<SharedPreferences>(sp);
+  // Офлайн-очередь отметок просмотра откликов: нужна в обоих режимах
+  // (demo-репозиторий отметку тоже может не доставить — сессия гостя).
+  getIt.registerSingleton<PendingBidsViewedQueue>(
+    PendingBidsViewedQueue(sp),
+  );
   getIt.registerSingleton<TokenStorage>(tokenStorage ?? SecureTokenStorage());
   getIt.registerSingleton<SessionEvents>(
     SessionEvents(),
@@ -97,6 +105,22 @@ Future<void> configureDependencies({
     );
     getIt.registerSingleton<OrdersRepository>(
       RemoteOrdersRepository(api, catalog, cache),
+    );
+    // Push-регистрация: провайдер с настоящим Firebase — только если
+    // инициализация нашла конфиг проекта, иначе заглушка без токена
+    // (приложение работает, push просто нет). Сервис сам глотает сбои.
+    final pushProvider = await createPushTokenProvider();
+    getIt.registerSingleton<PushRegistrationService>(
+      PushRegistrationService(
+        provider: pushProvider,
+        sendToken: (token) async {
+          await api.patch(
+            '/auth/fcm-token',
+            body: {'fcm_token': token},
+          );
+        },
+      ),
+      dispose: (s) => s.dispose(),
     );
     getIt.registerSingleton<WalletRepository>(RemoteWalletRepository(api));
     getIt.registerSingleton<ChatRepository>(RemoteChatRepository(api));

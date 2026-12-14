@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
@@ -8,6 +9,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/utils/secure_screen.dart';
@@ -161,6 +163,20 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     _controller.clear();
   }
 
+  /// Фото из галереи: уже сжато сервисом пикера (≤300 КБ). Набранный текст
+  /// уходит подписью к фото; без текста — просто фото. При сбое отправки
+  /// текст вернётся в поле (слушатель ниже), фото придётся выбрать заново.
+  Future<void> _sendPhoto() async {
+    final cubit = context.read<ChatCubit>();
+    if (cubit.state.sending) return;
+    final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+    if (path == null || !mounted) return;
+    _awaitingSent = true;
+    _pendingText = _controller.text.trim();
+    cubit.send(_pendingText, attachmentPath: path);
+    _controller.clear();
+  }
+
   /// Отмечаем новое сообщение: анимируем только то, что отправили сами.
   void _trackNewMessage(BuildContext context, ChatState state) {
     final fresh = state.messages
@@ -217,6 +233,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
         }
         final message = state.messages[olderHeader ? index - 1 : index];
         final mine = message.senderId == cubit.currentUserId;
+        final attachmentUrl = message.attachmentUrl;
         final scheme = Theme.of(context).colorScheme;
         final bubble = Align(
           alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -238,12 +255,51 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  message.body,
-                  style: TextStyle(
-                    color: mine ? scheme.onPrimary : scheme.onSurface,
+                if (attachmentUrl != null && attachmentUrl.isNotEmpty) ...[
+                  Align(
+                    alignment: mine
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: attachmentUrl,
+                        width: 200,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 480,
+                        placeholder: (context, url) => Container(
+                          width: 200,
+                          height: 140,
+                          color: scheme.surfaceContainerHighest,
+                          child: const Center(
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          width: 200,
+                          height: 140,
+                          color: scheme.surfaceContainerHighest,
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (message.body.isNotEmpty) const SizedBox(height: 6),
+                ],
+                if (message.body.isNotEmpty)
+                  Text(
+                    message.body,
+                    style: TextStyle(
+                      color: mine ? scheme.onPrimary : scheme.onSurface,
+                    ),
+                  ),
                 const SizedBox(height: 2),
                 Text(
                   formatDateTime(message.createdAt, locale),
@@ -376,6 +432,13 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                           onSubmitted: (_) => _send(),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    LiquidGlassFab(
+                      key: const Key('chat_attach_button'),
+                      onPressed: _sendPhoto,
+                      icon: Icons.attach_file,
+                      semanticLabel: l10n.attachPhoto,
                     ),
                     const SizedBox(width: 8),
                     LiquidGlassFab(

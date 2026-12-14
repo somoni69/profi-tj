@@ -1327,6 +1327,18 @@ abstract class AppL10n {
   /// **'Сообщение…'**
   String get messageHint;
 
+  /// No description provided for @attachPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прикрепить фото'**
+  String get attachPhoto;
+
+  /// No description provided for @photoMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото'**
+  String get photoMessage;
+
   /// No description provided for @chatDemoNotice.
   ///
   /// In ru, this message translates to:

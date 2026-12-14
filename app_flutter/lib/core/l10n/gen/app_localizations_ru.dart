@@ -699,6 +699,12 @@ class AppL10nRu extends AppL10n {
   String get messageHint => 'Сообщение…';
 
   @override
+  String get attachPhoto => 'Прикрепить фото';
+
+  @override
+  String get photoMessage => 'Фото';
+
+  @override
   String get chatDemoNotice => 'Демо-режим: сообщения остаются на устройстве';
 
   @override

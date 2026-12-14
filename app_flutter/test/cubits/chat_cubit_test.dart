@@ -5,12 +5,8 @@ import 'package:profi_tj/features/chat/domain/chat_repository.dart';
 import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/chat/presentation/cubit/chat_cubit.dart';
 
-ChatMessage _msg(String id, DateTime at) => ChatMessage(
-      id: id,
-      senderId: 'u1',
-      body: id,
-      createdAt: at,
-    );
+ChatMessage _msg(String id, DateTime at) =>
+    ChatMessage(id: id, senderId: 'u1', body: id, createdAt: at);
 
 class _Repo implements ChatRepository {
   _Repo(this.pages);
@@ -18,6 +14,7 @@ class _Repo implements ChatRepository {
   /// Страницы уже в порядке old→new, как их отдаёт репозиторий.
   List<List<ChatMessage>> pages;
   final List<int> requested = [];
+  final List<({String body, String? attachmentPath})> sent = [];
   Failure? failNext;
 
   @override
@@ -26,18 +23,24 @@ class _Repo implements ChatRepository {
     failNext = null;
     if (failure != null) throw failure;
     requested.add(page);
-    final items =
-        page >= 1 && page <= pages.length ? pages[page - 1] : <ChatMessage>[];
-    return Page(
-      items: items,
-      hasMore: page < pages.length,
-      currentPage: page,
-    );
+    final items = page >= 1 && page <= pages.length
+        ? pages[page - 1]
+        : <ChatMessage>[];
+    return Page(items: items, hasMore: page < pages.length, currentPage: page);
   }
 
   @override
-  Future<ChatMessage> send(String chatId, String body) async =>
-      _msg('sent-$body', DateTime.utc(2026, 12, 9, 12));
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  }) async {
+    sent.add((body: body, attachmentPath: attachmentPath));
+    return _msg(
+      'sent-${attachmentPath ?? body}',
+      DateTime.utc(2026, 12, 9, 12),
+    );
+  }
 
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) =>
@@ -75,46 +78,91 @@ void main() {
     expect(cubit.state.nextOlderPage, 2);
   });
 
-  test('loadOlder дописывает старые в начало и не ходит дальше последней', () async {
+  test(
+    'loadOlder дописывает старые в начало и не ходит дальше последней',
+    () async {
+      final repo = _Repo([
+        [_msg('middle', t1), _msg('newest', t2)],
+        [_msg('oldest', t0)],
+      ]);
+      final cubit = ChatCubit(repo, 'c1', 'u1');
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await cubit.loadOlder();
+
+      expect(repo.requested, [1, 2]);
+      expect(cubit.state.messages.map((m) => m.id), [
+        'oldest',
+        'middle',
+        'newest',
+      ]);
+      expect(cubit.state.hasOlder, isFalse);
+      expect(cubit.state.loadingOlder, isFalse);
+
+      await cubit.loadOlder();
+      expect(repo.requested, [1, 2]);
+    },
+  );
+
+  test(
+    'refresh подмешивает новые и оставляет уже загруженную историю',
+    () async {
+      final repo = _Repo([
+        [_msg('middle', t1), _msg('newest', t2)],
+        [_msg('oldest', t0)],
+      ]);
+      final cubit = ChatCubit(repo, 'c1', 'u1');
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.loadOlder();
+
+      repo.pages[0] = [
+        _msg('middle', t1),
+        _msg('newest', t2),
+        _msg('fresh', t3),
+      ];
+      await cubit.refresh();
+
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.messages.map((m) => m.id), [
+        'oldest',
+        'middle',
+        'newest',
+        'fresh',
+      ]);
+      expect(cubit.state.hasOlder, isFalse);
+      expect(repo.requested, [1, 2, 1]);
+    },
+  );
+
+  test('send: пустой текст без фото — no-op, с фото — уходит', () async {
     final repo = _Repo([
-      [_msg('middle', t1), _msg('newest', t2)],
-      [_msg('oldest', t0)],
+      [_msg('newest', t2)],
     ]);
     final cubit = ChatCubit(repo, 'c1', 'u1');
     addTearDown(cubit.close);
     await cubit.load();
 
-    await cubit.loadOlder();
+    await cubit.send('   ');
+    expect(repo.sent, isEmpty);
 
-    expect(repo.requested, [1, 2]);
-    expect(cubit.state.messages.map((m) => m.id), ['oldest', 'middle', 'newest']);
-    expect(cubit.state.hasOlder, isFalse);
-    expect(cubit.state.loadingOlder, isFalse);
-
-    await cubit.loadOlder();
-    expect(repo.requested, [1, 2]);
+    await cubit.send('  ', attachmentPath: '/tmp/photo.jpg');
+    expect(repo.sent, hasLength(1));
+    expect(repo.sent.single.body, '');
+    expect(repo.sent.single.attachmentPath, '/tmp/photo.jpg');
   });
 
-  test('refresh подмешивает новые и оставляет уже загруженную историю', () async {
+  test('send: слишком длинный текст не уходит даже с фото', () async {
     final repo = _Repo([
-      [_msg('middle', t1), _msg('newest', t2)],
-      [_msg('oldest', t0)],
+      [_msg('newest', t2)],
     ]);
     final cubit = ChatCubit(repo, 'c1', 'u1');
     addTearDown(cubit.close);
     await cubit.load();
-    await cubit.loadOlder();
 
-    repo.pages[0] = [_msg('middle', t1), _msg('newest', t2), _msg('fresh', t3)];
-    await cubit.refresh();
-
-    expect(cubit.state.loading, isFalse);
-    expect(
-      cubit.state.messages.map((m) => m.id),
-      ['oldest', 'middle', 'newest', 'fresh'],
-    );
-    expect(cubit.state.hasOlder, isFalse);
-    expect(repo.requested, [1, 2, 1]);
+    await cubit.send('а' * 2001, attachmentPath: '/tmp/photo.jpg');
+    expect(repo.sent, isEmpty);
   });
 
   test('сбой refresh не стирает открытую переписку', () async {

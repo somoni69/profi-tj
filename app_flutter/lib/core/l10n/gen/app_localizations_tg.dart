@@ -695,6 +695,12 @@ class AppL10nTg extends AppL10n {
   String get messageHint => 'Паём…';
 
   @override
+  String get attachPhoto => 'Илова кардани акс';
+
+  @override
+  String get photoMessage => 'Акс';
+
+  @override
   String get chatDemoNotice => 'Реҷаи намоишӣ: паёмҳо дар дастгоҳ мемонанд';
 
   @override

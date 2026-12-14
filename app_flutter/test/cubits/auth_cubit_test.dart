@@ -8,6 +8,7 @@ import 'package:profi_tj/core/network/token_storage.dart';
 import 'package:profi_tj/features/auth/domain/auth_repository.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:profi_tj/features/orders/data/pending_bids_viewed.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/otp_cubit.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -246,9 +247,17 @@ void main() {
     test('logout очищает сессию и токен', () async {
       await loginDemo();
       final auth = getIt<AuthCubit>();
+      // Очередь отметок просмотра — данные пользователя A: при logout
+      // пользователю B доставаться не должна.
+      final queue = getIt<PendingBidsViewedQueue>();
+      await queue.enqueue('order-1');
+      expect(queue.pending, ['order-1']);
+
       await auth.logout();
+
       expect(auth.state.isGuest, isTrue);
       expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
+      expect(queue.pending, isEmpty);
     });
   });
 }

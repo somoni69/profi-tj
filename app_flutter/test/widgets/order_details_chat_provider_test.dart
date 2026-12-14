@@ -12,12 +12,12 @@ import '../helpers/harness.dart';
 class _ProviderChatRepository implements ChatRepository {
   @override
   Future<ChatThread?> threadForOrder(String orderId) async => ChatThread(
-        id: 'chat-from-provider',
-        orderId: orderId,
-        orderTitle: 'Заказ',
-        interlocutorId: 'spec-1',
-        interlocutorName: 'Мастер из провайдера',
-      );
+    id: 'chat-from-provider',
+    orderId: orderId,
+    orderTitle: 'Заказ',
+    interlocutorId: 'spec-1',
+    interlocutorName: 'Мастер из провайдера',
+  );
 
   @override
   Future<Page<ChatThread>> threads({int page = 1}) =>
@@ -28,8 +28,11 @@ class _ProviderChatRepository implements ChatRepository {
       throw UnimplementedError();
 
   @override
-  Future<ChatMessage> send(String chatId, String body) =>
-      throw UnimplementedError();
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  }) => throw UnimplementedError();
 
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) =>

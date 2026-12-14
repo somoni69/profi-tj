@@ -12,7 +12,21 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/chat_repository.dart';
+import '../../domain/entities.dart';
 import '../cubit/chat_list_cubit.dart';
+
+/// Текст превью треда в списке чатов. Фото без подписи бэкенд помечает
+/// has_attachment, а body при этом — легаси-«Фото» (API всегда на ru):
+/// показываем локализованное слово вместо русского фолбэка. Подпись
+/// к фото (непустой body) выигрывает у плейсхолдера.
+String chatThreadPreview(ChatThread thread, AppL10n l10n) {
+  final body = thread.lastMessageBody;
+  if (thread.lastMessageHasAttachment &&
+      (body == null || body.isEmpty || body == 'Фото')) {
+    return l10n.photoMessage;
+  }
+  return body ?? thread.orderTitle;
+}
 
 /// Список чатов. Guest → предложение войти.
 class ChatsPage extends StatelessWidget {
@@ -116,7 +130,7 @@ class _ChatsList extends StatelessWidget {
             ),
             title: Text(thread.interlocutorName),
             subtitle: Text(
-              thread.lastMessageBody ?? thread.orderTitle,
+              chatThreadPreview(thread, l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

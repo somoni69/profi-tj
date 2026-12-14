@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/paged.dart';
 import '../../../../core/utils/idempotency_key.dart';
+import '../../data/pending_bids_viewed.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 
@@ -77,11 +78,15 @@ class OrderDetailsState extends Equatable {
 }
 
 class OrderDetailsCubit extends Cubit<OrderDetailsState> {
-  OrderDetailsCubit(this._repository, this.orderId)
+  OrderDetailsCubit(this._repository, this.orderId, {this._pendingViewed})
     : super(const OrderDetailsState());
 
   final OrdersRepository _repository;
   final String orderId;
+
+  /// Офлайн-очередь отметок просмотра: null в тестах без персистентности —
+  /// тогда сбой отметки просто пропускается, как раньше.
+  final PendingBidsViewedQueue? _pendingViewed;
 
   /// Ключ идемпотентности открытия контактов: повтор того же открытия после
   /// обрыва связи уходит с тем же ключом и не списывает цену второй раз.
@@ -89,6 +94,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
 
   Future<void> load() async {
     emit(state.copyWith(loading: true));
+    await _flushPendingViewed();
     try {
       final order = await _repository.byId(orderId);
       var bids = const <Bid>[];
@@ -129,19 +135,32 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   /// GET /orders/{id}/bids больше не помечает отклики просмотренными:
   /// владелец подтверждает просмотр отдельным POST /orders/{id}/bids/viewed.
   ///
+  /// Догрузить отметки просмотра, не дошедшие в прошлый раз (сбой сети):
+  /// открыть любой заказ — и очередь уедет. Сбой flush загрузку не блокирует.
+  Future<void> _flushPendingViewed() async {
+    final queue = _pendingViewed;
+    if (queue == null) return;
+    await queue.flush((id) async {
+      await _repository.markBidsViewed(id);
+    });
+  }
+
   /// Запрос уходит только когда в списке есть непросмотренные (sent) отклики,
   /// поэтому повторные открытия экрана не создают лишних запросов, а новый
   /// отклик помечается при следующей загрузке. Сбой запроса не ломает показ
-  /// списка: отметка не критична для пользователя.
+  /// списка: отметка уходит в офлайн-очередь и будет доставлена позже.
   Future<void> _markBidsViewed() async {
     if (!state.bids.any((b) => b.status == BidStatus.sent)) return;
     try {
       await _repository.markBidsViewed(orderId);
+      await _pendingViewed?.remove(orderId);
     } on Failure {
-      return;
+      // Клиент отклики видел — просмотр состоялся и локально, и (позже,
+      // из очереди) на сервере. Мастер увидит отметку после доставки.
+      await _pendingViewed?.enqueue(orderId);
     }
     if (isClosed) return;
-    // Локально отражаем подтверждённый просмотр (статус «Просмотрен»).
+    // Локально отражаем просмотр (статус «Просмотрен»).
     emit(
       state.copyWith(
         bids: [

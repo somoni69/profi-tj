@@ -206,6 +206,8 @@
   "chatsTitle": "Чатҳо",
   "noChats": "Ҳоло чат нест",
   "messageHint": "Паём…",
+  "attachPhoto": "Илова кардани акс",
+  "photoMessage": "Акс",
   "chatDemoNotice": "Реҷаи намоишӣ: паёмҳо дар дастгоҳ мемонанд",
   "unreadCount": "{count} нав",
   "profileTitle": "Профил",

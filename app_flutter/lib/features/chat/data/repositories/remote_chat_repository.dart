@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/paged.dart';
@@ -43,11 +45,38 @@ class RemoteChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatMessage> send(String chatId, String body) async {
-    final data = await _api.post(
-      '/chats/$chatId/messages',
-      body: {'body': body},
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  }) async {
+    if (attachmentPath == null) {
+      final data = await _api.post(
+        '/chats/$chatId/messages',
+        body: {'body': body},
+      );
+      return ChatMessageModel.fromJson(jsonMap(data)).toEntity();
+    }
+    // Фото в чат: multipart, поле attachment; пустой body не шлём —
+    // бэкенд трактует отсутствие текста при фото как подпись-пустоту.
+    final form = FormData();
+    if (body.isNotEmpty) form.fields.add(MapEntry('body', body));
+    // Расширение — по фактическому файлу: пикер отдаёт сжатый jpeg, но
+    // маленький оригинал (≤300 КБ) может быть png/webp; имя обязано
+    // совпадать с содержимым, иначе content-type врёт бэкенду.
+    final lower = attachmentPath.toLowerCase();
+    final ext = lower.endsWith('.png')
+        ? 'png'
+        : lower.endsWith('.webp')
+        ? 'webp'
+        : 'jpg';
+    form.files.add(
+      MapEntry(
+        'attachment',
+        await MultipartFile.fromFile(attachmentPath, filename: 'photo.$ext'),
+      ),
     );
+    final data = await _api.postMultipart('/chats/$chatId/messages', form);
     return ChatMessageModel.fromJson(jsonMap(data)).toEntity();
   }
 

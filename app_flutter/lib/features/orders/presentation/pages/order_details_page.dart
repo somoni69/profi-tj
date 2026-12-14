@@ -18,6 +18,7 @@ import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../chat/domain/chat_repository.dart';
 import '../../../chat/domain/entities.dart';
+import '../../data/pending_bids_viewed.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/order_details_cubit.dart';
@@ -33,8 +34,13 @@ class OrderDetailsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) =>
-          OrderDetailsCubit(getIt<OrdersRepository>(), orderId)..load(),
+      create: (_) => OrderDetailsCubit(
+        getIt<OrdersRepository>(),
+        orderId,
+        pendingViewed: getIt.isRegistered<PendingBidsViewedQueue>()
+            ? getIt<PendingBidsViewedQueue>()
+            : null,
+      )..load(),
       child: _OrderDetailsView(orderId: orderId),
     );
   }

@@ -24,8 +24,11 @@ class _CountingChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatMessage> send(String chatId, String body) =>
-      _inner.send(chatId, body);
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  }) => _inner.send(chatId, body, attachmentPath: attachmentPath);
 
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) =>
@@ -58,7 +61,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(counting.messagePages, [1]);
-    expect(find.text('Здравствуйте! Могу приехать сегодня после 18:00.'), findsOneWidget);
+    expect(
+      find.text('Здравствуйте! Могу приехать сегодня после 18:00.'),
+      findsOneWidget,
+    );
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

@@ -38,32 +38,31 @@ class ChatState extends Equatable {
     bool? hasOlder,
     int? nextOlderPage,
     Failure? error,
-  }) =>
-      ChatState(
-        loading: loading ?? this.loading,
-        messages: messages ?? this.messages,
-        sending: sending ?? this.sending,
-        loadingOlder: loadingOlder ?? this.loadingOlder,
-        hasOlder: hasOlder ?? this.hasOlder,
-        nextOlderPage: nextOlderPage ?? this.nextOlderPage,
-        error: error,
-      );
+  }) => ChatState(
+    loading: loading ?? this.loading,
+    messages: messages ?? this.messages,
+    sending: sending ?? this.sending,
+    loadingOlder: loadingOlder ?? this.loadingOlder,
+    hasOlder: hasOlder ?? this.hasOlder,
+    nextOlderPage: nextOlderPage ?? this.nextOlderPage,
+    error: error,
+  );
 
   @override
   List<Object?> get props => [
-        loading,
-        messages,
-        sending,
-        loadingOlder,
-        hasOlder,
-        nextOlderPage,
-        error,
-      ];
+    loading,
+    messages,
+    sending,
+    loadingOlder,
+    hasOlder,
+    nextOlderPage,
+    error,
+  ];
 }
 
 class ChatCubit extends Cubit<ChatState> {
   ChatCubit(this._repository, this.chatId, this.currentUserId)
-      : super(const ChatState());
+    : super(const ChatState());
 
   final ChatRepository _repository;
   final String chatId;
@@ -76,12 +75,14 @@ class ChatCubit extends Cubit<ChatState> {
     try {
       final page = await _repository.messages(chatId);
       if (isClosed) return;
-      emit(state.copyWith(
-        loading: false,
-        messages: page.items,
-        hasOlder: page.hasMore,
-        nextOlderPage: page.currentPage + 1,
-      ));
+      emit(
+        state.copyWith(
+          loading: false,
+          messages: page.items,
+          hasOlder: page.hasMore,
+          nextOlderPage: page.currentPage + 1,
+        ),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
@@ -104,12 +105,16 @@ class ChatCubit extends Cubit<ChatState> {
       final merged = byId.values.toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
       final loadedOlder = state.nextOlderPage > page.currentPage + 1;
-      emit(state.copyWith(
-        loading: false,
-        messages: merged,
-        hasOlder: loadedOlder ? state.hasOlder : page.hasMore,
-        nextOlderPage: loadedOlder ? state.nextOlderPage : page.currentPage + 1,
-      ));
+      emit(
+        state.copyWith(
+          loading: false,
+          messages: merged,
+          hasOlder: loadedOlder ? state.hasOlder : page.hasMore,
+          nextOlderPage: loadedOlder
+              ? state.nextOlderPage
+              : page.currentPage + 1,
+        ),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       // Сбой фонового обновления не стирает уже открытую переписку.
@@ -131,29 +136,37 @@ class ChatCubit extends Cubit<ChatState> {
       final older = page.items.where((message) => !known.contains(message.id));
       final merged = [...older, ...state.messages]
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      emit(state.copyWith(
-        loadingOlder: false,
-        messages: merged,
-        hasOlder: page.hasMore,
-        nextOlderPage: page.currentPage + 1,
-      ));
+      emit(
+        state.copyWith(
+          loadingOlder: false,
+          messages: merged,
+          hasOlder: page.hasMore,
+          nextOlderPage: page.currentPage + 1,
+        ),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loadingOlder: false, error: failure));
     }
   }
 
-  Future<void> send(String body) async {
+  /// [attachmentPath] — путь к сжатому фото: с ним допустим пустой текст
+  /// (фото без подписи), длина текста по-прежнему ≤2000.
+  Future<void> send(String body, {String? attachmentPath}) async {
     final text = body.trim();
-    if (text.isEmpty || text.length > 2000) return;
+    if (text.length > 2000) return;
+    if (text.isEmpty && attachmentPath == null) return;
     emit(state.copyWith(sending: true));
     try {
-      final message = await _repository.send(chatId, text);
+      final message = await _repository.send(
+        chatId,
+        text,
+        attachmentPath: attachmentPath,
+      );
       if (isClosed) return;
-      emit(state.copyWith(
-        sending: false,
-        messages: [...state.messages, message],
-      ));
+      emit(
+        state.copyWith(sending: false, messages: [...state.messages, message]),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));

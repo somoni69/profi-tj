@@ -467,7 +467,7 @@ class DemoStore {
     return null;
   }
 
-  ChatMessage sendMessage(String chatId, String body) {
+  ChatMessage sendMessage(String chatId, String body, {bool hasAttachment = false}) {
     final user = currentUser;
     if (user == null) throw const UnauthorizedFailure();
     final message = ChatMessage(
@@ -480,7 +480,7 @@ class DemoStore {
     threads = [
       for (final t in threads)
         if (t.id == chatId)
-          t.copyWith(lastMessageBody: body, lastMessageAt: message.createdAt, unreadCount: 0)
+          t.copyWith(lastMessageBody: body, lastMessageHasAttachment: hasAttachment, lastMessageAt: message.createdAt, unreadCount: 0)
         else
           t,
     ];

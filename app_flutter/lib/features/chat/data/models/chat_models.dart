@@ -19,8 +19,10 @@ abstract class ChatInterlocutorModel with _$ChatInterlocutorModel {
 
 @freezed
 abstract class ChatOrderRefModel with _$ChatOrderRefModel {
-  const factory ChatOrderRefModel({required String id, @Default('') String title}) =
-      _ChatOrderRefModel;
+  const factory ChatOrderRefModel({
+    required String id,
+    @Default('') String title,
+  }) = _ChatOrderRefModel;
 
   factory ChatOrderRefModel.fromJson(Map<String, dynamic> json) =>
       _$ChatOrderRefModelFromJson(json);
@@ -32,6 +34,7 @@ abstract class ChatMessageModel with _$ChatMessageModel {
     required String id,
     required String senderId,
     @Default('') String body,
+    String? attachmentUrl,
     DateTime? readAt,
     required DateTime createdAt,
   }) = _ChatMessageModel;
@@ -42,21 +45,24 @@ abstract class ChatMessageModel with _$ChatMessageModel {
 
 extension ChatMessageModelX on ChatMessageModel {
   ChatMessage toEntity() => ChatMessage(
-        id: id,
-        senderId: senderId,
-        body: body,
-        readAt: readAt,
-        createdAt: createdAt,
-      );
+    id: id,
+    senderId: senderId,
+    body: body,
+    attachmentUrl: attachmentUrl,
+    readAt: readAt,
+    createdAt: createdAt,
+  );
 }
 
 /// Превью последнего сообщения в треде. Бэкенд (ChatResource) отдаёт
-/// last_message без id: {body, created_at, sender_id} — отдельная модель,
-/// чтобы не требовать обязательный id полного ChatMessageModel.
+/// last_message без id: {body, has_attachment, created_at, sender_id} —
+/// отдельная модель, чтобы не требовать обязательный id полного
+/// ChatMessageModel.
 @freezed
 abstract class ChatLastMessageModel with _$ChatLastMessageModel {
   const factory ChatLastMessageModel({
     @Default('') String body,
+    @Default(false) bool hasAttachment,
     @Default('') String senderId,
     DateTime? createdAt,
   }) = _ChatLastMessageModel;
@@ -81,14 +87,15 @@ abstract class ChatThreadModel with _$ChatThreadModel {
 
 extension ChatThreadModelX on ChatThreadModel {
   ChatThread toEntity() => ChatThread(
-        id: id,
-        orderId: order?.id ?? '',
-        orderTitle: order?.title ?? '',
-        interlocutorId: interlocutor.id,
-        interlocutorName: interlocutor.name,
-        interlocutorAvatarUrl: interlocutor.avatarUrl,
-        lastMessageBody: lastMessage?.body,
-        lastMessageAt: lastMessage?.createdAt,
-        unreadCount: unreadCount,
-      );
+    id: id,
+    orderId: order?.id ?? '',
+    orderTitle: order?.title ?? '',
+    interlocutorId: interlocutor.id,
+    interlocutorName: interlocutor.name,
+    interlocutorAvatarUrl: interlocutor.avatarUrl,
+    lastMessageBody: lastMessage?.body,
+    lastMessageHasAttachment: lastMessage?.hasAttachment ?? false,
+    lastMessageAt: lastMessage?.createdAt,
+    unreadCount: unreadCount,
+  );
 }

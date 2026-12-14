@@ -219,6 +219,8 @@
   "chatsTitle": "Чаты",
   "noChats": "Чатов пока нет",
   "messageHint": "Сообщение…",
+  "attachPhoto": "Прикрепить фото",
+  "photoMessage": "Фото",
   "chatDemoNotice": "Демо-режим: сообщения остаются на устройстве",
   "unreadCount": "{count} новых",
   "@unreadCount": { "placeholders": { "count": { "type": "int" } } },

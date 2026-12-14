@@ -36,6 +36,7 @@ _ChatMessageModel _$ChatMessageModelFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String,
       senderId: json['sender_id'] as String,
       body: json['body'] as String? ?? '',
+      attachmentUrl: json['attachment_url'] as String?,
       readAt: json['read_at'] == null
           ? null
           : DateTime.parse(json['read_at'] as String),
@@ -47,6 +48,7 @@ Map<String, dynamic> _$ChatMessageModelToJson(_ChatMessageModel instance) =>
       'id': instance.id,
       'sender_id': instance.senderId,
       'body': instance.body,
+      'attachment_url': instance.attachmentUrl,
       'read_at': instance.readAt?.toIso8601String(),
       'created_at': instance.createdAt.toIso8601String(),
     };
@@ -55,6 +57,7 @@ _ChatLastMessageModel _$ChatLastMessageModelFromJson(
   Map<String, dynamic> json,
 ) => _ChatLastMessageModel(
   body: json['body'] as String? ?? '',
+  hasAttachment: json['has_attachment'] as bool? ?? false,
   senderId: json['sender_id'] as String? ?? '',
   createdAt: json['created_at'] == null
       ? null
@@ -65,6 +68,7 @@ Map<String, dynamic> _$ChatLastMessageModelToJson(
   _ChatLastMessageModel instance,
 ) => <String, dynamic>{
   'body': instance.body,
+  'has_attachment': instance.hasAttachment,
   'sender_id': instance.senderId,
   'created_at': instance.createdAt?.toIso8601String(),
 };

@@ -24,8 +24,20 @@ class DemoChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatMessage> send(String chatId, String body) async =>
-      _store.sendMessage(chatId, body);
+  Future<ChatMessage> send(
+    String chatId,
+    String body, {
+    String? attachmentPath,
+  }) async {
+    // Demo без сервера: файл не загружается, фото без подписи показываем
+    // словом — как превью последнего сообщения на бэкенде.
+    final text = body.isEmpty && attachmentPath != null ? 'Фото' : body;
+    return _store.sendMessage(
+      chatId,
+      text,
+      hasAttachment: attachmentPath != null,
+    );
+  }
 
   @override
   Future<ChatThread> openWithSpecialist(String specialistId) async {

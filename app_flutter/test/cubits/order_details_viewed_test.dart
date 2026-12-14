@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:profi_tj/core/demo/demo_store.dart';
+import 'package:profi_tj/features/orders/data/pending_bids_viewed.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
@@ -25,6 +27,7 @@ class _FakeOrdersRepository implements OrdersRepository {
   /// Сбой GET /orders/{id}/bids (500/429/401 в проде, 404 — не владелец).
   final Failure? bidsFailure;
   int markViewedCalls = 0;
+  final List<String> markedIds = [];
 
   @override
   Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async {
@@ -39,6 +42,7 @@ class _FakeOrdersRepository implements OrdersRepository {
   @override
   Future<int> markBidsViewed(String orderId) async {
     markViewedCalls++;
+    markedIds.add(orderId);
     if (failMarkViewed) {
       throw const ServerFailure(message: 'mark viewed failed');
     }
@@ -183,6 +187,80 @@ void main() {
       expect(cubit.state.bids.length, 1);
       expect(cubit.state.error, isNull);
       expect(cubit.state.loading, isFalse);
+    });
+
+    group('офлайн-очередь', () {
+      late PendingBidsViewedQueue queue;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        queue = PendingBidsViewedQueue(prefs);
+      });
+
+      OrderDetailsCubit cubitWith(_FakeOrdersRepository repo) =>
+          OrderDetailsCubit(repo, 'order-1', pendingViewed: queue);
+
+      test('сбой отметки: заказ в очереди, локально — просмотрено', () async {
+        final repo = _FakeOrdersRepository(
+          bids: [_bid('bid-1')],
+          failMarkViewed: true,
+        );
+        final cubit = cubitWith(repo);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(queue.pending, ['order-1']);
+        // Клиент отклик видел — локальный статус честный, сервер догонит.
+        expect(cubit.state.bids.single.status, BidStatus.viewedByClient);
+        expect(cubit.state.error, isNull);
+      });
+
+      test('load отдаёт накопленную очередь (чужой заказ)', () async {
+        await queue.enqueue('order-9');
+        final repo = _FakeOrdersRepository(
+          bids: [_bid('bid-1', status: BidStatus.viewedByClient)],
+        );
+        final cubit = cubitWith(repo);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(repo.markedIds, ['order-9']);
+        expect(queue.pending, isEmpty);
+      });
+
+      test('сбой flush не ломает загрузку, очередь сохраняется', () async {
+        await queue.enqueue('order-9');
+        final repo = _FakeOrdersRepository(
+          bids: [_bid('bid-1')],
+          failMarkViewed: true,
+        );
+        final cubit = cubitWith(repo);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        // order-9 остался (flush встал на сетевой ошибке), текущий
+        // order-1 встал в хвост после своего сбоя.
+        expect(queue.pending, ['order-9', 'order-1']);
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.loading, isFalse);
+        expect(cubit.state.bids.single.status, BidStatus.viewedByClient);
+      });
+
+      test('успешная доставка снимает заказ из очереди', () async {
+        await queue.enqueue('order-1');
+        final repo = _FakeOrdersRepository(bids: [_bid('bid-1')]);
+        final cubit = cubitWith(repo);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(queue.pending, isEmpty);
+        expect(repo.markedIds, ['order-1']);
+      });
     });
 
     test(
