@@ -40,6 +40,8 @@ npm run build      # SSG/ISR-сборка
 | `NEXT_PUBLIC_TELEGRAM_URL` | Ссылка на Telegram для `/master` до запуска сервиса |
 | `NEXT_PUBLIC_MEDIA_URL` | Домен публичных медиа (whitelist для `next/image`) |
 | `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок оператора платформы с IP клиента (напр. `x-vercel-forwarded-for`). Пусто → IP в бэкенд не форвардится, лимиты `/api/leads` и `/api/report` считаются по IP прокси |
+| `UPSTASH_REDIS_REST_URL` | Upstash Redis REST URL: распределённый burst-лимит `/api/leads` и `/api/report` на все serverless-инстансы. Пусто → счётчик в памяти процесса. Серверная переменная, не NEXT_PUBLIC_ |
+| `UPSTASH_REDIS_REST_TOKEN` | Токен Upstash Redis REST (секрет). Пусто → лимит в памяти процесса |
 
 ## Жалобы (гость, без авторизации)
 
@@ -48,7 +50,8 @@ npm run build      # SSG/ISR-сборка
 - `/report` — форма без телефона и логина: тип объекта, причина
   (`spam|fraud|abuse|other`), комментарий (≤ 2000 символов).
 - `POST /api/report` (route handler) валидирует payload, ограничивает тело
-  16 КБ, режет частоту (5 жалоб / 10 мин на IP, счётчик в памяти процесса),
+  16 КБ, режет частоту (5 жалоб / 10 мин на IP, `lib/rate-limit`: память
+  процесса или распределённый счётчик при заданном Upstash REST),
   ловит ботов honeypot-полем и проксирует нормализованную жалобу на
   `POST {API}/api/v1/reports`. Без `NEXT_PUBLIC_API_URL` отвечает 503 —
   модерации без бэкенда нет.

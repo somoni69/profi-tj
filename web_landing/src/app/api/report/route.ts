@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getApiBaseUrl, getTrustedClientIp, isValidIp } from "@/lib/config";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { reportFromPayload } from "@/lib/report";
 
 /**
@@ -16,44 +17,9 @@ import { reportFromPayload } from "@/lib/report";
  */
 const MAX_BODY_BYTES = 16_384;
 
-/** Не больше 5 жалоб за 10 минут с одного IP. */
-const RATE_LIMIT_MAX = 5;
-/** Если IP неизвестен (не задан NEXT_PUBLIC_TRUSTED_IP_HEADER) — общий котёл. */
-const RATE_LIMIT_MAX_ANON = 20;
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-
-type Bucket = { count: number; resetAt: number };
-
-/** Ограничитель в памяти процесса: на нескольких инстансах счётчики свои. */
-const buckets = new Map<string, Bucket>();
-
-function purgeExpiredBuckets(now: number): void {
-  if (buckets.size < 256) return;
-  for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now) buckets.delete(key);
-  }
-}
-
-function checkRateLimit(headers: Headers): { allowed: boolean; retryAfter: number } {
-  const now = Date.now();
-  purgeExpiredBuckets(now);
-
-  const ip = getTrustedClientIp(headers);
-  const key = ip ? `ip:${ip}` : "anon";
-  const max = ip ? RATE_LIMIT_MAX : RATE_LIMIT_MAX_ANON;
-
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return { allowed: true, retryAfter: 0 };
-  }
-
-  bucket.count += 1;
-  if (bucket.count > max) {
-    return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
-  }
-  return { allowed: true, retryAfter: 0 };
-}
+// Burst-лимит жалоб (5/10 мин с IP) — общий лимитер lib/rate-limit:
+// память инстанса по умолчанию, распределённый счётчик при заданном
+// Upstash REST (env). Здесь вызываем ДО разбора тела, как было раньше.
 
 /** Текст ошибки бэкенда показываем только для 422 и только короткий. */
 function safeBackendMessage(body: unknown): string {
@@ -68,7 +34,7 @@ function safeBackendMessage(body: unknown): string {
 }
 
 export async function POST(request: Request) {
-  const limit = checkRateLimit(request.headers);
+  const limit = await checkRateLimit("report", request.headers);
   if (!limit.allowed) {
     const response = NextResponse.json(
       { status: "error", message: "Слишком много жалоб. Попробуйте через несколько минут." },

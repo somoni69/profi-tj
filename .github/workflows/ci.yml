@@ -24,13 +24,23 @@ jobs:
         with:
           php-version: "8.4"
           extensions: pdo_sqlite, sqlite3, mbstring, intl, bcmath, gd, zip
-          coverage: none
+          # Драйвер нужен только статистике покрытия ниже; без него
+          # --coverage-* внизу превратится в WARN и пустой артефакт.
+          coverage: pcov
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: |
           cp .env.example .env
           php artisan key:generate --force
       - run: php vendor/bin/pint --test
-      - run: php artisan test
+      # Покрытие без порога (аудит: сначала собрать базовую статистику):
+      # текстовая сводка в лог + clover артефактом на 30 дней.
+      - run: php artisan test --coverage-text --coverage-clover=coverage.xml
+      - uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 # v4.4.0
+        if: always()
+        with:
+          name: backend-coverage
+          path: php_backend/coverage.xml
+          retention-days: 30
       # Guard: секреты и локальная БД не должны попасть в build-контекст Docker.
       # Проверяем правила .dockerignore (без Docker — сборку образа не гоняем).
       - name: "Guard: docker context excludes secrets and local DB"
@@ -125,8 +135,17 @@ jobs:
           cache: npm
           cache-dependency-path: web_landing/package-lock.json
       - run: npm ci
-      - run: npx next lint --max-warnings=0
-      - run: npx vitest run
+      # Единый источник линт-команды — npm-скрипт приложения; next lint
+      # deprecated и будет удалён в Next 16.
+      - run: npm run lint -- --max-warnings=0
+      # Покрытие с порогами в vitest.config (web_landing): провал ниже базы.
+      - run: npx vitest run --coverage
+      - uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 # v4.4.0
+        if: always()
+        with:
+          name: web-coverage
+          path: web_landing/coverage
+          retention-days: 30
       - run: npm run build
 
   admin:
@@ -145,8 +164,17 @@ jobs:
           cache: npm
           cache-dependency-path: admin-panel/package-lock.json
       - run: npm ci
-      - run: npx next lint --max-warnings=0
-      - run: npx vitest run
+      # Единый источник линт-команды — npm-скрипт приложения; next lint
+      # deprecated и будет удалён в Next 16.
+      - run: npm run lint -- --max-warnings=0
+      # Покрытие с порогами в vitest.config (admin-panel): провал ниже базы.
+      - run: npx vitest run --coverage
+      - uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 # v4.4.0
+        if: always()
+        with:
+          name: admin-coverage
+          path: admin-panel/coverage
+          retention-days: 30
       - run: npm run build
 
   flutter:
@@ -167,7 +195,17 @@ jobs:
       - run: flutter pub get
       # Депрекация material.dart (43 info) не должна валить CI — только errors/warnings.
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      # Покрытие: lcov артефактом + гейт по строкам (база 71.0% от 14.12.2026,
+      # порог 68% — регрессию ловим, округления/шум сбора — нет).
+      - run: flutter test --coverage
+      - run: |
+          awk -F: '/^LF:/ {f+=$2} /^LH:/ {h+=$2} END {pct = f ? 100*h/f : 0; printf "flutter lines coverage: %d/%d = %.1f%% (порог 68%%)\n", h, f, pct; exit !(pct >= 68)}' coverage/lcov.info
+      - uses: actions/upload-artifact@50769540e7f4bd5e21e526ee35c689e35e0d6874 # v4.4.0
+        if: always()
+        with:
+          name: flutter-coverage
+          path: app_flutter/coverage/lcov.info
+          retention-days: 30
       # Compile-smoke: analyze+test не компилируют Gradle/манифест Android.
       # Debug APK ловит битую конфигурацию сборки до релизного дня.
       - run: flutter build apk --debug

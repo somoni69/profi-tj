@@ -11,5 +11,10 @@ export default defineConfig({
     css: false,
     restoreMocks: true,
     unstubEnvs: true,
+    coverage: {
+      // Пороги на ~3 п.п. ниже базы 14.12.2026 (statements 73.9, lines 78.6,
+      // branches 63.3, functions 58.3): регрессию ловим, округления — нет.
+      thresholds: { lines: 75, statements: 70, branches: 60, functions: 55 },
+    },
   },
 });
