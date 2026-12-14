@@ -10,6 +10,8 @@ use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Chat\Support\FakePushNotifier;
 
@@ -80,6 +82,7 @@ it('lists only chats of the authenticated client with interlocutor, last message
         ->assertJsonPath('data.0.interlocutor.id', $specialist->id)
         ->assertJsonPath('data.0.interlocutor.name', 'Усто')
         ->assertJsonPath('data.0.last_message.body', 'Приеду завтра')
+        ->assertJsonPath('data.0.last_message.has_attachment', false)
         ->assertJsonPath('data.0.last_message.sender_id', $specialist->id)
         ->assertJsonPath('data.0.unread_count', 2);
 
@@ -327,7 +330,9 @@ it('accepts a body of exactly 2000 characters', function (): void {
         ->assertCreated();
 });
 
-it('does not expose attachment_url until upload exists', function (): void {
+it('exposes attachment_url only for messages with an attachment', function (): void {
+    Storage::fake('public_media');
+
     $client = User::factory()->create();
     $chat = Chat::factory()->create(['client_id' => $client->id]);
     ChatMessage::factory()->for($chat)->create([
@@ -335,13 +340,143 @@ it('does not expose attachment_url until upload exists', function (): void {
         'attachment_s3_key' => 'chat/photo.jpg',
         'created_at' => now()->subMinute(),
     ]);
+    ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $chat->specialist_id,
+        'body' => 'без фото',
+        'created_at' => now(),
+    ]);
 
     Sanctum::actingAs($client);
 
     $response = $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertOk();
 
+    // Свежие сверху: сначала без фото, потом с фото.
     expect($response->json('data.0'))->not->toHaveKey('attachment_url')
-        ->and($response->json('data.0.body'))->toBeString();
+        ->and($response->json('data.1.attachment_url'))
+        ->toBe(Storage::disk('public_media')->url('chat/photo.jpg'))
+        ->and($response->json('data.1'))->not->toHaveKey('attachment_s3_key');
+});
+
+it('accepts a photo-only message and stores the file on public_media', function (): void {
+    Storage::fake('public_media');
+
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $response = $this->post(
+        '/api/v1/chats/'.$chat->id.'/messages',
+        ['attachment' => UploadedFile::fake()->image('photo.jpg', 800, 600)],
+        ['Accept' => 'application/json'],
+    );
+
+    $response->assertCreated();
+
+    $message = ChatMessage::query()->first();
+    expect($message)->not->toBeNull()
+        ->and($message->body)->toBe('')
+        ->and($message->attachment_s3_key)->not->toBeNull();
+
+    Storage::disk('public_media')->assertExists($message->attachment_s3_key);
+
+    expect($response->json('data.attachment_url'))
+        ->toBe(Storage::disk('public_media')->url($message->attachment_s3_key))
+        ->and($this->fakePush->sent)->toHaveCount(1)
+        ->and($this->fakePush->sent[0]['body'])->toBe('Фото');
+});
+
+it('accepts a message with both text and a photo', function (): void {
+    Storage::fake('public_media');
+
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $response = $this->post(
+        '/api/v1/chats/'.$chat->id.'/messages',
+        [
+            'body' => 'вот фото работы',
+            'attachment' => UploadedFile::fake()->image('work.png', 800, 600),
+        ],
+        ['Accept' => 'application/json'],
+    );
+
+    $response->assertCreated()->assertJsonPath('data.body', 'вот фото работы');
+
+    $message = ChatMessage::query()->first();
+    expect($message->attachment_s3_key)->not->toBeNull();
+    Storage::disk('public_media')->assertExists($message->attachment_s3_key);
+    expect($this->fakePush->sent[0]['body'])->toBe('вот фото работы');
+});
+
+it('rejects a non-image or oversized attachment', function (): void {
+    Storage::fake('public_media');
+
+    $client = User::factory()->create();
+    $chat = Chat::factory()->create(['client_id' => $client->id]);
+
+    Sanctum::actingAs($client);
+
+    $this->post(
+        '/api/v1/chats/'.$chat->id.'/messages',
+        ['attachment' => UploadedFile::fake()->create('notes.txt', 10)],
+        ['Accept' => 'application/json'],
+    )->assertStatus(422)->assertJsonValidationErrors('attachment');
+
+    $this->post(
+        '/api/v1/chats/'.$chat->id.'/messages',
+        ['attachment' => UploadedFile::fake()->image('huge.jpg')->size(6 * 1024)],
+        ['Accept' => 'application/json'],
+    )->assertStatus(422)->assertJsonValidationErrors('attachment');
+
+    expect(ChatMessage::query()->count())->toBe(0);
+});
+
+it('hides a foreign chat from a photo sender as well', function (): void {
+    Storage::fake('public_media');
+
+    $chat = Chat::factory()->create();
+    $stranger = User::factory()->create();
+
+    Sanctum::actingAs($stranger);
+
+    $this->post(
+        '/api/v1/chats/'.$chat->id.'/messages',
+        [
+            'body' => 'чужое фото',
+            'attachment' => UploadedFile::fake()->image('foreign.jpg'),
+        ],
+        ['Accept' => 'application/json'],
+    )->assertNotFound();
+
+    expect(Storage::disk('public_media')->allFiles())->toBe([]);
+});
+
+it('marks a photo-only last message with has_attachment in the thread list', function (): void {
+    $client = User::factory()->create();
+    $specialist = User::factory()->specialist()->create();
+    $chat = Chat::factory()->create([
+        'client_id' => $client->id,
+        'specialist_id' => $specialist->id,
+        'last_message_at' => now(),
+    ]);
+    ChatMessage::factory()->for($chat)->create([
+        'sender_id' => $specialist->id,
+        'body' => '',
+        'attachment_s3_key' => 'chat/photo.jpg',
+        'created_at' => now(),
+    ]);
+
+    Sanctum::actingAs($client);
+
+    // body — легаси-фолбэк «Фото» для клиентов без локализации превью;
+    // has_attachment — сигнал показать локализованное слово.
+    $this->getJson('/api/v1/chats')
+        ->assertOk()
+        ->assertJsonPath('data.0.last_message.body', 'Фото')
+        ->assertJsonPath('data.0.last_message.has_attachment', true);
 });
 
 it('requires authentication for chat endpoints', function (): void {

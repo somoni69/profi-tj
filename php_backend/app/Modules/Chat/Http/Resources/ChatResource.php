@@ -38,7 +38,13 @@ class ChatResource extends JsonResource
                 'avatar_url' => $interlocutor->avatar_url ?? null,
             ],
             'last_message' => $this->whenLoaded('lastMessage', fn () => $this->lastMessage === null ? null : [
-                'body' => $this->lastMessage->body,
+                // Фото без подписи: body — «Фото» фолбэк для клиентов без
+                // локализации превью (API на ru). has_attachment позволяет
+                // клиенту показать локализованное слово вместо фолбэка.
+                'body' => $this->lastMessage->body !== ''
+                    ? $this->lastMessage->body
+                    : ($this->lastMessage->attachment_s3_key !== null ? 'Фото' : ''),
+                'has_attachment' => $this->lastMessage->attachment_s3_key !== null,
                 'created_at' => $this->lastMessage->created_at?->toIso8601String(),
                 'sender_id' => $this->lastMessage->sender_id,
             ]),

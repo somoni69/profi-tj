@@ -34,7 +34,11 @@ class SendChatMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body' => ['required', 'string', 'max:2000'],
+            // Сообщение — текст, фото или текст с фото: без вложения текст
+            // обязателен, с вложением допустим пустой (в БД body — NOT NULL,
+            // сервис кладёт пустую строку).
+            'body' => ['nullable', 'required_without:attachment', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 }

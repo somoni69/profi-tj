@@ -75,7 +75,10 @@ it('chooses a master: in_progress, accepted bid, others rejected, push', functio
     Queue::assertPushed(SendPushJob::class, function (SendPushJob $job): bool {
         return $job->user->id === $this->master->id && $job->data['type'] === 'bid_accepted';
     });
-    Queue::assertNotPushed(SendPushJob::class, fn (SendPushJob $job): bool => $job->user->id === $otherMaster->id);
+    // Отклонённому мастеру — свой push: лид он уже оплатил, молчание хуже.
+    Queue::assertPushed(SendPushJob::class, function (SendPushJob $job) use ($otherMaster): bool {
+        return $job->user->id === $otherMaster->id && $job->data['type'] === 'bid_rejected';
+    });
 });
 
 it('forbids choose to non-owner and validates state', function () {

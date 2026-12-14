@@ -57,6 +57,16 @@ it('PATCH /auth/fcm-token сохраняет токен (204)', function () {
         ->assertJsonValidationErrors('fcm_token');
 });
 
+it('PATCH /auth/fcm-token с null очищает токен (logout клиента)', function () {
+    [$user, $token] = authUser();
+    $user->update(['fcm_token' => 'fcm-token-abc']);
+
+    $this->patchJson('/api/v1/auth/fcm-token', ['fcm_token' => null], bearer($token))
+        ->assertNoContent();
+
+    expect($user->fresh()->fcm_token)->toBeNull();
+});
+
 it('POST /auth/logout удаляет текущий токен (204)', function () {
     [$user, $token] = authUser();
     $user->createToken('other-device'); // другой девайс не трогаем

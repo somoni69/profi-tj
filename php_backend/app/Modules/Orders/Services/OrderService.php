@@ -195,7 +195,7 @@ class OrderService
 
     /**
      * Клиент выбрал мастера: заказ in_progress, bid accepted (контакты открыты),
-     * остальные rejected без возврата, пуш выбранному мастеру.
+     * остальные rejected без возврата, пуши выбранному и отклонённым мастерам.
      */
     public function choose(User $client, Order $order, string $bidId): OrderBid
     {
@@ -211,7 +211,11 @@ class OrderService
             throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
         }
 
-        DB::transaction(function () use ($order, $bid): void {
+        // Отклонённые отклики собираем ДО массового update: после него
+        // адресатов пуша из БД уже не восстановить.
+        $rejectedBids = collect();
+
+        DB::transaction(function () use ($order, $bid, &$rejectedBids): void {
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -235,6 +239,12 @@ class OrderService
 
             $lockedBid->forceFill(['status' => BidStatus::Accepted])->save();
 
+            $rejectedBids = OrderBid::query()
+                ->where('order_id', $locked->id)
+                ->whereKeyNot($lockedBid->id)
+                ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
+                ->get(['id', 'specialist_id']);
+
             // Только ещё не открытые отклики → rejected. ContactsExchanged
             // не трогаем: иначе cancel вернёт деньги за уже открытый контакт.
             OrderBid::query()
@@ -254,6 +264,25 @@ class OrderService
                     ? "Фармоишдиҳанда пешниҳоди шуморо дар фармоиши «{$order->title}» қабул кард. Тамосҳо кушодаанд."
                     : "Клиент выбрал ваш отклик на заказ «{$order->title}». Контакты открыты.",
                 ['type' => 'bid_accepted', 'order_id' => $order->id, 'bid_id' => $bid->id],
+            );
+        }
+
+        foreach ($rejectedBids as $rejectedBid) {
+            $rejectedSpecialist = User::query()->whereKey($rejectedBid->specialist_id)->first();
+
+            if ($rejectedSpecialist === null) {
+                continue;
+            }
+
+            $tg = ($rejectedSpecialist->locale ?? 'ru') === 'tg';
+
+            SendPushJob::dispatch(
+                $rejectedSpecialist,
+                $tg ? 'Пешниҳоди шумо рад шуд' : 'Ваш отклик отклонён',
+                $tg
+                    ? "Фармоишдиҳанда устои дигарро барои фармоиши «{$order->title}» интихоб кард."
+                    : "Клиент выбрал другого мастера для заказа «{$order->title}».",
+                ['type' => 'bid_rejected', 'order_id' => $order->id, 'bid_id' => $rejectedBid->id],
             );
         }
 

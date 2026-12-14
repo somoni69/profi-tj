@@ -166,6 +166,7 @@ return [
         'active_role' => 'роль',
         'locale' => 'язык',
         'fcm_token' => 'токен уведомлений',
+        'attachment' => 'вложение',
         'amount_tjs' => 'сумма',
         'provider' => 'провайдер',
         'title' => 'заголовок',

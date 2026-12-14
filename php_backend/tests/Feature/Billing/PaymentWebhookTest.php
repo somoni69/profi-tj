@@ -11,6 +11,7 @@ use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Services\PaymentService;
+use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
@@ -74,6 +75,46 @@ it('credits the wallet on a valid signed webhook', function () {
         ->and($tx->balance_after_tjs)->toBe('50.00')
         ->and($tx->reference_type)->toBe('payment_invoice')
         ->and($tx->reference_id)->toBe($invoice->id);
+});
+
+it('pushes topup_credited after a successful webhook', function () {
+    $fake = new class implements PushNotifierInterface
+    {
+        /** @var list<array{user_id: string, title: string, body: string, data: array<string, mixed>}> */
+        public array $sent = [];
+
+        public function send(User $user, string $title, string $body, array $data = []): void
+        {
+            $this->sent[] = ['user_id' => $user->id, 'title' => $title, 'body' => $body, 'data' => $data];
+        }
+    };
+    $this->app->instance(PushNotifierInterface::class, $fake);
+
+    ($this->sendWebhook)(($this->payload)())->assertOk();
+
+    expect($fake->sent)->toHaveCount(1)
+        ->and($fake->sent[0]['user_id'])->toBe($this->user->id)
+        ->and($fake->sent[0]['data']['type'])->toBe('topup_credited')
+        ->and($fake->sent[0]['data']['invoice_id'])->toBe($this->invoice->id)
+        ->and($fake->sent[0]['body'])->toContain('50.00');
+});
+
+it('does not push on a failed webhook', function () {
+    $fake = new class implements PushNotifierInterface
+    {
+        /** @var list<array<string, mixed>> */
+        public array $sent = [];
+
+        public function send(User $user, string $title, string $body, array $data = []): void
+        {
+            $this->sent[] = ['user_id' => $user->id];
+        }
+    };
+    $this->app->instance(PushNotifierInterface::class, $fake);
+
+    ($this->sendWebhook)(($this->payload)(['status' => 'failed']))->assertOk();
+
+    expect($fake->sent)->toBe([]);
 });
 
 it('rejects an invalid signature with 403 and changes nothing', function () {

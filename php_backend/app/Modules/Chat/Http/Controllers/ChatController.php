@@ -56,10 +56,13 @@ class ChatController
      */
     public function storeMessage(SendChatMessageRequest $request, Chat $chat): JsonResponse
     {
+        $body = $request->validated('body');
+
         $message = $this->chats->sendMessage(
             $chat,
             $request->user(),
-            $request->validated('body'),
+            is_string($body) ? $body : null,
+            $request->file('attachment'),
         );
 
         return ChatMessageResource::make($message)

@@ -19,7 +19,11 @@ class UpdateFcmTokenRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'fcm_token' => ['required', 'string', 'max:4096'],
+            // present + nullable: поле обязано присутствовать в теле, но
+            // null — легальная очистка токена при logout (клиент шлёт null,
+            // пока access token ещё жив). Отсутствующий ключ — по-прежнему
+            // 422, пустая строка middleware превращает в null.
+            'fcm_token' => ['present', 'nullable', 'string', 'max:4096'],
         ];
     }
 }

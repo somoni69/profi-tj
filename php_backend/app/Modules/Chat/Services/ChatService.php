@@ -12,7 +12,9 @@ use App\Modules\Chat\Models\ChatMessage;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -113,29 +115,46 @@ class ChatService implements ChatServiceInterface
 
     /**
      * Отправка сообщения: создание + last_message_at + push второму участнику.
+     * $attachment — необязательное фото на диск public_media (как портфолио и
+     * фото заказа): ключ пишется в attachment_s3_key, файл кладёт store()
+     * с хеш-именем. При сбое транзакции файл не остаётся сиротой.
      */
-    public function sendMessage(Chat $chat, User $sender, string $body): ChatMessage
+    public function sendMessage(Chat $chat, User $sender, ?string $body, ?UploadedFile $attachment = null): ChatMessage
     {
         $this->assertParticipant($chat, $sender);
 
-        $message = DB::transaction(function () use ($chat, $sender, $body): ChatMessage {
-            $message = $chat->messages()->create([
-                'sender_id' => $sender->id,
-                'body' => $body,
-            ]);
+        $text = $body ?? '';
+        $attachmentKey = $attachment?->store("chat/{$chat->id}", 'public_media');
 
-            $chat->update(['last_message_at' => $message->created_at]);
+        try {
+            $message = DB::transaction(function () use ($chat, $sender, $text, $attachmentKey): ChatMessage {
+                $message = $chat->messages()->create([
+                    'sender_id' => $sender->id,
+                    'body' => $text,
+                    'attachment_s3_key' => $attachmentKey,
+                ]);
 
-            return $message;
-        });
+                $chat->update(['last_message_at' => $message->created_at]);
+
+                return $message;
+            });
+        } catch (\Throwable $e) {
+            if ($attachmentKey !== null) {
+                Storage::disk('public_media')->delete($attachmentKey);
+            }
+
+            throw $e;
+        }
 
         $recipient = $this->interlocutor($chat, $sender);
         $tg = ($recipient->locale ?? 'ru') === 'tg';
+        // Фото без подписи: в превью пуша — слово «Фото», а не пустота.
+        $pushBody = trim($text) !== '' ? $text : ($tg ? 'Акс' : 'Фото');
 
         $this->pushNotifier->send(
             $recipient,
             $tg ? 'Паёми нав' : 'Новое сообщение',
-            Str::limit($body, 100),
+            Str::limit($pushBody, 100),
             [
                 'type' => 'chat_message',
                 'chat_id' => $chat->id,
