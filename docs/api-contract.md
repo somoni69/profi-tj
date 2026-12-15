@@ -71,7 +71,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `POST /orders/{id}/reviews` (client, заказ completed, один раз) — `{rating: 1..5, comment?}` → ReviewResource; пересчёт rating_avg/reviews_count мастера (job). Не-UUID в `{id}` → 404 (единая семантика с Orders/Chat/Specialist path-идентификаторами).
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`. Не-UUID в `{userId}` → 404.
-- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit: 10/сутки на IP, 10/сутки на пользователя (если вошёл), 15/сутки на один объект жалобы. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
+- `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit: 10/сутки на IP, 10/сутки на пользователя (если вошёл), 15/сутки на один объект жалобы. На публичных маршрутах вошедший по Bearer опознаётся до throttle (`ResolveSanctumUser` первым в группе `api`): `reporter_id` пишется, per-user бакет и запрет жалобы на себя работают; битый/просроченный токен трактуется как гость. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
 
 ## Лимиты
 
@@ -107,7 +107,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 - `POST /admin/otp` public — `{phone}` → 202 `{data: {expires_in, retry_after}}`. Те же лимиты, что у `/auth/send-otp`.
 - `POST /admin/verify` public — `{phone, code}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}` только если пользователь уже есть, роль `admin` или `moderator`, статус `active`. Иначе 403, учётка не создаётся.
-- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые.
+- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые. Коллекции деска обрезаны последними 50 строками (категории — 100); полное число строк каждой коллекции отдаётся аддитивным `data.totals` (для модератора у скрытых коллекций 0) — панель по нему показывает плашку «Показаны последние N из M» и честно помечает пустые состояния внутри показанных строк.
 - Запись только у `admin`: блок/разблок пользователя, вкл/выкл категории, отмена заказа, решение KYC и жалобы, лид «связались». Модератор на этих маршрутах получает 403.
 
 Фото паспорта в этот JSON не входят.
@@ -137,4 +137,4 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 ## Demo-режим (web/flutter, пока бэкенд не поднят)
 
-Клиенты принимают `baseUrl` из env (`NEXT_PUBLIC_API_URL` / `--dart-define=API_URL=`). Если не задан — работают на demo-данных, идентичных сидеру каталога (6 городов, 5 категорий с подкатегориями, цены откликов 3–10 TJS). Demo-данные помечаются в UI как примеры, формы честно сообщают, что сервис не запущен.
+Клиенты принимают `baseUrl` из env (`NEXT_PUBLIC_API_URL` / `--dart-define=API_URL=`). Если не задан — работают на demo-данных, идентичных сидеру каталога (6 городов, 5 категорий с подкатегориями, цены откликов 3–8 TJS). Demo-данные помечаются в UI как примеры, формы честно сообщают, что сервис не запущен.
