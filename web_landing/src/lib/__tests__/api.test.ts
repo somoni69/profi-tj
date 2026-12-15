@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  getCategories,
-  getCities,
-  getSpecialist,
-  getSpecialists,
-  submitLead,
-} from "@/lib/api";
+import { getSpecialist, getSpecialists, submitLead } from "@/lib/api";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
 import type { MasterLead } from "@/lib/types";
 
@@ -57,19 +51,6 @@ describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
     expect([...ratings].sort((a, b) => b - a)).toEqual(ratings);
   });
 
-  it("getCategories/getCities отдают каталог, идентичный сидеру", async () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
-    const categories = await getCategories();
-    expect(categories.source).toBe("demo");
-    expect(categories.data).toHaveLength(5);
-    expect(categories.data[0].slug).toBe("santehnika-i-elektrika");
-    expect(categories.data[0].children[0].lead_price_tjs).toBe("5.00");
-    const cities = await getCities();
-    expect(cities.source).toBe("demo");
-    expect(cities.data).toHaveLength(6);
-    expect(cities.data[0].districts).toHaveLength(5);
-  });
-
   it("getSpecialist находит demo-анкету по id и возвращает null для неизвестного", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
     const found = await getSpecialist(DEMO_SPECIALISTS[0].id);
@@ -102,8 +83,10 @@ describe("api: при заданном API ошибка не прячется п
   it("HTTP 500 пробрасывается наверх (фейков не подставляем)", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(null, false, 500)));
-    await expect(getCategories()).rejects.toThrow();
-    await expect(getCities()).rejects.toThrow();
+    // Резолв слагов идёт через каталог API — его 500 тоже не прячем под demo.
+    await expect(
+      getSpecialists({ citySlug: "dushanbe", categorySlug: "klining" }),
+    ).rejects.toThrow();
   });
 
   it("getSpecialist на 404 отдаёт null, сетевой сбой пробрасывает", async () => {
@@ -149,17 +132,6 @@ describe("api: при заданном API ошибка не прячется п
 });
 
 describe("api: реальный бэкенд при заданном NEXT_PUBLIC_API_URL", () => {
-  it("getCategories возвращает данные API с source=api", async () => {
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj/");
-    const apiTree = [{ id: "uuid-1", slug: "klining", children: [] }];
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(apiTree));
-    vi.stubGlobal("fetch", fetchMock);
-    const result = await getCategories();
-    expect(result.source).toBe("api");
-    expect(result.data).toEqual(apiTree);
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.tj/api/v1/catalog/categories");
-  });
-
   it("getSpecialists резолвит слаги в category_id/city_id через каталог API", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     const fetchMock = vi.fn().mockImplementation((url: string) => {

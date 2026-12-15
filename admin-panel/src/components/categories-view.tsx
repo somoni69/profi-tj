@@ -1,9 +1,10 @@
 "use client";
 
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
-import { Button, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 export function CategoriesView() {
-  const { categories } = useAdminData();
+  const { categories, totals } = useAdminData();
+  const truncated = (totals?.categories ?? 0) > categories.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
@@ -11,6 +12,7 @@ export function CategoriesView() {
     <>
       <PageHeader title="Категории" hint="Цены отклика и открытия контакта в сомони. Включение пишет в каталог." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={categories.length} total={totals?.categories} />
       <Panel>
         <Table>
           <thead>
@@ -24,6 +26,11 @@ export function CategoriesView() {
             </tr>
           </thead>
           <tbody>
+            {categories.length === 0 ? (
+              <tr>
+                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Категорий пока нет."}</Td>
+              </tr>
+            ) : null}
             {categories.map((row) => (
               <tr key={row.id}>
                 <Td label="Русский">{row.nameRu}</Td>

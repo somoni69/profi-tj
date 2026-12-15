@@ -11,12 +11,7 @@
  */
 
 import { getApiBaseUrl, isAllowedMediaUrl, isUuid, isValidIp } from "./config";
-import {
-  demoCategories,
-  demoCities,
-  getDemoSpecialist,
-  getDemoSpecialists,
-} from "./demo-data";
+import { getDemoSpecialist, getDemoSpecialists } from "./demo-data";
 import { UI_LOCALE } from "./i18n";
 import type {
   ApiResult,
@@ -109,21 +104,6 @@ async function loadCatalog(): Promise<{ categories: Category[]; cities: City[] }
   } finally {
     if (catalogInflight?.promise === promise) catalogInflight = null;
   }
-}
-
-export async function getCategories(): Promise<ApiResult<Category[]>> {
-  if (!getApiBaseUrl()) {
-    return { data: demoCategories(), source: "demo" };
-  }
-  // API задан: ошибку не прячем под demo-данные (аудит W-H1).
-  return { data: await request<Category[]>("/catalog/categories"), source: "api" };
-}
-
-export async function getCities(): Promise<ApiResult<City[]>> {
-  if (!getApiBaseUrl()) {
-    return { data: demoCities(), source: "demo" };
-  }
-  return { data: await request<City[]>("/catalog/cities"), source: "api" };
 }
 
 export interface SpecialistFilter {

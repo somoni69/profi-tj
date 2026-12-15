@@ -4,7 +4,7 @@ import { useState } from "react";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForKyc } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 function KycDecision({ id }: { id: string }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
@@ -43,13 +43,15 @@ function KycDecision({ id }: { id: string }) {
 }
 
 export function VerificationsView() {
-  const { verifications } = useAdminData();
+  const { verifications, totals } = useAdminData();
+  const truncated = (totals?.verifications ?? 0) > verifications.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Паспорта" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={verifications.length} total={totals?.verifications} />
       <Panel>
         <Table>
           <thead>
@@ -64,7 +66,7 @@ export function VerificationsView() {
           <tbody>
             {verifications.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>Заявок на проверку нет.</Td>
+                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Заявок на проверку нет."}</Td>
               </tr>
             ) : null}
             {verifications.map((row) => (

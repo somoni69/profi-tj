@@ -95,6 +95,9 @@ export interface LedgerRow {
 }
 
 export interface AdminData {
+  // Аддитивный ключ бэкенда: общее число строк по каждой коллекции.
+  // Списки по-прежнему обрезаны (последние N), totals нужен только для честной плашки усечения.
+  totals?: Partial<Record<string, number>>;
   users: AdminUser[];
   categories: CategoryRow[];
   orders: OrderRow[];

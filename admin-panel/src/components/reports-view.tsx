@@ -3,9 +3,10 @@
 import { reasonLabel, reportStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForReport } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 export function ReportsView() {
-  const { reports } = useAdminData();
+  const { reports, totals } = useAdminData();
+  const truncated = (totals?.reports ?? 0) > reports.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
@@ -13,6 +14,7 @@ export function ReportsView() {
     <>
       <PageHeader title="Жалобы" hint="UGC-модерация: спам, мошенничество, оскорбления. Гость тоже может пожаловаться." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={reports.length} total={totals?.reports} />
       <Panel>
         <Table>
           <thead>
@@ -27,7 +29,7 @@ export function ReportsView() {
           <tbody>
             {reports.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>Жалоб нет.</Td>
+                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Жалоб нет."}</Td>
               </tr>
             ) : null}
             {reports.map((row) => (

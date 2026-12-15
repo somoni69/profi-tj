@@ -2,9 +2,10 @@
 
 import { leadStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 export function LeadsView() {
-  const { leads } = useAdminData();
+  const { leads, totals } = useAdminData();
+  const truncated = (totals?.leads ?? 0) > leads.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
@@ -12,6 +13,7 @@ export function LeadsView() {
     <>
       <PageHeader title="Лиды с лендинга" hint="Заявки «стать усто» до запуска приложения. Новую можно отметить как «связались»." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={leads.length} total={totals?.leads} />
       <Panel>
         <Table>
           <thead>
@@ -27,7 +29,7 @@ export function LeadsView() {
           <tbody>
             {leads.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>Заявок пока нет.</Td>
+                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Заявок пока нет."}</Td>
               </tr>
             ) : null}
             {leads.map((row) => (

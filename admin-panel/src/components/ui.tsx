@@ -87,6 +87,15 @@ export function DeskState({
   return <>{children}</>;
 }
 
+export function TruncationNotice({ shown, total }: { shown: number; total?: number }) {
+  if (total === undefined || total <= shown) return null;
+  return (
+    <p role="status" className="mb-4 rounded-lg bg-slate-50 px-4 py-3 text-sm text-muted ring-1 ring-line">
+      Показаны последние {shown} из {total}.
+    </p>
+  );
+}
+
 export function SearchBox({
   value,
   onChange,

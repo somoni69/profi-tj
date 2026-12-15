@@ -5,9 +5,10 @@ import { matchesQuery } from "@/lib/search";
 import { orderStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForOrder } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th, TruncationNotice } from "./ui";
 export function OrdersView() {
-  const { orders } = useAdminData();
+  const { orders, totals } = useAdminData();
+  const truncated = (totals?.orders ?? 0) > orders.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
@@ -18,6 +19,7 @@ export function OrdersView() {
       <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
       <SearchBox label="Найти заказ, клиента или город" value={query} onChange={setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={orders.length} total={totals?.orders} />
       <Panel>
         <Table>
           <thead>
@@ -34,7 +36,7 @@ export function OrdersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>Заказов не нашли. Измените запрос.</Td>
+                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Заказов не нашли. Измените запрос."}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (

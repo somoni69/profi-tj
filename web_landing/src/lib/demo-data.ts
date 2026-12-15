@@ -4,13 +4,8 @@
  * «Примеры анкет — сервис запускается».
  */
 
-import { CITIES, ROOT_CATEGORIES, categoryLeafSlugs, findCategory } from "./catalog";
-import type {
-  Category,
-  City,
-  SpecialistCard,
-  SpecialistProfile,
-} from "./types";
+import { CITIES, categoryLeafSlugs, findCategory } from "./catalog";
+import type { SpecialistCard, SpecialistProfile } from "./types";
 
 /** Детерминированный UUID-подобный id для demo-сущностей (не реальные UUID бэкенда). */
 export function demoId(kind: string, slug: string): string {
@@ -318,39 +313,4 @@ export function getDemoSpecialists(filter: DemoSpecialistFilter = {}): Specialis
 
 export function getDemoSpecialist(id: string): SpecialistProfile | undefined {
   return DEMO_SPECIALISTS.find((specialist) => specialist.id === id);
-}
-
-/** Каталог городов в формате API-контракта (GET /catalog/cities). */
-export function demoCities(): City[] {
-  return CITIES.map((city) => ({
-    id: demoId("city", city.slug),
-    slug: city.slug,
-    name_ru: city.name.ru,
-    center_lat: city.centerLat,
-    center_lng: city.centerLng,
-    districts: city.districts.map((district) => ({
-      id: demoId("district", `${city.slug}/${district.slug}`),
-      name_ru: district.name.ru,
-    })),
-  }));
-}
-
-/** Дерево категорий в формате API-контракта (GET /catalog/categories). */
-export function demoCategories(): Category[] {
-  const map = (category: (typeof ROOT_CATEGORIES)[number], parentId: string | null, sortOrder: number): Category => {
-    const id = demoId("category", category.slug);
-    const lead = Number(category.leadPriceTjs);
-    return {
-      id,
-      parent_id: parentId,
-      slug: category.slug,
-      name_ru: category.name.ru,
-      icon_svg: null,
-      lead_price_tjs: category.leadPriceTjs,
-      contact_open_price_tjs: (lead + 2).toFixed(2),
-      sort_order: sortOrder,
-      children: category.children.map((child, index) => map(child, id, index)),
-    };
-  };
-  return ROOT_CATEGORIES.map((root, index) => map(root, null, index));
 }

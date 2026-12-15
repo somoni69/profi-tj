@@ -35,6 +35,14 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
     expect(description.length).toBeLessThan(300);
   });
 
+  it("для корневой категории цена отклика — минимум подкатегорий, не 0 (W2)", () => {
+    // klining: подкатегории 4/6/4/6/7 сомони → минимум 4.
+    const root = findCategory("klining")!;
+    const description = buildSeoDescription(city, root);
+    expect(description).toContain("от 4 сомони");
+    expect(description).not.toContain("от 0 сомони");
+  });
+
   it("canonical и OpenGraph указывают на страницу города×категории", () => {
     const meta = buildSeoMetadata({ city, category, siteUrl: SITE });
     expect(meta.alternates.canonical).toBe(`${SITE}/dushanbe/santekhniki`);

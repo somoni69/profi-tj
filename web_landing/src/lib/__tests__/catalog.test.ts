@@ -110,7 +110,7 @@ describe("каталог: категории и цены откликов", () =
     for (const slug of slugs) expect(slug).toMatch(SLUG_RE);
   });
 
-  it("цены — строки decimal: подкатегории 3–10 сомони, корни 0.00", () => {
+  it("цены — строки decimal: подкатегории 3–8 сомони, корни 0.00", () => {
     for (const category of allCategories()) {
       expect(category.leadPriceTjs).toMatch(MONEY_RE);
       const price = Number(category.leadPriceTjs);
@@ -120,7 +120,7 @@ describe("каталог: категории и цены откликов", () =
         continue;
       }
       expect(price).toBeGreaterThanOrEqual(3);
-      expect(price).toBeLessThanOrEqual(10);
+      expect(price).toBeLessThanOrEqual(8);
     }
   });
 

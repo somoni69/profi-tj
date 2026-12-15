@@ -1,7 +1,7 @@
 /** SEO: метаданные и JSON-LD (Schema.org) для страниц /[city]/[categorySlug]. */
 
 import type { CatalogCategory, CatalogCity } from "./catalog";
-import { findCategory, findCategoryWithParent, findCity } from "./catalog";
+import { findCategory, findCategoryWithParent, findCity, leadPriceFrom } from "./catalog";
 import { isAllowedMediaUrl, isUuid } from "./config";
 import { OG_ALTERNATE_LOCALES, OG_LOCALE } from "./i18n";
 import type { SpecialistCard, SpecialistProfile } from "./types";
@@ -42,7 +42,7 @@ export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): str
 }
 
 export function buildSeoDescription(city: CatalogCity, category: CatalogCategory): string {
-  const lead = Number(category.leadPriceTjs);
+  const lead = leadPriceFrom(category);
   return (
     `${category.name.ru} в ${city.nameIn.ru}: мастера с бейджем «Паспорт проверен», ` +
     `рейтинги и отзывы по заказам. Отклик мастера от ${lead} сомони.`

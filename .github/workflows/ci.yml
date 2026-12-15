@@ -9,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend (Laravel, SQLite)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: php_backend
@@ -59,12 +64,13 @@ jobs:
   backend-pgsql:
     name: Backend (Laravel, PostgreSQL + PostGIS)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: php_backend
     services:
       postgres:
-        image: postgis/postgis:16-3.4
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
         env:
           POSTGRES_USER: profi
           POSTGRES_PASSWORD: profi
@@ -104,6 +110,7 @@ jobs:
   docker:
     name: Docker образ и shell-скрипты
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -122,6 +129,7 @@ jobs:
   web:
     name: Web (Next.js, vitest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web_landing
@@ -135,6 +143,20 @@ jobs:
           cache: npm
           cache-dependency-path: web_landing/package-lock.json
       - run: npm ci
+      # Guard: production-сборка без NEXT_PUBLIC_API_URL обязана падать
+      # (web_landing/src/lib/config.ts), иначе в прод уедет демо-каталог.
+      - name: "Guard: production build without API URL must fail"
+        id: prod-guard
+        continue-on-error: true
+        env:
+          VERCEL_ENV: production
+          NEXT_PUBLIC_API_URL: ""
+        run: npm run build
+      - name: "Guard: production build without API URL не упал"
+        if: steps.prod-guard.outcome != 'failure'
+        run: |
+          echo "::error::Production build без NEXT_PUBLIC_API_URL обязан падать (guard в src/lib/config.ts), но завершился с outcome=${{ steps.prod-guard.outcome }}"
+          exit 1
       # Единый источник линт-команды — npm-скрипт приложения; next lint
       # deprecated и будет удалён в Next 16.
       - run: npm run lint -- --max-warnings=0
@@ -146,11 +168,16 @@ jobs:
           name: web-coverage
           path: web_landing/coverage
           retention-days: 30
+      # Обычная сборка — без API URL (демо-путь): при заданном URL лендинг
+      # намеренно валит сборку на недостижимом API (проброс ошибок в api.ts),
+      # поэтому stub-URL здесь только красит job в красный. Живой SSG-путь
+      # проверяется поднятым бэкендом, не CI.
       - run: npm run build
 
   admin:
     name: Admin panel (Next.js, vitest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: admin-panel
@@ -180,6 +207,7 @@ jobs:
   flutter:
     name: Flutter (analyze, tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: app_flutter

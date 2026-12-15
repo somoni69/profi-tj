@@ -3,14 +3,16 @@
 import { invoiceStatusLabel } from "@/lib/labels";
 import { loadDesk, useAdminData, useAdminStatus } from "@/lib/store";
 import { toneForInvoice } from "./view-tones";
-import { Badge, DeskState, PageHeader, Panel, Table, Td, Th } from "./ui";
+import { Badge, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 export function InvoicesView() {
-  const { invoices } = useAdminData();
+  const { invoices, totals } = useAdminData();
+  const truncated = (totals?.invoices ?? 0) > invoices.length;
   const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Счета" hint="Пополнения кошелька. Зачисление делает вебхук банка, вручную сумму не меняем." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={invoices.length} total={totals?.invoices} />
       <Panel>
         <Table>
           <thead>
@@ -25,7 +27,7 @@ export function InvoicesView() {
           <tbody>
             {invoices.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>Счетов пока нет.</Td>
+                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Счетов пока нет."}</Td>
               </tr>
             ) : null}
             {invoices.map((row) => (

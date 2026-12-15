@@ -5,9 +5,10 @@ import { matchesQuery } from "@/lib/search";
 import { roleLabel, userStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForUser } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th, TruncationNotice } from "./ui";
 export function UsersView() {
-  const { users } = useAdminData();
+  const { users, totals } = useAdminData();
+  const truncated = (totals?.users ?? 0) > users.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
@@ -18,6 +19,7 @@ export function UsersView() {
       <PageHeader title="Пользователи" hint="Блокировка снимает доступ к API. Админа заблокировать из этой таблицы нельзя." />
       <SearchBox label="Найти по имени, телефону или городу" value={query} onChange={setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
+      <TruncationNotice shown={users.length} total={totals?.users} />
       <Panel>
         <Table>
           <thead>
@@ -33,7 +35,7 @@ export function UsersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>Никого не нашли. Измените запрос.</Td>
+                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Никого не нашли. Измените запрос."}</Td>
               </tr>
             ) : null}
             {rows.map((user) => (
