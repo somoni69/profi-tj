@@ -37,10 +37,7 @@ class PendingBidsViewedQueue {
   Future<void> remove(String orderId) async {
     final list = pending;
     if (!list.contains(orderId)) return;
-    await _prefs.setStringList(
-      _key,
-      list.where((e) => e != orderId).toList(),
-    );
+    await _prefs.setStringList(_key, list.where((e) => e != orderId).toList());
   }
 
   /// Очередь пользователя A не должна достаться пользователю B
@@ -54,14 +51,29 @@ class PendingBidsViewedQueue {
     for (final orderId in List.of(pending)) {
       try {
         await mark(orderId);
-        await remove(orderId);
+        await _removeQuietly(orderId);
       } on NotFoundFailure {
-        await remove(orderId);
+        await _removeQuietly(orderId);
       } on UnauthorizedFailure {
-        await remove(orderId);
+        await _removeQuietly(orderId);
       } on Failure {
         return;
+      } catch (_) {
+        // Не-Failure сбой (StateError и т.п.): отметку не теряем —
+        // запись остаётся в очереди, flush прекращается.
+        return;
       }
+    }
+  }
+
+  /// Снятие записи — best-effort: сбой хранилища не должен ронять flush
+  /// и терять остальные записи. Доставленная отметка останется в очереди
+  /// и уедет повторно (эндпоинт идемпотентен).
+  Future<void> _removeQuietly(String orderId) async {
+    try {
+      await remove(orderId);
+    } catch (_) {
+      // Запись сохранится в очереди — повторная доставка безопасна.
     }
   }
 }

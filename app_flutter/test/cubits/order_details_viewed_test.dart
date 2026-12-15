@@ -18,11 +18,15 @@ class _FakeOrdersRepository implements OrdersRepository {
     List<Bid>? bids,
     this.failMarkViewed = false,
     this.bidsFailure,
+    this.markViewedError,
   }) : bids = bids ?? <Bid>[];
 
   List<Bid> bids;
   List<Bid> moreBids = const [];
   final bool failMarkViewed;
+
+  /// Не-Failure сбой отметки (напр. StateError хранилища).
+  final Object? markViewedError;
 
   /// Сбой GET /orders/{id}/bids (500/429/401 в проде, 404 — не владелец).
   final Failure? bidsFailure;
@@ -43,6 +47,8 @@ class _FakeOrdersRepository implements OrdersRepository {
   Future<int> markBidsViewed(String orderId) async {
     markViewedCalls++;
     markedIds.add(orderId);
+    final error = markViewedError;
+    if (error != null) throw error;
     if (failMarkViewed) {
       throw const ServerFailure(message: 'mark viewed failed');
     }
@@ -110,8 +116,7 @@ class _FakeOrdersRepository implements OrdersRepository {
     String orderId,
     String bidId, {
     required String idempotencyKey,
-  }) =>
-      throw UnimplementedError();
+  }) => throw UnimplementedError();
 
   @override
   Future<Order> complete(String orderId) => throw UnimplementedError();
@@ -250,6 +255,23 @@ void main() {
         expect(cubit.state.bids.single.status, BidStatus.viewedByClient);
       });
 
+      test('flush с не-Failure сбоем не роняет load, очередь цела', () async {
+        await queue.enqueue('order-9');
+        final repo = _FakeOrdersRepository(
+          bids: [_bid('bid-1', status: BidStatus.viewedByClient)],
+          markViewedError: StateError('storage boom'),
+        );
+        final cubit = cubitWith(repo);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(queue.pending, ['order-9']);
+        expect(cubit.state.error, isNull);
+        expect(cubit.state.loading, isFalse);
+        expect(cubit.state.order, isNotNull);
+      });
+
       test('успешная доставка снимает заказ из очереди', () async {
         await queue.enqueue('order-1');
         final repo = _FakeOrdersRepository(bids: [_bid('bid-1')]);
@@ -297,11 +319,8 @@ void main() {
   });
 
   group('Сбой списка откликов', () {
-    test('404 (не владелец) — штатный путь: без ошибки, список пуст',
-        () async {
-      final repo = _FakeOrdersRepository(
-        bidsFailure: const NotFoundFailure(),
-      );
+    test('404 (не владелец) — штатный путь: без ошибки, список пуст', () async {
+      final repo = _FakeOrdersRepository(bidsFailure: const NotFoundFailure());
       final cubit = OrderDetailsCubit(repo, 'order-1');
       addTearDown(cubit.close);
 
@@ -331,10 +350,7 @@ void main() {
     });
 
     test('429 и 401 тоже не глотаются', () async {
-      for (final failure in const [
-        RateLimitFailure(),
-        UnauthorizedFailure(),
-      ]) {
+      for (final failure in const [RateLimitFailure(), UnauthorizedFailure()]) {
         final repo = _FakeOrdersRepository(bidsFailure: failure);
         final cubit = OrderDetailsCubit(repo, 'order-1');
         addTearDown(cubit.close);

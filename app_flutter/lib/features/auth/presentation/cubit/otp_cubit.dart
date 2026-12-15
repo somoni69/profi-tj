@@ -83,6 +83,11 @@ class OtpCubit extends Cubit<OtpState> {
   final AuthCubit _authCubit;
   Timer? _timer;
 
+  /// Wall-clock дедлайн обратного отсчёта: остаток считается от него на
+  /// каждом тике, а не декрементом, — после сворачивания приложения
+  /// Timer.periodic замирает, и декремент врал бы на минуты.
+  DateTime? _resendDeadline;
+
   void phoneChanged(String value) =>
       emit(state.copyWith(phoneInput: value, invalidCode: false));
 
@@ -93,9 +98,28 @@ class OtpCubit extends Cubit<OtpState> {
     }
   }
 
+  /// Пересчитать остаток от дедлайна (вызывается по тику таймера и при
+  /// возврате приложения в foreground — observer в auth_page).
+  void refreshResend({DateTime? now}) {
+    if (isClosed) return;
+    final deadline = _resendDeadline;
+    if (deadline == null) return;
+    final remaining = _secondsUntil(deadline, now ?? DateTime.now());
+    if (remaining <= 0) {
+      _timer?.cancel();
+      _timer = null;
+      _resendDeadline = null;
+      emit(state.copyWith(resendSeconds: 0));
+    } else if (remaining != state.resendSeconds) {
+      emit(state.copyWith(resendSeconds: remaining));
+    }
+  }
+
   /// Вернуться к шагу ввода телефона (сохранив набранный номер).
   void editPhone() {
     _timer?.cancel();
+    _timer = null;
+    _resendDeadline = null;
     emit(
       state.copyWith(step: OtpStep.phone, invalidCode: false, resendSeconds: 0),
     );
@@ -194,24 +218,26 @@ class OtpCubit extends Cubit<OtpState> {
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (isClosed) {
-        timer.cancel();
-        return;
-      }
-      final left = state.resendSeconds - 1;
-      if (left <= 0) {
-        timer.cancel();
-        emit(state.copyWith(resendSeconds: 0, error: state.error));
-      } else {
-        emit(state.copyWith(resendSeconds: left, error: state.error));
-      }
-    });
+    _timer = null;
+    final seconds = state.resendSeconds;
+    if (seconds <= 0) {
+      _resendDeadline = null;
+      return;
+    }
+    _resendDeadline = DateTime.now().add(Duration(seconds: seconds));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => refreshResend());
+  }
+
+  static int _secondsUntil(DateTime deadline, DateTime now) {
+    final ms = deadline.difference(now).inMilliseconds;
+    if (ms <= 0) return 0;
+    return (ms + 999) ~/ 1000;
   }
 
   @override
   Future<void> close() async {
     _timer?.cancel();
+    _resendDeadline = null;
     return super.close();
   }
 }

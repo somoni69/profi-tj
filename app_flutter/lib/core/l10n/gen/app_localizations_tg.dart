@@ -339,6 +339,12 @@ class AppL10nTg extends AppL10n {
   String get addPhotos => 'Иловаи акс (то 5)';
 
   @override
+  String get addPhoto => 'Иловаи акс';
+
+  @override
+  String get deletePhoto => 'Нест кардани акс';
+
+  @override
   String get photosLimit => 'Ҳадди аксар 5 акс';
 
   @override
@@ -801,6 +807,9 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get addService => 'Иловаи хизматрасонӣ';
+
+  @override
+  String get deleteService => 'Нест кардани хизматрасонӣ';
 
   @override
   String get serviceCategory => 'Категория';

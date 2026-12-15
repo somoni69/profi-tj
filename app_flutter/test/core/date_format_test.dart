@@ -26,7 +26,15 @@ void main() {
     expect(formatDate(utc, 'ru'), formatDate(utc.toLocal(), 'ru'));
   });
 
-  test('таджикская локаль форматируется русской (tg нет в intl)', () {
-    expect(formatDateTime(utc, 'tg'), formatDateTime(utc, 'ru'));
+  test('таджикская локаль — числовой формат без локали (tg нет в intl)', () {
+    final local = utc.toLocal();
+    expect(formatDate(utc, 'tg'), DateFormat('dd.MM.yyyy').format(local));
+    expect(
+      formatDateTime(utc, 'tg'),
+      DateFormat('dd.MM.yyyy HH:mm').format(local),
+    );
+    // И не русская строка: tg не подменяется ru-молчуном.
+    expect(formatDateTime(utc, 'tg'), isNot(formatDateTime(utc, 'ru')));
+    expect(formatDate(utc, 'tg'), isNot(formatDate(utc, 'ru')));
   });
 }

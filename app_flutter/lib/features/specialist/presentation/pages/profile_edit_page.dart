@@ -223,7 +223,10 @@ class _ProfileFormState extends State<_ProfileForm> {
           }),
         ),
         const SizedBox(height: 12),
-        Text(l10n.baseLocationLabel, style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          l10n.baseLocationLabel,
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
         const SizedBox(height: 4),
         Text(
           _baseLat == null || _baseLng == null
@@ -233,9 +236,8 @@ class _ProfileFormState extends State<_ProfileForm> {
         ),
         Text(
           l10n.baseLocationHint,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         Align(
           alignment: Alignment.centerLeft,
@@ -289,6 +291,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           l10n.myServices,
           trailing: IconButton(
             key: const Key('add_service_button'),
+            tooltip: l10n.addService,
             icon: const Icon(Icons.add),
             onPressed: _addServiceDialog,
           ),
@@ -309,6 +312,7 @@ class _ProfileFormState extends State<_ProfileForm> {
             ),
             trailing: IconButton(
               key: Key('remove_service_${service.id}'),
+              tooltip: l10n.deleteService,
               icon: const Icon(Icons.delete_outline),
               onPressed: service.id == null
                   ? null
@@ -319,6 +323,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           l10n.myPortfolio,
           trailing: IconButton(
             key: const Key('add_portfolio_button'),
+            tooltip: l10n.addPhoto,
             icon: const Icon(Icons.add_a_photo_outlined),
             onPressed: _addPortfolioPhoto,
           ),
@@ -336,16 +341,14 @@ class _ProfileFormState extends State<_ProfileForm> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: AppNetworkImage(
-                      url: photo.url,
-                      logicalWidth: 110,
-                    ),
+                    child: AppNetworkImage(url: photo.url, logicalWidth: 110),
                   ),
                   Positioned(
                     top: 0,
                     right: 0,
                     child: IconButton(
                       key: Key('remove_portfolio_${photo.id}'),
+                      tooltip: l10n.deletePhoto,
                       iconSize: 18,
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.cancel),
@@ -404,9 +407,8 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
       setState(() => _invalidPrice = true);
       return;
     }
-    Navigator.of(context).pop(
-      _NewService(categoryId: _categoryId, price: price, unit: _unit),
-    );
+    Navigator.of(context)
+        .pop(_NewService(categoryId: _categoryId, price: price, unit: _unit));
   }
 
   @override

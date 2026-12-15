@@ -46,58 +46,121 @@ class _AuthPageState extends State<AuthPage> {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>()),
-      child: BlocConsumer<OtpCubit, OtpState>(
-        listener: (context, state) {
-          if (state.verified) {
-            context.go(widget.returnTo ?? '/home/main');
-          } else if (state.invalidCode) {
-            HapticFeedback.lightImpact();
-          }
-        },
-        builder: (context, state) {
-          final l10n = context.l10n;
-          return Scaffold(
-            extendBodyBehindAppBar: true,
-            appBar: LiquidGlassAppBar(
-              title: Text(l10n.authTitle),
-              leading: state.step == OtpStep.code
-                  ? IconButton(
-                      key: const Key('otp_back_button'),
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => _backToPhone(context),
-                    )
-                  : null,
-            ),
-            body: SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                children: [
-                  const FadeSlideIn(
-                    duration: AppMotion.revealItem,
-                    child: _BrandHero(),
-                  ),
-                  const SizedBox(height: 24),
-                  const DemoNoticeBar(),
-                  AppStateSwitcher(
-                    child: state.step == OtpStep.phone
-                        ? _PhoneStep(
-                            key: const ValueKey('phone-step'),
-                            controller: _phoneController,
-                            state: state,
-                          )
-                        : _CodeStep(
-                            key: const ValueKey('code-step'),
-                            controller: _codeController,
-                            state: state,
-                            onChangeNumber: () => _backToPhone(context),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+      // Observer живёт под BlocProvider: отсюда context.read<OtpCubit>()
+      // находит куби́т (паттерн как в chat_page).
+      child: _OtpResendRefresher(
+        child: _OtpConsumer(
+          returnTo: widget.returnTo,
+          phoneController: _phoneController,
+          codeController: _codeController,
+          onBackToPhone: _backToPhone,
+        ),
       ),
+    );
+  }
+}
+
+/// Пересчёт OTP-таймера по wall-clock при возврате в foreground: пока
+/// приложение свёрнуто, Timer.periodic не тикает.
+class _OtpResendRefresher extends StatefulWidget {
+  const _OtpResendRefresher({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_OtpResendRefresher> createState() => _OtpResendRefresherState();
+}
+
+class _OtpResendRefresherState extends State<_OtpResendRefresher>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    context.read<OtpCubit>().refreshResend();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _OtpConsumer extends StatelessWidget {
+  const _OtpConsumer({
+    required this.returnTo,
+    required this.phoneController,
+    required this.codeController,
+    required this.onBackToPhone,
+  });
+
+  final String? returnTo;
+  final TextEditingController phoneController;
+  final TextEditingController codeController;
+  final void Function(BuildContext context) onBackToPhone;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocConsumer<OtpCubit, OtpState>(
+      listener: (context, state) {
+        if (state.verified) {
+          context.go(returnTo ?? '/home/main');
+        } else if (state.invalidCode) {
+          HapticFeedback.lightImpact();
+        }
+      },
+      builder: (context, state) {
+        final l10n = context.l10n;
+        return Scaffold(
+          extendBodyBehindAppBar: true,
+          appBar: LiquidGlassAppBar(
+            title: Text(l10n.authTitle),
+            leading: state.step == OtpStep.code
+                ? IconButton(
+                    key: const Key('otp_back_button'),
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => onBackToPhone(context),
+                  )
+                : null,
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              children: [
+                const FadeSlideIn(
+                  duration: AppMotion.revealItem,
+                  child: _BrandHero(),
+                ),
+                const SizedBox(height: 24),
+                const DemoNoticeBar(),
+                AppStateSwitcher(
+                  child: state.step == OtpStep.phone
+                      ? _PhoneStep(
+                          key: const ValueKey('phone-step'),
+                          controller: phoneController,
+                          state: state,
+                        )
+                      : _CodeStep(
+                          key: const ValueKey('code-step'),
+                          controller: codeController,
+                          state: state,
+                          onChangeNumber: () => onBackToPhone(context),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -158,7 +221,8 @@ class _PhoneStep extends StatelessWidget {
     final cubit = context.read<OtpCubit>();
     // Пустой ValidationFailure — локальная проверка номера. Ответ 422
     // с картой errors показывает текст поля, а не общую «неверный телефон».
-    final phoneError = state.error is ValidationFailure &&
+    final phoneError =
+        state.error is ValidationFailure &&
         (state.error! as ValidationFailure).errors.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

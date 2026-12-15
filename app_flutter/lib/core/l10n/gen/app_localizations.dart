@@ -673,6 +673,18 @@ abstract class AppL10n {
   /// **'Добавить фото (до 5)'**
   String get addPhotos;
 
+  /// No description provided for @addPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавить фото'**
+  String get addPhoto;
+
+  /// No description provided for @deletePhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить фото'**
+  String get deletePhoto;
+
   /// No description provided for @photosLimit.
   ///
   /// In ru, this message translates to:
@@ -1530,6 +1542,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Добавить услугу'**
   String get addService;
+
+  /// No description provided for @deleteService.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить услугу'**
+  String get deleteService;
 
   /// No description provided for @serviceCategory.
   ///

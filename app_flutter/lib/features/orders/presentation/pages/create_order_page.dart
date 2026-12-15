@@ -601,6 +601,7 @@ class _DetailsStep extends StatelessWidget {
                     top: 0,
                     right: 0,
                     child: IconButton(
+                      tooltip: l10n.deletePhoto,
                       iconSize: 18,
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.cancel),

@@ -96,6 +96,23 @@ void main() {
     expect(queue.pending, ['order-1']);
   });
 
+  test(
+    'flush не-Failure: завершается, очередь цела, второй не пробуем',
+    () async {
+      await queue.enqueue('order-1');
+      await queue.enqueue('order-2');
+      final calls = <String>[];
+
+      await queue.flush((orderId) async {
+        calls.add(orderId);
+        throw StateError('boom');
+      });
+
+      expect(calls, ['order-1']);
+      expect(queue.pending, ['order-1', 'order-2']);
+    },
+  );
+
   test('remove и clear', () async {
     await queue.enqueue('order-1');
     await queue.enqueue('order-2');

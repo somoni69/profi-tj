@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
@@ -72,11 +73,13 @@ void main() {
       );
     });
 
-    test('черновик восстанавливается между сессиями', () {
+    test('черновик восстанавливается между сессиями', () async {
       final first = createCubit();
       fillDraft(first);
       first.setStep(2);
       first.addPhoto('/tmp/kitchen.jpg');
+      // Закрытие дописывает грязное состояние без ожидания дебаунса.
+      await first.close();
 
       final second = createCubit()..restore();
       expect(second.state.step, 2);
@@ -109,6 +112,29 @@ void main() {
       expect(cubit.state.districtId, isNull);
     });
 
+    test('серия правок пишется одним persist в конце дебаунса', () async {
+      final prefs = _CountingPrefs();
+      when(() => prefs.setString(any(), any())).thenAnswer((_) async => true);
+      final cubit = OrderDraftCubit(
+        getIt<OrdersRepository>(),
+        getIt<AuthCubit>(),
+        prefs,
+      );
+      addTearDown(cubit.close);
+
+      cubit.updateDetails(title: 'К', description: 'а');
+      cubit.updateDetails(title: 'Кран', description: 'б');
+      cubit.updateDetails(title: 'Кран течёт', description: 'в');
+
+      verifyNever(() => prefs.setString(any(), any()));
+
+      await Future<void>.delayed(
+        OrderDraftCubit.persistDebounce + const Duration(milliseconds: 100),
+      );
+
+      verify(() => prefs.setString(OrderDraftCubit.draftKey, any())).called(1);
+    });
+
     test('лимит 5 фото', () {
       final cubit = createCubit();
       for (var i = 0; i < 7; i++) {
@@ -120,3 +146,5 @@ void main() {
     });
   });
 }
+
+class _CountingPrefs extends Mock implements SharedPreferences {}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
@@ -157,9 +158,16 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   static const draftKey = 'order_draft';
   static const maxPhotos = 5;
 
+  /// Тишина после последнего изменения, по истечении которой черновик
+  /// пишется в SharedPreferences одной записью за серию правок.
+  static const persistDebounce = Duration(milliseconds: 500);
+
   final OrdersRepository _repository;
   final AuthCubit _authCubit;
   final SharedPreferences _prefs;
+
+  Timer? _persistTimer;
+  bool _persistDirty = false;
 
   void restore() {
     final raw = _prefs.getString(draftKey);
@@ -176,17 +184,41 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     }
   }
 
-  void _persist() =>
-      _prefs.setString(draftKey, jsonEncode(state.toDraftJson()));
+  void _persist() {
+    _persistDirty = false;
+    _prefs.setString(draftKey, jsonEncode(state.toDraftJson()));
+  }
+
+  /// Каждое изменение перепланирует запись: серия печатает один persist
+  /// в конце, а не по записи на каждый символ.
+  void _schedulePersist() {
+    _persistDirty = true;
+    _persistTimer?.cancel();
+    _persistTimer = Timer(persistDebounce, () {
+      _persistTimer = null;
+      _persist();
+    });
+  }
+
+  void _cancelPersistTimer() {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+  }
+
+  /// Дописать грязное состояние немедленно (close, публикация).
+  void _flushPersist() {
+    _cancelPersistTimer();
+    if (_persistDirty) _persist();
+  }
 
   void setCategory(String categoryId) {
     emit(state.copyWith(categoryId: categoryId, validationError: false));
-    _persist();
+    _schedulePersist();
   }
 
   void setStep(int step) {
     emit(state.copyWith(step: step, validationError: false));
-    _persist();
+    _schedulePersist();
   }
 
   void updateDetails({String? title, String? description}) {
@@ -197,18 +229,18 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         validationError: false,
       ),
     );
-    _persist();
+    _schedulePersist();
   }
 
   void addPhoto(String path) {
     if (state.photos.length >= maxPhotos) return;
     emit(state.copyWith(photos: [...state.photos, path]));
-    _persist();
+    _schedulePersist();
   }
 
   void removePhoto(String path) {
     emit(state.copyWith(photos: state.photos.where((p) => p != path).toList()));
-    _persist();
+    _schedulePersist();
   }
 
   void updatePlace({
@@ -235,11 +267,13 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         budgetInput: budgetInput ?? state.budgetInput,
       ),
     );
-    _persist();
+    _schedulePersist();
   }
 
   Future<void> publish() async {
     if (state.publishing) return;
+    // Публикация — точка выхода из формы: сначала дописываем черновик.
+    _flushPersist();
     if (!state.canPublish) {
       emit(state.copyWith(validationError: true));
       return;
@@ -262,6 +296,9 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         urgency: state.urgency,
         photoPaths: state.photos,
       );
+      // Таймер из отменённой серии не должен воскресить черновик.
+      _cancelPersistTimer();
+      _persistDirty = false;
       await _prefs.remove(draftKey);
       if (isClosed) return;
       emit(OrderDraftState(publishedOrder: order));
@@ -272,4 +309,11 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   }
 
   void clearAuthRequired() => emit(state.copyWith(authRequired: false));
+
+  @override
+  Future<void> close() async {
+    // Грязное состояние дописываем сразу — ждать дебаунс уже некому.
+    _flushPersist();
+    return super.close();
+  }
 }

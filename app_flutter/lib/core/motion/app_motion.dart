@@ -130,13 +130,13 @@ class AppStateSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: AppMotion.duration(context, duration),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        transitionBuilder: (child, animation) =>
-            FadeTransition(opacity: animation, child: child),
-        child: child,
-      );
+    duration: AppMotion.duration(context, duration),
+    switchInCurve: AppMotion.enter,
+    switchOutCurve: AppMotion.exit,
+    transitionBuilder: (child, animation) =>
+        FadeTransition(opacity: animation, child: child),
+    child: child,
+  );
 }
 
 /// Список с каскадным появлением элементов.
@@ -211,12 +211,14 @@ class _RevealListState extends State<RevealList>
     final total = AppMotion.revealTotal.inMilliseconds;
     final startMs = index * AppMotion.staggerStep.inMilliseconds;
     final start = (startMs / total).clamp(0.0, 1.0);
-    final end = ((startMs + AppMotion.revealItem.inMilliseconds) / total)
-        .clamp(0.0, 1.0);
+    final end = ((startMs + AppMotion.revealItem.inMilliseconds) / total).clamp(
+      0.0,
+      1.0,
+    );
 
-    final animation = CurvedAnimation(
-      parent: _controller,
-      curve: Interval(start, end, curve: AppMotion.enter),
+    // drive() вместо CurvedAnimation в build: у результата нет dispose.
+    final animation = _controller.drive(
+      CurveTween(curve: Interval(start, end, curve: AppMotion.enter)),
     );
 
     return AnimatedBuilder(

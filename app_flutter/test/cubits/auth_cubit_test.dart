@@ -134,7 +134,10 @@ void main() {
       await otp.verify('1111');
       expect(otp.state.verified, isTrue);
       expect(getIt<AuthCubit>().state.isAuthenticated, isTrue);
-      expect(getIt<AuthCubit>().state.user!.id, getIt<DemoStore>().currentUser!.id);
+      expect(
+        getIt<AuthCubit>().state.user!.id,
+        getIt<DemoStore>().currentUser!.id,
+      );
     });
 
     test('resend заблокирован, пока таймер > 0', () async {
@@ -147,19 +150,37 @@ void main() {
       expect(identical(otp.state.challenge, challenge), isTrue);
     });
 
-    test('editPhone возвращает к телефону, сбрасывает таймер и ошибку', () async {
+    test(
+      'editPhone возвращает к телефону, сбрасывает таймер и ошибку',
+      () async {
+        final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
+        addTearDown(otp.close);
+        otp.phoneChanged('+992901234567');
+        await otp.sendCode();
+        await otp.verify('9999');
+        expect(otp.state.invalidCode, isTrue);
+
+        otp.editPhone();
+        expect(otp.state.step, OtpStep.phone);
+        expect(otp.state.resendSeconds, 0);
+        expect(otp.state.invalidCode, isFalse);
+        expect(otp.state.phoneInput, '+992901234567');
+      },
+    );
+
+    test('refreshResend считает остаток от дедлайна по wall-clock', () async {
       final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());
       addTearDown(otp.close);
       otp.phoneChanged('+992901234567');
       await otp.sendCode();
-      await otp.verify('9999');
-      expect(otp.state.invalidCode, isTrue);
+      expect(otp.state.resendSeconds, 60);
 
-      otp.editPhone();
-      expect(otp.state.step, OtpStep.phone);
+      final now = DateTime.now();
+      otp.refreshResend(now: now.add(const Duration(seconds: 30)));
+      expect(otp.state.resendSeconds, 30);
+
+      otp.refreshResend(now: now.add(const Duration(seconds: 61)));
       expect(otp.state.resendSeconds, 0);
-      expect(otp.state.invalidCode, isFalse);
-      expect(otp.state.phoneInput, '+992901234567');
     });
 
     test('codeChanged сбрасывает invalidCode при редактировании PIN', () async {

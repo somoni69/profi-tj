@@ -140,9 +140,14 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   Future<void> _flushPendingViewed() async {
     final queue = _pendingViewed;
     if (queue == null) return;
-    await queue.flush((id) async {
-      await _repository.markBidsViewed(id);
-    });
+    try {
+      await queue.flush((id) async {
+        await _repository.markBidsViewed(id);
+      });
+    } catch (_) {
+      // Сбой flush загрузку не блокирует: очередь цела, доставка повторится
+      // при следующем открытии заказа.
+    }
   }
 
   /// Запрос уходит только когда в списке есть непросмотренные (sent) отклики,
@@ -224,17 +229,28 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
         // другой отклик — новый (иначе сервер ответит 422).
         idempotencyKey: _idempotency.keyFor('open-contact|$orderId|$bidId'),
       );
-      // Списание прошло — следующее открытие получает новый ключ.
-      _idempotency.reset();
-      final order = await _repository.byId(orderId);
-      final bids = await _repository.bidsForOrder(orderId);
-      if (isClosed) return false;
-      _emitBidPage(bids, order: order);
-      return true;
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
       return false;
+    }
+    // Списание прошло — это успех операции. Добирающие GET — best-effort:
+    // их сбой не превращаем в ошибку действия и ключ не сбрасываем, чтобы
+    // повторный тап ушёл тем же ключом (бэкенд вернёт закэшированный
+    // успешный ответ без повторного списания).
+    try {
+      final order = await _repository.byId(orderId);
+      final bids = await _repository.bidsForOrder(orderId);
+      if (isClosed) return false;
+      _emitBidPage(bids, order: order);
+      // Следующее открытие получает новый ключ — только после успешного
+      // refetch и emit.
+      _idempotency.reset();
+      return true;
+    } on Failure {
+      if (isClosed) return false;
+      emit(state.copyWith(busy: false));
+      return true;
     }
   }
 

@@ -14,6 +14,7 @@ import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
 class _RecordingOrdersRepository implements OrdersRepository {
   bool failBid = false;
   bool failOpenContact = false;
+  bool failById = false;
 
   final List<String> bidKeys = [];
   final List<String> contactKeys = [];
@@ -52,14 +53,17 @@ class _RecordingOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<Order> byId(String orderId) async => Order(
-        id: orderId,
-        title: 'Течёт кран',
-        description: 'Кран течёт',
-        categoryId: 'cat-1',
-        createdAt: DateTime(2026, 1, 1),
-        clientId: 'user-demo',
-      );
+  Future<Order> byId(String orderId) async {
+    if (failById) throw const NetworkFailure();
+    return Order(
+      id: orderId,
+      title: 'Течёт кран',
+      description: 'Кран течёт',
+      categoryId: 'cat-1',
+      createdAt: DateTime(2026, 1, 1),
+      clientId: 'user-demo',
+    );
+  }
 
   @override
   Future<Page<Bid>> bidsForOrder(String orderId, {int page = 1}) async =>
@@ -97,7 +101,8 @@ class _RecordingOrdersRepository implements OrdersRepository {
   Future<Page<Bid>> myBids({int page = 1}) => throw UnimplementedError();
 
   @override
-  Future<Order> choose(String orderId, String bidId) => throw UnimplementedError();
+  Future<Order> choose(String orderId, String bidId) =>
+      throw UnimplementedError();
 
   @override
   Future<Order> complete(String orderId) => throw UnimplementedError();
@@ -136,11 +141,7 @@ class _RecordingWalletRepository implements WalletRepository {
   }) async {
     topupKeys.add(idempotencyKey);
     if (failTopup) throw const NetworkFailure();
-    return TopupInvoice(
-      invoiceId: 'inv-1',
-      checkoutUrl: null,
-      amount: amount,
-    );
+    return TopupInvoice(invoiceId: 'inv-1', checkoutUrl: null, amount: amount);
   }
 
   @override
@@ -262,5 +263,26 @@ void main() {
       expect(repo.contactKeys, hasLength(2));
       expect(repo.contactKeys.last, isNot(repo.contactKeys.first));
     });
+
+    test(
+      'сбой refetch после списания — успех операции, ключ сохранён',
+      () async {
+        final repo = _RecordingOrdersRepository()..failById = true;
+        final cubit = OrderDetailsCubit(repo, 'order-1');
+        addTearDown(cubit.close);
+
+        // Списание прошло, упал только добирающий GET.
+        expect(await cubit.openContact('bid-1'), isTrue);
+        expect(cubit.state.actionError, isNull);
+        expect(cubit.state.busy, isFalse);
+
+        // Повторный тап уходит тем же ключом: бэкенд вернёт закэшированный
+        // успешный ответ без второго списания.
+        expect(await cubit.openContact('bid-1'), isTrue);
+
+        expect(repo.contactKeys, hasLength(2));
+        expect(repo.contactKeys.last, repo.contactKeys.first);
+      },
+    );
   });
 }

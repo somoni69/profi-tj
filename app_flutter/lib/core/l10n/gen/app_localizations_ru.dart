@@ -343,6 +343,12 @@ class AppL10nRu extends AppL10n {
   String get addPhotos => 'Добавить фото (до 5)';
 
   @override
+  String get addPhoto => 'Добавить фото';
+
+  @override
+  String get deletePhoto => 'Удалить фото';
+
+  @override
   String get photosLimit => 'Максимум 5 фото';
 
   @override
@@ -805,6 +811,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get addService => 'Добавить услугу';
+
+  @override
+  String get deleteService => 'Удалить услугу';
 
   @override
   String get serviceCategory => 'Категория';
