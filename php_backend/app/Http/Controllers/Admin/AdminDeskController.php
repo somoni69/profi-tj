@@ -24,12 +24,33 @@ use Illuminate\Validation\ValidationException;
 
 class AdminDeskController
 {
+    /**
+     * Общее число строк каждой коллекции деска (без limit выборки).
+     * Заполняется методами коллекций из clone базового запроса до limit.
+     *
+     * @var array<string, int>
+     */
+    private array $totals = [];
+
     public function __construct(private readonly OrderService $orders) {}
 
     public function show(Request $request): JsonResponse
     {
         $admin = $request->user()->isAdmin();
         $today = now()->toDateString();
+
+        // Модератору админ-коллекции не отдаём — их totals не светим (0),
+        // как pendingKyc/topups в stats ниже.
+        $this->totals = [
+            'users' => 0,
+            'categories' => 0,
+            'orders' => 0,
+            'verifications' => 0,
+            'reports' => 0,
+            'leads' => 0,
+            'invoices' => 0,
+            'ledger' => 0,
+        ];
 
         return response()->json([
             'data' => [
@@ -53,6 +74,7 @@ class AdminDeskController
                 'leads' => $admin ? $this->leads() : [],
                 'invoices' => $admin ? $this->invoices() : [],
                 'ledger' => $admin ? $this->ledger() : [],
+                'totals' => $this->totals,
             ],
         ]);
     }
@@ -163,9 +185,13 @@ class AdminDeskController
      */
     private function users(): array
     {
-        return User::query()
+        $query = User::query()
             ->with(['city', 'specialistProfile'])
-            ->latest()
+            ->latest();
+
+        $this->totals['users'] = (clone $query)->count();
+
+        return $query
             ->limit(50)
             ->get()
             ->map(fn (User $user): array => [
@@ -187,7 +213,11 @@ class AdminDeskController
      */
     private function categories(): array
     {
-        return Category::query()->orderBy('sort_order')->orderBy('name_ru')->limit(100)->get()
+        $query = Category::query()->orderBy('sort_order')->orderBy('name_ru');
+
+        $this->totals['categories'] = (clone $query)->count();
+
+        return $query->limit(100)->get()
             ->map(fn (Category $category): array => [
                 'id' => $category->id,
                 'nameRu' => $category->name_ru,
@@ -205,7 +235,11 @@ class AdminDeskController
      */
     private function orders(): array
     {
-        return Order::query()->with(['client', 'category', 'city'])->latest()->limit(50)->get()
+        $query = Order::query()->with(['client', 'category', 'city'])->latest();
+
+        $this->totals['orders'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(fn (Order $order): array => [
                 'id' => $order->id,
                 'title' => $order->title,
@@ -224,7 +258,11 @@ class AdminDeskController
      */
     private function verifications(): array
     {
-        return PassportVerification::query()->with('user')->latest()->limit(50)->get()
+        $query = PassportVerification::query()->with('user')->latest();
+
+        $this->totals['verifications'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(fn (PassportVerification $row): array => [
                 'id' => $row->id,
                 'userName' => $row->user?->name ?? '',
@@ -241,7 +279,11 @@ class AdminDeskController
      */
     private function reports(): array
     {
-        return Report::query()->with('reportable')->latest()->limit(50)->get()
+        $query = Report::query()->with('reportable')->latest();
+
+        $this->totals['reports'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(function (Report $report): array {
                 $target = $report->reportable;
                 $label = match (true) {
@@ -267,7 +309,11 @@ class AdminDeskController
      */
     private function leads(): array
     {
-        return MasterLead::query()->latest()->limit(50)->get()
+        $query = MasterLead::query()->latest();
+
+        $this->totals['leads'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(fn (MasterLead $lead): array => [
                 'id' => $lead->id,
                 'name' => $lead->name,
@@ -285,7 +331,11 @@ class AdminDeskController
      */
     private function invoices(): array
     {
-        return PaymentInvoice::query()->with('user')->latest()->limit(50)->get()
+        $query = PaymentInvoice::query()->with('user')->latest();
+
+        $this->totals['invoices'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(fn (PaymentInvoice $invoice): array => [
                 'id' => $invoice->id,
                 'userName' => $invoice->user?->name ?? '',
@@ -302,7 +352,11 @@ class AdminDeskController
      */
     private function ledger(): array
     {
-        return WalletTransaction::query()->with('user')->latest()->limit(50)->get()
+        $query = WalletTransaction::query()->with('user')->latest();
+
+        $this->totals['ledger'] = (clone $query)->count();
+
+        return $query->limit(50)->get()
             ->map(fn (WalletTransaction $row): array => [
                 'id' => $row->id,
                 'userName' => $row->user?->name ?? '',

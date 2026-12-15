@@ -35,7 +35,7 @@ function radiusMasters(City $city, Category $leaf, User $client): array
         categoryIds: [$leaf->id],
         latitude: 38.5598,
         longitude: 68.7870,
-    );
+    )->values()->all();
 }
 
 it('includes a master inside the radius', function () {
@@ -130,7 +130,7 @@ it('keeps every city master when the order has no coordinates', function () {
         categoryIds: [$this->leaf->id],
         latitude: null,
         longitude: null,
-    );
+    )->values()->all();
 
     expect($masters)->toHaveCount(2);
 });

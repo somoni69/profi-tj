@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Specialist\Services;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
 use App\Support\Geo\GeoMatching;
+use Illuminate\Support\LazyCollection;
 
 class EloquentSpecialistDirectory implements SpecialistDirectory
 {
@@ -17,9 +19,9 @@ class EloquentSpecialistDirectory implements SpecialistDirectory
         array $categoryIds,
         ?float $latitude,
         ?float $longitude,
-    ): array {
+    ): LazyCollection {
         if ($categoryIds === []) {
-            return [];
+            return LazyCollection::make([]);
         }
 
         $query = SpecialistProfile::query()
@@ -47,15 +49,15 @@ class EloquentSpecialistDirectory implements SpecialistDirectory
             );
         }
 
-        $masters = [];
-
-        foreach ($query->with('user')->get() as $profile) {
-            if ($profile->user !== null) {
-                $masters[] = $profile->user;
-            }
-        }
-
-        return $masters;
+        // Потоковая выборка чанками по PK (user_id): всех мастеров в память
+        // разом не грузим — потребитель (MatchSpecialistsJob) обрабатывает
+        // и отпускает по одному.
+        /** @return LazyCollection<int, User> */
+        return $query->with('user')
+            ->lazyById(500)
+            ->map(fn (SpecialistProfile $profile) => $profile->user)
+            ->filter(fn ($user): bool => $user !== null)
+            ->values();
     }
 
     public function serviceCategoryIds(string $userId): array

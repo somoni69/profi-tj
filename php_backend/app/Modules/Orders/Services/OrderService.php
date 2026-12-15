@@ -267,8 +267,13 @@ class OrderService
             );
         }
 
+        $rejectedSpecialists = User::query()
+            ->whereIn('id', $rejectedBids->pluck('specialist_id'))
+            ->get()
+            ->keyBy('id');
+
         foreach ($rejectedBids as $rejectedBid) {
-            $rejectedSpecialist = User::query()->whereKey($rejectedBid->specialist_id)->first();
+            $rejectedSpecialist = $rejectedSpecialists->get($rejectedBid->specialist_id);
 
             if ($rejectedSpecialist === null) {
                 continue;

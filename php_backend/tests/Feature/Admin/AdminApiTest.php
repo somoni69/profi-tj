@@ -99,6 +99,21 @@ it('lets an admin block a client and hides the phone from the order list', funct
     expect($category->fresh()->is_active)->toBeFalse();
 });
 
+it('returns totals for every desk collection beyond the limit', function (): void {
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $before = User::query()->count();
+    User::factory()->count(51)->create();
+
+    $desk = $this->getJson('/api/v1/admin/desk')->assertOk();
+
+    expect($desk->json('data.totals'))->toHaveKeys([
+        'users', 'categories', 'orders', 'verifications', 'reports', 'leads', 'invoices', 'ledger',
+    ])
+        ->and($desk->json('data.totals.users'))->toBe($before + 51)
+        ->and(count($desk->json('data.users')))->toBe(50);
+});
+
 it('records which admin resolved a report', function (): void {
     $admin = User::factory()->admin()->create();
     $report = Report::factory()->create();

@@ -13,6 +13,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
@@ -67,6 +68,10 @@ it('does not open contacts for an order in a root category (no pricing)', functi
 });
 
 it('rejects a leaf category with a zero contact price at the database level', function (): void {
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('CHECK только на PostgreSQL; тест гоняется в backend-pgsql CI job');
+    }
+
     $root = Category::factory()->create(['parent_id' => null]);
 
     expect(fn () => Category::factory()->create([

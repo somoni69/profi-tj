@@ -47,7 +47,7 @@ class ReviewsServiceProvider extends ServiceProvider
                 Limit::perDay(10)->by('ip:'.$request->ip()),
             ];
 
-            $user = $request->user();
+            $user = $request->user('sanctum');
             if ($user !== null) {
                 $limits[] = Limit::perDay(10)->by('user:'.$user->getAuthIdentifier());
             }

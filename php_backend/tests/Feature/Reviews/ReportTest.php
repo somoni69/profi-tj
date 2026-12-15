@@ -151,6 +151,38 @@ it('validates reason and comment', function (): void {
     ])->assertStatus(422)->assertJsonValidationErrors('comment');
 });
 
+it('creates a report with a real token on the public endpoint and records the reporter', function (): void {
+    $reporter = User::factory()->create();
+    $target = User::factory()->specialist()->create();
+    $token = $reporter->createToken('test')->plainTextToken;
+
+    $this->withHeaders(['Authorization' => 'Bearer '.$token])
+        ->postJson('/api/v1/reports', [
+            'reportable_type' => 'user',
+            'reportable_id' => $target->id,
+            'reason' => 'fraud',
+        ])
+        ->assertCreated();
+
+    expect(Report::query()->first()->reporter_id)->toBe($reporter->id);
+});
+
+it('forbids reporting yourself with a real token', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('test')->plainTextToken;
+
+    $this->withHeaders(['Authorization' => 'Bearer '.$token])
+        ->postJson('/api/v1/reports', [
+            'reportable_type' => 'user',
+            'reportable_id' => $user->id,
+            'reason' => 'other',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('reportable_id');
+
+    expect(Report::query()->count())->toBe(0);
+});
+
 it('allows a guest to report (store review requirement)', function (): void {
     $target = User::factory()->create();
 

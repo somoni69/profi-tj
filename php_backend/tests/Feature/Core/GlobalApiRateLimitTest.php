@@ -27,6 +27,30 @@ it('throttles the whole api group with the global api limiter', function (): voi
     $this->getJson('/api/v1/catalog/categories')->assertStatus(429);
 });
 
+it('buckets real-token users separately on a public route from the same ip', function (): void {
+    config(['profi.rate_limits.api_per_minute' => 2]);
+
+    $userA = User::factory()->create();
+    $userB = User::factory()->create();
+    $tokenA = $userA->createToken('test')->plainTextToken;
+    $tokenB = $userB->createToken('test')->plainTextToken;
+
+    // Один и тот же IP для обоих — дефолтный REMOTE_ADDR тестового запроса.
+    $this->withHeaders(['Authorization' => 'Bearer '.$tokenA])
+        ->getJson('/api/v1/catalog/categories')->assertOk();
+    $this->withHeaders(['Authorization' => 'Bearer '.$tokenA])
+        ->getJson('/api/v1/catalog/categories')->assertOk();
+    $this->withHeaders(['Authorization' => 'Bearer '.$tokenA])
+        ->getJson('/api/v1/catalog/categories')->assertStatus(429);
+
+    // Бакет B отдельный (по пользователю, не по IP) — всё ещё 200 с того же IP.
+    // Guard-кэш ресетим: в проде каждый запрос — свежий процесс приложения,
+    // а в тесте приложение одно на оба запроса.
+    $this->app['auth']->forgetGuards();
+    $this->withHeaders(['Authorization' => 'Bearer '.$tokenB])
+        ->getJson('/api/v1/catalog/categories')->assertOk();
+});
+
 it('counts the global api limiter per guest ip', function (): void {
     config(['profi.rate_limits.api_per_minute' => 2]);
 

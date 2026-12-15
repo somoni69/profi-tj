@@ -8,7 +8,6 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\IdempotencyRecord;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,10 +25,10 @@ use Illuminate\Validation\ValidationException;
  *   и менять его не нужно;
  * - в отпечаток входит имя операции (как в Billing: sha256('<operation>|<payload>')),
  *   поэтому один и тот же ключ с разным payload не считается тем же запросом;
- * - колонка `operation` (миграция интегратора) — необязательная: когда она
- *   есть, в запись пишется имя операции, иначе операция читается из ключа
- *   и отпечатка. На поведение не влияет: записи, созданные до миграции,
- *   и после неё, одинаково идемпотентны.
+ * - колонка `operation` гарантированно есть после миграции
+ *   2026_12_04_000003: в запись всегда пишется имя операции. Записи,
+ *   созданные до миграции (operation = null), находятся legacy-lookup'ом
+ *   по сырому ключу в findExisting().
  */
 class IdempotencyStore
 {
@@ -75,12 +74,9 @@ class IdempotencyStore
 
         $fingerprint = self::fingerprint($operation, $payload);
 
-        // Колонка operation появится миграцией интегратора — код работает и без неё.
-        $hasOperationColumn = $this->hasOperationColumn();
-
         try {
-            return DB::transaction(function () use ($user, $key, $operation, $payload, $fingerprint, $hasOperationColumn, $mutate): IdempotentCall {
-                $existing = $this->findExisting($user, $key, $operation, $hasOperationColumn);
+            return DB::transaction(function () use ($user, $key, $operation, $payload, $fingerprint, $mutate): IdempotentCall {
+                $existing = $this->findExisting($user, $key, $operation);
 
                 if ($existing !== null) {
                     $this->assertSameFingerprint($existing, $operation, $payload, $fingerprint);
@@ -91,14 +87,14 @@ class IdempotencyStore
                 $result = $mutate();
 
                 IdempotencyRecord::query()->create(
-                    $this->recordAttributes($user, $key, $operation, $fingerprint, $result, $hasOperationColumn),
+                    $this->recordAttributes($user, $key, $operation, $fingerprint, $result),
                 );
 
                 return new IdempotentCall(false, $result['status'], $result['body']);
             }, 3);
         } catch (UniqueConstraintViolationException $exception) {
             // Гонка: параллельный запрос с тем же ключом уже записал строку.
-            $existing = $this->findExisting($user, $key, $operation, $hasOperationColumn);
+            $existing = $this->findExisting($user, $key, $operation);
 
             if ($existing === null) {
                 throw $exception;
@@ -114,7 +110,7 @@ class IdempotencyStore
      * Поиск записи по ключу в рамках операции: сначала запись текущей версии
      * (ключ = sha256(operation|key)), затем legacy-запись без скоупа (сырой ключ).
      */
-    private function findExisting(User $user, string $key, string $operation, bool $hasOperationColumn): ?IdempotencyRecord
+    private function findExisting(User $user, string $key, string $operation): ?IdempotencyRecord
     {
         $record = IdempotencyRecord::query()
             ->where('user_id', $user->id)
@@ -126,39 +122,29 @@ class IdempotencyStore
         }
 
         // Legacy-записи (до скоупа по операции): сырой ключ, операции в записи нет.
-        $query = IdempotencyRecord::query()
+        return IdempotencyRecord::query()
             ->where('user_id', $user->id)
-            ->where('idempotency_key', $key);
-
-        if ($hasOperationColumn) {
-            $query->whereNull('operation');
-        }
-
-        return $query->first();
+            ->where('idempotency_key', $key)
+            ->whereNull('operation')
+            ->first();
     }
 
     /**
      * @param  array{status: int, body: array<string, mixed>}  $result
      * @return array<string, mixed>
      */
-    private function recordAttributes(User $user, string $key, string $operation, string $fingerprint, array $result, bool $hasOperationColumn): array
+    private function recordAttributes(User $user, string $key, string $operation, string $fingerprint, array $result): array
     {
-        $attributes = [
+        return [
             'user_id' => $user->id,
             // Скоуп по операции задаёт сам ключ хранения: sha256(operation|key).
             'idempotency_key' => self::scopedKey($operation, $key),
+            'operation' => $operation,
             'fingerprint' => $fingerprint,
             'http_status' => $result['status'],
             'response_body' => $result['body'],
             'created_at' => now(),
         ];
-
-        // Колонка operation появится миграцией интегратора — заполняем, если есть.
-        if ($hasOperationColumn) {
-            $attributes['operation'] = $operation;
-        }
-
-        return $attributes;
     }
 
     /**
@@ -224,13 +210,5 @@ class IdempotencyStore
     private static function payloadJson(array $payload): string
     {
         return (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-    }
-
-    /**
-     * Колонка operation появится миграцией интегратора — код работает и без неё.
-     */
-    private function hasOperationColumn(): bool
-    {
-        return Schema::hasColumn('idempotency_records', 'operation');
     }
 }

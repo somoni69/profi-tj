@@ -46,6 +46,6 @@ class AppServiceProvider extends ServiceProvider
         // приложения, а в тестах поднимается через phpunit.xml.
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(
             (int) config('profi.rate_limits.api_per_minute', 60)
-        )->by($request->user()?->id ?: $request->ip()));
+        )->by($request->user('sanctum')?->id ?: $request->ip()));
     }
 }

@@ -11,7 +11,7 @@ use Illuminate\Database\Seeder;
 
 /**
  * Идемпотентный каталог Таджикистана: города, районы Душанбе,
- * 5 корневых категорий и 25 подкатегорий (ru/tg, цены отклика 3–10 TJS).
+ * 5 корневых категорий и 25 подкатегорий (ru/tg, цены отклика 3–8 TJS).
  * Повторный запуск не создаёт дублей (updateOrCreate по slug / city+name_ru).
  */
 class TajikistanCatalogSeeder extends Seeder
@@ -61,7 +61,7 @@ class TajikistanCatalogSeeder extends Seeder
 
     private function seedCategories(): void
     {
-        // lead_price_tjs — стоимость отклика (3–10 TJS),
+        // lead_price_tjs — стоимость отклика (3–8 TJS),
         // contact_open_price_tjs — прямое открытие контакта (lead + 5 TJS).
         $tree = [
             [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Specialist\Contracts;
 
 use App\Modules\Auth\Models\User;
+use Illuminate\Support\LazyCollection;
 
 interface SpecialistDirectory
 {
@@ -12,8 +13,11 @@ interface SpecialistDirectory
      * Активные мастера города с услугой из списка категорий, внутри радиуса.
      * Координаты заказа null — фильтр только по городу.
      *
+     * Потоковая выборка (lazyById): потребитель не держит всех мастеров
+     * в памяти разом.
+     *
      * @param  list<string>  $categoryIds
-     * @return list<User>
+     * @return LazyCollection<int, User>
      */
     public function mastersToNotify(
         string $cityId,
@@ -21,7 +25,7 @@ interface SpecialistDirectory
         array $categoryIds,
         ?float $latitude,
         ?float $longitude,
-    ): array;
+    ): LazyCollection;
 
     /**
      * Категории услуг мастера.

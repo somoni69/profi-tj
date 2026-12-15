@@ -14,6 +14,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Models\SpecialistProfile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\Orders\Support\FakeChatService;
@@ -79,6 +80,30 @@ it('chooses a master: in_progress, accepted bid, others rejected, push', functio
     Queue::assertPushed(SendPushJob::class, function (SendPushJob $job) use ($otherMaster): bool {
         return $job->user->id === $otherMaster->id && $job->data['type'] === 'bid_rejected';
     });
+});
+
+it('loads rejected specialists in one query during choose (no N+1)', function () {
+    foreach (range(1, 3) as $i) {
+        $rejectedMaster = CreatesMasters::make()->user;
+        OrderBid::factory()->create([
+            'order_id' => $this->order->id,
+            'specialist_id' => $rejectedMaster->id,
+            'status' => BidStatus::Sent,
+        ]);
+    }
+
+    $singleUserQueries = 0;
+    DB::listen(function ($query) use (&$singleUserQueries): void {
+        // Одиночная загрузка юзера по PK — признак N+1 (батч идёт через IN (...)).
+        if (str_contains($query->sql, '"users"."id" = ?')) {
+            $singleUserQueries++;
+        }
+    });
+
+    app(OrderService::class)->choose($this->client, $this->order, $this->bid->id);
+
+    // Только выбранный мастер ($bid->specialist): отклонённые — одним батчем по IN.
+    expect($singleUserQueries)->toBe(1);
 });
 
 it('forbids choose to non-owner and validates state', function () {

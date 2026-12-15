@@ -65,6 +65,25 @@ it('shows a public specialist profile with services, portfolio and reviews', fun
         ->and($response->json('data'))->not->toHaveKey('base_longitude');
 });
 
+it('shows base coordinates to the owner with a real token', function () {
+    $profile = CreatesMasters::make([
+        'base_latitude' => '38.5600000',
+        'base_longitude' => '68.7900000',
+    ]);
+
+    $owner = $profile->user;
+    $token = $owner->createToken('test')->plainTextToken;
+
+    $response = $this->withHeaders(['Authorization' => 'Bearer '.$token])
+        ->getJson('/api/v1/specialists/'.$profile->user_id)
+        ->assertOk();
+
+    expect($response->json('data'))->toHaveKey('base_latitude')
+        ->and($response->json('data'))->toHaveKey('base_longitude')
+        ->and($response->json('data.base_latitude'))->toBe(38.56)
+        ->and($response->json('data.base_longitude'))->toBe(68.79);
+});
+
 it('returns 404 for unknown or non-activated specialists', function () {
     $this->getJson('/api/v1/specialists/'.str()->uuid7())->assertNotFound();
 
