@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/utils/money.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../data/order_draft_prefs.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 
@@ -155,7 +156,7 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   OrderDraftCubit(this._repository, this._authCubit, this._prefs)
     : super(const OrderDraftState());
 
-  static const draftKey = 'order_draft';
+  static const draftKey = orderDraftPrefsKey;
   static const maxPhotos = 5;
 
   /// Тишина после последнего изменения, по истечении которой черновик

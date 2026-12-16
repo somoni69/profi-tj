@@ -12,6 +12,7 @@ import '../../../../core/network/offline_cache.dart';
 import '../../../../core/network/session_events.dart';
 import '../../../../core/network/token_storage.dart';
 import '../../../../core/push/push_registration_service.dart';
+import '../../../orders/data/order_draft_prefs.dart';
 import '../../../orders/data/pending_bids_viewed.dart';
 import '../../data/models/auth_models.dart';
 import '../../domain/auth_repository.dart';
@@ -224,7 +225,8 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   /// Данные пользователя A не должны достаться пользователю B (аудит M29):
-  /// офлайн-кэш ответов и очередь отметок просмотра откликов.
+  /// офлайн-кэш ответов, очередь отметок просмотра откликов и черновик заказа.
+  /// Переход гостя на вход этот метод не вызывает, поэтому черновик до публикации жив.
   Future<void> _clearOfflineCache() async {
     if (getIt.isRegistered<OfflineCache>()) {
       await getIt<OfflineCache>().clear();
@@ -232,6 +234,7 @@ class AuthCubit extends Cubit<AuthState> {
     if (getIt.isRegistered<PendingBidsViewedQueue>()) {
       await getIt<PendingBidsViewedQueue>().clear();
     }
+    await _prefs.remove(orderDraftPrefsKey);
   }
 
   void _persistUser(User user) {

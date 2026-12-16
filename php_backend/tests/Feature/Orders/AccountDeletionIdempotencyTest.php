@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Models\User;
 use App\Modules\Chat\Models\Chat;
@@ -55,6 +56,7 @@ it('keeps a repeated AccountDeleted a no-op for orders and chats', function () {
 
     // Первое удаление: обезличивание.
     expect($order->fresh()->address_text)->toBeNull()
+        ->and($order->fresh()->status)->toBe(OrderStatus::Cancelled)
         ->and($message->fresh()->body)->toBe('[сообщение удалено]')
         ->and(OrderAttachment::query()->whereKey($attachment->id)->count())->toBe(0);
 
@@ -64,6 +66,7 @@ it('keeps a repeated AccountDeleted a no-op for orders and chats', function () {
     $freshOrder = $order->fresh();
 
     expect($freshOrder->address_text)->toBeNull()
+        ->and($freshOrder->status)->toBe(OrderStatus::Cancelled)
         ->and($freshOrder->title)->toBe('Починить кран')
         ->and($freshOrder->description)->toBe('Течёт смеситель')
         ->and($message->fresh()->body)->toBe('[сообщение удалено]')

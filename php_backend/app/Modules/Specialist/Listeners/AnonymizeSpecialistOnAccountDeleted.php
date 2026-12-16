@@ -10,7 +10,9 @@ use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
 use App\Support\Geo\GeoSchema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Обезличивание анкеты мастера удалённого аккаунта (api-contract.md:16).
@@ -30,9 +32,7 @@ class AnonymizeSpecialistOnAccountDeleted
             ->pluck('s3_key')
             ->all();
 
-        if ($keys !== []) {
-            Storage::disk('public_media')->delete($keys);
-        }
+        $this->deletePublicMedia($keys);
 
         SpecialistPortfolioItem::query()->where('user_id', $userId)->delete();
 
@@ -53,6 +53,28 @@ class AnonymizeSpecialistOnAccountDeleted
             DB::table('specialist_profiles')
                 ->where('user_id', $userId)
                 ->update(['base_location' => null]);
+        }
+    }
+
+    /**
+     * Этот слушатель идёт первым. Исключение из диска оборвало бы KYC,
+     * отмену заказов и закрытие кошелька.
+     *
+     * @param  list<string>  $keys
+     */
+    private function deletePublicMedia(array $keys): void
+    {
+        if ($keys === []) {
+            return;
+        }
+
+        try {
+            Storage::disk('public_media')->delete($keys);
+        } catch (Throwable $exception) {
+            Log::warning('account deletion could not delete public_media files', [
+                'listener' => self::class,
+                'exception' => $exception::class,
+            ]);
         }
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrderStatus;
 use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\Wallet;
@@ -60,6 +61,8 @@ it('anonymizes orders, reviews, chat messages and closes the wallet on account d
         ->and($freshOrder->location_latitude)->toBeNull()
         ->and($freshOrder->location_longitude)->toBeNull()
         ->and($freshOrder->title)->toBe($order->title)
+        ->and($freshOrder->description)->toBe($order->description)
+        ->and($freshOrder->status)->toBe(OrderStatus::Cancelled)
         ->and(OrderAttachment::query()->find($attachment->id))->toBeNull();
 
     $freshReview = $review->fresh();

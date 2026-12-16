@@ -29,9 +29,9 @@ use Illuminate\Support\ServiceProvider;
  * Listeners: OrderPublished → MatchSpecialistsJob (гео-матчинг + push).
  * Анкету мастера создаёт модуль Specialist.
  *
- * AccountDeleted (Auth): заказы не удаляются — обезличиваются listener'ом
- * (адрес/координаты → null, фото удаляются); имя клиента анонимизировано
- * на уровне users, OrderCard/OrderResource дают fallback при отсутствии relation.
+ * AccountDeleted (Auth): заказы не удаляются. Адрес и фото стираются,
+ * published/in_progress отменяются с возвратом откликов, текст отклика
+ * удалённого мастера заменяется заглушкой. Title/description остаются.
  */
 class OrdersServiceProvider extends ServiceProvider
 {

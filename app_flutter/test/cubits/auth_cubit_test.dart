@@ -8,7 +8,9 @@ import 'package:profi_tj/core/network/token_storage.dart';
 import 'package:profi_tj/features/auth/domain/auth_repository.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:profi_tj/features/orders/data/order_draft_prefs.dart';
 import 'package:profi_tj/features/orders/data/pending_bids_viewed.dart';
+import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/otp_cubit.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -274,10 +276,15 @@ void main() {
       await queue.enqueue('order-1');
       expect(queue.pending, ['order-1']);
 
+      final prefs = getIt<SharedPreferences>();
+      await prefs.setString(orderDraftPrefsKey, '{"address":"ул. Айни 1"}');
+      expect(prefs.getString(OrderDraftCubit.draftKey), isNotNull);
+
       await auth.logout();
 
       expect(auth.state.isGuest, isTrue);
-      expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
+      expect(prefs.getString('auth_user_json'), isNull);
+      expect(prefs.getString(OrderDraftCubit.draftKey), isNull);
       expect(queue.pending, isEmpty);
     });
   });
