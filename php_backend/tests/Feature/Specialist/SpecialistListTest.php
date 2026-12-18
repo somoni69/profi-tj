@@ -100,6 +100,17 @@ it('filters by city and search query', function () {
         ->assertJsonPath('data.0.id', $rahim->user_id);
 });
 
+it('searches the specialist list regardless of letter case', function () {
+    CreatesMasters::make([], ['name' => 'John Smith']);
+
+    // Регистр не должен влиять на выдачу: обычный LIKE на PostgreSQL
+    // регистр учитывает, поэтому поиск шёл через
+    // whereLike(caseSensitive: false) — ILIKE на PG, LIKE на SQLite.
+    $this->getJson('/api/v1/specialists?q='.urlencode('john'))
+        ->assertOk()
+        ->assertJsonCount(1, 'data');
+});
+
 it('sorts by rating and experience', function () {
     $topRated = CreatesMasters::make(['rating_avg' => '4.90', 'experience_years' => 2]);
     $experienced = CreatesMasters::make(['rating_avg' => '4.10', 'experience_years' => 20]);

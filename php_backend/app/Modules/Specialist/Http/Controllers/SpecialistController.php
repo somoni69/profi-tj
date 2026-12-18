@@ -71,9 +71,15 @@ class SpecialistController
 
         if (! empty($filters['q'])) {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $filters['q']).'%';
+
+            // Поиск не зависит от регистра. Обычный LIKE на PostgreSQL
+            // регистр учитывает (а на SQLite — нет, только для ASCII), поэтому
+            // мастер «Сантехник» не находился по запросу «сантехник».
+            // whereLike(caseSensitive: false) даёт ILIKE на PostgreSQL и LIKE
+            // на SQLite — поведение одинаковое на обоих драйверах.
             $query->where(function ($q) use ($like): void {
-                $q->where('bio', 'like', $like)
-                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', $like));
+                $q->whereLike('bio', $like, caseSensitive: false)
+                    ->orWhereHas('user', fn ($u) => $u->whereLike('name', $like, caseSensitive: false));
             });
         }
 
