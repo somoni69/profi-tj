@@ -144,7 +144,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web_landing/package-lock.json
-      - run: npm ci
+      - name: "npm ci"
+        run: |
+          set -o pipefail
+          npm ci 2>&1 | tee /tmp/npm-ci.log || {
+            echo "::error::npm ci failed: $(tail -c 1500 /tmp/npm-ci.log | tr '\n' ' ')"
+            exit 1
+          }
       # Guard: production-сборка без NEXT_PUBLIC_API_URL обязана падать
       # (web_landing/src/lib/config.ts), иначе в прод уедет демо-каталог.
       - name: "Guard: production build without API URL must fail"
