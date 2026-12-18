@@ -111,7 +111,9 @@ jobs:
         run: |
           set -o pipefail
           php artisan test 2>&1 | tee /tmp/phpunit.log || {
-            echo "::error::tests failed: $(grep -aE 'FAILED|Failed asserting|Tests:' /tmp/phpunit.log | head -c 1400 | tr '\n' ' ')"
+            echo "::error::$(grep -a 'Tests:' /tmp/phpunit.log | tail -1 | tr '\n' ' ')"
+            echo "::error::failed: $(grep -aoE 'FAILED [^ ]+ [^ ]+' /tmp/phpunit.log | head -30 | tr '\n' ' ')"
+            echo "::error::sql: $(grep -aoE 'SQLSTATE\[[0-9A-Z]+\][^ ]{0,180}' /tmp/phpunit.log | head -4 | tr '\n' ' ')"
             exit 1
           }
 
