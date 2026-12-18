@@ -7,10 +7,12 @@ namespace App\Filament\Resources;
 use App\Enums\AdminRole;
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\PassportVerificationResource\Pages;
+use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Filament\Support\KycPhoto;
 use App\Filament\Support\PassportDecision;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Support\Admin\AdminActionLog;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Infolists;
@@ -210,6 +212,9 @@ class PassportVerificationResource extends Resource
             ->modalDescription('Мастер получит бейдж «Паспорт проверен» и пуш-уведомление.')
             ->action(function (PassportVerification $record): void {
                 if (PassportDecision::approve($record)) {
+                    // Журнал действий админа: только после успешного решения.
+                    app(AdminActionLog::class)->record(AdminAccess::user(), 'kyc.approve', 'verification', $record->id);
+
                     Notification::make()
                         ->success()
                         ->title('Заявка одобрена')
@@ -253,6 +258,11 @@ class PassportVerificationResource extends Resource
             ])
             ->action(function (PassportVerification $record, array $data): void {
                 if (PassportDecision::reject($record, $data['rejection_reason'])) {
+                    // Журнал действий админа: только после успешного решения.
+                    app(AdminActionLog::class)->record(AdminAccess::user(), 'kyc.reject', 'verification', $record->id, [
+                        'reason' => $data['rejection_reason'],
+                    ]);
+
                     Notification::make()
                         ->success()
                         ->title('Заявка отклонена')
@@ -300,6 +310,11 @@ class PassportVerificationResource extends Resource
             ])
             ->action(function (PassportVerification $record, array $data): void {
                 if (PassportDecision::revoke($record, $data['rejection_reason'])) {
+                    // Журнал действий админа: отзыв бейджа — тоже решение по мастеру.
+                    app(AdminActionLog::class)->record(AdminAccess::user(), 'kyc.revoke', 'verification', $record->id, [
+                        'reason' => $data['rejection_reason'],
+                    ]);
+
                     Notification::make()
                         ->success()
                         ->title('Бейдж отозван')

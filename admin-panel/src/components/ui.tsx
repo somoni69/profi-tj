@@ -28,12 +28,14 @@ export function Button({
   tone = "primary",
   type = "button",
   disabled = false,
+  ariaLabel,
 }: {
   children: ReactNode;
   onClick?: () => void;
   tone?: "primary" | "ghost" | "danger";
   type?: "button" | "submit";
   disabled?: boolean;
+  ariaLabel?: string;
 }) {
   const look = {
     primary: "bg-primary text-white hover:bg-primary-dark",
@@ -46,6 +48,7 @@ export function Button({
       type={type}
       onClick={onClick}
       disabled={disabled}
+      aria-label={ariaLabel}
       aria-busy={disabled || undefined}
       className={`pressable min-h-11 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] disabled:cursor-not-allowed disabled:opacity-60 md:min-h-0 md:py-1.5 ${look}`}
     >
@@ -131,8 +134,24 @@ export function Panel({ children }: { children: ReactNode }) {
   return <div className="rounded-2xl bg-white ring-1 ring-line md:overflow-x-auto">{children}</div>;
 }
 
-export function Table({ children }: { children: ReactNode }) {
-  return <table className="data-table w-full border-collapse text-left text-sm md:min-w-[720px]">{children}</table>;
+export function Table({
+  children,
+  caption,
+  ariaLabel,
+}: {
+  children: ReactNode;
+  caption?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <table
+      aria-label={ariaLabel}
+      className="data-table w-full border-collapse text-left text-sm md:min-w-[720px]"
+    >
+      {caption ? <caption className="sr-only">{caption}</caption> : null}
+      {children}
+    </table>
+  );
 }
 
 export function Th({ children }: { children: ReactNode }) {

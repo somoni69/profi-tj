@@ -1,4 +1,6 @@
 import type {
+  AdminActionCode,
+  AdminActionTargetType,
   InvoiceStatus,
   KycStatus,
   LeadStatus,
@@ -66,3 +68,94 @@ export const reasonLabel = {
   abuse: "Оскорбление",
   other: "Другое",
 } as const;
+
+export const adminActionLabels: Record<AdminActionCode, string> = {
+  "user.block": "Блокировка пользователя",
+  "user.unblock": "Разблокировка пользователя",
+  "category.toggle": "Включение/выключение категории",
+  "order.cancel": "Отмена заказа",
+  "kyc.approve": "Паспорт подтверждён",
+  "kyc.reject": "Паспорт отклонён",
+  "kyc.revoke": "Бейдж отозван",
+  "report.resolve": "Жалоба решена",
+  "report.dismiss": "Жалоба отклонена",
+  "lead.contacted": "Связь с лидом",
+};
+
+export const adminTargetLabels: Record<AdminActionTargetType, string> = {
+  user: "Пользователь",
+  category: "Категория",
+  order: "Заказ",
+  verification: "Проверка паспорта",
+  report: "Жалоба",
+  lead: "Лид",
+};
+
+export const adminActionCodes = [
+  "user.block",
+  "user.unblock",
+  "category.toggle",
+  "order.cancel",
+  "kyc.approve",
+  "kyc.reject",
+  "kyc.revoke",
+  "report.resolve",
+  "report.dismiss",
+  "lead.contacted",
+] as const satisfies readonly AdminActionCode[];
+
+export const adminTargetTypes = [
+  "user",
+  "category",
+  "order",
+  "verification",
+  "report",
+  "lead",
+] as const satisfies readonly AdminActionTargetType[];
+
+/** Неизвестный код показываем как есть — журнал не должен молчать о новом действии. */
+export function actionTitle(action: string): string {
+  const labels: Partial<Record<AdminActionCode, string>> = adminActionLabels;
+  return labels[action as AdminActionCode] ?? action;
+}
+
+export function targetTitle(targetType: string): string {
+  const labels: Partial<Record<AdminActionTargetType, string>> = adminTargetLabels;
+  return labels[targetType as AdminActionTargetType] ?? targetType;
+}
+
+/** Ключи деталей в `meta`: сервер шлёт английские, панель показывает по-русски. */
+export const adminMetaLabels: Record<string, string> = {
+  from: "было",
+  to: "стало",
+  status: "статус",
+  reason: "причина",
+  active: "активна",
+};
+
+/** Значения статусов в `meta` — те же слова, что и в остальных разделах панели. */
+export const adminMetaValueLabels: Record<string, string> = {
+  active: "активен",
+  blocked: "заблокирован",
+  deleted: "удалён",
+  pending: "в ожидании",
+  approved: "одобрен",
+  rejected: "отклонён",
+  resolved: "решена",
+  dismissed: "отклонена",
+  cancelled: "отменён",
+  contacted: "связались",
+  published: "опубликован",
+  in_progress: "в работе",
+  completed: "завершён",
+};
+
+/** Ключ детали: известный — по-русски, неизвестный — как прислал сервер. */
+export function metaKeyLabel(key: string): string {
+  return adminMetaLabels[key] ?? key;
+}
+
+/** Значение детали: известные статусы — по-русски, остальное как есть. */
+export function metaValueLabel(value: string): string {
+  return adminMetaValueLabels[value] ?? value;
+}

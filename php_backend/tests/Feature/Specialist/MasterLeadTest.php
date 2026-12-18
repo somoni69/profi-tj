@@ -46,6 +46,29 @@ it('creates a master lead with status new', function () {
     ]);
 });
 
+it('does not create a duplicate when the same lead is submitted twice', function () {
+    $first = $this->postJson('/api/v1/leads', leadPayload());
+    $first->assertCreated();
+
+    $second = $this->postJson('/api/v1/leads', leadPayload());
+    $second->assertCreated();
+
+    // Тот же заказ возвращает ту же заявку: в очереди модератора не будет дубля.
+    expect($second->json('data.id'))->toBe($first->json('data.id'))
+        ->and($second->json('data.status'))->toBe('new');
+
+    expect(MasterLead::query()->count())->toBe(1);
+});
+
+it('creates a new lead when the data differs', function () {
+    $this->postJson('/api/v1/leads', leadPayload())->assertCreated();
+
+    // Другое имя — другая заявка (мастер перезаявился с исправленным именем).
+    $this->postJson('/api/v1/leads', leadPayload(['name' => 'Усто Азиз']))->assertCreated();
+
+    expect(MasterLead::query()->count())->toBe(2);
+});
+
 it('validates phone format and known slugs', function () {
     $this->postJson('/api/v1/leads', leadPayload(['phone' => '901234567']))
         ->assertStatus(422)
@@ -106,7 +129,9 @@ it('rate limits leads to 3 per day per phone, so a spoofed ip cannot bypass the 
         ->assertStatus(429)
         ->assertHeader('Retry-After');
 
-    expect(MasterLead::query()->count())->toBe(3);
+    // Квота считает каждую попытку, но одинаковые анкеты не плодят дубли:
+    // в очереди модератора остаётся одна строка.
+    expect(MasterLead::query()->count())->toBe(1);
 });
 
 it('keeps the per-ip quota for a different phone number', function () {

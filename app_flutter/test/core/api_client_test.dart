@@ -279,4 +279,39 @@ void main() {
       expect(failure.statusCode, 500);
     }
   });
+
+  test('5xx → request_id из тела попадает в ошибку', () async {
+    final adapter = FakeAdapter(
+      (_) async => jsonResponse(500, {
+        'message': 'Внутренняя ошибка сервера.',
+        'request_id': '01a2879b-c404-f70c8-9787-4c4cfa421fa4',
+      }),
+    );
+    final api = clientWith(adapter);
+    try {
+      await api.get('/wallet');
+      fail('должно бросить ServerFailure');
+    } on ServerFailure catch (failure) {
+      expect(failure.requestId, '01a2879b-c404-f70c8-9787-4c4cfa421fa4');
+    }
+  });
+
+  test('5xx → request_id берётся из заголовка, если тела нет', () async {
+    final adapter = FakeAdapter(
+      (_) async => jsonResponse(
+        503,
+        {'message': 'Сервис недоступен.'},
+        headers: {
+          'X-Request-Id': ['01a2879b-e6c8-7266-a6e2-b4536633beff'],
+        },
+      ),
+    );
+    final api = clientWith(adapter);
+    try {
+      await api.get('/wallet');
+      fail('должно бросить ServerFailure');
+    } on ServerFailure catch (failure) {
+      expect(failure.requestId, '01a2879b-e6c8-7266-a6e2-b4536633beff');
+    }
+  });
 }

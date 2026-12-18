@@ -901,6 +901,11 @@ class AppL10nRu extends AppL10n {
   String get errorConflict => 'Действие уже выполнено. Обновите экран.';
 
   @override
+  String errorRequestId(Object code) {
+    return 'Код запроса: $code';
+  }
+
+  @override
   String ordersFeedCardClient(String name) {
     return 'Заказчик: $name';
   }

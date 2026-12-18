@@ -14,7 +14,10 @@ return [
     ])),
     'allowed_origins_patterns' => [],
     'allowed_headers' => ['*'],
-    'exposed_headers' => ['Retry-After'],
+    // Idempotent-Replay — браузерный клиент должен видеть, был ли запрос
+    // повтором; X-Request-Id — чтобы пользователь назвал id запроса в
+    // поддержке (docs/api-contract.md, §Идемпотентность и §Наблюдаемость).
+    'exposed_headers' => ['Retry-After', 'Idempotent-Replay', 'X-Request-Id'],
     'max_age' => 86400,
     'supports_credentials' => false,
 ];

@@ -9,6 +9,7 @@ use App\Modules\Verification\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
-    Route::post('/verification/passport', [VerificationController::class, 'store']);
+    Route::post('/verification/passport', [VerificationController::class, 'store'])
+        ->middleware('throttle:verification-upload');
     Route::get('/verification/status', [VerificationController::class, 'status']);
 });

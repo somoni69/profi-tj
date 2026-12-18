@@ -19,6 +19,8 @@ use Illuminate\Queue\SerializesModels;
  * Матчинг опубликованного заказа: активные мастера с услугой по категории
  * заказа (или её родительской) в городе заказа + гео-радиус мастера.
  * Каждому подходящему — SendPushJob (локаль мастера ru/tg).
+ * У доставки есть ключ дедупликации (заказ + мастер): повторный запуск
+ * джобы (ретрай) не отправляет второе уведомление.
  */
 class MatchSpecialistsJob implements ShouldQueue
 {
@@ -66,10 +68,12 @@ class MatchSpecialistsJob implements ShouldQueue
         foreach ($masters as $master) {
             [$title, $body] = $this->message($order, $pricing, $master->locale ?? 'ru');
 
+            // Ключ доставки — на пару (заказ, мастер): повторный запуск джобы
+            // (ретрай) не должен слать второе уведомление тому же мастеру.
             SendPushJob::dispatch($master, $title, $body, [
                 'type' => 'order_published',
                 'order_id' => $order->id,
-            ]);
+            ], dedupeKey: "order:{$order->id}:order_published:{$master->id}");
         }
     }
 

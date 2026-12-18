@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Http\Controllers\HealthController;
+use App\Http\Middleware\RequestId;
+use App\Http\Middleware\SecurityHeaders;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Review;
@@ -34,6 +37,13 @@ class AppServiceProvider extends ServiceProvider
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(base_path('routes/admin.php'));
+
+        // Публичный health-эндпоинт: вне группы 'api' — без сессии и без
+        // глобального лимита API (мониторинг не должен съедать квоту).
+        // Laravel отдаёт свой /up (bootstrap/app.php → withRouting(health: '/up')) —
+        // не дублируем его: /up проверяет «процесс отвечает», /health — зависимости.
+        Route::get('/health', HealthController::class)
+            ->middleware([RequestId::class, SecurityHeaders::class]);
 
         // Глобальный лимит API (аудит B-H6). Лимит 'api' вешается на всю
         // группу 'api' в bootstrap/app.php ($middleware->throttleApi()).

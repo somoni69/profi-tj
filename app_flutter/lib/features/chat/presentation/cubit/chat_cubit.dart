@@ -153,6 +153,10 @@ class ChatCubit extends Cubit<ChatState> {
   /// [attachmentPath] — путь к сжатому фото: с ним допустим пустой текст
   /// (фото без подписи), длина текста по-прежнему ≤2000.
   Future<void> send(String body, {String? attachmentPath}) async {
+    // Отправка уже в полёте: повторный тап не должен уйти вторым сообщением
+    // — собеседник увидел бы два одинаковых. Тот же приём, что в
+    // OrderDraftCubit.publish (if (state.publishing) return;).
+    if (state.sending) return;
     final text = body.trim();
     if (text.length > 2000) return;
     if (text.isEmpty && attachmentPath == null) return;

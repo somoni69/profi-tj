@@ -73,6 +73,25 @@ void main() {
       );
     });
 
+    test('после успешной публикации ключ не остаётся в prefs', () async {
+      final cubit = createCubit();
+      fillDraft(cubit);
+      await loginDemo();
+
+      await cubit.publish();
+      expect(cubit.state.publishedOrder, isNotNull);
+
+      // Черновик с ключом идемпотентности удалён целиком: следующий заказ
+      // получит свежий ключ.
+      final prefs = getIt<SharedPreferences>();
+      expect(prefs.getString(OrderDraftCubit.draftKey), isNull);
+      final leaked = prefs.getKeys().where((key) {
+        final value = prefs.get(key);
+        return value is String && value.contains('publish_key');
+      });
+      expect(leaked, isEmpty);
+    });
+
     test('черновик восстанавливается между сессиями', () async {
       final first = createCubit();
       fillDraft(first);

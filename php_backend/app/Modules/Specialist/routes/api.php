@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('specialist/services', [SpecialistServiceController::class, 'store']);
     Route::delete('specialist/services/{id}', [SpecialistServiceController::class, 'destroy']);
 
-    Route::post('specialist/portfolio', [SpecialistPortfolioController::class, 'store']);
+    Route::post('specialist/portfolio', [SpecialistPortfolioController::class, 'store'])
+        ->middleware('throttle:portfolio-upload');
     Route::delete('specialist/portfolio/{id}', [SpecialistPortfolioController::class, 'destroy']);
 });

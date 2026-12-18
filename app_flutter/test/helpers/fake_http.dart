@@ -22,8 +22,18 @@ class FakeAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) {
+  ) async {
     requests.add(options);
+    // Тело запроса читаем до ответа — так же, как это делает сервер. Иначе
+    // multipart-файл остаётся открытым (Windows держит хендл) и временный
+    // каталог с фото не удаляется.
+    if (requestStream != null) {
+      try {
+        await requestStream.drain<void>();
+      } catch (_) {
+        // Тело не прочиталось — ответ всё равно отдаём.
+      }
+    }
     return handler(options);
   }
 }

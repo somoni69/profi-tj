@@ -285,6 +285,7 @@
   "errorUnknown": "Неизвестная ошибка",
   "errorForbidden": "Доступ запрещён",
   "errorConflict": "Действие уже выполнено. Обновите экран.",
+  "errorRequestId": "Код запроса: {code}",
   "ordersFeedCardClient": "Заказчик: {name}",
   "@ordersFeedCardClient": { "placeholders": { "name": { "type": "String" } } },
   "distanceKm": "{km} км",

@@ -77,6 +77,12 @@ export function dismissNotice(): void {
   emit();
 }
 
+/** Внешние разделы (журнал действий) сообщают об ошибках через общий баннер панели. */
+export function notify(next: Notice | null): void {
+  setNotice(next);
+  emit();
+}
+
 function setNotice(next: Notice | null) {
   notice = next;
 }

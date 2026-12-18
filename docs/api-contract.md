@@ -26,7 +26,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Specialist
 
-- `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP **и** 3/сутки на телефон (ключ — нормализованный `+992XXXXXXXXX`), поэтому подмена `X-Forwarded-For` квоту не обходит.
+- `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP **и** 3/сутки на телефон (ключ — нормализованный `+992XXXXXXXXX`), поэтому подмена `X-Forwarded-For` квоту не обходит; лимиты считают каждую попытку. Повтор той же анкеты (те же телефон, имя, город и категория за сутки) возвращает `201` с id уже созданной заявки — в очереди модератора дублей не появляется.
 - `GET /specialists` public — фильтры `category_id, city_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,slug,name_ru,name_tg}|null, services: [{category_id, category_slug, price_from_tjs, price_unit}], distance_km?}`. Района у мастера в схеме нет, поэтому `district_id` не поддерживается и отвечает **422 (`errors.district_id`)** — раньше он молча игнорировался и клиент получал неотфильтрованный список. Район уточняйте через `lat`/`lng` + `radius_km`.
 - `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews. `base_latitude`/`base_longitude` в публичном ответе нет (дом мастера). Свои координаты — только `GET /specialist/profile`. `distance_km` в списке — целые километры.
 - `GET /specialist/profile` (specialist) → свой профиль.
@@ -41,7 +41,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Orders
 
-- `POST /orders` (client) — `{category_id, city_id, district_id?, title ≤200, description, budget_tjs?, address_text?, latitude?, longitude?, desired_date?, urgency: urgent|today|flexible, attachments?: multipart photos[] до 5}` → OrderResource, status=published. Событие OrderPublished → job матчинга (category+city, гео-радиус) → push мастерам.
+- `POST /orders` (client) — `{category_id, city_id, district_id?, title ≤200, description, budget_tjs?, address_text?, latitude?, longitude?, desired_date?, urgency: urgent|today|flexible, attachments?: multipart photos[] до 5}` → OrderResource, status=published. Событие OrderPublished → job матчинга (category+city, гео-радиус) → push мастерам. Заголовок `Idempotency-Key` (необязательный, 8–80 `[A-Za-z0-9._:-]`): тот же ключ и то же тело возвращают **тот же заказ** (`Idempotent-Replay: true`) — обрыв ответа не создаёт второй заказ; тот же ключ с другим телом — 422 (`errors.Idempotency-Key`). Без заголовка ответ несёт `Idempotent-Replay: false`. Фото в отпечаток запроса не входят: при повторе заказ не создаётся заново и фото второй раз не загружаются.
 - `GET /orders/my` (client) → пагинация своих заказов.
 - `GET /orders/feed` (specialist) — фильтры `category_id?, city_id?, district_id?, lat?, lng?, radius_km?` → пагинированные опубликованные заказы, подходящие по услугам мастера; OrderCardResource `{id, title, description, budget_tjs, category: {id,name_ru,name_tg}, city, district?, address_text?, desired_date?, urgency, bids_count, created_at, client: {name}}` (телефон клиента скрыт).
 - `GET /orders/{id}` → OrderResource (client-владелец видит bids; специалист видит заказ без контактов клиента до обмена). Специалист без своего отклика видит только опубликованный заказ своей категории, иначе 404.
@@ -73,6 +73,21 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `GET /specialists/{userId}/reviews` public → пагинация `[{id, rating, comment, client_name, created_at}]`. Не-UUID в `{userId}` → 404.
 - `POST /reports` public — `{reportable_type: "user"|"order"|"review", reportable_id, reason: spam|fraud|abuse|other, comment?}` → 201. UGC-модерация в админке. Rate limit: 10/сутки на IP, 10/сутки на пользователя (если вошёл), 15/сутки на один объект жалобы. На публичных маршрутах вошедший по Bearer опознаётся до throttle (`ResolveSanctumUser` первым в группе `api`): `reporter_id` пишется, per-user бакет и запрет жалобы на себя работают; битый/просроченный токен трактуется как гость. Гость: `reporter_id=null` (требование ревью сторов, AGENTS.md п.8). Валидный UUID без существующего объекта → 404 (`{"message": "Объект жалобы не найден."}`); невалидный формат UUID → 422; жалоба на себя → 422. Гость получает тот же 404 — по коду ответа нельзя отличить «жалоба принята» от «объекта нет».
 
+## Идемпотентность (Idempotency-Key)
+
+Заголовок `Idempotency-Key` — необязательный, 8–80 символов `[A-Za-z0-9._:-]`. Ключ уникален **в паре (пользователь, операция)**: один и тот же ключ на разных операциях — не конфликт.
+
+| Операция | Эндпоинт | Отпечаток (что считается тем же запросом) |
+|---|---|---|
+| `orders.create` | `POST /orders` | category_id, city_id, district_id, title, description, budget_tjs, address_text, latitude, longitude, desired_date, urgency (фото — нет) |
+| `orders.bid` | `POST /orders/{id}/bids` | order_id, message, proposed_price_tjs |
+| `orders.open-contact` | `POST /orders/{id}/open-contact` | order_id, bid_id |
+| `wallet.topup` | `POST /wallet/topup` | amount_tjs, provider |
+
+Правила общие: тот же ключ + тот же отпечаток → сохранённый ответ без повторной мутации, заголовок ответа `Idempotent-Replay: true`; тот же ключ + другой отпечаток → **422** (`errors.Idempotency-Key`); без заголовка поведение прежнее (мутация выполняется всегда). Ключ хранится вместе с ответом в той же транзакции, что и мутация: откат мутации стирает и ключ. Провалившийся запрос (сеть, 5xx) ключа не оставляет — повтор уходит с тем же ключом.
+
+Записи идемпотентности хранятся `IDEMPOTENCY_RETENTION_DAYS` (по умолчанию 30) дней — столько живёт окно, в котором повтор с тем же ключом возвращает сохранённый ответ. После этого запись удаляется ежедневной командой `orders:prune-idempotency-records`; клиенту это не мешает: на каждое действие он генерирует свежий ключ, а повтор после обрыва связи случается в первые минуты.
+
 ## Лимиты
 
 Общий предохранитель: 60 запросов/мин на пользователя (или на IP для гостя) — группа `api`. Точечные лимиты поверх него:
@@ -88,10 +103,21 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 | `POST /webhooks/payments/{provider}` | 30/мин | IP |
 | `POST /reports` | 10/сут + 10/сут + 15/сут | IP / пользователь / объект |
 | `PATCH /auth/*` | 20/мин | пользователь |
+| `POST /specialist/portfolio` | 10/мин | пользователь |
+| `POST /verification/passport` | 5/мин | пользователь |
 
-Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).
+Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в R2 на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
 
-Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону.
+Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT` (в `config/profi.php` → `rate_limits`).
+
+Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону. Поведение зафиксировано тестом `php_backend/tests/Feature/Core/ClientIpResolutionTest.php`.
+
+## Наблюдаемость и служебные эндпоинты
+
+- `GET /health` public — проверка зависимостей сервиса. Эндпоинт **вне базового префикса** `/api/v1` (то есть `{API}/health`) и вне группы `api`: без сессии и без глобального лимита, чтобы мониторинг не съедал квоту API. Ответ: `200 {data: {status: "ok"|"degraded", checks: {database: "ok"|"fail", cache: ..., storage: ..., queue: ...}}}`; `503` и `status: "degraded"`, если упали критичные зависимости (`database`, `cache`) — остальные проверки всё равно выполняются. Наружу отдаются только имена проверок и `ok`/`fail`: ни версий, ни путей, ни DSN, ни текстов исключений (детали — в логах). Laravel-овский `/up` (liveness: «процесс отвечает») остаётся платформенным healthcheck'ом Railway — `/health` для дашбордов и мониторинга: 503 перезапускать контейнер, который просто деградировал, не должен.
+- Заголовок `X-Request-Id` — идентификатор запроса. Клиент может прислать свой (8–64 символа `[A-Za-z0-9._:-]`): валидный возвращается в ответе как есть, невалидный заменяется на UUID v7. Ответ **всегда** содержит `X-Request-Id`; тот же id попадает в контекст логов запроса. Мобильный клиент показывает его пользователю в тексте 5xx-ошибки («Код запроса: …»), чтобы он мог назвать его в поддержке.
+- В ответе 5xx к `{"message", "errors"}` добавляется **аддитивное** поле `request_id` (тот же id, что в заголовке): пользователь называет его в поддержке, по нему запрос находится в логах. Для 4xx поле не добавляется.
+- Ответы API снабжены защитными заголовками: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`; `Strict-Transport-Security` добавляется только для secure-запросов.
 
 ## Пагинация
 
@@ -101,6 +127,8 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 События: новый заказ по матчингу (`order_published`), новый отклик клиенту, отклик принят (`bid_accepted`), отклик отклонён при выборе другого мастера (`bid_rejected`), контакты открыты, KYC approved/rejected/revoked, пополнение баланса (`topup_credited`), сообщение в чате (`chat_message`). Два пути доставки: события модуля Orders идут через очередь (`SendPushJob` → `PushNotifierInterface`, лог-драйвер в local/testing, FCM в проде); KYC (`PassportDecision`), пополнение (`PaymentService`) и чат шлют через `PushNotifierInterface` напрямую, best-effort — сбой push не ломает основную операцию.
 
+**Дубли при ретрае.** `MatchSpecialistsJob` (tries=3) при повторном запуске не должен слать второе уведомление о том же заказе тому же мастеру. Для этого ведётся учёт доставок в таблице `push_deliveries`: `dedupe_key` (уникальный; для `order_published` — `order:{order_id}:order_published:{user_id}`, ключ на пару «заказ + мастер»), `user_id`, `type`, `status` (`pending` → `sent`), `attempts`, `sent_at`. Джоба перед отправкой «захватывает» доставку: если по ключу уже есть запись в статусе `sent` — отправка пропускается (дубль не отправляется); если запись `pending` — это ретрай после неудачной отправки, отправка повторяется. Неудачная отправка оставляет запись в `pending`, чтобы ретрай джобы мог её повторить. Записи старше `PUSH_DELIVERY_RETENTION_DAYS` (по умолчанию 30) чистит artisan-команда `push-deliveries:prune` (расписание — ежедневно). Учёт доставок включён только для push с явным `dedupe_key`; остальные события (`bid_received`, `bid_accepted`, `bid_rejected`, `contacts_exchanged`, `topup_credited`, KYC, чат) шлются как раньше — без изменений.
+
 ## Admin JSON (панель `admin-panel`, не Filament)
 
 Отдельный JSON для Next-панели. Filament по `/admin` остаётся. Токен Sanctum в браузер не отдаётся: Next кладёт его в httpOnly-cookie `profi_admin_token` и ходит на Laravel сам. Пользователя эти маршруты не создают.
@@ -108,7 +136,8 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 - `POST /admin/otp` public — `{phone}` → 202 `{data: {expires_in, retry_after}}`. Те же лимиты, что у `/auth/send-otp`.
 - `POST /admin/verify` public — `{phone, code}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}` только если пользователь уже есть, роль `admin` или `moderator`, статус `active`. Иначе 403, учётка не создаётся.
 - `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые. Коллекции деска обрезаны последними 50 строками (категории — 100); полное число строк каждой коллекции отдаётся аддитивным `data.totals` (для модератора у скрытых коллекций 0) — панель по нему показывает плашку «Показаны последние N из M» и честно помечает пустые состояния внутри показанных строк.
-- Запись только у `admin`: блок/разблок пользователя, вкл/выкл категории, отмена заказа, решение KYC и жалобы, лид «связались». Модератор на этих маршрутах получает 403.
+- `GET /admin/actions` — журнал действий администраторов (`auth:sanctum`, роль панели, **только admin**: модератору 403). Фильтры: `action`, `actor_id`, `target_type`, `from`, `to` (ISO-даты), `page` (20 на страницу) → `{data: [{id, actor_id, actor_name, action, target_type, target_id, meta, created_at}], links, meta}`. `action`: `user.block`, `user.unblock`, `category.toggle`, `order.cancel`, `kyc.approve`, `kyc.reject`, `kyc.revoke`, `report.resolve`, `report.dismiss`, `lead.contacted`; `target_type`: `user`, `category`, `order`, `verification`, `report`, `lead`. Журнал append-only: строка пишется при каждом действии админа — и в JSON-деске, и в Filament; `meta` — детали (`from`/`to`, `status`, `reason`, `active`). Запись переживает удаление аккаунта админа: `actor_id` становится null, `actor_name` сохраняется.
+- Запись только у `admin`: `POST /admin/users/{userId}/block`, `POST /admin/users/{userId}/unblock`, `PATCH /admin/categories/{categoryId}`, `POST /admin/orders/{orderId}/cancel`, `POST /admin/verifications/{verificationId}/approve`, `POST /admin/verifications/{verificationId}/reject`, `POST /admin/reports/{reportId}/resolve`, `POST /admin/reports/{reportId}/dismiss`, `POST /admin/leads/{leadId}/contacted`. Модератор на этих маршрутах получает 403.
 
 Фото паспорта в этот JSON не входят.
 
@@ -132,6 +161,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 | Лиды мастеров | список+«связались» | список+«связались» | admin |
 | Счета пополнений | список+карточка | список | admin; moderator — пусто |
 | Журнал кошелька | список+карточка | список | admin; moderator — пусто |
+| Журнал действий админа | — | `GET /admin/actions` + раздел «Журнал действий» | admin |
 
 Известные осознанные асимметрии: отзыв одобренного KYC и CRUD категорий/пользователей — только Filament; desk-решение по KYC не показывает фото (решение должно приниматься после просмотра в Filament). Токен приложения (`ability: api`) ни одну поверхность не открывает.
 

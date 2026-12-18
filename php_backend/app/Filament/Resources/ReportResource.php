@@ -14,6 +14,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
+use App\Support\Admin\AdminActionLog;
 use Filament\Actions;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
@@ -276,6 +277,15 @@ class ReportResource extends Resource
             'status' => $status,
             'resolved_by' => Auth::id(),
         ]);
+
+        // Журнал действий админа: только после успешного решения.
+        app(AdminActionLog::class)->record(
+            AdminAccess::user(),
+            $status === ReportStatus::Resolved ? 'report.resolve' : 'report.dismiss',
+            'report',
+            $record->id,
+            ['status' => $status->value],
+        );
 
         Notification::make()
             ->success()

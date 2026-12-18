@@ -20,7 +20,9 @@ class DemoOrdersRepository implements OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths = const [],
+    String? idempotencyKey,
   }) async =>
+      // Demo-режим работает без бэкенда: ключ идемпотентности не нужен.
       _store.publishOrder(
         categoryId: categoryId,
         cityId: cityId,

@@ -1,13 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:profi_tj/core/demo/demo_store.dart';
+import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
+import 'package:profi_tj/core/network/session_events.dart';
+import 'package:profi_tj/core/network/token_storage.dart';
+import 'package:profi_tj/features/auth/domain/auth_repository.dart';
+import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/bid_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_details_cubit.dart';
+import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
 import 'package:profi_tj/features/wallet/domain/entities.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/harness.dart';
 
 /// Репозиторий-заглушка: записывает ключи идемпотентности и по флагу
 /// падает (сбой сети — как после обрыва связи).
@@ -15,9 +25,11 @@ class _RecordingOrdersRepository implements OrdersRepository {
   bool failBid = false;
   bool failOpenContact = false;
   bool failById = false;
+  bool failCreate = false;
 
   final List<String> bidKeys = [];
   final List<String> contactKeys = [];
+  final List<String> createKeys = [];
 
   @override
   Future<Bid> createBid(
@@ -84,7 +96,19 @@ class _RecordingOrdersRepository implements OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths = const [],
-  }) => throw UnimplementedError();
+    String? idempotencyKey,
+  }) async {
+    createKeys.add(idempotencyKey ?? '');
+    if (failCreate) throw const NetworkFailure();
+    return Order(
+      id: 'order-new',
+      title: title,
+      description: description,
+      categoryId: categoryId,
+      createdAt: DateTime(2026, 1, 1),
+      clientId: 'user-demo',
+    );
+  }
 
   @override
   Future<Page<Order>> myOrders({int page = 1}) => throw UnimplementedError();
@@ -284,5 +308,193 @@ void main() {
         expect(repo.contactKeys.last, repo.contactKeys.first);
       },
     );
+  });
+
+  group('OrderDraftCubit: ключ идемпотентности', () {
+    late AuthCubit authCubit;
+
+    setUp(() async {
+      await setupDemoDependencies();
+      // Свой AuthCubit без bootstrap(): состояние сессии не зависит от гонки
+      // между фоновой инициализацией и входом в demo-режиме.
+      authCubit = AuthCubit(
+        repository: getIt<AuthRepository>(),
+        tokenStorage: getIt<TokenStorage>(),
+        prefs: getIt<SharedPreferences>(),
+        events: getIt<SessionEvents>(),
+      );
+      addTearDown(authCubit.close);
+      await authCubit.onLoggedIn(getIt<DemoStore>().login('+992901234567'));
+    });
+    tearDown(tearDownDependencies);
+
+    OrderDraftCubit draftCubit(_RecordingOrdersRepository repo) {
+      final cubit = OrderDraftCubit(
+        repo,
+        authCubit,
+        getIt<SharedPreferences>(),
+      );
+      addTearDown(cubit.close);
+      return cubit;
+    }
+
+    void fillDraft(OrderDraftCubit cubit) {
+      cubit.setCategory('sub-plumber');
+      cubit.updateDetails(
+        title: 'Течёт кран',
+        description: 'Нужно заменить кран на кухне',
+      );
+      cubit.updatePlace(
+        cityId: 'city-dushanbe',
+        districtId: 'dist-sino',
+        address: 'ул. Рудаки 10',
+        budgetInput: '100',
+        urgency: Urgency.today,
+      );
+    }
+
+    test('повтор после сбоя сети уходит с тем же ключом', () async {
+      final repo = _RecordingOrdersRepository()..failCreate = true;
+      final cubit = draftCubit(repo);
+      fillDraft(cubit);
+
+      await cubit.publish();
+      expect(cubit.state.error, isA<NetworkFailure>());
+
+      await cubit.publish();
+      expect(repo.createKeys, hasLength(2));
+      // Тот же заказ — тот же ключ: backend вернёт тот же заказ, а не создаст
+      // второй.
+      expect(repo.createKeys.last, repo.createKeys.first);
+    });
+
+    test('после успеха следующий заказ получает новый ключ', () async {
+      final repo = _RecordingOrdersRepository();
+      final cubit = draftCubit(repo);
+      fillDraft(cubit);
+
+      await cubit.publish();
+      expect(cubit.state.publishedOrder, isNotNull);
+      expect(repo.createKeys, hasLength(1));
+
+      // Новый заказ: черновик заполняем заново.
+      fillDraft(cubit);
+      await cubit.publish();
+      expect(cubit.state.publishedOrder, isNotNull);
+
+      expect(repo.createKeys, hasLength(2));
+      expect(repo.createKeys.last, isNot(repo.createKeys.first));
+    });
+
+    test('изменение полей черновика — новый ключ', () async {
+      final repo = _RecordingOrdersRepository()..failCreate = true;
+      final cubit = draftCubit(repo);
+      fillDraft(cubit);
+
+      await cubit.publish();
+      cubit.updateDetails(title: 'Течёт кран в ванной');
+      await cubit.publish();
+
+      expect(repo.createKeys, hasLength(2));
+      expect(repo.createKeys.last, isNot(repo.createKeys.first));
+    });
+
+    test('ключ переживает перезапуск приложения', () async {
+      final repo = _RecordingOrdersRepository()..failCreate = true;
+      final first = draftCubit(repo);
+      fillDraft(first);
+
+      await first.publish();
+      expect(first.state.error, isA<NetworkFailure>());
+      expect(repo.createKeys, hasLength(1));
+
+      // Приложение убили сразу после отправки: черновик и ключ остались
+      // в SharedPreferences.
+      final prefs = getIt<SharedPreferences>();
+      final saved = prefs.getString(OrderDraftCubit.draftKey);
+      expect(saved, isNotNull);
+      expect(saved, contains('publish_key'));
+
+      // Перезапуск приложения: новый кубит с теми же prefs.
+      final second = draftCubit(repo)..restore();
+      expect(second.state.title, 'Течёт кран');
+
+      await second.publish();
+      expect(repo.createKeys, hasLength(2));
+      // Тот же ключ: backend вернёт тот же заказ, а не создаст второй.
+      expect(repo.createKeys.last, repo.createKeys.first);
+    });
+
+    test('изменённый черновик после перезапуска — новый ключ', () async {
+      final repo = _RecordingOrdersRepository()..failCreate = true;
+      final first = draftCubit(repo);
+      fillDraft(first);
+
+      await first.publish();
+      final firstKey = repo.createKeys.single;
+
+      // Черновик после сбоя поправили — действие изменилось.
+      first.updateDetails(title: 'Течёт кран в ванной');
+      await first.close();
+
+      final second = draftCubit(repo)..restore();
+      expect(second.state.title, 'Течёт кран в ванной');
+
+      await second.publish();
+      expect(repo.createKeys, hasLength(2));
+      // Прежний ключ не переиспользуется: сервер ответил бы 422 «ключ уже
+      // использован с другими параметрами».
+      expect(repo.createKeys.last, isNot(firstKey));
+    });
+
+    test(
+      'после успешной публикации черновик и ключ удалены из prefs',
+      () async {
+        final repo = _RecordingOrdersRepository();
+        final cubit = draftCubit(repo);
+        fillDraft(cubit);
+
+        await cubit.publish();
+        expect(cubit.state.publishedOrder, isNotNull);
+
+        final prefs = getIt<SharedPreferences>();
+        expect(prefs.getString(OrderDraftCubit.draftKey), isNull);
+        // Ключа не осталось ни в черновике, ни где-либо ещё в prefs.
+        final leaked = prefs.getKeys().where((key) {
+          final value = prefs.get(key);
+          return value is String && value.contains('publish_key');
+        });
+        expect(leaked, isEmpty);
+      },
+    );
+
+    test('смена пользователя: ключ не подхватывается другим', () async {
+      final repo = _RecordingOrdersRepository()..failCreate = true;
+      final first = draftCubit(repo);
+      fillDraft(first);
+
+      await first.publish();
+      final firstKey = repo.createKeys.single;
+
+      final prefs = getIt<SharedPreferences>();
+      expect(
+        prefs.getString(OrderDraftCubit.draftKey),
+        contains('publish_key'),
+      );
+
+      // Выход из аккаунта стирает черновик вместе с ключом.
+      await authCubit.logout();
+      expect(prefs.getString(OrderDraftCubit.draftKey), isNull);
+
+      // Другой пользователь: черновика нет — ключа тоже нет.
+      await authCubit.onLoggedIn(getIt<DemoStore>().login('+992900000000'));
+      final second = draftCubit(repo)..restore();
+      expect(second.state.title, isEmpty);
+
+      fillDraft(second);
+      await second.publish();
+      expect(repo.createKeys, hasLength(2));
+      expect(repo.createKeys.last, isNot(firstKey));
+    });
   });
 }

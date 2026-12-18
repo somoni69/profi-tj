@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\RateLimiter;
  * Предрегистрация мастера с SEO-лендинга (public).
  *
  * Rate limit: 5 заявок в сутки на IP + 3 заявки в сутки на телефон.
- * IP-лимита недостаточно: при trustProxies(at: '*') $request->ip() берётся из
- * X-Forwarded-For, который клиент может подменить. Лимит по нормализованному
- * номеру (+992 + 9 цифр) обходит подмену IP.
+ * IP берётся у края прокси (Laravel при trustProxies(at: '*') доверяет только
+ * адресу, открывшему соединение), но лимит по телефону нужен отдельно: он
+ * защищает и от прямых обращений мимо прокси, и просто от спама одним
+ * номером. Ключ — нормализованный номер (+992 + 9 цифр).
  */
 class MasterLeadController
 {
@@ -40,8 +41,30 @@ class MasterLeadController
             }
         }
 
+        // Счётчики лимитов считают КАЖДУЮ попытку (в том числе повтор той же
+        // анкеты): квота по телефону должна защищать и от спама одинаковыми
+        // заявками.
         RateLimiter::hit($ipKey, self::WINDOW_SECONDS);
         RateLimiter::hit($phoneKey, self::WINDOW_SECONDS);
+
+        // Повтор той же анкеты (обрыв ответа, повторный клик) не должен создавать
+        // вторую строку: в очереди модератора дубли мешают. Совпадение — по
+        // телефону, имени, городу и категории за сутки: та же анкета, а
+        // перезаявка с другими данными — новая строка.
+        $existing = MasterLead::query()
+            ->where('phone', $data['phone'])
+            ->where('name', $data['name'])
+            ->where('city_slug', $data['city_slug'])
+            ->where('category_slug', $data['category_slug'])
+            ->where('created_at', '>=', now()->subDay())
+            ->latest()
+            ->first();
+
+        if ($existing !== null) {
+            return response()->json([
+                'data' => ['id' => $existing->id, 'status' => $existing->status],
+            ], 201);
+        }
 
         $lead = MasterLead::query()->create([
             'name' => $data['name'],

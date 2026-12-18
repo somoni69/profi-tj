@@ -8,8 +8,10 @@ use App\Enums\AdminRole;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Filament\Resources\UserResource\Pages;
+use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Auth\Models\User;
+use App\Support\Admin\AdminActionLog;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists;
@@ -197,8 +199,17 @@ class UserResource extends Resource
             ->modalDescription('Пользователь потеряет доступ к приложению и админке.')
             ->visible(fn (User $record): bool => $record->status === UserStatus::Active)
             ->action(function (User $record): void {
+                $from = $record->status?->value ?? UserStatus::Active->value;
+
                 $record->update(['status' => UserStatus::Blocked]);
                 $record->tokens()->delete();
+
+                // Журнал действий админа: пишем только после успешного
+                // изменения (иначе в журнале будут записи о неудачах).
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'user.block', 'user', $record->id, [
+                    'from' => $from,
+                    'to' => UserStatus::Blocked->value,
+                ]);
 
                 Notification::make()
                     ->success()
@@ -215,7 +226,14 @@ class UserResource extends Resource
             ->color('success')
             ->visible(fn (User $record): bool => $record->status === UserStatus::Blocked)
             ->action(function (User $record): void {
+                $from = $record->status?->value ?? UserStatus::Blocked->value;
+
                 $record->update(['status' => UserStatus::Active]);
+
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'user.unblock', 'user', $record->id, [
+                    'from' => $from,
+                    'to' => UserStatus::Active->value,
+                ]);
 
                 Notification::make()
                     ->success()

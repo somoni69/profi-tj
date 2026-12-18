@@ -75,6 +75,7 @@ class RemoteOrdersRepository implements OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths = const [],
+    String? idempotencyKey,
   }) async {
     final fields = <String, dynamic>{
       'category_id': categoryId,
@@ -87,15 +88,20 @@ class RemoteOrdersRepository implements OrdersRepository {
       if (desiredDate != null) 'desired_date': desiredDate.toIso8601String(),
       'urgency': urgency.name,
     };
+    // Тот же ключ + то же тело → сервер вернёт тот же заказ (201 +
+    // `Idempotent-Replay: true`), а не создаст второй.
+    final headers = idempotencyKey == null
+        ? null
+        : idempotencyHeaders(idempotencyKey);
     dynamic data;
     if (photoPaths.isEmpty) {
-      data = await _api.post('/orders', body: fields);
+      data = await _api.post('/orders', body: fields, headers: headers);
     } else {
       final form = FormData.fromMap(fields);
       for (final path in photoPaths) {
         form.files.add(MapEntry('photos[]', await MultipartFile.fromFile(path)));
       }
-      data = await _api.postMultipart('/orders', form);
+      data = await _api.postMultipart('/orders', form, headers: headers);
     }
     return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
   }

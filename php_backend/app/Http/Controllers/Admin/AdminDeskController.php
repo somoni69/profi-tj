@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\InvoiceStatus;
+use App\Enums\OrderStatus;
 use App\Enums\ReportStatus;
 use App\Enums\UserStatus;
 use App\Filament\Support\PassportDecision;
@@ -17,6 +18,7 @@ use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Support\Admin\AdminActionLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,7 +34,10 @@ class AdminDeskController
      */
     private array $totals = [];
 
-    public function __construct(private readonly OrderService $orders) {}
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly AdminActionLog $actions,
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -79,7 +84,7 @@ class AdminDeskController
         ]);
     }
 
-    public function block(User $user): JsonResponse
+    public function block(Request $request, User $user): JsonResponse
     {
         $this->guardMutableUser($user);
         if ($user->status !== UserStatus::Active) {
@@ -89,10 +94,15 @@ class AdminDeskController
         $user->update(['status' => UserStatus::Blocked]);
         $user->tokens()->delete();
 
+        $this->actions->record($this->actor($request), 'user.block', 'user', $user->id, [
+            'from' => UserStatus::Active->value,
+            'to' => UserStatus::Blocked->value,
+        ]);
+
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    public function unblock(User $user): JsonResponse
+    public function unblock(Request $request, User $user): JsonResponse
     {
         $this->guardMutableUser($user);
         if ($user->status !== UserStatus::Blocked) {
@@ -100,6 +110,11 @@ class AdminDeskController
         }
 
         $user->update(['status' => UserStatus::Active]);
+
+        $this->actions->record($this->actor($request), 'user.unblock', 'user', $user->id, [
+            'from' => UserStatus::Blocked->value,
+            'to' => UserStatus::Active->value,
+        ]);
 
         return response()->json(['data' => ['ok' => true]]);
     }
@@ -109,21 +124,31 @@ class AdminDeskController
         $data = $request->validate(['active' => ['required', 'boolean']]);
         $category->update(['is_active' => $data['active']]);
 
+        $this->actions->record($this->actor($request), 'category.toggle', 'category', $category->id, [
+            'active' => (bool) $data['active'],
+        ]);
+
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    public function cancelOrder(Order $order): JsonResponse
+    public function cancelOrder(Request $request, Order $order): JsonResponse
     {
         $this->orders->cancelByAdmin($order);
 
+        $this->actions->record($this->actor($request), 'order.cancel', 'order', $order->id, [
+            'status' => OrderStatus::Cancelled->value,
+        ]);
+
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    public function approveKyc(PassportVerification $verification): JsonResponse
+    public function approveKyc(Request $request, PassportVerification $verification): JsonResponse
     {
         if (! PassportDecision::approve($verification)) {
             throw ValidationException::withMessages(['verification' => 'Заявка уже обработана.']);
         }
+
+        $this->actions->record($this->actor($request), 'kyc.approve', 'verification', $verification->id);
 
         return response()->json(['data' => ['ok' => true]]);
     }
@@ -135,20 +160,24 @@ class AdminDeskController
             throw ValidationException::withMessages(['verification' => 'Заявка уже обработана.']);
         }
 
+        $this->actions->record($this->actor($request), 'kyc.reject', 'verification', $verification->id, [
+            'reason' => $data['reason'],
+        ]);
+
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    public function resolveReport(Report $report): JsonResponse
+    public function resolveReport(Request $request, Report $report): JsonResponse
     {
-        return $this->decideReport($report, ReportStatus::Resolved);
+        return $this->decideReport($request, $report, ReportStatus::Resolved);
     }
 
-    public function dismissReport(Report $report): JsonResponse
+    public function dismissReport(Request $request, Report $report): JsonResponse
     {
-        return $this->decideReport($report, ReportStatus::Dismissed);
+        return $this->decideReport($request, $report, ReportStatus::Dismissed);
     }
 
-    public function contactLead(MasterLead $lead): JsonResponse
+    public function contactLead(Request $request, MasterLead $lead): JsonResponse
     {
         if ($lead->status !== 'new') {
             throw ValidationException::withMessages(['lead' => 'Заявка уже обработана.']);
@@ -156,10 +185,14 @@ class AdminDeskController
 
         $lead->update(['status' => 'contacted']);
 
+        $this->actions->record($this->actor($request), 'lead.contacted', 'lead', $lead->id, [
+            'status' => 'contacted',
+        ]);
+
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    private function decideReport(Report $report, ReportStatus $status): JsonResponse
+    private function decideReport(Request $request, Report $report, ReportStatus $status): JsonResponse
     {
         if ($report->status !== ReportStatus::Pending) {
             throw ValidationException::withMessages(['report' => 'Жалоба уже обработана.']);
@@ -170,7 +203,25 @@ class AdminDeskController
             'resolved_by' => Auth::id(),
         ]);
 
+        $this->actions->record(
+            $this->actor($request),
+            $status === ReportStatus::Resolved ? 'report.resolve' : 'report.dismiss',
+            'report',
+            $report->id,
+            ['status' => $status->value],
+        );
+
         return response()->json(['data' => ['ok' => true]]);
+    }
+
+    /**
+     * Актор действия — текущий пользователь панели (auth:sanctum).
+     */
+    private function actor(Request $request): ?User
+    {
+        $user = $request->user();
+
+        return $user instanceof User ? $user : null;
     }
 
     private function guardMutableUser(User $user): void

@@ -12,6 +12,7 @@ use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
+use App\Support\Admin\AdminActionLog;
 use Filament\Actions;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
@@ -245,6 +246,11 @@ class OrderResource extends Resource
                 }
 
                 app(OrderService::class)->cancelByAdmin($record);
+
+                // Журнал действий админа: только после успешной отмены.
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'order.cancel', 'order', $record->id, [
+                    'status' => OrderStatus::Cancelled->value,
+                ]);
 
                 Notification::make()
                     ->success()

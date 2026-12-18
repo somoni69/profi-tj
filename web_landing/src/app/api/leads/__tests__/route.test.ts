@@ -77,6 +77,31 @@ describe("POST /api/leads", () => {
     expect((await response.json()).status).toBe("error");
   });
 
+  it("honeypot: отвечает «успехом», но в бэкенд не идёт", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await POST(
+      makeRequest({ ...VALID_LEAD, trap_field: "https://spam.example" }),
+    );
+    expect(response.status).toBe(201);
+    expect((await response.json()).status).toBe("submitted");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("пустой honeypot заявку не блокирует", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await POST(makeRequest({ ...VALID_LEAD, trap_field: "" }));
+    expect(response.status).toBe(201);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("слишком большое тело → 413, до похода в бэкенд", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
     const fetchMock = vi.fn();

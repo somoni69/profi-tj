@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Orders;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Orders\Console\PruneIdempotencyRecordsCommand;
 use App\Modules\Orders\Contracts\CompletedOrderLookup;
 use App\Modules\Orders\Contracts\RefundExpiredBids;
 use App\Modules\Orders\Events\OrderPublished;
@@ -16,6 +17,7 @@ use App\Modules\Orders\Services\Push\LogPushNotifier;
 use App\Modules\Orders\Services\RefundExpiredBidsAction;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -59,9 +61,28 @@ class OrdersServiceProvider extends ServiceProvider
         )->by($request->user()?->id ?: $request->ip()));
 
         Event::listen(OrderPublished::class, function (OrderPublished $event): void {
-            MatchSpecialistsJob::dispatch($event->order);
+            // afterCommit: джоба встаёт в очередь только после коммита
+            // внешней транзакции. Создание заказа с Idempotency-Key идёт
+            // внутри транзакции IdempotencyStore::once — без afterCommit
+            // воркер мог бы забрать заказ до его коммита и упасть на
+            // несуществующей модели.
+            MatchSpecialistsJob::dispatch($event->order)->afterCommit();
         });
 
         Event::listen(AccountDeleted::class, AnonymizeOrdersOnAccountDeleted::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                PruneIdempotencyRecordsCommand::class,
+            ]);
+
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                // Записи идемпотентности — по сроку хранения (ежедневно):
+                // без чистки таблица растёт на каждый денежный POST.
+                $schedule->command('orders:prune-idempotency-records')
+                    ->daily()
+                    ->withoutOverlapping();
+            });
+        }
     }
 }

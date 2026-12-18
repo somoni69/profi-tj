@@ -171,9 +171,14 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     if (cubit.state.sending) return;
     final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
     if (path == null || !mounted) return;
+    final text = _controller.text.trim();
+    // Пока открывался выбор фото, могло уйти другое сообщение: тогда фото
+    // ждёт — текст в поле остаётся, пользователь отправит его следом.
+    if (cubit.state.sending) return;
+    // Эхо сервера появится в списке — именно его и покажем с анимацией.
     _awaitingSent = true;
-    _pendingText = _controller.text.trim();
-    cubit.send(_pendingText, attachmentPath: path);
+    _pendingText = text;
+    cubit.send(text, attachmentPath: path);
     _controller.clear();
   }
 
@@ -401,53 +406,60 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: LiquidGlassSurface(
-                        // Поле ввода непрозрачное: blur на слабых GPU не
-                        // виден и не нужен — как у нижней панели.
-                        sigma: LiquidGlassQuality.reducedOf(context)
-                            ? 0
-                            : LiquidGlassTokens.blurMd,
-                        borderRadius: BorderRadius.circular(24),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        child: TextField(
-                          key: const Key('chat_input_field'),
-                          controller: _controller,
-                          maxLength: 2000,
-                          maxLines: 3,
-                          minLines: 1,
-                          decoration: InputDecoration(
-                            hintText: l10n.messageHint,
-                            counterText: '',
-                            filled: true,
-                            fillColor: Theme.of(context).colorScheme.surface,
-                            border: InputBorder.none,
+                // Пока сообщение уходит, кнопки заблокированы: повторный тап
+                // не должен выглядеть как принятый.
+                child: BlocSelector<ChatCubit, ChatState, bool>(
+                  selector: (state) => state.sending,
+                  builder: (context, sending) => Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: LiquidGlassSurface(
+                          // Поле ввода непрозрачное: blur на слабых GPU не
+                          // виден и не нужен — как у нижней панели.
+                          sigma: LiquidGlassQuality.reducedOf(context)
+                              ? 0
+                              : LiquidGlassTokens.blurMd,
+                          borderRadius: BorderRadius.circular(24),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
                           ),
-                          onSubmitted: (_) => _send(),
+                          child: TextField(
+                            key: const Key('chat_input_field'),
+                            controller: _controller,
+                            maxLength: 2000,
+                            maxLines: 3,
+                            minLines: 1,
+                            decoration: InputDecoration(
+                              hintText: l10n.messageHint,
+                              counterText: '',
+                              filled: true,
+                              fillColor: Theme.of(context).colorScheme.surface,
+                              border: InputBorder.none,
+                            ),
+                            onSubmitted: (_) => _send(),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    LiquidGlassFab(
-                      key: const Key('chat_attach_button'),
-                      onPressed: _sendPhoto,
-                      icon: Icons.attach_file,
-                      semanticLabel: l10n.attachPhoto,
-                    ),
-                    const SizedBox(width: 8),
-                    LiquidGlassFab(
-                      key: const Key('chat_send_button'),
-                      onPressed: _send,
-                      icon: Icons.send,
-                      semanticLabel: l10n.send,
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      LiquidGlassFab(
+                        key: const Key('chat_attach_button'),
+                        onPressed: _sendPhoto,
+                        icon: Icons.attach_file,
+                        semanticLabel: l10n.attachPhoto,
+                        enabled: !sending,
+                      ),
+                      const SizedBox(width: 8),
+                      LiquidGlassFab(
+                        key: const Key('chat_send_button'),
+                        onPressed: _send,
+                        icon: Icons.send,
+                        semanticLabel: l10n.send,
+                        enabled: !sending,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

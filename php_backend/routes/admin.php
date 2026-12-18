@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\AdminActionController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AdminDeskController;
 use App\Http\Middleware\EnsurePanelRole;
@@ -15,6 +16,13 @@ Route::prefix('admin')->group(function (): void {
         Route::get('me', [AdminAuthController::class, 'me']);
         Route::post('logout', [AdminAuthController::class, 'logout']);
         Route::get('desk', [AdminDeskController::class, 'show']);
+
+        // Журнал действий администраторов — только для роли admin: модератору
+        // журнал закрыт (в контракте он пустой). Режим ':write' у
+        // EnsurePanelRole — это как раз проверка «только admin», поэтому
+        // маршрут-читалка висит на нём же, а не на общем read-режиме.
+        Route::get('actions', [AdminActionController::class, 'index'])
+            ->middleware(EnsurePanelRole::class.':write');
 
         Route::middleware(EnsurePanelRole::class.':write')->group(function (): void {
             // whereUuid: не-UUID в параметре → 404 до похода в БД. На PostgreSQL

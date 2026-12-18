@@ -90,8 +90,20 @@ class ApiClient {
 
   Future<dynamic> delete(String path) => _run(() => _dio.delete<dynamic>(path));
 
-  Future<dynamic> postMultipart(String path, FormData form) =>
-      _run(() => _dio.post<dynamic>(path, data: form));
+  /// POST multipart. [headers] — дополнительные заголовки запроса
+  /// (например, `Idempotency-Key` для создания заказа с фото).
+  Future<dynamic> postMultipart(
+    String path,
+    FormData form, {
+    Map<String, String>? headers,
+  }) =>
+      _run(() => _dio.post<dynamic>(
+            path,
+            data: form,
+            options: headers == null || headers.isEmpty
+                ? null
+                : Options(headers: headers),
+          ));
 
   Future<dynamic> _run(Future<Response<dynamic>> Function() request) async {
     try {
@@ -158,9 +170,28 @@ Failure mapDioException(DioException e) {
     return const NetworkFailure();
   }
   if (status != null && status >= 500) {
-    return ServerFailure(statusCode: status, message: message);
+    return ServerFailure(
+      statusCode: status,
+      message: message,
+      requestId: _requestId(body, response),
+    );
   }
   return ServerFailure(statusCode: status, message: message);
+}
+
+/// Идентификатор запроса из ответа сервера: сначала тело (`request_id`),
+/// потом заголовок `X-Request-Id`. Нужен, чтобы показать пользователю код,
+/// по которому поддержка найдёт запрос в логах.
+String? _requestId(dynamic body, Response<dynamic>? response) {
+  if (body is Map) {
+    final value = body['request_id'];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+
+  final header = response?.headers.value('x-request-id');
+  if (header != null && header.trim().isNotEmpty) return header.trim();
+
+  return null;
 }
 
 /// `Retry-After` из ответа 429 (секунды, RFC 9110).

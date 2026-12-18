@@ -6,8 +6,10 @@ namespace App\Filament\Resources;
 
 use App\Enums\AdminRole;
 use App\Filament\Resources\MasterLeadResource\Pages;
+use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Specialist\Models\MasterLead;
+use App\Support\Admin\AdminActionLog;
 use Filament\Actions;
 use Filament\Infolists;
 use Filament\Infolists\Infolist;
@@ -181,6 +183,11 @@ class MasterLeadResource extends Resource
                 }
 
                 $record->update(['status' => 'contacted']);
+
+                // Журнал действий админа: только после успешной отметки.
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'lead.contacted', 'lead', $record->id, [
+                    'status' => 'contacted',
+                ]);
 
                 Notification::make()
                     ->success()

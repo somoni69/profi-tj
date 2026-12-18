@@ -40,8 +40,10 @@ class ReviewsServiceProvider extends ServiceProvider
 
         Event::listen(AccountDeleted::class, AnonymizeReviewsOnAccountDeleted::class);
 
-        // IP можно подменить через X-Forwarded-For (trustProxies на Railway).
-        // Поэтому кроме IP есть потолок на пользователя и на сам объект жалобы.
+        // IP-бакет — грубая защита от флуда: адрес не различает пользователей
+        // за одним NAT и мобильным CGNAT. Поэтому кроме IP есть потолок на
+        // пользователя и на сам объект жалобы — они и ограничивают спам по
+        // существу (проверка IP: tests/Feature/Core/ClientIpResolutionTest.php).
         RateLimiter::for('reports', function (Request $request): array {
             $limits = [
                 Limit::perDay(10)->by('ip:'.$request->ip()),

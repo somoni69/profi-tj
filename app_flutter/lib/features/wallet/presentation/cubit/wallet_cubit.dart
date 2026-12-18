@@ -131,6 +131,10 @@ class WalletCubit extends Cubit<WalletState> {
   }
 
   Future<void> topup(double amount, String provider) async {
+    // Пополнение уже в полёте: повторный тап не должен заводить вторую
+    // оплату (Idempotency-Key защищает кошелёк, но лишний запрос и инвойс
+    // пользователю не нужны).
+    if (state.toppingUp) return;
     if (amount < 10) {
       emit(state.copyWith(error: const ValidationFailure()));
       return;

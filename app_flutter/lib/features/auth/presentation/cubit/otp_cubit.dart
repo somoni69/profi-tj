@@ -126,6 +126,8 @@ class OtpCubit extends Cubit<OtpState> {
   }
 
   Future<void> sendCode() async {
+    // Код уже отправляется: повторный тап не должен слать второе SMS.
+    if (state.sending) return;
     final phone = PhoneValidator.normalize(state.phoneInput);
     if (phone == null) {
       emit(state.copyWith(error: const ValidationFailure()));
@@ -165,6 +167,8 @@ class OtpCubit extends Cubit<OtpState> {
 
   Future<void> resend() async {
     if (state.resendSeconds > 0 || state.phone == null) return;
+    // Отправка уже идёт: повторный тап не должен слать второе SMS.
+    if (state.sending) return;
     emit(state.copyWith(sending: true));
     try {
       final challenge = await _repository.sendOtp(state.phone!);
@@ -195,6 +199,8 @@ class OtpCubit extends Cubit<OtpState> {
   }
 
   Future<void> verify(String code) async {
+    // Проверка уже идёт: повторный тап не должен бить код ещё раз.
+    if (state.verifying) return;
     if (!isValidOtp(code)) {
       emit(state.copyWith(invalidCode: true));
       return;

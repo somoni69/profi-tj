@@ -296,8 +296,9 @@ Railway принимает HTTPS у клиента и в контейнер хо
 ## Как понять, что сервис жив
 
 - `api-core`: в логах нет ошибки migrate, далее FrankenPHP слушает порт. `GET /up` стабильно `200`. `GET /api/v1/catalog/cities` отдаёт города после сида.
+- `api-core`, диагностика зависимостей: `GET /health` (вне `/api/v1`, без троттлинга) → `200 {"data":{"status":"ok","checks":{"database":"ok","cache":"ok","storage":"ok","queue":"ok"}}}`. `status: "degraded"` с кодом 503 = упала БД или кэш; `storage: "fail"` без 503 = недоступен R2 (сервис при этом работает, но файлы не сохраняются). Детали падения — в логах по `request_id` из ответа.
 - `queue-worker`: в логах строка, что воркер обрабатывает очередь `default` через `redis`. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
-- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`.
+- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
 - Filament: `GET /admin` отдаёт страницу входа, не 500 и не 419. Отправка формы входа не должна отвечать `419 Page Expired`.
 
 ## Если старт упал

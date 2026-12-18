@@ -6,10 +6,13 @@ namespace App\Filament\Resources;
 
 use App\Enums\AdminRole;
 use App\Filament\Resources\CategoryResource\Pages;
+use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Catalog\Models\Category;
+use App\Support\Admin\AdminActionLog;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -148,12 +151,54 @@ class CategoryResource extends Resource
                     ->label('Активность'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    // Журнал: активность категории меняется и через форму
+                    // редактирования — пишем только если флаг реально изменился.
+                    ->after(function (Category $record): void {
+                        $changes = $record->getChanges();
+
+                        if (! array_key_exists('is_active', $changes)) {
+                            return;
+                        }
+
+                        app(AdminActionLog::class)->record(AdminAccess::user(), 'category.toggle', 'category', $record->id, [
+                            'active' => (bool) $changes['is_active']['new'],
+                        ]);
+                    }),
+                static::toggleAction(),
                 Tables\Actions\DeleteAction::make()
                     ->visible(fn (Category $record): bool => $record->children()->doesntExist())
                     ->modalDescription('Категории с подкатегориями удалить нельзя — сначала перенесите детей.'),
             ])
             ->defaultSort('sort_order');
+    }
+
+    /**
+     * Вкл/выкл категории — аналог PATCH /admin/categories/{id} в JSON-деске.
+     */
+    public static function toggleAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('toggle')
+            ->label('Включить/выключить')
+            ->icon('heroicon-o-power')
+            ->color('warning')
+            ->requiresConfirmation()
+            ->modalHeading('Изменить активность категории?')
+            ->modalDescription('Скрытая категория не показывается в каталоге и не принимает новые заказы.')
+            ->action(function (Category $record): void {
+                $active = ! $record->is_active;
+
+                $record->update(['is_active' => $active]);
+
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'category.toggle', 'category', $record->id, [
+                    'active' => $active,
+                ]);
+
+                Notification::make()
+                    ->success()
+                    ->title($active ? 'Категория включена' : 'Категория выключена')
+                    ->send();
+            });
     }
 
     public static function getPages(): array

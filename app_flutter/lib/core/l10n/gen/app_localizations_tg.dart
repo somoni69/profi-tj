@@ -899,6 +899,11 @@ class AppL10nTg extends AppL10n {
   String get errorConflict => 'Амал иҷро шудааст. Экранро нав кун.';
 
   @override
+  String errorRequestId(Object code) {
+    return 'Рақами дархоста: $code';
+  }
+
+  @override
   String ordersFeedCardClient(String name) {
     return 'Фармоишгар: $name';
   }

@@ -1717,6 +1717,12 @@ abstract class AppL10n {
   /// **'Действие уже выполнено. Обновите экран.'**
   String get errorConflict;
 
+  /// No description provided for @errorRequestId.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код запроса: {code}'**
+  String errorRequestId(Object code);
+
   /// No description provided for @ordersFeedCardClient.
   ///
   /// In ru, this message translates to:

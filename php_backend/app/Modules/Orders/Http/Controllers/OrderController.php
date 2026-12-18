@@ -11,6 +11,7 @@ use App\Modules\Orders\Http\Resources\OrderCardResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
+use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use App\Support\Geo\GeoMatching;
@@ -26,19 +27,89 @@ class OrderController
     public function __construct(
         private readonly OrderService $orders,
         private readonly GeoMatching $geo,
+        private readonly IdempotencyStore $idempotency,
     ) {}
 
+    /**
+     * POST /orders.
+     *
+     * С заголовком Idempotency-Key создание идемпотентно: повтор с тем же
+     * ключом и тем же телом возвращает тот же заказ (201, заголовок
+     * Idempotent-Replay: true), а с другим телом — 422 по ключу. Без
+     * заголовка поведение прежнее: обычное создание, Idempotent-Replay: false.
+     *
+     * При повторе мутация не выполняется: заказ, фото и событие
+     * OrderPublished (матчинг мастеров и push) — один раз.
+     */
     public function store(StoreOrderRequest $request): JsonResponse
     {
-        $order = $this->orders->create(
+        $validated = $request->validated();
+        $attributes = $this->orderAttributes($validated);
+        $photos = $request->file('photos', []);
+        $key = $this->idempotencyKey($validated);
+
+        if ($key === null) {
+            $order = $this->orders->create($request->user(), $attributes, $photos);
+            $order->load(['category', 'city', 'district', 'client', 'attachments']);
+
+            return (new OrderResource($order, ownerView: true))
+                ->response()
+                ->setStatusCode(201)
+                ->header('Idempotent-Replay', 'false');
+        }
+
+        $outcome = $this->idempotency->once(
             $request->user(),
-            $request->validated(),
-            $request->file('photos', []),
+            $key,
+            IdempotencyStore::OP_ORDER_CREATE,
+            IdempotencyStore::orderCreatePayload($attributes),
+            function () use ($request, $attributes, $photos): array {
+                $order = $this->orders->create($request->user(), $attributes, $photos);
+                $order->load(['category', 'city', 'district', 'client', 'attachments']);
+
+                return [
+                    'status' => 201,
+                    'body' => ['data' => (new OrderResource($order, ownerView: true))->resolve($request)],
+                ];
+            },
         );
 
-        $order->load(['category', 'city', 'district', 'client', 'attachments']);
+        return response()->json($outcome->body, $outcome->status)
+            ->header('Idempotent-Replay', $outcome->replay ? 'true' : 'false');
+    }
 
-        return (new OrderResource($order, ownerView: true))->response()->setStatusCode(201);
+    /**
+     * Поля заказа из валидированного запроса: без фото и без ключа
+     * идемпотентности — в заказ они не попадают.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function orderAttributes(array $validated): array
+    {
+        return [
+            'category_id' => $validated['category_id'],
+            'city_id' => $validated['city_id'],
+            'district_id' => $validated['district_id'] ?? null,
+            'title' => $validated['title'],
+            'description' => $validated['description'],
+            'budget_tjs' => $validated['budget_tjs'] ?? null,
+            'address_text' => $validated['address_text'] ?? null,
+            'latitude' => $validated['latitude'] ?? null,
+            'longitude' => $validated['longitude'] ?? null,
+            'desired_date' => $validated['desired_date'] ?? null,
+            'urgency' => $validated['urgency'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function idempotencyKey(array $validated): ?string
+    {
+        $key = $validated['idempotency_key'] ?? null;
+
+        return is_string($key) && $key !== '' ? $key : null;
     }
 
     public function my(Request $request): AnonymousResourceCollection

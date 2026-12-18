@@ -6,9 +6,12 @@ namespace App\Modules\Orders\Services;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\IdempotencyRecord;
+use BackedEnum;
+use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Idempotency-Key для денежных POST. Запись ответа лежит в той же
@@ -16,7 +19,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Ключ уникален В ПАРЕ С ОПЕРАЦИЕЙ (B-L5c): один и тот же ключ на
  * POST /orders/{id}/bids и на POST /orders/{id}/open-contact — это две
- * разные операции, а не конфликт.
+ * разные операции, а не конфликт. Тот же принцип у создания заказа:
+ * orders.create не конфликтует с orders.bid.
  *
  * Схема хранения:
  * - в `idempotency_key` пишется sha256('<operation>|<key>') (64 символа,
@@ -28,7 +32,9 @@ use Illuminate\Validation\ValidationException;
  * - колонка `operation` гарантированно есть после миграции
  *   2026_12_04_000003: в запись всегда пишется имя операции. Записи,
  *   созданные до миграции (operation = null), находятся legacy-lookup'ом
- *   по сырому ключу в findExisting().
+ *   по сырому ключу в findExisting() — но только для операций из
+ *   LEGACY_OPERATIONS: у новой операции (orders.create) legacy-записей
+ *   не бывает, и чужой сырой ключ не должен превращаться в 422.
  */
 class IdempotencyStore
 {
@@ -37,6 +43,9 @@ class IdempotencyStore
 
     /** Открытие контактов по отклику. */
     public const OP_OPEN_CONTACT = 'orders.open_contact';
+
+    /** Создание заказа клиентом (POST /orders). */
+    public const OP_ORDER_CREATE = 'orders.create';
 
     /**
      * Имена операций до скоупа по операции — по ним считается отпечаток
@@ -58,6 +67,39 @@ class IdempotencyStore
     public static function fingerprint(string $operation, array $payload): string
     {
         return hash('sha256', $operation.'|'.self::payloadJson($payload));
+    }
+
+    /**
+     * Канонический отпечаток создания заказа: СМЫСЛ заказа, без фото.
+     *
+     * Фото в отпечаток не входят намеренно: это бинарные файлы, их
+     * содержимое не сравнимо, а повторная загрузка при replay всё равно
+     * не происходит (мутация не выполняется).
+     *
+     * Значения нормализованы к тому виду, в котором они попадут в БД,
+     * поэтому «10» и «10.00» (бюджет), «38.5598» и 38.5598 (координаты),
+     * два формата одной даты — это один и тот же заказ, а отпечатки
+     * совпадают. Иначе клиент с тем же ключом получил бы 422 вместо
+     * повтора того же заказа.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    public static function orderCreatePayload(array $attributes): array
+    {
+        return [
+            'category_id' => self::scalar($attributes['category_id'] ?? null),
+            'city_id' => self::scalar($attributes['city_id'] ?? null),
+            'district_id' => self::scalar($attributes['district_id'] ?? null),
+            'title' => (string) ($attributes['title'] ?? ''),
+            'description' => (string) ($attributes['description'] ?? ''),
+            'budget_tjs' => self::money($attributes['budget_tjs'] ?? null),
+            'address_text' => self::nullableText($attributes['address_text'] ?? null),
+            'latitude' => self::coordinate($attributes['latitude'] ?? null),
+            'longitude' => self::coordinate($attributes['longitude'] ?? null),
+            'desired_date' => self::date($attributes['desired_date'] ?? null),
+            'urgency' => self::enumValue($attributes['urgency'] ?? null),
+        ];
     }
 
     /**
@@ -109,6 +151,12 @@ class IdempotencyStore
     /**
      * Поиск записи по ключу в рамках операции: сначала запись текущей версии
      * (ключ = sha256(operation|key)), затем legacy-запись без скоупа (сырой ключ).
+     *
+     * Legacy-lookup применяется только к операциям из LEGACY_OPERATIONS:
+     * записи без имени операции существуют лишь для них. Для новой
+     * операции (orders.create) сырой ключ из чужой legacy-записи (например,
+     * старого отклика) — не конфликт: операции разные, а 422 «ключ уже
+     * использован» был бы ложным.
      */
     private function findExisting(User $user, string $key, string $operation): ?IdempotencyRecord
     {
@@ -119,6 +167,10 @@ class IdempotencyStore
 
         if ($record !== null) {
             return $record;
+        }
+
+        if (! isset(self::LEGACY_OPERATIONS[$operation])) {
+            return null;
         }
 
         // Legacy-записи (до скоупа по операции): сырой ключ, операции в записи нет.
@@ -210,5 +262,84 @@ class IdempotencyStore
     private static function payloadJson(array $payload): string
     {
         return (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Строка-идентификатор (uuid slug и т.п.): пустое значение → null.
+     */
+    private static function scalar(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Текст: пустая строка и null — одно и то же (в БД тоже null).
+     */
+    private static function nullableText(mixed $value): ?string
+    {
+        return self::scalar($value);
+    }
+
+    /**
+     * Деньги: две цифры после запятой, как в колонке decimal(10,2).
+     * «10» и «10.00» — одно и то же значение.
+     */
+    private static function money(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return number_format((float) $value, 2, '.', '');
+    }
+
+    /**
+     * Координата: семь знаков, как в колонке decimal(10,7).
+     */
+    private static function coordinate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $normalized = rtrim(rtrim(number_format((float) $value, 7, '.', ''), '0'), '.');
+
+        return $normalized === '-0' ? '0' : $normalized;
+    }
+
+    /**
+     * Дата: приводится к тому виду, в котором лежит в БД (Y-m-d H:i:s
+     * в часовом поясе приложения). Разные записи одного момента —
+     * один и тот же заказ.
+     */
+    private static function date(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse((string) $value)->format('Y-m-d H:i:s');
+        } catch (Throwable) {
+            return (string) $value;
+        }
+    }
+
+    /**
+     * Значение enum (urgency): берём его value, а не сам объект.
+     */
+    private static function enumValue(mixed $value): ?string
+    {
+        if ($value instanceof BackedEnum) {
+            return (string) $value->value;
+        }
+
+        return self::scalar($value);
     }
 }

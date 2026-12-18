@@ -35,6 +35,8 @@ export default function MasterLeadForm() {
   const [values, setValues] = useState<MasterLeadInput>(EMPTY);
   const [errors, setErrors] = useState<MasterLeadErrors>({});
   const [state, setState] = useState<FormState>({ kind: "editing" });
+  // Honeypot: скрытое поле, которое заполняют только боты.
+  const [trap, setTrap] = useState("");
   const telegramUrl = getTelegramUrl();
 
   function set<K extends keyof MasterLeadInput>(key: K, value: string) {
@@ -54,7 +56,7 @@ export default function MasterLeadForm() {
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lead),
+        body: JSON.stringify({ ...lead, trap_field: trap }),
       });
       const result = (await response.json()) as LeadSubmitResult;
       setState({ kind: "done", result });
@@ -205,6 +207,20 @@ export default function MasterLeadForm() {
         maxLength={500}
         rows={4}
       />
+      {/* Honeypot: скрытое поле, которое заполняют только боты. */}
+      <div className="hidden" aria-hidden="true">
+        <label htmlFor="lead_trap_field">Не заполняйте это поле</label>
+        <input
+          id="lead_trap_field"
+          name="trap_field"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={trap}
+          onChange={(event) => setTrap(event.target.value)}
+        />
+      </div>
+
       <Button type="submit" size="lg" disabled={submitting}>
         {submitting ? t.common.sending : "Отправить анкету"}
       </Button>

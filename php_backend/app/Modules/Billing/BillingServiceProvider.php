@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Billing\Console\PruneWebhookEventsCommand;
 use App\Modules\Billing\Console\PruneWebhookQuarantineCommand;
 use App\Modules\Billing\Console\ReconcilePendingInvoicesCommand;
 use App\Modules\Billing\Console\RefundExpiredBidsCommand;
@@ -59,6 +60,7 @@ class BillingServiceProvider extends ServiceProvider
                 RefundExpiredBidsCommand::class,
                 ReconcilePendingInvoicesCommand::class,
                 PruneWebhookQuarantineCommand::class,
+                PruneWebhookEventsCommand::class,
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
@@ -73,6 +75,13 @@ class BillingServiceProvider extends ServiceProvider
                 // Очистка карантина вебхуков: TTL + лимит строк (B-L3).
                 $schedule->command('billing:prune-webhook-quarantine')
                     ->hourly()
+                    ->withoutOverlapping();
+
+                // События вебхуков — по сроку хранения (ежедневно): без чистки
+                // таблица растёт бесконечно. Повтор старого вебхука безопасен:
+                // зачисление защищено уникальным индексом ledger.
+                $schedule->command('billing:prune-webhook-events')
+                    ->daily()
                     ->withoutOverlapping();
             });
         }

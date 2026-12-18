@@ -61,6 +61,17 @@ export async function POST(request: Request) {
     return response;
   }
 
+  // Honeypot: скрытое поле заполняют только боты. Отвечаем «успехом»,
+  // но в бэкенд не идём — заявка просто не создаётся. Лимит запросов при
+  // этом уже израсходован: бот упрётся в него, а не в обход.
+  const trap =
+    typeof payload === "object" && payload !== null
+      ? (payload as { trap_field?: unknown }).trap_field
+      : undefined;
+  if (typeof trap === "string" && trap.trim() !== "") {
+    return NextResponse.json({ status: "submitted" }, { status: 201 });
+  }
+
   // Валидируем и нормализуем: в бэкенд уходит только проверенный объект
   // (нормализованный телефон +992XXXXXXXXX, без лишних полей).
   const lead = masterLeadFromPayload(payload);

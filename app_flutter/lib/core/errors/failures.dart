@@ -75,10 +75,15 @@ class ChatNotOpenFailure extends Failure {
 }
 
 class ServerFailure extends Failure {
-  const ServerFailure({this.statusCode, this.message});
+  const ServerFailure({this.statusCode, this.message, this.requestId});
 
   final int? statusCode;
   final String? message;
+
+  /// Идентификатор запроса из ответа сервера (`X-Request-Id` / `request_id`).
+  /// Показывается пользователю, чтобы он назвал его в поддержке: по нему
+  /// запрос находится в логах (docs/api-contract.md, §Наблюдаемость).
+  final String? requestId;
 }
 
 class UnknownFailure extends Failure {
@@ -107,7 +112,11 @@ extension FailureMessage on Failure {
           (message != null && message.trim().isNotEmpty)
               ? message.trim()
               : l10n.errorConflict,
-        ServerFailure(:final message) => message ?? l10n.errorUnknown,
+        ServerFailure(:final message, :final requestId) => [
+          message ?? l10n.errorUnknown,
+          if (requestId != null && requestId.trim().isNotEmpty)
+            l10n.errorRequestId(requestId.trim()),
+        ].join(' '),
         UnknownFailure() => l10n.errorUnknown,
       };
 }

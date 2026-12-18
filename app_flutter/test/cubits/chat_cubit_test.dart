@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
@@ -16,6 +18,12 @@ class _Repo implements ChatRepository {
   final List<int> requested = [];
   final List<({String body, String? attachmentPath})> sent = [];
   Failure? failNext;
+
+  /// Если задан — отправка ждёт его: тест держит запрос «в полёте».
+  Completer<ChatMessage>? gate;
+
+  /// Ошибка следующей отправки (проверка сброса sending).
+  Failure? failNextSend;
 
   @override
   Future<Page<ChatMessage>> messages(String chatId, {int page = 1}) async {
@@ -36,6 +44,11 @@ class _Repo implements ChatRepository {
     String? attachmentPath,
   }) async {
     sent.add((body: body, attachmentPath: attachmentPath));
+    final failure = failNextSend;
+    failNextSend = null;
+    if (failure != null) throw failure;
+    final pending = gate;
+    if (pending != null) return pending.future;
     return _msg(
       'sent-${attachmentPath ?? body}',
       DateTime.utc(2026, 12, 9, 12),
@@ -178,5 +191,53 @@ void main() {
 
     expect(cubit.state.messages.map((m) => m.id), ['newest']);
     expect(cubit.state.error, isNull);
+  });
+
+  group('Защита от двойной отправки', () {
+    test('повторный send во время отправки не уходит в репозиторий', () async {
+      final repo = _Repo([
+        [_msg('newest', t2)],
+      ]);
+      final cubit = ChatCubit(repo, 'c1', 'u1');
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      // Отправка «в полёте»: репозиторий отвечает только по команде теста.
+      final gate = Completer<ChatMessage>();
+      repo.gate = gate;
+
+      final first = cubit.send('Привет');
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.sending, isTrue);
+      expect(repo.sent, hasLength(1));
+
+      // Второй тап по кнопке — сообщение уходит один раз.
+      await cubit.send('Привет');
+      expect(repo.sent, hasLength(1));
+
+      gate.complete(_msg('sent-1', t3));
+      await first;
+      expect(cubit.state.sending, isFalse);
+      expect(cubit.state.messages.map((m) => m.id), ['newest', 'sent-1']);
+    });
+
+    test('после сбоя отправки sending снова false — можно повторить', () async {
+      final repo = _Repo([
+        [_msg('newest', t2)],
+      ]);
+      final cubit = ChatCubit(repo, 'c1', 'u1');
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      repo.failNextSend = const NetworkFailure();
+      await cubit.send('Привет');
+      expect(cubit.state.sending, isFalse);
+      expect(cubit.state.error, isA<NetworkFailure>());
+
+      // Чат не «залип»: следующая отправка проходит.
+      await cubit.send('Привет');
+      expect(repo.sent, hasLength(2));
+      expect(cubit.state.sending, isFalse);
+    });
   });
 }

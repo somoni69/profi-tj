@@ -271,6 +271,7 @@
   "errorUnknown": "Хатогии номаълум",
   "errorForbidden": "Дастгирии рад шудааст",
   "errorConflict": "Амал иҷро шудааст. Экранро нав кун.",
+  "errorRequestId": "Рақами дархоста: {code}",
   "ordersFeedCardClient": "Фармоишгар: {name}",
   "distanceKm": "{km} км"
 }

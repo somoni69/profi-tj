@@ -72,6 +72,7 @@ class _ActionFailureRepository implements OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths = const [],
+    String? idempotencyKey,
   }) => throw UnimplementedError();
 
   @override

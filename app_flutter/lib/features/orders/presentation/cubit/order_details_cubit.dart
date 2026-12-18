@@ -205,6 +205,9 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   }
 
   Future<bool> choose(String bidId) async {
+    // Действие уже в полёте: повторный тап не должен уйти вторым запросом
+    // (списание контактов, смена мастера — только один раз).
+    if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.choose(orderId, bidId);
@@ -220,6 +223,9 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   }
 
   Future<bool> openContact(String bidId) async {
+    // Открытие контактов уже идёт: повтор не нужен — Idempotency-Key и так
+    // защищает списание, а второй запрос только путает.
+    if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
       await _repository.openContact(
@@ -255,6 +261,8 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   }
 
   Future<bool> cancel() async {
+    // Отмена уже в полёте: повторный тап ушёл бы вторым запросом.
+    if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.cancel(orderId);
@@ -286,6 +294,8 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   }
 
   Future<bool> complete() async {
+    // Завершение уже в полёте: повторный тап ушёл бы вторым запросом.
+    if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.complete(orderId);
@@ -300,6 +310,8 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   }
 
   Future<bool> leaveReview(int rating, String? comment) async {
+    // Отзыв уже отправляется: второй запрос вернул бы 422 «отзыв уже оставлен».
+    if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
       await _repository.leaveReview(orderId, rating: rating, comment: comment);

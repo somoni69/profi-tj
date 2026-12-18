@@ -106,6 +106,9 @@ class VerificationCubit extends Cubit<VerificationState> {
   }
 
   Future<void> submit() async {
+    // Отправка паспорта уже идёт: второй запрос создал бы вторую заявку
+    // на верификацию.
+    if (state.submitting) return;
     if (!state.canSubmit) {
       emit(state.copyWith(error: const ValidationFailure()));
       return;

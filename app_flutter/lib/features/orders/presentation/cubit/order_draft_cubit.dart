@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/utils/idempotency_key.dart';
 import '../../../../core/utils/money.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../data/order_draft_prefs.dart';
@@ -167,6 +168,24 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   final AuthCubit _authCubit;
   final SharedPreferences _prefs;
 
+  /// Ключ идемпотентности публикации: повтор той же публикации после обрыва
+  /// связи уходит с тем же ключом, и backend возвращает тот же заказ вместо
+  /// второго. После успеха ключ сбрасывается — следующий заказ получит свежий.
+  final IdempotencyKeyStore _idempotency = IdempotencyKeyStore();
+
+  /// Выданный ключ публикации и отпечаток, под который он выдан.
+  ///
+  /// Живут в JSON черновика: ключ обязан пережить перезапуск приложения
+  /// вместе с черновиком. Иначе после сбоя сети (ответ потерялся, первый POST
+  /// дошёл до сервера) повтор ушёл бы с новым ключом — и сервер создал бы
+  /// ВТОРОЙ заказ. Ровно тот дубль, ради которого сделана идемпотентность.
+  String? _publishKey;
+  String? _keyFingerprint;
+
+  /// Пользователь, под которым выдан ключ: смена аккаунта обнуляет ключ,
+  /// чтобы новый пользователь не ушёл с чужим ключом идемпотентности.
+  String? _publishOwner;
+
   Timer? _persistTimer;
   bool _persistDirty = false;
 
@@ -179,15 +198,58 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         _prefs.remove(draftKey);
         return;
       }
-      emit(OrderDraftState.fromDraftJson(decoded));
+      final restored = OrderDraftState.fromDraftJson(decoded);
+      emit(restored);
+      _restorePublishKey(decoded, restored);
     } on FormatException {
       _prefs.remove(draftKey);
     }
   }
 
+  /// Вернуть ключ идемпотентности, если действие с момента выдачи ключа не
+  /// менялось.
+  ///
+  /// Отпечаток пересчитывается из восстановленного черновика и сравнивается с
+  /// тем, под который ключ был выдан: черновик после сбоя могли поправить, а
+  /// это уже другое действие — старый ключ переиспользовать нельзя (сервер
+  /// ответил бы 422 «ключ уже использован с другими параметрами»).
+  void _restorePublishKey(Map<String, dynamic> json, OrderDraftState restored) {
+    final key = json['publish_key'];
+    final fingerprint = json['publish_fingerprint'];
+    if (key is! String || key.isEmpty) return;
+    if (fingerprint is! String || fingerprint.isEmpty) return;
+    final current = _publishFingerprint(
+      restored,
+      budget: parseMoney(restored.budgetInput),
+    );
+    if (current != fingerprint) return;
+    final owner = json['publish_owner'];
+    _publishKey = key;
+    _keyFingerprint = fingerprint;
+    _publishOwner = owner is String ? owner : null;
+    _idempotency.restore(current, key);
+  }
+
+  /// JSON черновика: поля состояния плюс ключ идемпотентности публикации.
+  Map<String, dynamic> _draftJson() => {
+    ...state.toDraftJson(),
+    if (_publishKey != null) 'publish_key': _publishKey,
+    if (_keyFingerprint != null) 'publish_fingerprint': _keyFingerprint,
+    if (_publishOwner != null) 'publish_owner': _publishOwner,
+  };
+
   void _persist() {
     _persistDirty = false;
-    _prefs.setString(draftKey, jsonEncode(state.toDraftJson()));
+    _prefs.setString(draftKey, jsonEncode(_draftJson()));
+  }
+
+  /// Записать черновик немедленно, минуя дебаунс.
+  ///
+  /// Так ключ идемпотентности уцелеет, даже если приложение убили сразу после
+  /// отправки запроса: черновик с ключом уже в prefs.
+  void _persistImmediately() {
+    _cancelPersistTimer();
+    _persist();
   }
 
   /// Каждое изменение перепланирует запись: серия печатает один persist
@@ -271,6 +333,34 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     _schedulePersist();
   }
 
+  /// Отпечаток публикации: смысл действия, а не конкретный вызов.
+  ///
+  /// Повтор той же публикации после обрыва связи даёт тот же отпечаток →
+  /// тот же ключ → backend вернёт тот же заказ. Изменение содержимого
+  /// черновика меняет отпечаток → новый ключ (иначе сервер ответил бы 422
+  /// «ключ уже использован с другими параметрами»).
+  ///
+  /// Поля совпадают с телом `POST /orders`; список фото тоже входит — смена
+  /// фото меняет тело запроса, а значит и действие. Отпечаток считается по
+  /// состоянию [source], а не по текущему: при восстановлении черновика его
+  /// нужно пересчитать из восстановленного состояния.
+  String _publishFingerprint(
+    OrderDraftState source, {
+    required double? budget,
+  }) => jsonEncode([
+    'order',
+    source.categoryId ?? '',
+    source.cityId ?? '',
+    source.districtId ?? '',
+    source.title.trim(),
+    source.description.trim(),
+    budget?.toStringAsFixed(2) ?? '',
+    source.address.trim(),
+    source.desiredDate?.toIso8601String() ?? '',
+    source.urgency.name,
+    source.photos,
+  ]);
+
   Future<void> publish() async {
     if (state.publishing) return;
     // Публикация — точка выхода из формы: сначала дописываем черновик.
@@ -284,6 +374,23 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       return;
     }
     emit(state.copyWith(publishing: true, authRequired: false));
+    final budget = parseMoney(state.budgetInput);
+    final fingerprint = _publishFingerprint(state, budget: budget);
+    // Смена аккаунта: прежний ключ чужим пользователем не переиспользуем —
+    // новый пользователь получил бы чужой ключ идемпотентности.
+    final userId = _authCubit.state.user?.id;
+    if (_publishOwner != null && _publishOwner != userId) {
+      _idempotency.reset();
+      _publishKey = null;
+      _keyFingerprint = null;
+    }
+    // Ключ выдаётся ДО отправки и сразу уходит в prefs: убитое приложение не
+    // потеряет ключ, и повтор после перезапуска уйдёт с тем же ключом.
+    final key = _idempotency.keyFor(fingerprint);
+    _publishKey = key;
+    _keyFingerprint = fingerprint;
+    _publishOwner = userId;
+    _persistImmediately();
     try {
       final order = await _repository.create(
         categoryId: state.categoryId!,
@@ -291,12 +398,19 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         districtId: state.districtId,
         title: state.title.trim(),
         description: state.description.trim(),
-        budget: parseMoney(state.budgetInput),
+        budget: budget,
         addressText: state.address.trim().isEmpty ? null : state.address.trim(),
         desiredDate: state.desiredDate,
         urgency: state.urgency,
         photoPaths: state.photos,
+        // Тот же черновик — тот же ключ: обрыв связи не создаст второй заказ.
+        idempotencyKey: key,
       );
+      // Заказ создан — действие завершено: следующий заказ получит свежий ключ.
+      _idempotency.reset();
+      _publishKey = null;
+      _keyFingerprint = null;
+      _publishOwner = null;
       // Таймер из отменённой серии не должен воскресить черновик.
       _cancelPersistTimer();
       _persistDirty = false;
@@ -304,6 +418,8 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       if (isClosed) return;
       emit(OrderDraftState(publishedOrder: order));
     } on Failure catch (failure) {
+      // Ключ сохраняется: повтор уйдёт с тем же ключом, backend вернёт тот же
+      // заказ, а не создаст второй.
       if (isClosed) return;
       emit(state.copyWith(publishing: false, error: failure));
     }

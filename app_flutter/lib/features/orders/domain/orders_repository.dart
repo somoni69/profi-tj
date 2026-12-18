@@ -2,6 +2,11 @@ import '../../../core/network/paged.dart';
 import 'entities.dart';
 
 abstract interface class OrdersRepository {
+  /// Создание заказа (`POST /orders`).
+  ///
+  /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`):
+  /// его генерирует вызывающий (кубит), чтобы повтор после обрыва связи
+  /// вернул тот же заказ, а не создал второй.
   Future<Order> create({
     required String categoryId,
     required String cityId,
@@ -13,6 +18,7 @@ abstract interface class OrdersRepository {
     DateTime? desiredDate,
     required Urgency urgency,
     List<String> photoPaths,
+    String? idempotencyKey,
   });
 
   Future<Page<Order>> myOrders({int page = 1});

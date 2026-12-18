@@ -42,12 +42,27 @@ return [
         'webhooks_per_minute' => (int) env('WEBHOOKS_RATE_LIMIT', 30),
         // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
         'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),
+        // Загрузка файлов (портфолио, фото паспорта): дорогой запрос — файлы
+        // уходят в R2, строки пишутся в БД. Без своего потолка общий лимит
+        // API (60/мин) допускал бы десятки мегабайт в минуту на аккаунт.
+        'portfolio_upload_per_minute' => (int) env('PORTFOLIO_UPLOAD_RATE_LIMIT', 10),
+        'verification_upload_per_minute' => (int) env('VERIFICATION_UPLOAD_RATE_LIMIT', 5),
     ],
 
     'billing' => [
         'bid_refund_after_hours' => 48,
         'min_topup_tjs' => '10.00',
         'pending_invoice_after_hours' => 24,
+    ],
+
+    // Сроки хранения служебных таблиц: команды чистят их ежедневно.
+    'records' => [
+        // Записи идемпотентности (одна на каждый денежный/создающий POST):
+        // нужны для повтора с тем же ключом, дальше клиент всё равно приходит
+        // с новым ключом.
+        'idempotency_retention_days' => (int) env('IDEMPOTENCY_RETENTION_DAYS', 30),
+        // События платёжных вебхуков (дедупликация повторов).
+        'webhook_event_retention_days' => (int) env('WEBHOOK_EVENT_RETENTION_DAYS', 30),
     ],
 
     'payments' => [
@@ -91,6 +106,11 @@ return [
             'project_id' => env('FCM_PROJECT_ID'),
             'credentials' => env('FCM_CREDENTIALS'), // путь к service-account json
         ],
+        // Сколько дней хранить отметки о доставленных push (таблица
+        // push_deliveries). Нужны, чтобы повторный запуск job'а подбора
+        // мастеров не слал второе уведомление. Старше этого срока записи
+        // чистит artisan-команда push-deliveries:prune (ежедневно).
+        'delivery_retention_days' => (int) env('PUSH_DELIVERY_RETENTION_DAYS', 30),
     ],
 
     'geo' => [

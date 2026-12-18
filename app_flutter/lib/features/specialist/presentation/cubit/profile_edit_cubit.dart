@@ -84,6 +84,8 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     double? baseLatitude,
     double? baseLongitude,
   }) async {
+    // Сохранение уже в полёте: повторный тап ушёл бы вторим PATCH.
+    if (state.saving) return;
     emit(state.copyWith(saving: true, saved: false));
     try {
       final profile = await _repository.updateProfile(

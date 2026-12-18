@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+| Публичный /health: проверка зависимостей без утечки деталей.
+|
+| Эндпоинт вне группы 'api': без сессии и без глобального лимита — мониторинг
+| не должен съедать квоту API. В тестовом окружении зависимости живут внутри
+| процесса: БД — SQLite :memory:, кэш — array, очередь — sync, публичные
+| медиа — локальный диск (в проде S3/R2).
+*/
+
+beforeEach(function (): void {
+    // Публичные медиа в тестах лежат на локальном диске (в проде — S3/R2).
+    // Это подмена бэкенда хранилища, а не подмена результата: проверка
+    // читает диск тем же кодом, что и в проде.
+    config(['filesystems.disks.public_media' => [
+        'driver' => 'local',
+        'root' => storage_path('app/public'),
+        'throw' => false,
+    ]]);
+});
+
+it('reports ok when every dependency is available', function (): void {
+    $this->getJson('/health')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'ok')
+        ->assertJsonPath('data.checks.database', 'ok')
+        ->assertJsonPath('data.checks.cache', 'ok')
+        ->assertJsonPath('data.checks.storage', 'ok')
+        ->assertJsonPath('data.checks.queue', 'ok');
+});
+
+it('is public and needs no authorization', function (): void {
+    // Без токена и без заголовков — эндпоинт публичный.
+    $this->get('/health')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'ok');
+});
+
+it('is not throttled by the global api limiter', function (): void {
+    config(['profi.rate_limits.api_per_minute' => 1]);
+
+    for ($i = 0; $i < 3; $i++) {
+        $this->getJson('/health')->assertOk();
+    }
+
+    // Тот же лимит для группы 'api' продолжает работать.
+    $this->getJson('/api/v1/catalog/categories')->assertOk();
+    $this->getJson('/api/v1/catalog/categories')->assertStatus(429);
+});
+
+it('does not leak exception details, dsn or paths', function (): void {
+    $body = $this->getJson('/health')->getContent();
+
+    expect($body)->not->toContain('Exception')
+        ->not->toContain('SQLSTATE')
+        ->not->toContain('sqlite')
+        ->not->toContain('storage/app')
+        ->not->toContain(base_path());
+});
+
+it('reports degraded and returns 503 when a critical dependency is down', function (): void {
+    // БД недоступна: соединение указывает на несуществующий файл в
+    // несуществующем каталоге (драйвер сам файл не создаёт — падает connect).
+    // Соединение отдельное, основное (на нём транзакция теста) не трогаем,
+    // а после запроса убираем его из менеджера — иначе RefreshDatabase
+    // споткнётся на нём при откате транзакции.
+    $default = config('database.default');
+
+    config([
+        'database.default' => 'health_unavailable',
+        'database.connections.health_unavailable' => [
+            'driver' => 'sqlite',
+            'database' => storage_path('app/health-missing/health.sqlite'),
+            'prefix' => '',
+            'foreign_key_constraints' => false,
+        ],
+    ]);
+
+    try {
+        $this->getJson('/health')
+            ->assertStatus(503)
+            ->assertJsonPath('data.status', 'degraded')
+            ->assertJsonPath('data.checks.database', 'fail')
+            // Остальные проверки всё равно выполняются и попадают в ответ.
+            ->assertJsonPath('data.checks.cache', 'ok')
+            ->assertJsonPath('data.checks.storage', 'ok')
+            ->assertJsonPath('data.checks.queue', 'ok');
+    } finally {
+        config(['database.default' => $default]);
+
+        app('db')->purge('health_unavailable');
+    }
+});

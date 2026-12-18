@@ -94,6 +94,37 @@ export interface LedgerRow {
   createdOn: string;
 }
 
+export type AdminActionCode =
+  | "user.block"
+  | "user.unblock"
+  | "category.toggle"
+  | "order.cancel"
+  | "kyc.approve"
+  | "kyc.reject"
+  | "kyc.revoke"
+  | "report.resolve"
+  | "report.dismiss"
+  | "lead.contacted";
+
+export type AdminActionTargetType =
+  | "user"
+  | "category"
+  | "order"
+  | "verification"
+  | "report"
+  | "lead";
+
+export interface AdminActionRow {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: AdminActionCode;
+  targetType: AdminActionTargetType;
+  targetId: string | null;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface AdminData {
   // Аддитивный ключ бэкенда: общее число строк по каждой коллекции.
   // Списки по-прежнему обрезаны (последние N), totals нужен только для честной плашки усечения.

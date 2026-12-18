@@ -22,9 +22,13 @@ const NAV = [
   { href: "/leads", label: "Лиды" },
   { href: "/invoices", label: "Счета" },
   { href: "/ledger", label: "Журнал" },
+  { href: "/journal", label: "Журнал действий" },
 ];
 
 const MODERATOR_NAV = new Set(["/", "/orders", "/reports"]);
+
+// Разделы, где модератор должен увидеть «нет доступа», а не быть молча уведённым на «/».
+const ACCESS_MESSAGE_PAGES = new Set(["/journal"]);
 
 export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -81,7 +85,12 @@ export function DeskShell({ children }: { children: ReactNode }) {
   }, [menuOpen]);
 
   useEffect(() => {
-    if (session && session.role !== "admin" && !MODERATOR_NAV.has(pathname)) {
+    if (
+      session &&
+      session.role !== "admin" &&
+      !MODERATOR_NAV.has(pathname) &&
+      !ACCESS_MESSAGE_PAGES.has(pathname)
+    ) {
       router.replace("/");
     }
   }, [session, pathname, router]);

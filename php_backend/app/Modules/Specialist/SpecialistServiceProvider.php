@@ -15,7 +15,10 @@ use App\Modules\Specialist\Listeners\UpdateBadgeOnVerification;
 use App\Modules\Specialist\Services\EloquentSpecialistDirectory;
 use App\Modules\Verification\Events\VerificationApproved;
 use App\Modules\Verification\Events\VerificationRevoked;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -40,6 +43,12 @@ class SpecialistServiceProvider extends ServiceProvider
         Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
         Event::listen(SpecialistRatingUpdated::class, ApplySpecialistRating::class);
         Event::listen(AccountDeleted::class, AnonymizeSpecialistOnAccountDeleted::class);
+
+        // Загрузка портфолио — до 10 фото по 5 МБ за запрос. Свой потолок:
+        // общий лимит API (60/мин) допускал бы сотни мегабайт в R2 на аккаунт.
+        RateLimiter::for('portfolio-upload', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('profi.rate_limits.portfolio_upload_per_minute', 10)
+        )->by($request->user()?->id ?: $request->ip()));
 
         Route::middleware('api')
             ->prefix('api/v1')

@@ -7,12 +7,15 @@ namespace App\Modules\Orders\Http\Requests;
 use App\Enums\OrderUrgency;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\District;
+use App\Modules\Orders\Http\Requests\Concerns\AcceptsIdempotencyKey;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreOrderRequest extends FormRequest
 {
+    use AcceptsIdempotencyKey;
+
     public function authorize(): bool
     {
         return true; // auth:sanctum на маршруте; заказ может создать любой авторизованный клиент
@@ -37,7 +40,17 @@ class StoreOrderRequest extends FormRequest
             'urgency' => ['required', Rule::enum(OrderUrgency::class)],
             'photos' => ['nullable', 'array', 'max:5'],
             'photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            // Заголовок Idempotency-Key: повтор создания заказа не плодит дубли.
+            ...$this->idempotencyKeyRules(),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->idempotencyKeyMessages();
     }
 
     public function withValidator(Validator $validator): void
