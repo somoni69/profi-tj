@@ -148,7 +148,7 @@ jobs:
         run: |
           set -o pipefail
           npm ci 2>&1 | tee /tmp/npm-ci.log || {
-            echo "::error::npm ci failed: $(tail -c 1500 /tmp/npm-ci.log | tr '\n' ' ')"
+            echo "::error::npm ci failed: $(head -c 1500 /tmp/npm-ci.log | tr '\n' ' ')"
             exit 1
           }
       # Guard: production-сборка без NEXT_PUBLIC_API_URL обязана падать
