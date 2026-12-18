@@ -46,9 +46,27 @@ it('has no email/password columns on users (OTP-only auth)', function () {
 
 it('keeps PostGIS geography columns off sqlite', function () {
     // Guard GeoSchema: на sqlite колонки base_location/location отсутствуют,
-    // приложение работает через lat/lng decimal.
+    // приложение работает через lat/lng decimal. На pgsql проверка обратная
+    // (колонки есть) — она отдельным тестом ниже.
+    if (config('database.default') !== 'sqlite') {
+        $this->markTestSkipped('Проверка для sqlite; на PostgreSQL geography-колонки есть.');
+    }
+
     expect(Schema::hasColumn('specialist_profiles', 'base_location'))->toBeFalse()
         ->and(Schema::hasColumn('orders', 'location'))->toBeFalse()
+        ->and(Schema::hasColumn('specialist_profiles', 'base_latitude'))->toBeTrue()
+        ->and(Schema::hasColumn('orders', 'location_latitude'))->toBeTrue();
+});
+
+it('has PostGIS geography columns on pgsql', function () {
+    // Обратная ветка того же guard'а: драйверные различия проверяются
+    // в CI-job'е с PostgreSQL + PostGIS.
+    if (config('database.default') !== 'pgsql') {
+        $this->markTestSkipped('Проверка для PostgreSQL.');
+    }
+
+    expect(Schema::hasColumn('specialist_profiles', 'base_location'))->toBeTrue()
+        ->and(Schema::hasColumn('orders', 'location'))->toBeTrue()
         ->and(Schema::hasColumn('specialist_profiles', 'base_latitude'))->toBeTrue()
         ->and(Schema::hasColumn('orders', 'location_latitude'))->toBeTrue();
 });

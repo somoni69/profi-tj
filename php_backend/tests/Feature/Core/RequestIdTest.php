@@ -99,9 +99,10 @@ it('adds security headers to api responses', function (): void {
 });
 
 it('adds hsts only for secure requests', function (): void {
-    // HTTP-запрос: HSTS не добавляем, иначе браузер закеширует обязательный
-    // HTTPS для localhost и для http-запросов за прокси.
-    $this->getJson('/api/v1/catalog/categories')
+    // Схему задаём ЯВНО (http://), а не относительным путём: тестовый клиент
+    // достраивает относительный URL из config('app.url'), а в CI там
+    // https://api.profi.tj — и HTTP-запрос неожиданно становился secure.
+    $this->getJson('http://localhost/api/v1/catalog/categories')
         ->assertHeaderMissing('Strict-Transport-Security');
 
     // HTTPS-запрос (схема в URL — Symfony выставляет HTTPS=on сам).

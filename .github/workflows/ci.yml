@@ -99,7 +99,9 @@ jobs:
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
         with:
           php-version: "8.4"
-          extensions: pdo_pgsql, pgsql, mbstring, intl, bcmath, gd, zip
+          # pdo_sqlite нужен тесту HealthCheck: сценарий «БД недоступна» строится
+          # на битом sqlite-соединении (в pgsql-джобе основной драйвер — PostgreSQL).
+          extensions: pdo_pgsql, pgsql, pdo_sqlite, sqlite3, mbstring, intl, bcmath, gd, zip
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: |

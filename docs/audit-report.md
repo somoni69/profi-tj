@@ -249,6 +249,12 @@
 **GitHub Actions — пины обновлены (SHA, как и было)**
 - `actions/checkout` v4.4.0 → v7.0.1, `actions/setup-node` v4.4.0 → v7.2.0, `actions/upload-artifact` v4.4.0 → v7.0.2, `subosito/flutter-action` v2.23.0 → v2.24.0. Пины остались по SHA (комментарий с версией обновлён).
 
+**GitHub Actions — платформенный CI был красным с 14.12 (найдено 18.12)**
+- До этого проверялись только локальные прогоны; фактический статус GitHub Actions никто не смотрел. Прогон CI на GitHub показал: джоб `Backend (Laravel, PostgreSQL + PostGIS)` падал с 14.12 (ревизия «чётверть» фикса `40ab818`), джоб `Web (Next.js, vitest)` — тоже с 14.12.
+- **Причина pgsql-джоба:** `MigrationsTest > keeps PostGIS geography columns off sqlite` проверял, что geography-колонок НЕТ — а на PostgreSQL они есть, и тест падал. Тест разделён по драйверу: на sqlite — «колонок нет», на pgsql — «колонки есть» (проверка ушла в CI-джоб с PostGIS). Плюс в pgsql-джоб добавлен `pdo_sqlite` (сценарий «БД недоступна» в тесте `/health` строится на битом sqlite-соединении).
+- **Причина web-джоба:** `npm ci` падал мгновенно — `package.json` и `package-lock.json` расходились. Выяснилось при обновлении Next: ручная правка `overrides` в `package.json` не попала в lockfile. `overrides` для postcss убран совсем: Next 16 тянет postcss 8.5.23 сам, дыра закрыта без override.
+- **Причина падения SQLite-джоба (сегодняшняя волна):** тест `RequestIdTest > adds hsts only for secure requests` бил относительный URL → тестовый клиент достраивает его из `config('app.url')`, а в CI там `https://api.profi.tj` → «http-запрос» оказывался secure-ным и HSTS появлялся. Тест теперь задаёт схему явно (`http://localhost/...`).
+
 ## Осталось
 
 1. **Эквайринг.** Адаптеры Smartpay, Alif, DC Next и Эсхата — шаблон подписи. `PAYMENTS_MODE=template`: пополнение и вебхук отвечают 503, деньги не двигаются. `live` включать только после документации банка.
