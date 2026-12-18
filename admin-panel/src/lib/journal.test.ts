@@ -230,7 +230,11 @@ describe("fetchJournal", () => {
   });
 
   it("запрос уходит на прокси панели с фильтрами и страницей", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ data: [] }, 200));
+    // Тип аргументов задаём явно: иначе кортеж вызовов mock'а выводится как
+    // пустой, и обращение к calls[0][0] не проходит проверку типов.
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () => jsonResponse({ data: [] }, 200),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     await fetchJournal({ ...emptyJournalFilters, action: "user.block" }, 2);

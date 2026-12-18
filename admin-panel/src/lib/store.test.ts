@@ -32,10 +32,11 @@ function jsonResponse(body: unknown, status: number) {
   });
 }
 
-const locationStub = { href: "" };
+const locationStub = { href: "", replace: vi.fn() };
 
 beforeEach(() => {
   locationStub.href = "";
+  locationStub.replace.mockClear();
   Object.defineProperty(window, "location", { value: locationStub, writable: true });
 });
 
@@ -64,7 +65,9 @@ describe("loadDesk", () => {
     const { result } = renderHook(() => ({ status: useAdminStatus(), notice: useAdminNotice() }));
     await loadDesk();
 
-    expect(locationStub.href).toBe("/login");
+    // 401 — сессия мертва: уводим на /login без записи в историю
+    // (location.replace вместо href, чтобы «назад» не вернул на сломанный стол).
+    expect(locationStub.replace).toHaveBeenCalledWith("/login");
     expect(result.current.notice).toBeNull();
   });
 
@@ -160,12 +163,15 @@ describe("mutate", () => {
   });
 
   it("повторный клик по тому же действию не шлёт второй запрос", async () => {
-    let resolvePost: ((value: Response) => void) | null = null;
+    // Резолвер POST-запроса держим в объекте: TypeScript сужает тип let-переменной
+    // до never, когда присваивание происходит внутри колбэка, и вызов
+    // resolvePost?.(...) не проходит проверку типов.
+    const pendingPost: { resolve?: (value: Response) => void } = {};
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       if (method === "GET") return Promise.resolve(jsonResponse(deskPayload(), 200));
       return new Promise<Response>((resolve) => {
-        resolvePost = resolve;
+        pendingPost.resolve = resolve;
       });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -182,7 +188,7 @@ describe("mutate", () => {
     const postCalls = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
     expect(postCalls).toHaveLength(1);
 
-    resolvePost?.(jsonResponse({ data: { ok: true } }, 200));
+    pendingPost.resolve?.(jsonResponse({ data: { ok: true } }, 200));
     await vi.waitFor(() => expect(result.current.has("users:u1")).toBe(false));
   });
 

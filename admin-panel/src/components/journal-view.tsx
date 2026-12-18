@@ -41,19 +41,24 @@ export function JournalView() {
   const [filters, setFilters] = useState<JournalFilters>(emptyJournalFilters);
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
-  const [result, setResult] = useState<JournalResult | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Ответ хранится вместе с ключом запроса: «грузка» выводится из расхождения
+  // ключей, а не из отдельного флага — так нельзя рассинхронизировать
+  // индикатор с реальным запросом (и не нужен setState в теле эффекта,
+  // который ругается правило react-hooks/set-state-in-effect).
+  const [loaded, setLoaded] = useState<{ key: string; result: JournalResult } | null>(null);
+
+  const requestKey = `${filters.action}|${filters.targetType}|${filters.actorId}|${filters.from}|${filters.to}|${page}|${reload}`;
+  const result = loaded !== null && loaded.key === requestKey ? loaded.result : null;
+  const loading = loaded === null || loaded.key !== requestKey;
 
   useEffect(() => {
     if (forbiddenByRole) return;
     const controller = new AbortController();
-    setLoading(true);
     void fetchJournal(filters, page, controller.signal).then((next) => {
       if (controller.signal.aborted) return;
-      setResult(next);
-      setLoading(false);
+      setLoaded({ key: requestKey, result: next });
       if (next.status === "unauthorized") {
-        window.location.href = "/login";
+        window.location.replace("/login");
         return;
       }
       if (next.status === "forbidden") {
@@ -65,7 +70,7 @@ export function JournalView() {
       }
     });
     return () => controller.abort();
-  }, [filters, page, reload, forbiddenByRole]);
+  }, [filters, page, reload, forbiddenByRole, requestKey]);
 
   function updateFilter(next: Partial<JournalFilters>) {
     setFilters((current) => ({ ...current, ...next }));

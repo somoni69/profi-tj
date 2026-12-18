@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 type RevealState = "idle" | "hidden" | "shown";
+
+/**
+ * Подписка не нужна: значение меняется не чаще раза в год (CurrentYear) или
+ * один раз при монтировании (Reveal). useSyncExternalStore требует функцию
+ * подписки, но с пустой подпиской тоже работает — он нужен ради снимков
+ * «сервер / клиент», а не ради обновлений.
+ */
+function subscribeToNothing(): () => void {
+  return () => {};
+}
 
 /**
  * Появление блока при скролле через IntersectionObserver.
@@ -20,35 +30,46 @@ export default function Reveal({
   delay?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<RevealState>("idle");
+  const [observed, setObserved] = useState<RevealState>("idle");
+
+  // Браузерные условия читаем через useSyncExternalStore: серверный снимок
+  // (false) на SSR и при гидратации, клиентский — после. Так блок сразу
+  // показывается без setState в теле эффекта, на который ругается правило
+  // react-hooks/set-state-in-effect из eslint-config-next 16.
+  const reducedMotion = useSyncExternalStore(
+    subscribeToNothing,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+  const noObserver = useSyncExternalStore(
+    subscribeToNothing,
+    () => typeof IntersectionObserver === "undefined",
+    () => false,
+  );
+
+  const showImmediately = reducedMotion || noObserver;
+  const state: RevealState = showImmediately ? "shown" : observed;
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setState("shown");
-      return;
-    }
     // Без IntersectionObserver блок просто остаётся видимым: прогрессивное
     // улучшение, а не падение страницы.
-    if (typeof IntersectionObserver === "undefined") {
-      setState("shown");
-      return;
-    }
+    if (!el || showImmediately) return;
+
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setState("shown");
+          setObserved("shown");
           io.disconnect();
         } else {
-          setState("hidden");
+          setObserved("hidden");
         }
       },
       { threshold: 0.1, rootMargin: "0px 0px -60px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [showImmediately]);
 
   const stateClass = state === "hidden" ? "reveal-hidden" : state === "shown" ? "reveal-shown" : "";
 

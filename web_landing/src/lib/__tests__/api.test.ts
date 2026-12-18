@@ -29,7 +29,7 @@ describe("api: demo-режим без NEXT_PUBLIC_API_URL", () => {
     expect(result.data.map((specialist) => specialist.name)).toContain("Далер Рахимов");
     // только мастера нужного города
     for (const specialist of result.data) {
-      expect(specialist.city.slug).toBe("dushanbe");
+      expect(specialist.city?.slug).toBe("dushanbe");
     }
   });
 

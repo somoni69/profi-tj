@@ -235,6 +235,20 @@
 - npm: было 4 уязвимости в `web_landing` (critical `cross-spawn`, moderate `minimatch`, high `postcss`) и 3 в `admin-panel`. `npm audit fix` закрыл `cross-spawn` и `minimatch`; `postcss` (high: XSS в stringify + чтение `.map` через `sourceMappingURL`) шёл в комплекте с Next — `next@15.5.29` пинит `postcss 8.4.31`, а фикс в 8.5.23+. Поэтому вместо мажорного апгрейда Next добавлен `overrides: { "postcss": "^8.5.23" }` в оба приложения — точечный фикс без смены мажорной версии Next. **После этого `npm audit` — 0 уязвимостей в обоих приложениях.**
 - Мажорные апгрейды из пула Dependabot **не** брались: `next` 15→16 (в обоих приложениях сразу, ломает API) и `filament/filament` 3.3.61 → 5.12.6 (два мажора; Filament — основная поверхность модерации, а покрытия панели в CI почти нет, зелёный CI не значит «панель работает»).
 
+**Next 15 → 16 в обоих приложениях (отдельно, после безопасных бампов)**
+- `next` 15.5.29 → **16.5.1**, `eslint-config-next` → 16.5.1, `eslint` 9.39.5 → **10.17.0**, `jsdom` 29 → 31 (web_landing), `@testing-library/jest-dom` 7 → 8 (admin-panel). Версии Next в обоих приложениях подняты вместе.
+- `eslint-config-next` 16 отдаёт **нативные flat-конфиги**, поэтому `FlatCompat` из `@eslint/eslintrc` больше не нужен: `eslint.config.mjs` переписан на `...coreWebVitals` + `...nextTypescript` (состав правил прежний).
+- Next 16 включает правила React Compiler — и они нашли два реальных места с `setState` в теле эффекта:
+  - `web_landing/src/components/CurrentYear.tsx` — год футера больше не ставится через `setState` в эффекте: значение читается через `useSyncExternalStore` (серверный снимок пустой → без расхождения гидратации, клиентский — после). Поведение то же, лишнего рендера нет.
+  - `web_landing/src/components/Reveal.tsx` — «показать сразу» (reduced-motion или нет IntersectionObserver) теперь **выводится** из состояния, а не ставится setState'ом в эффекте; observer-ветка (setState в колбэке) осталась.
+  - `admin-panel/src/components/shell.tsx` — мобильное меню закрывается при смене маршрута официальным приёмом React «state во время рендера» вместо `setState` в эффекте на `[pathname]`.
+  - `admin-panel/src/components/journal-view.tsx` — флаг «грузка» выводится из расхождения ключей запроса и ответа, а не из отдельного `setState` в эффекте (иначе флаг мог рассинхронизироваться с запросом).
+- Переход 401 в админке: `window.location.href = "/login"` → `window.location.replace("/login")` (сессия мертва — возвращаться на сломанный стол незачем; заодно снимает предупреждение Next о внутренней навигации через `location`).
+- Next 16 ужесточил проверку типов сборки — поправлены типы в тестах (`Metadata.openGraph` теперь nullable; nullable `city`; типы аргументов mock'ов), все файлы в области проверки TS компилируются.
+
+**GitHub Actions — пины обновлены (SHA, как и было)**
+- `actions/checkout` v4.4.0 → v7.0.1, `actions/setup-node` v4.4.0 → v7.2.0, `actions/upload-artifact` v4.4.0 → v7.0.2, `subosito/flutter-action` v2.23.0 → v2.24.0. Пины остались по SHA (комментарий с версией обновлён).
+
 ## Осталось
 
 1. **Эквайринг.** Адаптеры Smartpay, Alif, DC Next и Эсхата — шаблон подписи. `PAYMENTS_MODE=template`: пополнение и вебхук отвечают 503, деньги не двигаются. `live` включать только после документации банка.

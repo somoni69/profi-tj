@@ -124,7 +124,7 @@ export async function loadDesk(): Promise<void> {
   }
 
   if (response.status === 401) {
-    window.location.href = "/login";
+    window.location.replace("/login");
     return;
   }
   if (!response.ok) {
@@ -162,7 +162,7 @@ async function mutate(
     });
 
     if (response.status === 401) {
-      window.location.href = "/login";
+      window.location.replace("/login");
       return;
     }
 

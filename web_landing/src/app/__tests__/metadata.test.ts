@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Metadata } from "next";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -13,8 +14,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function ogImages(metadata: { openGraph?: { images?: unknown } }): { url: string }[] {
-  const images = metadata.openGraph?.images;
+// Тип берём у Next: в Next 16 openGraph допускает null, поэтому собственный
+// литеральный тип больше не подходит (ошибка TS2345 при проверке сборки).
+function ogImages(metadata: Metadata | null | undefined): { url: string }[] {
+  const images = metadata?.openGraph?.images;
   if (!images) return [];
   return (Array.isArray(images) ? images : [images]) as { url: string }[];
 }

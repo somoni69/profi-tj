@@ -1,16 +1,19 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
+import coreWebVitals from "eslint-config-next/core-web-vitals";
+import nextTypescript from "eslint-config-next/typescript";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
-
+/**
+ * Линт Next-приложения (Next 16, eslint 10).
+ *
+ * Начиная с Next 16 пакет eslint-config-next отдаёт нативные flat-конфиги,
+ * поэтому FlatCompat из @eslint/eslintrc больше не нужен: мост для eslintrc-стиля
+ * из пакета удалён, и FlatCompat на нём ломается.
+ *
+ * Состав прежний: next/core-web-vitals (база Next + правила производительности)
+ * и next/typescript (слой typescript-eslint).
+ */
 const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...coreWebVitals,
+  ...nextTypescript,
   {
     ignores: [
       "node_modules/**",

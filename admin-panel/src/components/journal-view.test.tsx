@@ -26,7 +26,7 @@ const ROW = {
   created_at: "2026-12-18T10:16:00+05:00",
 };
 
-function jsonResponse(body: unknown, status: number) {
+function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },

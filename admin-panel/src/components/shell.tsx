@@ -71,9 +71,15 @@ export function DeskShell({ children }: { children: ReactNode }) {
     if (session === null && !offline) router.replace("/login");
   }, [session, offline, router]);
 
-  useEffect(() => {
+  // Мобильное меню закрывается при смене маршрута. Состояние правим прямо
+  // во время рендера (официальный приём React для «props изменились»):
+  // setState в эффекте на [pathname] давал каскадный рендер
+  // (правило react-hooks/set-state-in-effect из eslint-config-next 16).
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
     setMenuOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
