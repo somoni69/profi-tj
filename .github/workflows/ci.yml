@@ -152,6 +152,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web_landing/package-lock.json
+      # npm 11 — версия, которой собран package-lock.json (npm 12 считает дерево
+      # иначе и отвергает lock: «Missing: @emnapi/runtime@1.11.3 from lock file»).
+      # Версия зафиксирована и в package.json («packageManager»), и в CI.
+      - name: "npm: версия 11 (совпадает с lock-файлом)"
+        run: npm install -g npm@11.6.2
       - name: "npm ci"
         run: |
           set -o pipefail
@@ -206,6 +211,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: admin-panel/package-lock.json
+      # npm 11 — версия, которой собран package-lock.json (см. комментарий в web-джобе).
+      - name: "npm: версия 11 (совпадает с lock-файлом)"
+        run: npm install -g npm@11.6.2
       - run: npm ci
       # Единый источник линт-команды — npm-скрипт приложения; next lint
       # deprecated и будет удалён в Next 16.
