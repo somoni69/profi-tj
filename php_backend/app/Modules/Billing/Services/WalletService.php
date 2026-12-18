@@ -17,6 +17,7 @@ use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Billing\Support\Money;
+use App\Support\Database\Savepoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,8 +58,15 @@ class WalletService implements WalletServiceInterface
         // проигравший получает существующую строку. Балансы — forceFill:
         // они не fillable (L1), ledger-сервис — доверенный писатель.
         try {
-            $wallet = new Wallet(['user_id' => $user->id]);
-            $wallet->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
+            // Savepoint: конфликт уникальности не должен прерывать внешнюю
+            // транзакцию (на PostgreSQL ошибка abort'ит её — catch ниже получил бы
+            // 25P02 вместо исходной ошибки).
+            $wallet = Savepoint::run(function () use ($user): Wallet {
+                $created = new Wallet(['user_id' => $user->id]);
+                $created->forceFill(['balance_tjs' => '0.00', 'bonus_balance_tjs' => '0.00'])->save();
+
+                return $created;
+            });
 
             return $wallet;
         } catch (UniqueConstraintViolationException) {

@@ -22,8 +22,15 @@ class ExportCatalogCommand extends Command
 
     public function handle(): int
     {
+        // Порядок должен быть ОДИНАКОВЫМ на любом драйвере: коллация у
+        // PostgreSQL (en_US.utf8) и у SQLite (BINARY) сортируют кириллицу
+        // по-разному, а экспорт — это контракт с веб-лендингом
+        // (web_landing/src/lib/__tests__/fixtures/backend-catalog.json).
+        // Поэтому сравнение строк делаем в PHP (побайтово, как BINARY),
+        // а не через ORDER BY в базе.
         $cities = City::query()
             ->where('is_active', true)
+            // UUID v7 монотонен — порядок id совпадает с порядком создания.
             ->orderBy('id')
             ->with('districts')
             ->get()
@@ -34,6 +41,7 @@ class ExportCatalogCommand extends Command
                 'center_lat' => $city->center_lat,
                 'center_lng' => $city->center_lng,
                 'districts' => $city->districts
+                    ->sort(fn (District $a, District $b): int => strcmp((string) $a->name_ru, (string) $b->name_ru))
                     ->map(fn (District $district): array => [
                         'name_ru' => $district->name_ru,
                         'name_tg' => $district->name_tg,
@@ -42,9 +50,10 @@ class ExportCatalogCommand extends Command
 
         $categories = Category::query()
             ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('name_ru')
-            ->get();
+            ->get()
+            ->sort(fn (Category $a, Category $b): int => ($a->sort_order <=> $b->sort_order)
+                ?: strcmp((string) $a->name_ru, (string) $b->name_ru))
+            ->values();
 
         // Дерево собираем как GET /catalog/categories: только активные, без N+1.
         $byParent = $categories->groupBy(fn (Category $c): string => (string) $c->parent_id);

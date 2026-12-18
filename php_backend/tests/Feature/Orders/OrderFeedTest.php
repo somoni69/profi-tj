@@ -8,6 +8,7 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Specialist\Models\SpecialistService;
+use App\Support\Geo\GeoMatching;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
@@ -100,16 +101,29 @@ it('filters feed by category, city and district', function () {
         ->assertJsonCount(0, 'data');
 });
 
-it('filters feed by geo radius (haversine fallback)', function () {
+it('filters feed by geo radius (haversine fallback on sqlite, PostGIS on pgsql)', function () {
     $near = Order::factory()->create([
         'category_id' => $this->leaf->id,
         'location_latitude' => 38.5600, 'location_longitude' => 68.7900,
     ]);
-    Order::factory()->create([
+    $far = Order::factory()->create([
         'category_id' => $this->leaf->id,
         'location_latitude' => 40.2826, 'location_longitude' => 69.6222, // Худжанд, ~205 км
     ]);
     Order::factory()->create(['category_id' => $this->leaf->id]); // без координат
+
+    // На pgsql фильтр идёт по GEOGRAPHY-колонке orders.location, а её
+    // заполняет сервис публикации заказа (фабрика этого не делает).
+    // Синхронизируем точку явно, иначе на PostgreSQL проверялась бы пустая
+    // выборка вместо радиуса. На sqlite вызов — no-op (guard по драйверу).
+    foreach ([$near, $far] as $order) {
+        app(GeoMatching::class)->syncGeographyPoint(
+            $order,
+            'location',
+            (float) $order->location_latitude,
+            (float) $order->location_longitude,
+        );
+    }
 
     $this->actingAs($this->master, 'sanctum')
         ->getJson('/api/v1/orders/feed?lat=38.5598&lng=68.7870&radius_km=15')

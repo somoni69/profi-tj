@@ -6,6 +6,7 @@ namespace App\Modules\Orders\Services\Push;
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\PushDelivery;
+use App\Support\Database\Savepoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 /**
@@ -37,13 +38,16 @@ class PushDeliveryRegistry
 
             if ($existing === null) {
                 try {
-                    PushDelivery::query()->create([
+                    // Savepoint: конфликт уникальности не должен прерывать
+                    // внешнюю транзакцию (на PostgreSQL ошибка abort'ит её, и
+                    // перечитывание строки ниже получило бы 25P02).
+                    Savepoint::run(fn () => PushDelivery::query()->create([
                         'dedupe_key' => $dedupeKey,
                         'user_id' => $user->id,
                         'type' => $type,
                         'status' => PushDelivery::STATUS_PENDING,
                         'attempts' => 1,
-                    ]);
+                    ]));
 
                     return true;
                 } catch (UniqueConstraintViolationException) {

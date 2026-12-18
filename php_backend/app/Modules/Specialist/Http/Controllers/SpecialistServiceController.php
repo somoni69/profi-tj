@@ -7,6 +7,7 @@ namespace App\Modules\Specialist\Http\Controllers;
 use App\Modules\Specialist\Http\Requests\StoreSpecialistServiceRequest;
 use App\Modules\Specialist\Http\Resources\SpecialistServiceResource;
 use App\Modules\Specialist\Models\SpecialistService;
+use App\Support\Database\Savepoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,13 +38,16 @@ class SpecialistServiceController
         }
 
         try {
-            $service = SpecialistService::query()->create([
+            // Savepoint: конфликт уникальности не должен прерывать внешнюю
+            // транзакцию (на PostgreSQL ошибка abort'ит её — catch ниже получил бы
+            // 25P02 вместо исходной ошибки).
+            $service = Savepoint::run(fn (): SpecialistService => SpecialistService::query()->create([
                 'user_id' => $user->id,
                 'category_id' => $data['category_id'],
                 'price_from_tjs' => $data['price_from_tjs'],
                 'price_unit' => $data['price_unit'],
                 'comment' => $data['comment'] ?? null,
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             // Гонка: параллельный запрос успел добавить услугу в эту категорию.
             throw ValidationException::withMessages([

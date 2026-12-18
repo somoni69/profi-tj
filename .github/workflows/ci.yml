@@ -110,12 +110,22 @@ jobs:
       - name: "php artisan test"
         run: |
           set -o pipefail
-          php artisan test 2>&1 | tee /tmp/phpunit.log || {
+          mkdir -p build
+          php artisan test --log-junit=build/junit.xml 2>&1 | tee /tmp/phpunit.log || {
             echo "::error::$(grep -a 'Tests:' /tmp/phpunit.log | tail -1 | tr '\n' ' ')"
             echo "::error::failed: $(grep -a 'FAILED' /tmp/phpunit.log | head -20 | cut -c1-150 | tr '\n' ' ')"
-            echo "::error::sql: $(sed -n '/SQLSTATE/,+6p' /tmp/phpunit.log | head -c 1200 | tr '\n' ' ')"
+            # Логи джоба читать без прав админа нельзя — сводку падений
+            # (тест, класс исключения, сообщение, кадр стека) печатаем
+            # в аннотации шага.
+            php tools/ci-failures.php build/junit.xml
             exit 1
           }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-pgsql-junit
+          path: php_backend/build/junit.xml
+          retention-days: 30
 
   docker:
     name: Docker образ и shell-скрипты

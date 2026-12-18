@@ -10,6 +10,7 @@ use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Support\Contracts\PushNotifierInterface;
+use App\Support\Database\Savepoint;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,10 @@ class ChatService implements ChatServiceInterface
     public function openForBid(BidChat $bid): Chat
     {
         try {
-            return Chat::query()->firstOrCreate(
+            // Savepoint: конфликт уникальности не должен прерывать внешнюю
+            // транзакцию (на PostgreSQL ошибка abort'ит её, и catch ниже получил
+            // бы 25P02 вместо исходной ошибки).
+            return Savepoint::run(fn (): Chat => Chat::query()->firstOrCreate(
                 [
                     'order_id' => $bid->orderId,
                     'specialist_id' => $bid->specialistId,
@@ -44,7 +48,7 @@ class ChatService implements ChatServiceInterface
                 [
                     'client_id' => $bid->clientId,
                 ],
-            );
+            ));
         } catch (UniqueConstraintViolationException) {
             // Гонка параллельных откликов: чат уже создан — возвращаем его.
             return Chat::query()

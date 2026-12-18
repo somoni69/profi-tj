@@ -14,6 +14,7 @@ use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Support\Money;
 use App\Support\Contracts\PushNotifierInterface;
+use App\Support\Database\Savepoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -427,13 +428,16 @@ class PaymentService
         $hash = hash('sha256', $rawBody);
 
         try {
-            return PaymentWebhookEvent::query()->create([
+            // Savepoint: конфликт уникальности не должен прерывать внешнюю
+            // транзакцию (на PostgreSQL ошибка abort'ит её — catch ниже получил бы
+            // 25P02 вместо исходной ошибки).
+            return Savepoint::run(fn (): PaymentWebhookEvent => PaymentWebhookEvent::query()->create([
                 'provider' => $provider,
                 'body_hash' => $hash,
                 'invoice_id' => $invoiceId,
                 'raw_body' => $rawBody,
                 'created_at' => now(),
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException) {
             return PaymentWebhookEvent::query()
                 ->where('provider', $provider)

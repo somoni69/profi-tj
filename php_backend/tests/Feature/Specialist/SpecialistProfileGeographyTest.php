@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Support\Geo\GeoMatching;
+use App\Support\Geo\GeoSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -98,6 +99,10 @@ it('keeps the geography point untouched when the coordinates do not change', fun
 });
 
 it('writes no geography column on a driver without PostGIS', function () {
+    if (GeoSchema::isPostgres()) {
+        $this->markTestSkipped('На PostgreSQL PostGIS есть — geography-колонка пишется (проверяет следующий тест).');
+    }
+
     $queries = [];
 
     DB::listen(function ($query) use (&$queries): void {
@@ -118,4 +123,24 @@ it('writes no geography column on a driver without PostGIS', function () {
     ));
 
     expect($geographyQueries)->toBe([]);
+});
+
+it('writes the geography point on a driver with PostGIS', function () {
+    if (! GeoSchema::isPostgres()) {
+        $this->markTestSkipped('PostGIS доступен только на PostgreSQL.');
+    }
+
+    $profile = SpecialistProfile::factory()->create([
+        'base_latitude' => 38.5598,
+        'base_longitude' => 68.7870,
+    ]);
+
+    // Точка лежит в отдельной колонке, читаем её сырым запросом: модель
+    // про geography ничего не знает (cast'а нет).
+    $point = DB::table('specialist_profiles')
+        ->where('user_id', $profile->user_id)
+        ->value('base_location');
+
+    expect($point)->toBeString()
+        ->and((string) $point)->not->toBe('');
 });
