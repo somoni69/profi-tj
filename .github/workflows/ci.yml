@@ -107,7 +107,13 @@ jobs:
       - run: |
           cp .env.example .env
           php artisan key:generate --force
-      - run: php artisan test
+      - name: "php artisan test"
+        run: |
+          set -o pipefail
+          php artisan test 2>&1 | tee /tmp/phpunit.log || {
+            echo "::error::tests failed: $(grep -aE 'FAILED|Failed asserting|Tests:' /tmp/phpunit.log | head -c 1400 | tr '\n' ' ')"
+            exit 1
+          }
 
   docker:
     name: Docker образ и shell-скрипты
