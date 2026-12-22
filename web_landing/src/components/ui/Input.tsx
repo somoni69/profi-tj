@@ -9,7 +9,7 @@ import type {
 } from "react";
 
 const fieldClasses =
-  "w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm text-navy placeholder:text-muted focus:border-primary";
+  "w-full rounded-xl border border-line bg-white px-3.5 py-3 text-base text-navy placeholder:text-muted focus:border-primary";
 const errorClasses = "border-red-500";
 
 interface FieldWrapperProps {

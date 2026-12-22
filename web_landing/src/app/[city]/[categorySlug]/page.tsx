@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import DemoNotice from "@/components/DemoNotice";
 import SpecialistCard from "@/components/SpecialistCard";
 import TruncationNotice from "@/components/TruncationNotice";
-import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getCategoryPageSpecialists } from "@/lib/api";
 import {
@@ -94,7 +94,6 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
   const otherCities = CITIES.filter((other) => other.slug !== city.slug);
 
   const serviceName = `${category.name.ru} в ${city.nameIn.ru}`;
-  const currentPath = categoryPagePath(city.slug, category.slug);
 
   return (
     <>
@@ -103,57 +102,37 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        {/* Хлебные крошки */}
-        <nav aria-label="Хлебные крошки">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-            <li>
-              <Link href="/" className="hover:text-primary">
-                Главная
-              </Link>
-            </li>
-            {parent && (
-              <>
-                <li aria-hidden="true">/</li>
-                <li>
-                  <Link
-                    href={categoryPagePath(city.slug, parent.slug)}
-                    className="hover:text-primary"
-                  >
-                    {parent.name.ru}
-                  </Link>
-                </li>
-              </>
-            )}
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="font-medium text-navy">
-              {category.name.ru} в {city.nameIn.ru}
-            </li>
-          </ol>
-        </nav>
+      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+        <Breadcrumbs
+          items={[
+            { label: "Главная", href: "/" },
+            ...(parent
+              ? [{ label: parent.name.ru, href: categoryPagePath(city.slug, parent.slug) }]
+              : []),
+            { label: serviceName },
+          ]}
+        />
 
-        <header className="mt-6">
-          <h1 className="text-3xl font-bold tracking-tight text-navy sm:text-4xl">{serviceName}</h1>
-          <p className="mt-3 max-w-2xl text-muted">
-            Подборка мастеров «{category.name.ru}» в {city.nameIn.ru}
-            {city.districts.length > 0 && (
-              <>
-                {" "}
-                по районам: {city.districts.map((district) => district.name.ru).join(", ")}
-              </>
-            )}
-            . Сравнивайте рейтинги, отзывы по реальным заказам и бейдж{" "}
-            <Badge variant="verified" />. Отклик мастера стоит от {leadPriceFrom(category)}{" "}
-            сомони, для заказчика поиск бесплатный.
+        <header className="mt-8">
+          <h1 className="max-w-3xl text-balance text-4xl font-semibold leading-[1.08] tracking-[-0.025em] text-navy sm:text-5xl">
+            {serviceName}
+          </h1>
+          <p className="mt-4 max-w-2xl text-pretty text-lg leading-relaxed text-muted">
+            Сравнивайте рейтинги, отзывы по завершённым заказам и проверку паспорта. Для заказчика
+            поиск бесплатный, мастер платит за отклик от {leadPriceFrom(category)} сомони.
           </p>
+          {city.districts.length > 0 && (
+            <p className="mt-3 text-sm text-muted">
+              Районы: {city.districts.map((district) => district.name.ru).join(", ")}
+            </p>
+          )}
         </header>
 
-        {/* Анкеты */}
-        <section aria-labelledby="specialists-heading" className="mt-8">
-          <h2 id="specialists-heading" className="text-xl font-bold text-navy">
+        <section aria-labelledby="specialists-heading" className="mt-12 pb-16 sm:pb-24">
+          <h2 id="specialists-heading" className="text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
             Анкеты мастеров
           </h2>
-          <div className="mt-4 flex flex-col gap-4">
+          <div className="mt-6 flex flex-col gap-4">
             {isDemo && specialists.length > 0 && <DemoNotice />}
             {specialists.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -162,48 +141,45 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                 ))}
               </div>
             ) : (
-              <p className="rounded-xl border border-line bg-slate-50 p-6 text-sm text-muted">
-                В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}». Сервис
-                запускается, первые мастера уже проходят проверку паспорта. Вы мастер?{" "}
-                <Link href="/master" className="font-semibold text-primary underline">
-                  Оставьте анкету мастера
-                </Link>
-                .
-              </p>
+              <div className="flex flex-col items-start gap-5 rounded-3xl bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+                <p className="max-w-xl leading-relaxed text-navy">
+                  В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}». Сервис
+                  запускается. Вы мастер? Оставьте анкету и станьте первым.
+                </p>
+                <ButtonLink href="/master" className="shrink-0">
+                  Оставить анкету мастера
+                </ButtonLink>
+              </div>
             )}
             {specialistsResult.truncated && (
               <TruncationNotice truncation={specialistsResult.truncated} />
             )}
           </div>
         </section>
+      </div>
 
-        {/* Как заказать */}
-        <section aria-labelledby="how-to-order" className="mt-12">
-          <h2 id="how-to-order" className="text-xl font-bold text-navy">
-            Как заказать {category.name.ru.toLowerCase()} в {city.nameIn.ru}
+      <section aria-labelledby="how-to-order" className="bg-surface">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <h2 id="how-to-order" className="text-balance text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
+            Как оставить заявку в {city.nameIn.ru}
           </h2>
-          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-            {ORDER_STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-xl border border-line bg-white p-5">
-                <span
-                  aria-hidden="true"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white"
-                >
-                  {index + 1}
-                </span>
-                <h3 className="mt-3 font-semibold text-navy">{step.title}</h3>
-                <p className="mt-1.5 text-sm text-muted">{step.text}</p>
+          <ol className="flex flex-col gap-3">
+            {ORDER_STEPS.map((step) => (
+              <li key={step.title} className="rounded-2xl bg-white p-6">
+                <h3 className="text-lg font-semibold tracking-tight text-navy">{step.title}</h3>
+                <p className="mt-1.5 leading-relaxed text-muted">{step.text}</p>
               </li>
             ))}
           </ol>
-        </section>
+        </div>
+      </section>
 
-        {/* CTA заявки */}
-        <section className="mt-12 rounded-2xl bg-primary-light p-8">
-          <h2 className="text-xl font-bold text-navy">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+        <section className="rounded-3xl bg-navy p-6 text-white sm:p-10">
+          <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
             Нужен мастер «{category.name.ru}» в {city.nameIn.ru}?
           </h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted">
+          <p className="mt-3 max-w-2xl leading-relaxed text-white/70">
             Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
             {telegramUrl ? (
               <>
@@ -213,7 +189,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                   href={telegramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold text-primary underline"
+                  className="font-semibold text-white underline"
                 >
                   Telegram Profi TJ
                 </a>
@@ -223,27 +199,26 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
               <> Следите за обновлениями: мы скоро откроемся.</>
             )}
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <ButtonLink href="/master" variant="accent">
+          <div className="mt-6 flex flex-wrap gap-3">
+            <ButtonLink href="/master" variant="light">
               Я мастер: хочу получать заказы
             </ButtonLink>
-            <ButtonLink href="/#categories" variant="outline">
+            <ButtonLink href="/#categories" variant="ghost">
               Другие категории
             </ButtonLink>
           </div>
         </section>
 
-        {/* Перелинковка */}
-        <section aria-labelledby="related-categories" className="mt-12">
-          <h2 id="related-categories" className="text-lg font-bold text-navy">
+        <section aria-labelledby="related-categories" className="mt-16 border-t border-line pt-8">
+          <h2 id="related-categories" className="text-xl font-semibold tracking-tight text-navy">
             Смежные услуги в {city.nameIn.ru}
           </h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-4 flex flex-wrap gap-2">
             {siblings.map((sibling) => (
               <li key={sibling.slug}>
                 <Link
                   href={categoryPagePath(city.slug, sibling.slug)}
-                  className="inline-block rounded-full border border-line bg-white px-4 py-2 text-sm text-navy hover:border-primary hover:text-primary"
+                  className="inline-block rounded-lg border border-line px-3.5 py-2 text-sm text-navy transition-colors hover:border-primary hover:bg-primary-light hover:text-primary"
                 >
                   {sibling.name.ru} в {city.nameIn.ru}
                 </Link>
@@ -252,16 +227,16 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
           </ul>
         </section>
 
-        <section aria-labelledby="other-cities" className="mt-8">
-          <h2 id="other-cities" className="text-lg font-bold text-navy">
+        <section aria-labelledby="other-cities" className="mt-10 border-t border-line pt-8">
+          <h2 id="other-cities" className="text-xl font-semibold tracking-tight text-navy">
             {category.name.ru} в других городах
           </h2>
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-4 flex flex-wrap gap-2">
             {otherCities.map((other) => (
               <li key={other.slug}>
                 <Link
                   href={categoryPagePath(other.slug, category.slug)}
-                  className="inline-block rounded-full border border-line bg-white px-4 py-2 text-sm text-navy hover:border-primary hover:text-primary"
+                  className="inline-block rounded-lg border border-line px-3.5 py-2 text-sm text-navy transition-colors hover:border-primary hover:bg-primary-light hover:text-primary"
                 >
                   {category.name.ru} в {other.nameIn.ru}
                 </Link>
@@ -270,10 +245,8 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
           </ul>
         </section>
 
-        <p className="mt-10 text-xs text-muted">
+        <p className="mt-10 text-sm text-muted">
           Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
-          Страница: {siteUrl}
-          {currentPath}
         </p>
       </div>
     </>

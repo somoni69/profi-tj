@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import StarIcon from "@/components/StarIcon";
 import Badge from "@/components/ui/Badge";
 import { findCategory } from "@/lib/catalog";
 import { experienceLabel, ordersLabel, priceUnitLabel, ratingLabel, reviewsLabel } from "@/lib/labels";
@@ -30,28 +31,28 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
   const rating = ratingLabel(specialist.rating_avg, specialist.reviews_count);
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5 shadow-sm">
+    <article className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 transition-colors hover:border-navy/30">
       <div className="flex items-start gap-3">
         {avatar ? (
           <Image
             src={avatar}
             alt={`Фото мастера ${specialist.name}`}
-            className="h-12 w-12 rounded-full object-cover"
-            width={48}
-            height={48}
+            className="h-14 w-14 rounded-2xl object-cover"
+            width={56}
+            height={56}
             loading="lazy"
             decoding="async"
           />
         ) : (
           <span
             aria-hidden="true"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-light text-sm font-bold text-primary"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-surface text-base font-semibold text-navy"
           >
             {initials(specialist.name)}
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold text-navy">
+          <h3 className="truncate text-lg font-semibold tracking-tight text-navy">
             {linkable ? (
               <Link href={specialistPagePath(specialist.id)} className="hover:text-primary">
                 {specialist.name}
@@ -76,13 +77,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
       </div>
 
       <p className="flex items-center gap-1.5 text-sm">
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-accent">
-          <path
-            fillRule="evenodd"
-            d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z"
-            clipRule="evenodd"
-          />
-        </svg>
+        <StarIcon />
         {rating && <span className="font-semibold tabular-nums text-navy">{rating}</span>}
         <span className="text-muted">
           {rating ? reviewsLabel(specialist.reviews_count) : "Пока нет отзывов"}
@@ -102,7 +97,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             return (
               <li key={service.category_id} className="flex items-baseline justify-between gap-2">
                 <span className="text-navy">{category?.name.ru ?? "Услуга"}</span>
-                <span className="whitespace-nowrap font-medium tabular-nums text-navy">
+                <span className="whitespace-nowrap font-medium text-navy">
                   от {Number(service.price_from_tjs)} сомони{" "}
                   <span className="font-normal text-muted">
                     {priceUnitLabel(service.price_unit)}

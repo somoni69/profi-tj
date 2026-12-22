@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import ReportForm from "@/components/ReportForm";
 import { getSiteUrl } from "@/lib/config";
 import { isReportableType } from "@/lib/report";
@@ -32,27 +32,15 @@ export default async function ReportPage({ searchParams }: ReportPageProps) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
-      <nav aria-label="Хлебные крошки">
-        <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-          <li>
-            <Link href="/" className="hover:text-primary">
-              Главная
-            </Link>
-          </li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" className="font-medium text-navy">
-            Пожаловаться
-          </li>
-        </ol>
-      </nav>
+      <Breadcrumbs items={[{ label: "Главная", href: "/" }, { label: "Пожаловаться" }]} />
 
-      <h1 className="mt-6 text-3xl font-bold tracking-tight text-navy">Пожаловаться</h1>
-      <p className="mt-2 text-sm text-muted">
+      <h1 className="mt-8 text-4xl font-semibold tracking-[-0.025em] text-navy">Пожаловаться</h1>
+      <p className="mt-3 leading-relaxed text-muted">
         Сообщите о мошенничестве, спаме или оскорблениях. Регистрация и номер телефона не нужны —
         жалобу рассматривает администрация сервиса.
       </p>
 
-      <div className="mt-8 rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
+      <div className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8">
         <ReportForm initialType={type} initialId={id} />
       </div>
 

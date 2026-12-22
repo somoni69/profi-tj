@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import StarIcon from "@/components/StarIcon";
 import DemoNotice from "@/components/DemoNotice";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -15,7 +17,6 @@ import {
   buildSpecialistMetadata,
   categoryPagePath,
   serializeJsonLd,
-  specialistPagePath,
 } from "@/lib/seo";
 
 interface PageParams {
@@ -94,7 +95,6 @@ export default async function SpecialistProfilePage({
 
   const city = profile.city?.slug ? findCity(profile.city?.slug) : undefined;
   const cityNameIn = city?.nameIn.ru ?? profile.city?.name_ru ?? "Таджикистане";
-  const currentPath = specialistPagePath(profile.id);
   const rating = ratingLabel(profile.rating_avg, profile.reviews_count);
 
   const serviceCategories = profile.services.flatMap((service) => {
@@ -109,34 +109,21 @@ export default async function SpecialistProfilePage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        {/* Хлебные крошки */}
-        <nav aria-label="Хлебные крошки">
-          <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted">
-            <li>
-              <Link href="/" className="hover:text-primary">
-                Главная
-              </Link>
-            </li>
-            {serviceCategories[0] && profile.city?.slug && (
-              <>
-                <li aria-hidden="true">/</li>
-                <li>
-                  <Link
-                    href={categoryPagePath(profile.city?.slug, serviceCategories[0].category.slug)}
-                    className="hover:text-primary"
-                  >
-                    {serviceCategories[0].category.name.ru} в {cityNameIn}
-                  </Link>
-                </li>
-              </>
-            )}
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="font-medium text-navy">
-              {profile.name}
-            </li>
-          </ol>
-        </nav>
+      <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
+        <Breadcrumbs
+          items={[
+            { label: "Главная", href: "/" },
+            ...(serviceCategories[0] && profile.city?.slug
+              ? [
+                  {
+                    label: `${serviceCategories[0].category.name.ru} в ${cityNameIn}`,
+                    href: categoryPagePath(profile.city.slug, serviceCategories[0].category.slug),
+                  },
+                ]
+              : []),
+            { label: profile.name },
+          ]}
+        />
 
         {isDemo && (
           <div className="mt-6">
@@ -144,26 +131,28 @@ export default async function SpecialistProfilePage({
           </div>
         )}
 
+        <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0">
         {/* Шапка анкеты */}
-        <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start">
+        <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
           {isAllowedMediaUrl(profile.avatar_url) && profile.avatar_url ? (
             <Image
               src={profile.avatar_url}
               alt={`Фото мастера ${profile.name}`}
-              className="h-20 w-20 rounded-full object-cover"
-              width={80}
-              height={80}
+              className="h-24 w-24 rounded-3xl object-cover"
+              width={96}
+              height={96}
             />
           ) : (
             <span
               aria-hidden="true"
-              className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-primary-light text-xl font-bold text-primary"
+              className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-surface text-2xl font-semibold text-navy"
             >
               {initials(profile.name)}
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-navy">{profile.name}</h1>
+            <h1 className="text-balance text-4xl font-semibold tracking-[-0.025em] text-navy">{profile.name}</h1>
             <p className="mt-1 text-muted">
               {profile.city?.name_ru ?? "Город не указан"} · {experienceLabel(profile.experience_years)}
             </p>
@@ -178,37 +167,22 @@ export default async function SpecialistProfilePage({
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
                   profile.is_available
                     ? "bg-success-light text-success-text"
-                    : "bg-slate-100 text-muted"
+                    : "bg-surface text-muted"
                 }`}
               >
                 {profile.is_available ? "Принимает заказы" : "Сейчас не принимает заказы"}
               </span>
             </div>
-            <p className="mt-3 flex items-center gap-1.5 text-sm">
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-accent">
-                <path
-                  fillRule="evenodd"
-                  d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              {rating && <span className="font-semibold tabular-nums text-navy">{rating}</span>}
-              <span className="text-muted">
-                {rating ? reviewsLabel(profile.reviews_count) : "Пока нет отзывов"}
-                {profile.completed_orders_count > 0 &&
-                  ` · ${ordersLabel(profile.completed_orders_count)}`}
-              </span>
-            </p>
           </div>
         </header>
 
         {/* О мастере */}
-        <section aria-labelledby="about-heading" className="mt-8">
-          <h2 id="about-heading" className="text-xl font-bold text-navy">
+        <section aria-labelledby="about-heading" className="mt-10 border-t border-line pt-8">
+          <h2 id="about-heading" className="text-2xl font-semibold tracking-tight text-navy">
             О мастере
           </h2>
           {profile.bio ? (
-            <p className="mt-3 whitespace-pre-line text-navy">{profile.bio}</p>
+            <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-navy">{profile.bio}</p>
           ) : (
             <p className="mt-3 text-sm text-muted">Мастер пока не рассказал о себе.</p>
           )}
@@ -216,11 +190,11 @@ export default async function SpecialistProfilePage({
 
         {/* Услуги и цены */}
         {profile.services.length > 0 && (
-          <section aria-labelledby="services-heading" className="mt-8">
-            <h2 id="services-heading" className="text-xl font-bold text-navy">
+          <section aria-labelledby="services-heading" className="mt-10 border-t border-line pt-8">
+            <h2 id="services-heading" className="text-2xl font-semibold tracking-tight text-navy">
               Услуги и цены
             </h2>
-            <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-white">
+            <ul className="mt-3 divide-y divide-line">
               {profile.services.map((service) => {
                 const category = service.category_slug
                   ? findCategory(service.category_slug)
@@ -228,10 +202,10 @@ export default async function SpecialistProfilePage({
                 return (
                   <li
                     key={service.category_id}
-                    className="flex items-baseline justify-between gap-3 px-5 py-3"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3.5"
                   >
                     <span className="text-navy">{category?.name.ru ?? "Услуга"}</span>
-                    <span className="whitespace-nowrap font-semibold tabular-nums text-navy">
+                    <span className="whitespace-nowrap font-semibold text-navy">
                       от {Number(service.price_from_tjs)} сомони{" "}
                       <span className="font-normal text-muted">
                         {priceUnitLabel(service.price_unit)}
@@ -250,8 +224,8 @@ export default async function SpecialistProfilePage({
 
         {/* Портфолио */}
         {profile.portfolio.filter((item) => isAllowedMediaUrl(item.url)).length > 0 && (
-          <section aria-labelledby="portfolio-heading" className="mt-8">
-            <h2 id="portfolio-heading" className="text-xl font-bold text-navy">
+          <section aria-labelledby="portfolio-heading" className="mt-10 border-t border-line pt-8">
+            <h2 id="portfolio-heading" className="text-2xl font-semibold tracking-tight text-navy">
               Портфолио
             </h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -274,23 +248,17 @@ export default async function SpecialistProfilePage({
         )}
 
         {/* Отзывы */}
-        <section aria-labelledby="reviews-heading" className="mt-8">
-          <h2 id="reviews-heading" className="text-xl font-bold text-navy">
+        <section aria-labelledby="reviews-heading" className="mt-10 border-t border-line pt-8">
+          <h2 id="reviews-heading" className="text-2xl font-semibold tracking-tight text-navy">
             Отзывы ({profile.reviews_count})
           </h2>
           {profile.reviews.length > 0 ? (
-            <ul className="mt-4 flex flex-col gap-3">
+            <ul className="mt-3 divide-y divide-line">
               {profile.reviews.map((review) => (
-                <li key={review.id} className="rounded-xl border border-line bg-white p-5">
+                <li key={review.id} className="py-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-1 font-semibold text-navy">
-                      <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 text-accent">
-                        <path
-                          fillRule="evenodd"
-                          d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
+                      <StarIcon />
                       {review.rating.toFixed(1)}
                     </span>
                     <span className="text-sm text-muted">{formatDate(review.created_at)}</span>
@@ -306,7 +274,7 @@ export default async function SpecialistProfilePage({
         </section>
 
         {/* Жалоба (гость, без авторизации) */}
-        <p className="mt-6 text-sm text-muted">
+        <p className="mt-10 border-t border-line pt-6 text-sm text-muted">
           Нашли неточность или подозрение на мошенничество?{" "}
           <Link
             href={`/report?type=user&id=${encodeURIComponent(profile.id)}`}
@@ -316,52 +284,63 @@ export default async function SpecialistProfilePage({
           </Link>
           . Жалоба отправляется без регистрации, её рассматривает администрация.
         </p>
-
-        {/* CTA */}
-        <section className="mt-10 rounded-2xl bg-primary-light p-8">
-          <h2 className="text-xl font-bold text-navy">
-            Хотите заказать у мастера {profile.name}?
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted">
-            Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
-            {telegramUrl ? (
-              <>
-                {" "}
-                Напишите нам в Telegram: поможем связаться с проверенным усто уже сейчас.{" "}
-                <a
-                  href={telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary underline"
-                >
-                  Telegram Profi TJ
-                </a>
-                .
-              </>
-            ) : (
-              <> Следите за обновлениями: мы скоро откроемся.</>
-            )}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <ButtonLink href="/master" variant="accent">
-              Я мастер: хочу получать заказы
-            </ButtonLink>
-            {profile.city?.slug && serviceCategories[0] && (
-              <ButtonLink
-                href={categoryPagePath(profile.city?.slug, serviceCategories[0].category.slug)}
-                variant="outline"
-              >
-                Другие мастера: {serviceCategories[0].category.name.ru}
-              </ButtonLink>
-            )}
           </div>
-        </section>
 
-        <p className="mt-10 text-xs text-muted">
-          Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
-          Контакты мастера открываются после обмена в приложении. Страница: {siteUrl}
-          {currentPath}
-        </p>
+          <aside className="rounded-3xl bg-surface p-6 lg:sticky lg:top-24">
+            <p className="flex items-center gap-2">
+              <StarIcon className="h-6 w-6" />
+              {rating && (
+                <span className="text-3xl font-semibold tabular-nums text-navy">{rating}</span>
+              )}
+              <span className="text-sm text-muted">
+                {rating ? reviewsLabel(profile.reviews_count) : "Пока нет отзывов"}
+              </span>
+            </p>
+            {profile.completed_orders_count > 0 && (
+              <p className="mt-1 text-sm text-muted">{ordersLabel(profile.completed_orders_count)}</p>
+            )}
+
+            <h2 className="mt-6 border-t border-line pt-5 text-lg font-semibold tracking-tight text-navy">
+              Хотите заказать у мастера {profile.name}?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
+              {telegramUrl ? (
+                <>
+                  {" "}
+                  Напишите нам в Telegram: поможем связаться с проверенным усто уже сейчас.{" "}
+                  <a
+                    href={telegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-primary underline"
+                  >
+                    Telegram Profi TJ
+                  </a>
+                  .
+                </>
+              ) : (
+                <> Следите за обновлениями: мы скоро откроемся.</>
+              )}
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              {profile.city?.slug && serviceCategories[0] && (
+                <ButtonLink
+                  href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                >
+                  Другие мастера
+                </ButtonLink>
+              )}
+              <ButtonLink href="/master" variant="accent">
+                Я мастер: хочу получать заказы
+              </ButtonLink>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-muted">
+              Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
+              Контакты мастера открываются после обмена в приложении.
+            </p>
+          </aside>
+        </div>
       </div>
     </>
   );

@@ -83,14 +83,14 @@ export default function PrivacyPage() {
         Черновик: структура подготовлена по Закону РТ «О защите персональных данных» (№23310).
         Финальный текст утверждает юрист.
       </p>
-      <h1 className="mt-6 text-3xl font-bold tracking-tight text-navy">Политика конфиденциальности</h1>
+      <h1 className="mt-8 text-balance text-4xl font-semibold tracking-[-0.025em] text-navy">Политика конфиденциальности</h1>
       <p className="mt-2 text-sm text-muted">Profi TJ · редакция от ноября 2026 (черновик)</p>
-      <div className="mt-8 flex flex-col gap-8">
+      <div className="mt-10 flex flex-col divide-y divide-line border-t border-line">
         {SECTIONS.map((section) => (
-          <section key={section.title}>
-            <h2 className="text-xl font-semibold text-navy">{section.title}</h2>
+          <section key={section.title} className="py-8">
+            <h2 className="text-xl font-semibold tracking-tight text-navy">{section.title}</h2>
             {section.paragraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 40)} className="mt-3 text-sm leading-relaxed text-muted">
+              <p key={paragraph.slice(0, 40)} className="mt-3 break-words leading-relaxed text-muted">
                 {paragraph}
               </p>
             ))}

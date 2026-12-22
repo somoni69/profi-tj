@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "accent" | "outline" | "light";
+export type ButtonVariant = "primary" | "accent" | "outline" | "light" | "ghost";
 export type ButtonSize = "md" | "lg";
 
 export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSize = "md"): string {
@@ -16,6 +16,7 @@ export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSi
     accent: "bg-navy text-white hover:bg-black",
     outline: "border border-primary text-primary hover:bg-primary-light",
     light: "bg-white text-navy hover:bg-surface",
+    ghost: "border border-white/30 text-white hover:bg-white/10",
   };
   return `${base} ${sizes[size]} ${variants[variant]}`;
 }
