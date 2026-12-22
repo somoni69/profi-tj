@@ -44,10 +44,10 @@ class LiquidGlassTokens {
   }
 
   static const Color surfaceLight = Color(0xD9FFFFFF);
-  static const Color surfaceTinted = Color(0xCCF4F7FC);
-  static const Color surfaceDark = Color(0xD1121216);
+  static const Color surfaceTinted = Color(0xCCF3F4F5);
+  static const Color surfaceDark = Color(0xD117191D);
   static const Color solidLight = Color(0xFFFFFFFF);
-  static const Color solidDark = Color(0xFF16141C);
+  static const Color solidDark = Color(0xFF17191D);
 
   static bool reduceTransparency(BuildContext context) {
     final media = MediaQuery.of(context);

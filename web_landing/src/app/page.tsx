@@ -1,38 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SearchBar from "@/components/SearchBar";
-import CategoryCard from "@/components/CategoryCard";
-import Reveal from "@/components/Reveal";
+import ServiceDirectory from "@/components/ServiceDirectory";
+import RequestExample from "@/components/RequestExample";
 import { ButtonLink } from "@/components/ui/Button";
-import { CITIES, ROOT_CATEGORIES, leadPriceFrom } from "@/lib/catalog";
+import { CITIES, ROOT_CATEGORIES, findCategory, leadPriceFrom } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
 import { buildHomeJsonLd, buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
-
-const MIN_LEAD_PRICE = Math.min(...ROOT_CATEGORIES.map(leadPriceFrom));
-
-const FACTS = [
-  { value: String(CITIES.length), label: "городов Таджикистана" },
-  { value: String(ROOT_CATEGORIES.length), label: "категорий услуг" },
-  { value: `от ${MIN_LEAD_PRICE}`, label: "сомони за отклик мастера" },
-  { value: "7", label: "дней — и возврат за отклики, если мастера не выбрали" },
-];
-
-function CheckIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 20 20"
-      fill="currentColor"
-      className="mt-0.5 h-5 w-5 shrink-0 text-success"
-    >
-      <path
-        fillRule="evenodd"
-        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
-        clipRule="evenodd"
-      />
-    </svg>
-  );
-}
 
 export const metadata: Metadata = buildStaticMetadata({
   title: "Profi TJ — проверенные мастера в Душанбе и по всему Таджикистану",
@@ -45,18 +19,38 @@ export const metadata: Metadata = buildStaticMetadata({
     "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выберите усто по рейтингу и отзывам.",
 });
 
+/** Частые запросы под строкой поиска: берём названия из каталога, а не дублируем их. */
+const QUICK_LINKS = ["santekhniki", "elektriki", "konditsionery", "uborka-kvartir", "matematika"]
+  .map(findCategory)
+  .filter((category) => category !== undefined);
+
 const STEPS = [
   {
-    title: "Оставьте заявку",
-    text: "Опишите задачу за минуту: «Починить кондиционер в 103 мкр», «Репетитор по математике». Это бесплатно.",
+    title: "Опишите задачу",
+    text: "Что сломалось или чему научить, в каком городе и когда удобно. Это бесплатно и занимает около минуты.",
   },
   {
-    title: "Получите отклики мастеров",
-    text: "Подходящие усто сами откликнутся и предложат свою цену. Никаких обзвонов досок объявлений.",
+    title: "Дождитесь откликов",
+    text: "Мастера вашего города видят заявку и предлагают свою цену. Обзванивать объявления не нужно.",
   },
   {
-    title: "Выберите по рейтингу",
-    text: "Сравните рейтинги и отзывы по реальным заказам, проверьте бейдж «Паспорт проверен» и выберите мастера.",
+    title: "Выберите одного",
+    text: "Сравните цены, рейтинг и отзывы по завершённым заказам. Телефон мастера откроется, когда вы решите связаться.",
+  },
+];
+
+const TRUST = [
+  {
+    term: "Паспорт и селфи",
+    text: "Для бейджа «Паспорт проверен» мастер загружает фото паспорта РТ и селфи, а администрация сверяет их вручную. Фото лежат в закрытом хранилище, модератор открывает их по временной ссылке.",
+  },
+  {
+    term: "Отзывы после заказа",
+    text: "Оценку можно поставить только по завершённому заказу. Написать отзыв «с улицы» не получится.",
+  },
+  {
+    term: "Жалобы",
+    text: "Кнопка «Пожаловаться» есть у каждой анкеты. Жалобы на профили и отзывы разбирает администрация.",
   },
 ];
 
@@ -83,6 +77,8 @@ const FAQ = [
   },
 ];
 
+const HEADING = "text-balance text-3xl font-semibold tracking-tight text-navy sm:text-4xl";
+
 export default function HomePage() {
   return (
     <>
@@ -91,192 +87,163 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeJsonLd(getSiteUrl(), FAQ)) }}
       />
 
-      {/* Hero */}
-      <section className="bg-blueprint bg-primary-light">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-          <h1 className="max-w-3xl text-3xl font-bold leading-tight tracking-tight text-navy sm:text-5xl">
-            Проверенные мастера в Таджикистане
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:pb-24">
+        <div>
+          <h1 className="text-balance text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.03em] text-navy sm:text-6xl">
+            Проверенные мастера в&nbsp;Таджикистане
           </h1>
-          <p className="mt-4 max-w-2xl text-base text-muted sm:text-lg">
-            Оставьте заявку, и сантехники, электрики, мастера по ремонту техники, клинеры и
-            репетиторы сами откликнутся и предложат цену. Вы выбираете по рейтингу и отзывам,
-            без обзвонов досок объявлений.
+          <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-muted">
+            Напишите, что нужно сделать. Мастера из вашего города сами откликнутся и назовут цену,
+            а вы выберете по рейтингу и отзывам.
           </p>
-          <div className="mt-8 max-w-3xl">
+          <div className="mt-8">
             <SearchBar />
           </div>
-          <p className="mt-3 text-sm text-muted">
-            Например: «починить стиральную машину», «репетитор по математике», «уборка квартиры».
-          </p>
-        </div>
-      </section>
-
-      {/* Факты о сервисе */}
-      <section aria-label="Ключевые факты о Profi TJ" className="border-b border-line bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-y-2 px-4 py-6 sm:grid-cols-4 sm:px-6">
-          {FACTS.map((fact, index) => (
-            <Reveal
-              key={fact.label}
-              delay={index * 50}
-              className="flex flex-col items-center gap-1 px-4 py-4 text-center"
-            >
-              <span className="text-3xl font-bold tabular-nums tracking-tight text-primary">
-                {fact.value}
-              </span>
-              <span className="text-sm text-muted">{fact.label}</span>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* Категории */}
-      <section id="categories" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6">
-        <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Популярные услуги</h2>
-        <p className="mt-2 text-muted">
-          На старте работаем в пяти востребованных категориях, без сотен пустых разделов.
-        </p>
-        <Reveal className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {ROOT_CATEGORIES.map((category) => (
-            <CategoryCard key={category.slug} category={category} />
-          ))}
-        </Reveal>
-      </section>
-
-      {/* Как это работает */}
-      <section id="how-it-works" className="scroll-mt-20 bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Как это работает</h2>
-          <div className="relative mt-10">
-            {/* Разделитель лежит вне <ol>: прямым потомком списка может быть только <li>. */}
-            <div
-              aria-hidden="true"
-              className="absolute left-5 right-5 top-5 hidden h-px bg-line sm:block"
-            />
-            <ol className="grid gap-8 sm:grid-cols-3 sm:gap-6">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="relative">
-                <Reveal delay={index * 60}>
-                  <div className="flex flex-col items-start">
-                    <span
-                      aria-hidden="true"
-                      className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-primary text-lg font-bold tabular-nums text-white ring-4 ring-slate-50"
-                    >
-                      {index + 1}
-                    </span>
-                    <h3 className="mt-4 text-lg font-semibold text-navy">{step.title}</h3>
-                    <p className="mt-2 text-sm text-muted">{step.text}</p>
-                  </div>
-                </Reveal>
+          <ul aria-label="Частые запросы" className="mt-4 flex flex-wrap gap-2">
+            {QUICK_LINKS.map((category) => (
+              <li key={category.slug}>
+                <Link
+                  href={`/dushanbe/${category.slug}`}
+                  className="inline-block rounded-full bg-surface px-3.5 py-1.5 text-sm text-navy transition-colors hover:bg-primary-light hover:text-primary"
+                >
+                  {category.name.ru}
+                </Link>
               </li>
             ))}
-            </ol>
-          </div>
+          </ul>
+        </div>
+        <RequestExample />
+      </section>
+
+      <section id="categories" className="scroll-mt-20 border-t border-line">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <h2 className={HEADING}>Услуги</h2>
+          <p className="mt-3 max-w-xl text-muted">
+            Начинаем с пяти направлений, в которых мастер нужен чаще всего.
+          </p>
+          <ServiceDirectory categories={ROOT_CATEGORIES} />
         </div>
       </section>
 
-      {/* Доверие */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <Reveal className="grid items-start gap-8 lg:grid-cols-2">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">
-              Пускать в дом только проверенных
-            </h2>
-            <p className="mt-3 max-w-prose text-muted">
-              Пускать незнакомого человека в квартиру страшно. Каждый мастер с бейджем
-              «Паспорт проверен» загрузил фото паспорта РТ и селфи, а администрация проверила
-              документы вручную.
-            </p>
-          </div>
-          <ul className="flex flex-col divide-y divide-line text-sm text-navy">
-            <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-              <CheckIcon />
-              <span>
-                KYC-фото хранятся в закрытом хранилище, доступ только у модератора по временной
-                ссылке.
-              </span>
-            </li>
-            <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-              <CheckIcon />
-              <span>
-                Рейтинги и отзывы только по завершённым заказам, без накруток «с улицы».
-              </span>
-            </li>
-            <li className="flex items-start gap-3 py-4 first:pt-0 last:pb-0">
-              <CheckIcon />
-              <span>
-                Жалобы на профили и отзывы рассматривает администрация. Кнопка «Пожаловаться»
-                есть у каждой анкеты.
-              </span>
-            </li>
-          </ul>
-        </Reveal>
+      <section id="how-it-works" className="scroll-mt-20 bg-surface">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <h2 className={`${HEADING} lg:sticky lg:top-28 lg:self-start`}>Как это работает</h2>
+          <ol className="flex flex-col gap-3">
+            {STEPS.map((step) => (
+              <li key={step.title} className="rounded-2xl bg-white p-6 sm:p-8">
+                <h3 className="text-xl font-semibold tracking-tight text-navy">{step.title}</h3>
+                <p className="mt-2 max-w-prose leading-relaxed text-muted">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
-      {/* Города */}
-      <section id="cities" className="scroll-mt-20 bg-slate-50">
-        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Города Таджикистана</h2>
-          <p className="mt-2 text-muted">
+      <section className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div>
+          <h2 className={HEADING}>Кого вы пускаете домой</h2>
+          <p className="mt-3 max-w-sm text-muted">
+            Что сервис проверяет сам и что остаётся видно вам.
+          </p>
+        </div>
+        <dl className="divide-y divide-line border-y border-line">
+          {TRUST.map((item) => (
+            <div key={item.term} className="grid gap-2 py-6 sm:grid-cols-[12rem_1fr] sm:gap-6">
+              <dt className="font-semibold text-navy">{item.term}</dt>
+              <dd className="leading-relaxed text-muted">{item.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section id="cities" className="scroll-mt-20 border-t border-line">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <h2 className={HEADING}>Города</h2>
+          <p className="mt-3 max-w-xl text-muted">
             В Душанбе можно выбрать район: И. Сомони, Сино, Фирдавси, Шохмансур, 103 мкр.
           </p>
-          <Reveal className="mt-8">
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-              {CITIES.map((city) => (
-                <li key={city.slug}>
-                  <Link
-                    href={`/${city.slug}/santehnika-i-elektrika`}
-                    className="block rounded-xl border border-line bg-white px-4 py-5 text-center font-semibold text-navy transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary hover:shadow-md"
-                  >
-                    {city.name.ru}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Reveal>
+          <ul className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
+            {CITIES.map((city) => (
+              <li key={city.slug}>
+                <Link
+                  href={`/${city.slug}/santehnika-i-elektrika`}
+                  className="text-3xl font-semibold tracking-tight text-navy underline decoration-line decoration-2 underline-offset-8 transition-colors hover:text-primary hover:decoration-primary sm:text-5xl"
+                >
+                  {city.name.ru}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      {/* CTA мастерам */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <Reveal className="bg-blueprint-dark rounded-2xl bg-navy p-8 text-white sm:p-12">
-          <h2 className="max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">
-            Станьте проверенным усто в Душанбе{" "}
-            <span className="text-accent">и откликайтесь на заказы рядом</span>
-          </h2>
-          <p className="mt-3 max-w-2xl text-slate-300">
-            После запуска сервиса активируем профиль, и вы будете получать заявки по своей
-            категории и городу. Отклик на заказ стоит 3–8 сомони.
-          </p>
-          <div className="mt-6">
-            <ButtonLink href="/master" variant="accent" size="lg">
+      <section className="bg-navy text-white">
+        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2">
+          <div>
+            <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+              Вы мастер? Берите заказы рядом с домом
+            </h2>
+            <p className="mt-4 max-w-md leading-relaxed text-white/70">
+              Оставьте анкету сейчас. Когда сервис запустится, мы активируем профиль, и заявки по
+              вашей категории и городу начнут приходить вам.
+            </p>
+            <ButtonLink href="/master" variant="light" size="lg" className="mt-8">
               Оставить анкету мастера
             </ButtonLink>
           </div>
-        </Reveal>
+          <div>
+            <table className="w-full text-left">
+              <caption className="pb-3 text-left text-sm text-white/70">
+                Сколько стоит отклик, в сомони
+              </caption>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Направление</th>
+                  <th scope="col">Цена отклика</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ROOT_CATEGORIES.map((category) => (
+                  <tr key={category.slug} className="border-t border-white/15">
+                    <th scope="row" className="py-3.5 pr-4 font-normal">
+                      {category.name.ru}
+                    </th>
+                    <td className="whitespace-nowrap py-3.5 text-right text-lg font-semibold tabular-nums">
+                      от {leadPriceFrom(category)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="border-t border-white/15 pt-4 text-sm leading-relaxed text-white/70">
+              Ещё 8–13 сомони списывается, когда клиент открывает ваши контакты или выбирает вас.
+              Если контакты не открыли, деньги за отклик возвращаются после отмены или завершения
+              заказа. Заказ без выбранного мастера закрывается сам через 7 дней.
+            </p>
+          </div>
+        </div>
       </section>
 
-      {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
-        <h2 className="text-2xl font-bold tracking-tight text-navy sm:text-3xl">Частые вопросы</h2>
-        <div className="mt-6 flex flex-col gap-3">
+      <section className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <h2 className={`${HEADING} lg:self-start`}>Частые вопросы</h2>
+        <div className="divide-y divide-line border-y border-line">
           {FAQ.map((item) => (
-            <details key={item.q} className="group rounded-xl border border-line bg-white px-5 py-3">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-base font-semibold text-navy marker:hidden [&::-webkit-details-marker]:hidden">
+            <details key={item.q} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium text-navy transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 20 20"
-                  fill="currentColor"
-                  className="h-5 w-5 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  className="h-5 w-5 shrink-0 transition-transform duration-200 group-open:rotate-45"
                 >
-                  <path
-                    fillRule="evenodd"
-                    d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-                    clipRule="evenodd"
-                  />
+                  <path d="M10 4v12M4 10h12" />
                 </svg>
               </summary>
-              <p className="mt-2 text-sm text-muted">{item.a}</p>
+              <p className="max-w-prose pb-6 leading-relaxed text-muted">{item.a}</p>
             </details>
           ))}
         </div>

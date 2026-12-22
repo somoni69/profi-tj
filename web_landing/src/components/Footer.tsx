@@ -8,8 +8,8 @@ import { getDictionary } from "@/lib/i18n";
 export default function Footer() {
   const t = getDictionary();
   return (
-    <footer className="border-t border-line bg-slate-50">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+    <footer className="border-t border-line bg-surface">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div>
           <Logo className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">

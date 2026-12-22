@@ -45,7 +45,7 @@ const ru = {
   },
   common: {
     search: "Найти услугу",
-    searchPlaceholder: "Например: починить стиральную машину",
+    searchPlaceholder: "Что нужно сделать?",
     from: "от",
     currency: "сомони",
     reviews: "отзывов",

@@ -1,20 +1,21 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
-export type ButtonVariant = "primary" | "accent" | "outline";
+export type ButtonVariant = "primary" | "accent" | "outline" | "light";
 export type ButtonSize = "md" | "lg";
 
 export function buttonClasses(variant: ButtonVariant = "primary", size: ButtonSize = "md"): string {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-[color,background-color,transform] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60";
   const sizes: Record<ButtonSize, string> = {
     md: "px-4 py-2.5 text-sm",
     lg: "px-6 py-3 text-base",
   };
   const variants: Record<ButtonVariant, string> = {
     primary: "bg-primary text-white hover:bg-primary-dark",
-    accent: "bg-accent text-navy hover:bg-amber-400",
+    accent: "bg-navy text-white hover:bg-black",
     outline: "border border-primary text-primary hover:bg-primary-light",
+    light: "bg-white text-navy hover:bg-surface",
   };
   return `${base} ${sizes[size]} ${variants[variant]}`;
 }

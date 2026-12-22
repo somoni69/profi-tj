@@ -64,14 +64,14 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
         onSubmit={handleSubmit}
         role="search"
         aria-label="Поиск услуг Profi TJ"
-        className="flex flex-col gap-2 sm:flex-row"
+        className="flex flex-col gap-1.5 rounded-2xl border border-navy/15 bg-white p-1.5 shadow-[0_12px_32px_-16px_rgb(23_25_29/0.25)] sm:flex-row sm:items-center"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
             setOpen(false);
           }
         }}
       >
-        <div className="sm:w-44">
+        <div className="border-b border-line sm:w-40 sm:border-b-0 sm:border-r">
           <label htmlFor={cityId} className="sr-only">
             Город
           </label>
@@ -79,7 +79,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
             id={cityId}
             value={citySlug}
             onChange={(event) => setCitySlug(event.target.value)}
-            className="w-full rounded-lg border border-line bg-white px-3.5 py-3 text-sm text-navy focus:border-primary"
+            className="w-full cursor-pointer rounded-xl bg-white px-3 py-3 text-base font-medium text-navy"
           >
             {CITIES.map((city) => (
               <option key={city.slug} value={city.slug}>
@@ -114,14 +114,14 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
-            className="w-full rounded-lg border border-line bg-white px-3.5 py-3 text-sm text-navy placeholder:text-muted focus:border-primary"
+            className="w-full rounded-xl bg-white px-3 py-3 text-base text-navy placeholder:text-muted"
           />
           {showList && (
             <ul
               id={listboxId}
               role="listbox"
               aria-label="Подходящие услуги"
-              className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg"
+              className="absolute left-0 right-0 top-full z-30 mt-3 max-h-72 overflow-auto rounded-xl border border-line bg-white py-1 shadow-lg"
             >
               {suggestions.map((suggestion, index) => (
                 <li
@@ -146,7 +146,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
           )}
         </div>
 
-        <Button type="submit" size="lg" className="sm:px-8">
+        <Button type="submit" size="lg" className="shrink-0">
           {t.common.search}
         </Button>
       </form>

@@ -32,11 +32,11 @@ class SettingsPage extends StatelessWidget {
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: Text(l10n.cancel),
             ),
-            FilledButton(
+            OutlinedButton(
               key: const Key('confirm_delete_account'),
-              style: FilledButton.styleFrom(
-                backgroundColor: scheme.error,
-                foregroundColor: scheme.onError,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: scheme.error,
+                side: BorderSide(color: scheme.error),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(l10n.delete),

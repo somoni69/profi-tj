@@ -1,12 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Бренд Profi TJ: deep-blue primary, amber accent, success green.
+/// Бренд Profi TJ: красный из логотипа только для главного действия, графит и
+/// нейтральный серый для остального, amber для звёзд, green для «проверено».
 class AppColors {
-  static const primary = Color(0xFF2563EB);
+  static const primary = Color(0xFFC8161D);
   static const accent = Color(0xFFF59E0B);
   static const success = Color(0xFF16A34A);
-  static const navy = Color(0xFF0F172A);
+  static const navy = Color(0xFF17191D);
   static const danger = Color(0xFFDC2626);
 }
 
@@ -256,8 +257,8 @@ class AppTheme {
       return base.copyWith(
         primary: AppColors.primary,
         onPrimary: Colors.white,
-        primaryContainer: const Color(0xFFDBEAFE),
-        onPrimaryContainer: const Color(0xFF1E40AF),
+        primaryContainer: const Color(0xFFFCE3E4),
+        onPrimaryContainer: const Color(0xFF8E0E13),
         secondary: AppColors.accent,
         onSecondary: const Color(0xFF1F2937),
         secondaryContainer: const Color(0xFFFEF3C7),
@@ -270,26 +271,26 @@ class AppTheme {
         onError: Colors.white,
         errorContainer: const Color(0xFFFEE2E2),
         onErrorContainer: const Color(0xFF991B1B),
-        surface: const Color(0xFFF8FAFC),
+        surface: const Color(0xFFF3F4F5),
         onSurface: AppColors.navy,
-        onSurfaceVariant: const Color(0xFF475569),
+        onSurfaceVariant: const Color(0xFF52565E),
         surfaceContainerLowest: Colors.white,
-        surfaceContainerLow: const Color(0xFFF1F5F9),
-        surfaceContainer: const Color(0xFFEDF2F7),
-        surfaceContainerHigh: const Color(0xFFE8EEF5),
-        surfaceContainerHighest: const Color(0xFFE2E8F0),
-        outline: const Color(0xFFCBD5E1),
-        outlineVariant: const Color(0xFFE2E8F0),
+        surfaceContainerLow: const Color(0xFFECEEF0),
+        surfaceContainer: const Color(0xFFE7E9EB),
+        surfaceContainerHigh: const Color(0xFFE2E4E7),
+        surfaceContainerHighest: const Color(0xFFDDE0E3),
+        outline: const Color(0xFFC6C9CE),
+        outlineVariant: const Color(0xFFE3E5E8),
         inverseSurface: AppColors.navy,
-        onInverseSurface: const Color(0xFFF8FAFC),
-        inversePrimary: const Color(0xFF93C5FD),
+        onInverseSurface: const Color(0xFFF3F4F5),
+        inversePrimary: const Color(0xFFFFB3AE),
       );
     }
     return base.copyWith(
-      primary: const Color(0xFF93C5FD),
-      onPrimary: const Color(0xFF0B1220),
-      primaryContainer: const Color(0xFF1E3A8A),
-      onPrimaryContainer: const Color(0xFFDBEAFE),
+      primary: const Color(0xFFFF8A84),
+      onPrimary: const Color(0xFF3F0003),
+      primaryContainer: const Color(0xFF7A1015),
+      onPrimaryContainer: const Color(0xFFFFDAD7),
       secondary: const Color(0xFFFBBF24),
       onSecondary: const Color(0xFF1F2937),
       secondaryContainer: const Color(0xFF78350F),
@@ -302,18 +303,18 @@ class AppTheme {
       onError: const Color(0xFF450A0A),
       errorContainer: const Color(0xFF991B1B),
       onErrorContainer: const Color(0xFFFEE2E2),
-      surface: const Color(0xFF0B1220),
-      onSurface: const Color(0xFFE2E8F0),
-      onSurfaceVariant: const Color(0xFF94A3B8),
-      surfaceContainerLowest: const Color(0xFF080D18),
-      surfaceContainerLow: const Color(0xFF0F172A),
-      surfaceContainer: const Color(0xFF111A2E),
-      surfaceContainerHigh: const Color(0xFF16213A),
-      surfaceContainerHighest: const Color(0xFF1E293B),
-      outline: const Color(0xFF334155),
-      outlineVariant: const Color(0xFF1E293B),
-      inverseSurface: const Color(0xFFE2E8F0),
-      onInverseSurface: const Color(0xFF0B1220),
+      surface: const Color(0xFF111215),
+      onSurface: const Color(0xFFE6E7E9),
+      onSurfaceVariant: const Color(0xFFA1A5AD),
+      surfaceContainerLowest: const Color(0xFF0C0D0F),
+      surfaceContainerLow: const Color(0xFF17191D),
+      surfaceContainer: const Color(0xFF1C1E23),
+      surfaceContainerHigh: const Color(0xFF24262C),
+      surfaceContainerHighest: const Color(0xFF2D3036),
+      outline: const Color(0xFF3D4048),
+      outlineVariant: const Color(0xFF2A2D33),
+      inverseSurface: const Color(0xFFE6E7E9),
+      onInverseSurface: const Color(0xFF111215),
       inversePrimary: AppColors.primary,
     );
   }
