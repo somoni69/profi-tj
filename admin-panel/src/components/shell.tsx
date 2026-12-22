@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { dismissNotice, loadDesk, notify, resetDesk, useAdminNotice } from "@/lib/store";
+import { queueCounts } from "@/lib/queues";
+import { dismissNotice, loadDesk, notify, resetDesk, useAdminData, useAdminNotice, useAdminStats } from "@/lib/store";
 import { Logo } from "./Logo";
+import { NAV_GROUPS, NavList } from "./nav";
 import { Button } from "./ui";
 
 interface AdminSession {
@@ -12,19 +13,6 @@ interface AdminSession {
   phone: string;
   role: "admin" | "moderator";
 }
-
-const NAV = [
-  { href: "/", label: "Обзор" },
-  { href: "/users", label: "Пользователи" },
-  { href: "/categories", label: "Категории" },
-  { href: "/orders", label: "Заказы" },
-  { href: "/verifications", label: "Паспорта" },
-  { href: "/reports", label: "Жалобы" },
-  { href: "/leads", label: "Лиды" },
-  { href: "/invoices", label: "Счета" },
-  { href: "/ledger", label: "Журнал" },
-  { href: "/journal", label: "Журнал действий" },
-];
 
 const MODERATOR_NAV = new Set(["/", "/orders", "/reports"]);
 
@@ -39,6 +27,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState<"unconfigured" | "down" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const notice = useAdminNotice();
+  const data = useAdminData();
+  const stats = useAdminStats();
 
   useEffect(() => {
     let cancelled = false;
@@ -154,7 +144,13 @@ export function DeskShell({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-white" />;
   }
 
-  const nav = session.role === "admin" ? NAV : NAV.filter((item) => MODERATOR_NAV.has(item.href));
+  const groups =
+    session.role === "admin"
+      ? NAV_GROUPS
+      : NAV_GROUPS.map((group) => ({
+          ...group,
+          items: group.items.filter((item) => MODERATOR_NAV.has(item.href)),
+        })).filter((group) => group.items.length > 0);
   const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · заказы и жалобы";
 
   return (
@@ -196,7 +192,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
 
       <aside
         id="admin-nav"
-        className={`nav-drawer fixed top-16 bottom-0 left-0 z-40 w-72 overflow-y-auto border-r border-line bg-white md:static md:top-auto md:translate-x-0 md:visible ${
+        className={`nav-drawer fixed top-16 bottom-0 left-0 z-40 w-72 overflow-y-auto border-r border-line bg-white md:sticky md:top-0 md:h-screen md:w-auto md:translate-x-0 md:visible ${
           menuOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
@@ -204,22 +200,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
           <Logo className="h-9 w-auto" />
           <p className="mt-3 text-xs font-medium tracking-[0.16em] text-muted uppercase">Админка</p>
         </div>
-        <nav aria-label="Разделы админки" className="space-y-1 px-3 py-3 md:pt-0">
-          {nav.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`block rounded-lg px-3 py-3 text-sm font-medium transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] md:py-2 ${
-                  active ? "bg-primary-light text-primary" : "text-navy hover:text-primary"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav aria-label="Разделы админки" className="px-3 py-3 md:pt-0">
+          <NavList groups={groups} pathname={pathname} counts={queueCounts(data, stats)} />
           <button
             type="button"
             className="mt-2 w-full rounded-lg px-3 py-3 text-left text-sm font-medium text-navy hover:text-primary md:hidden"
