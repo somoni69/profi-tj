@@ -29,7 +29,7 @@ void main() {
       expect(auth.state.role, UserRole.client);
     });
 
-    test('восстанавливает demo-сессию из prefs', () async {
+    test('восстанавливает сессию по токену через репозиторий', () async {
       await loginDemo();
       final prefs = getIt<SharedPreferences>();
       expect(prefs.getString('auth_user_json'), isNotNull);
@@ -44,8 +44,8 @@ void main() {
       addTearDown(restored.close);
       await restored.bootstrap();
       expect(restored.state.isAuthenticated, isTrue);
-      // Телефон в prefs замаскирован (L28): полный номер приходит из API.
-      expect(restored.state.user!.phone, '+992901******67');
+      // Полный номер приходит из репозитория, а не из маскированного кэша.
+      expect(restored.state.user!.phone, '+992901234567');
     });
 
     test('401 событие → принудительный logout', () async {
@@ -55,7 +55,8 @@ void main() {
       getIt<SessionEvents>().emitUnauthorized();
       await Future<void>.delayed(Duration.zero);
       expect(auth.state.status, AuthStatus.guest);
-      expect(getIt<DemoStore>().currentUser, isNull);
+      expect(await getIt<TokenStorage>().readToken(), isNull);
+      expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
     });
 
     test('недоступная сеть при bootstrap не стирает токен и сессию', () async {
