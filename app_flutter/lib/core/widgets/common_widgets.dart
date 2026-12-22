@@ -5,17 +5,164 @@ import 'package:go_router/go_router.dart';
 import '../errors/failures.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
+import '../motion/app_motion.dart';
 
-class LoadingView extends StatelessWidget {
+/// Загрузка: «скелет» из карточек с мягкой пульсацией вместо спиннера —
+/// экран сразу похож на то, что появится.
+class LoadingView extends StatefulWidget {
   const LoadingView({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-    child: Padding(
-      padding: EdgeInsets.all(32),
-      child: CircularProgressIndicator(),
+  State<LoadingView> createState() => _LoadingViewState();
+}
+
+class _LoadingViewState extends State<LoadingView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    value: 1,
+  );
+  late final Animation<double> _opacity = _pulse.drive(
+    Tween<double>(begin: 0.45, end: 1),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.disabled(context)) {
+      _pulse.stop();
+      _pulse.value = 1;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: SingleChildScrollView(
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: LiquidGlassInsets.content(context),
+      child: const Column(
+        children: [_SkeletonCard(), _SkeletonCard(), _SkeletonCard()],
+      ),
     ),
   );
+}
+
+class _SkeletonCard extends StatelessWidget {
+  const _SkeletonCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
+    Widget bar(double widthFactor, double height) => FractionallySizedBox(
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(height / 2),
+        ),
+      ),
+    );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            CircleAvatar(radius: 24, backgroundColor: color),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bar(0.6, 14),
+                  const SizedBox(height: 10),
+                  bar(0.9, 10),
+                  const SizedBox(height: 8),
+                  bar(0.4, 10),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Общий макет «пусто / ошибка / нужен вход»: значок в тональном круге,
+/// заголовок, пояснение и действие. Прокручивается, если не помещается.
+class _StateMessage extends StatelessWidget {
+  const _StateMessage({
+    required this.icon,
+    required this.iconColor,
+    required this.background,
+    this.title,
+    required this.message,
+    this.action,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color background;
+  final String? title;
+  final String message;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(24),
+        child: FadeSlideIn(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 36, color: iconColor),
+              ),
+              const SizedBox(height: 16),
+              if (title != null) ...[
+                Text(
+                  title!,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (action != null) ...[const SizedBox(height: 20), action!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class ErrorView extends StatelessWidget {
@@ -28,31 +175,19 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off, size: 48, color: scheme.error),
-            const SizedBox(height: 12),
-            Text(
-              l10n.errorTitle,
-              style: Theme.of(context).textTheme.titleMedium,
+    return _StateMessage(
+      icon: Icons.cloud_off,
+      iconColor: scheme.onErrorContainer,
+      background: scheme.errorContainer,
+      title: l10n.errorTitle,
+      message: failure.localized(l10n),
+      action: onRetry == null
+          ? null
+          : OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: Text(l10n.retry),
             ),
-            const SizedBox(height: 8),
-            Text(failure.localized(l10n), textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.retry),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
@@ -68,23 +203,15 @@ class EmptyView extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return _StateMessage(
+      icon: icon,
+      iconColor: scheme.onSurfaceVariant,
+      background: scheme.surfaceContainerHigh,
+      message: message,
+    );
+  }
 }
 
 /// Guest-режим: телефон запрашивается только при действии (публикация/отклик).
@@ -97,29 +224,17 @@ class LoginRequiredView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_outline, size: 48, color: scheme.primary),
-            const SizedBox(height: 12),
-            Text(
-              l10n.loginRequiredTitle,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.loginRequiredMessage, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.push(
-                '/auth${returnTo == null ? '' : '?returnTo=${Uri.encodeComponent(returnTo!)}'}',
-              ),
-              child: Text(l10n.loginAction),
-            ),
-          ],
+    return _StateMessage(
+      icon: Icons.lock_outline,
+      iconColor: scheme.onPrimaryContainer,
+      background: scheme.primaryContainer,
+      title: l10n.loginRequiredTitle,
+      message: l10n.loginRequiredMessage,
+      action: FilledButton(
+        onPressed: () => context.push(
+          '/auth${returnTo == null ? '' : '?returnTo=${Uri.encodeComponent(returnTo!)}'}',
         ),
+        child: Text(l10n.loginAction),
       ),
     );
   }

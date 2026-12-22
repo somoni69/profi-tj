@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// Единая motion-система приложения.
@@ -111,6 +112,52 @@ class FadeSlideIn extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+/// Отклик на нажатие: карточка чуть «поджимается» под пальцем.
+///
+/// Только `transform`. [Listener] не участвует в арене жестов, поэтому тап и
+/// прокрутка работают как раньше; сдвиг пальца дальше порога отпускает.
+class PressableScale extends StatefulWidget {
+  const PressableScale({super.key, required this.child});
+
+  final Widget child;
+
+  static const double pressedScale = 0.98;
+
+  @override
+  State<PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<PressableScale> {
+  Offset? _downAt;
+
+  void _release() {
+    if (_downAt != null) setState(() => _downAt = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.disabled(context)) return widget.child;
+
+    return Listener(
+      onPointerDown: (event) => setState(() => _downAt = event.position),
+      onPointerMove: (event) {
+        final start = _downAt;
+        if (start != null && (event.position - start).distance > kTouchSlop) {
+          _release();
+        }
+      },
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) => _release(),
+      child: AnimatedScale(
+        scale: _downAt == null ? 1 : PressableScale.pressedScale,
+        duration: AppMotion.fast,
+        curve: AppMotion.enter,
+        child: widget.child,
+      ),
     );
   }
 }

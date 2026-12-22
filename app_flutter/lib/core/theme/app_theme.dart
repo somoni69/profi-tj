@@ -14,6 +14,8 @@ class AppColors {
 /// Палитра та же. Хром рисует Liquid Glass поверх прозрачного каркаса,
 /// поля, списки и карточки остаются сплошными — так текст читается.
 class AppTheme {
+  static const String fontFamily = 'Onest';
+
   static ThemeData light() => _build(Brightness.light);
 
   static ThemeData dark() => _build(Brightness.dark);
@@ -29,6 +31,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.transparent,
@@ -164,7 +167,7 @@ class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return TextStyle(
+          return text.labelMedium!.copyWith(
             fontSize: 12,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
@@ -319,42 +322,45 @@ class AppTheme {
     );
   }
 
+  /// Шкала под Onest: крупные заголовки плотнее (отрицательный трекинг),
+  /// мелкий текст — без него, чтобы не слипался.
   static TextTheme _textTheme(bool isLight, ColorScheme scheme) {
-    final base = isLight
-        ? Typography.material2021().black
-        : Typography.material2021().white;
+    final typography = Typography.material2021();
+    final base = (isLight ? typography.black : typography.white).apply(
+      fontFamily: fontFamily,
+      bodyColor: scheme.onSurface,
+      displayColor: scheme.onSurface,
+    );
+    TextStyle style(
+      TextStyle? from,
+      double size,
+      FontWeight weight,
+      double height, [
+      double spacing = 0,
+    ]) => from!.copyWith(
+      fontSize: size,
+      fontWeight: weight,
+      height: height,
+      letterSpacing: spacing,
+    );
+
     return base.copyWith(
-      headlineMedium: base.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
-        color: scheme.onSurface,
-      ),
-      headlineSmall: base.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        color: scheme.onSurface,
-      ),
-      titleLarge: base.titleLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-        fontSize: 20,
-        letterSpacing: -0.2,
-        color: scheme.onSurface,
-      ),
-      titleMedium: base.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
-      ),
-      bodyLarge: base.bodyLarge?.copyWith(height: 1.4, color: scheme.onSurface),
-      bodyMedium: base.bodyMedium?.copyWith(
-        height: 1.4,
-        color: scheme.onSurface,
-      ),
-      bodySmall: base.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      labelLarge: base.labelLarge?.copyWith(
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.1,
-        color: scheme.onSurface,
-      ),
+      headlineMedium: style(base.headlineMedium, 28, FontWeight.w700, 1.2, -0.6),
+      headlineSmall: style(base.headlineSmall, 24, FontWeight.w700, 1.25, -0.4),
+      titleLarge: style(base.titleLarge, 20, FontWeight.w700, 1.3, -0.3),
+      titleMedium: style(base.titleMedium, 16, FontWeight.w600, 1.35, -0.1),
+      titleSmall: style(base.titleSmall, 14, FontWeight.w600, 1.35),
+      bodyLarge: style(base.bodyLarge, 16, FontWeight.w400, 1.45),
+      bodyMedium: style(base.bodyMedium, 14, FontWeight.w400, 1.45),
+      bodySmall: style(
+        base.bodySmall,
+        12.5,
+        FontWeight.w400,
+        1.4,
+      ).copyWith(color: scheme.onSurfaceVariant),
+      labelLarge: style(base.labelLarge, 14, FontWeight.w600, 1.3),
+      labelMedium: style(base.labelMedium, 12, FontWeight.w500, 1.3),
+      labelSmall: style(base.labelSmall, 11, FontWeight.w600, 1.3, 0.1),
     );
   }
 }

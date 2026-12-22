@@ -22,7 +22,7 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage>
     with SingleTickerProviderStateMixin {
   /// Количество блоков, появляющихся каскадом.
-  static const int _blockCount = 6;
+  static const int _blockCount = 5;
 
   /// Контроллер каскада: шаг между блоками + длительность одного элемента.
   late final AnimationController _entrance = AnimationController(
@@ -136,36 +136,19 @@ class _SplashPageState extends State<SplashPage>
                   _reveal(
                     0,
                     Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Icon(
-                          Icons.handyman_outlined,
-                          size: 36,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _reveal(
-                    1,
-                    Text(
-                      l10n.appName,
-                      textAlign: TextAlign.center,
-                      style: text.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: scheme.primary,
+                      child: Image.asset(
+                        scheme.brightness == Brightness.dark
+                            ? 'assets/brand/profi_tj_logo_dark.png'
+                            : 'assets/brand/profi_tj_logo_light.png',
+                        height: 56,
+                        semanticLabel: l10n.appName,
+                        filterQuality: FilterQuality.medium,
                       ),
                     ),
                   ),
                   const SizedBox(height: 12),
                   _reveal(
-                    2,
+                    1,
                     Text(
                       l10n.onboardingTitle,
                       textAlign: TextAlign.center,
@@ -174,7 +157,7 @@ class _SplashPageState extends State<SplashPage>
                   ),
                   const SizedBox(height: 8),
                   _reveal(
-                    3,
+                    2,
                     Text(
                       l10n.onboardingSubtitle,
                       textAlign: TextAlign.center,
@@ -185,7 +168,7 @@ class _SplashPageState extends State<SplashPage>
                   ),
                   const SizedBox(height: 12),
                   _reveal(
-                    4,
+                    3,
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,
@@ -212,7 +195,7 @@ class _SplashPageState extends State<SplashPage>
                   const SizedBox(height: 8),
                   const Spacer(),
                   _reveal(
-                    5,
+                    4,
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

@@ -41,5 +41,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  # Onest (OFL) — тот же шрифт, что на сайте. Один вариативный файл: с
+  # Flutter 3.41 `fontWeight` сам управляет осью wght.
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest-Variable.ttf
   assets:
     - assets/brand/

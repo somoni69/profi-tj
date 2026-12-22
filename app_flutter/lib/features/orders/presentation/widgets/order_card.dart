@@ -1,6 +1,9 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../domain/entities.dart';
@@ -33,77 +36,92 @@ class OrderCardWidget extends StatelessWidget {
         : order.districtNameRu;
     // Появление карточки задаёт список-родитель (RevealList): здесь своя
     // анимация была бы второй поверх той же — лишнее движение.
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      order.title,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PressableScale(
+      child: Card(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        order.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
+                    if (order.urgency == Urgency.urgent) ...[
+                      const SizedBox(width: 8),
+                      Icon(Icons.bolt, color: scheme.secondary, size: 22),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  order.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
                   ),
-                  if (order.urgency == Urgency.urgent)
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  order.budget == null
+                      ? l10n.budgetNegotiable
+                      : l10n.budgetTjs(formatMoney(order.budget!)),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 18,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (category.isNotEmpty) Chip(label: Text(category)),
+                    Chip(label: Text(urgencyLabel(l10n, order.urgency))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
                     Icon(
-                      Icons.bolt,
-                      color: Theme.of(context).colorScheme.secondary,
-                      size: 20,
+                      Icons.location_on_outlined,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
                     ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                order.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (category.isNotEmpty) Chip(label: Text(category)),
-                  Chip(label: Text(urgencyLabel(l10n, order.urgency))),
-                  Chip(
-                    label: Text(
-                      order.budget == null
-                          ? l10n.budgetNegotiable
-                          : l10n.budgetTjs(formatMoney(order.budget!)),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        [
+                          city,
+                          district,
+                        ].where((s) => s != null && s.isNotEmpty).join(', '),
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined, size: 16),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      [
-                        city,
-                        district,
-                      ].where((s) => s != null && s.isNotEmpty).join(', '),
-                      style: Theme.of(context).textTheme.bodySmall,
+                    Text(
+                      formatDate(order.createdAt, locale),
+                      style: theme.textTheme.bodySmall,
                     ),
-                  ),
-                  Text(
-                    formatDate(order.createdAt, locale),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                  ],
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(height: 12),
+                  trailing!,
                 ],
-              ),
-              if (trailing != null) ...[const SizedBox(height: 12), trailing!],
-            ],
+              ],
+            ),
           ),
         ),
       ),

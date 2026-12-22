@@ -163,13 +163,21 @@ class _CategoriesView extends StatelessWidget {
           child: ExpansionTile(
             key: Key('category_${category.id}'),
             shape: const Border(),
-            leading: Icon(
-              Icons.home_repair_service_outlined,
-              color: scheme.primary,
+            leading: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                _categoryIcon(category),
+                color: scheme.onPrimaryContainer,
+              ),
             ),
             title: Text(
               category.nameFor(locale),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
             subtitle: Text(
               context.l10n.priceFrom(formatMoney(_leadPriceFrom(category))),
@@ -187,6 +195,29 @@ class _CategoriesView extends StatelessWidget {
         ),
     ];
   }
+}
+
+/// Значок ниши по названию: незнакомая ниша получает общий значок.
+IconData _categoryIcon(Category category) {
+  final name = category.nameFor('ru').toLowerCase();
+  const icons = <String, IconData>{
+    'сантех': Icons.plumbing,
+    'электр': Icons.electrical_services,
+    'уборк': Icons.cleaning_services_outlined,
+    'ремонт': Icons.format_paint_outlined,
+    'мебел': Icons.chair_outlined,
+    'техник': Icons.kitchen_outlined,
+    'перевоз': Icons.local_shipping_outlined,
+    'груз': Icons.local_shipping_outlined,
+    'красот': Icons.content_cut,
+    'репетит': Icons.school_outlined,
+    'авто': Icons.directions_car_outlined,
+    'компьют': Icons.computer_outlined,
+  };
+  for (final entry in icons.entries) {
+    if (name.contains(entry.key)) return entry.value;
+  }
+  return Icons.home_repair_service_outlined;
 }
 
 /// У корневой ниши своей цены отклика нет (API отдаёт 0.00) — показываем
