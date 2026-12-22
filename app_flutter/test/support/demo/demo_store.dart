@@ -1,11 +1,11 @@
-import '../../features/auth/domain/entities.dart';
-import '../../features/catalog/domain/entities.dart';
-import '../../features/chat/domain/entities.dart';
-import '../../features/orders/domain/entities.dart';
-import '../../features/specialist/domain/entities.dart';
-import '../../features/verification/domain/entities.dart';
-import '../../features/wallet/domain/entities.dart';
-import '../errors/failures.dart';
+import 'package:profi_tj/features/auth/domain/entities.dart';
+import 'package:profi_tj/features/catalog/domain/entities.dart';
+import 'package:profi_tj/features/chat/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
+import 'package:profi_tj/features/specialist/domain/entities.dart';
+import 'package:profi_tj/features/verification/domain/entities.dart';
+import 'package:profi_tj/features/wallet/domain/entities.dart';
+import 'package:profi_tj/core/errors/failures.dart';
 import 'demo_data.dart';
 
 /// Мутабельное in-memory состояние demo-режима: имитирует бэкенд

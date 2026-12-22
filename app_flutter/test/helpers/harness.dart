@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:profi_tj/core/di/injection.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/glass/liquid_glass.dart';
 import 'package:profi_tj/core/l10n/l10n.dart';
 import 'package:profi_tj/core/network/token_storage.dart';
@@ -10,11 +10,17 @@ import 'package:profi_tj/core/theme/app_theme.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/demo/demo_dependencies.dart';
+
 /// Demo-DI без platform channels: mock SharedPreferences + InMemoryTokenStorage.
 Future<void> setupDemoDependencies({Map<String, Object> initialPrefs = const {}}) async {
   SharedPreferences.setMockInitialValues(initialPrefs);
   final prefs = await SharedPreferences.getInstance();
-  await configureDependencies(prefs: prefs, tokenStorage: InMemoryTokenStorage());
+  await configureDependencies(
+    prefs: prefs,
+    tokenStorage: InMemoryTokenStorage(),
+    registerData: registerDemoRepositories,
+  );
 }
 
 Future<void> tearDownDependencies() => getIt.reset();

@@ -1,7 +1,7 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/errors/failures.dart';
-import '../../domain/entities.dart';
-import '../../domain/verification_repository.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/features/verification/domain/entities.dart';
+import 'package:profi_tj/features/verification/domain/verification_repository.dart';
 
 class DemoVerificationRepository implements VerificationRepository {
   DemoVerificationRepository(this._store);

@@ -75,7 +75,7 @@ class OtpState extends Equatable {
   ];
 }
 
-/// OTP-флоу: телефон +992 → код (demo: 1111), resend timer 60с.
+/// OTP-флоу: телефон +992 → код, resend timer 60с.
 class OtpCubit extends Cubit<OtpState> {
   OtpCubit(this._repository, this._authCubit) : super(const OtpState());
 

@@ -1,8 +1,8 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/l10n/gen/app_localizations_ru.dart';
 import 'package:profi_tj/core/l10n/gen/app_localizations_tg.dart';
-import 'package:profi_tj/features/chat/data/repositories/demo_chat_repository.dart';
+import '../support/demo/demo_chat_repository.dart';
 import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/chat/presentation/pages/chats_page.dart';
 

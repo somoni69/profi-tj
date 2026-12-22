@@ -41,7 +41,7 @@ API-контракт — [docs/api-contract.md](docs/api-contract.md).
   отменяется сам через 7 дней.
 - **KYC**: фото паспорта/селфи только в приватный диск `private_kyc` (S3/R2), доступ через
   `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`. Бейдж «Паспорт проверен».
-- **Вход**: телефон +992 → OTP из 4 цифр (Telegram или SMS). В demo-режиме код `1111`.
+- **Вход**: телефон +992 → OTP из 4 цифр (Telegram или SMS).
 
 ---
 
@@ -103,12 +103,11 @@ cd app_flutter
 flutter pub get
 flutter analyze
 flutter test
-flutter run                 # demo-режим, если API_URL не задан
+flutter run                 # боевой API на Railway
 ```
 
-- **Demo-режим**: без `API_URL` приложение работает на `DemoStore`/`DemoData` (каталог, заказы, отклики,
-  кошелёк, чаты, верификация). OTP-код `1111`. Экраны помечены бейджем «Демо-режим».
-- **Боевой режим**: `--dart-define=API_URL=https://…` → dio-интерцепторы токена, обработка 401 → logout.
+- **API**: по умолчанию боевой бэкенд на Railway; другой адрес — `--dart-define=API_URL=https://…`.
+  Demo-режима в приложении нет, фейковые репозитории для тестов лежат в `test/support/demo/`.
 - Дизайн: **Material 3** (`ColorScheme.fromSeed` + тональные поверхности) + **Liquid Glass** — стеклянный хром
   поверх контента (панели, диалоги, снекбары, FAB, пикеры, expanding label в нижней навигации), Cupertino-переходы
   на iOS, хаптик, светлая и тёмная темы. На слабых Android blur снижается автоматически. Лендинг и админка — без стекла.

@@ -171,7 +171,6 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           body: Column(
             children: [
               SizedBox(height: LiquidGlassInsets.top(context)),
-              const DemoNoticeBar(),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,

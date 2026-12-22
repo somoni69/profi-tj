@@ -4,19 +4,14 @@ import 'package:profi_tj/core/network/token_storage.dart';
 import 'package:profi_tj/core/push/push_registration_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Стартовая сборка DI не должна падать ни в одном режиме.
-///
-/// Обычный прогон (без --dart-define) идёт в demo-режиме: сервиса
-/// push-регистрации нет. С `--dart-define=API_URL=https://...`
-/// включается remote-ветка: configureDependencies обязан завершиться
-/// и при отсутствии Firebase-конфига (провайдер деградирует в заглушку
-/// по таймауту/ошибке инициализации, а не висит и не бросает).
+/// Стартовая сборка боевого DI не должна падать и без Firebase-конфига:
+/// провайдер push деградирует в заглушку, а не висит и не бросает.
 void main() {
   tearDown(() async {
     await getIt.reset();
   });
 
-  test('configureDependencies завершается, push-сервис — только в remote', () async {
+  test('configureDependencies завершается, push-сервис зарегистрирован', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
 
@@ -25,10 +20,6 @@ void main() {
       tokenStorage: InMemoryTokenStorage(),
     );
 
-    if (isDemoMode) {
-      expect(getIt.isRegistered<PushRegistrationService>(), isFalse);
-    } else {
-      expect(getIt.isRegistered<PushRegistrationService>(), isTrue);
-    }
+    expect(getIt.isRegistered<PushRegistrationService>(), isTrue);
   });
 }

@@ -43,9 +43,6 @@ class _SpecialistsView extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.specialistsTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: BlocListener<SpecialistListCubit, SpecialistListState>(
         // Ошибка догрузки не выбрасывает уже загруженный список: снекбар.

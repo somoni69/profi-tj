@@ -198,7 +198,6 @@ class _OrderDetailsView extends StatelessWidget {
                           slivers: [
                             SliverList(
                               delegate: SliverChildListDelegate([
-                                const DemoNoticeBar(),
                                 Text(
                                   order.title,
                                   style: Theme.of(context).textTheme.headlineSmall

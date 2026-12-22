@@ -120,7 +120,6 @@ class _TopupViewState extends State<_TopupView> {
             return ListView(
               padding: LiquidGlassInsets.content(context),
               children: [
-                const DemoNoticeBar(),
                 TextField(
                   key: const Key('topup_amount_field'),
                   controller: _amountController,

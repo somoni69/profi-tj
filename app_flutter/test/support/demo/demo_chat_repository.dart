@@ -1,8 +1,8 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/errors/failures.dart';
-import '../../../../core/network/paged.dart';
-import '../../domain/chat_repository.dart';
-import '../../domain/entities.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/core/network/paged.dart';
+import 'package:profi_tj/features/chat/domain/chat_repository.dart';
+import 'package:profi_tj/features/chat/domain/entities.dart';
 
 /// Demo-чат: локальный echo, сообщения живут в памяти устройства.
 class DemoChatRepository implements ChatRepository {

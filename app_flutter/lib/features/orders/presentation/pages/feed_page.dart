@@ -29,9 +29,6 @@ class FeedPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.feedTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),

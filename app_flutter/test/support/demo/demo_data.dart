@@ -1,9 +1,9 @@
-import '../../features/auth/domain/entities.dart';
-import '../../features/catalog/domain/entities.dart';
-import '../../features/chat/domain/entities.dart';
-import '../../features/orders/domain/entities.dart';
-import '../../features/specialist/domain/entities.dart';
-import '../../features/wallet/domain/entities.dart';
+import 'package:profi_tj/features/auth/domain/entities.dart';
+import 'package:profi_tj/features/catalog/domain/entities.dart';
+import 'package:profi_tj/features/chat/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
+import 'package:profi_tj/features/specialist/domain/entities.dart';
+import 'package:profi_tj/features/wallet/domain/entities.dart';
 
 /// Demo-данные, идентичные сидеру каталога (docs/api-contract.md, demo-режим):
 /// 6 городов, районы Душанбе, 5 ниш по 5 подкатегорий, цены откликов 3–8 TJS.

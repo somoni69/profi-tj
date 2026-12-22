@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/api_client.dart';
-import 'package:profi_tj/features/chat/data/repositories/demo_chat_repository.dart';
+import '../support/demo/demo_chat_repository.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
 
 class MockApiClient extends Mock implements ApiClient {}

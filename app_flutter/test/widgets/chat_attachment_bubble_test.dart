@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/network/paged.dart' as paged;
 import 'package:profi_tj/features/chat/domain/chat_repository.dart';

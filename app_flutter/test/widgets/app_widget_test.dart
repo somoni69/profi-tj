@@ -21,7 +21,7 @@ void main() {
   tearDown(tearDownDependencies);
 
   group('Guest-режим', () {
-    testWidgets('каталог доступен без входа, виден бейдж «Демо-режим»', (
+    testWidgets('каталог доступен без входа', (
       tester,
     ) async {
       await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
@@ -30,7 +30,6 @@ void main() {
 
       // AppBar каталога — брендовое лого (brand-кит), не текст.
       expect(find.bySemanticsLabel('Profi TJ'), findsOneWidget);
-      expect(find.text('Демо-режим'), findsWidgets);
       expect(find.text('Сантехника и электрика'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const Key('create_order_button')),
@@ -138,26 +137,6 @@ void main() {
   });
 
   group('Auth-экран', () {
-    testWidgets('demo-подсказка «код 1111» после отправки телефона', (
-      tester,
-    ) async {
-      await setupDemoDependencies();
-      await tester.pumpWidget(wrapWithL10n(const AuthPage()));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(
-        find.byKey(const Key('phone_field')),
-        '+992901234567',
-      );
-      await tester.tap(find.text('Получить код'));
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-
-      expect(find.byKey(const Key('code_field')), findsOneWidget);
-      expect(find.byKey(const Key('otp_demo_hint')), findsOneWidget);
-      expect(find.text('Демо-режим: код 1111'), findsOneWidget);
-    });
-
     testWidgets('неверный PIN → ошибка; «Изменить номер» → шаг телефона', (
       tester,
     ) async {

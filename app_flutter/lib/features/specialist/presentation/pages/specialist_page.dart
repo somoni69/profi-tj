@@ -143,7 +143,6 @@ class _SpecialistViewState extends State<_SpecialistView> {
                     slivers: [
                       SliverList(
                         delegate: SliverChildListDelegate([
-                const DemoNoticeBar(),
                 Row(
                   children: [
                     AppAvatar(name: card.name, url: card.avatarUrl, radius: 32),

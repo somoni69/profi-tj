@@ -5,7 +5,6 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/demo/demo_store.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/offline_cache.dart';
@@ -59,11 +58,9 @@ class AuthCubit extends Cubit<AuthState> {
     required TokenStorage tokenStorage,
     required SharedPreferences prefs,
     required SessionEvents events,
-    DemoStore? demoStore,
   }) : _repository = repository, // ignore: prefer_initializing_formals
        _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
        _prefs = prefs, // ignore: prefer_initializing_formals
-       _demoStore = demoStore, // ignore: prefer_initializing_formals
        super(const AuthState()) {
     _unauthorizedSub = events.onUnauthorized.listen((_) => _forceLogout());
   }
@@ -73,7 +70,6 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthRepository _repository;
   final TokenStorage _tokenStorage;
   final SharedPreferences _prefs;
-  final DemoStore? _demoStore;
   late final StreamSubscription<void> _unauthorizedSub;
 
   Future<void> bootstrap() async {
@@ -89,21 +85,8 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
     try {
-      User user;
-      if (_demoStore != null) {
-        final raw = _prefs.getString(_userKey);
-        if (raw == null) {
-          await _tokenStorage.clear();
-          emit(const AuthState(status: AuthStatus.guest));
-          return;
-        }
-        user = UserModel.fromJson(jsonDecode(raw) as Map<String, dynamic>)
-            .toEntity();
-        _demoStore.currentUser = user;
-      } else {
-        user = await _repository.me();
-        user = await _syncDeviceLocale(user);
-      }
+      var user = await _repository.me();
+      user = await _syncDeviceLocale(user);
       _persistUser(user);
       emit(AuthState(status: AuthStatus.authenticated, user: user));
       // Сессия жива — обновляем FCM-токен на бэкенде (best-effort).
@@ -121,14 +104,12 @@ class AuthCubit extends Cubit<AuthState> {
       final user = UserModel.fromJson(
         jsonDecode(cached) as Map<String, dynamic>,
       ).toEntity();
-      _demoStore?.currentUser = user;
       emit(AuthState(status: AuthStatus.authenticated, user: user));
     }
   }
 
   Future<void> onLoggedIn(AuthSession session) async {
     await _tokenStorage.writeToken(session.token);
-    _demoStore?.currentUser = session.user;
     _persistUser(session.user);
     emit(AuthState(status: AuthStatus.authenticated, user: session.user));
     unawaited(_registerPushToken());
@@ -211,7 +192,6 @@ class AuthCubit extends Cubit<AuthState> {
   void _forceLogout() {
     _tokenStorage.clear();
     _prefs.remove(_userKey);
-    _demoStore?.logout();
     _clearOfflineCache();
     emit(const AuthState(status: AuthStatus.guest));
   }
@@ -219,13 +199,11 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _clearSession() async {
     await _tokenStorage.clear();
     await _prefs.remove(_userKey);
-    _demoStore?.logout();
     await _clearOfflineCache();
     emit(const AuthState(status: AuthStatus.guest));
   }
 
-  /// Регистрация FCM-токена после входа: сервис глотает все сбои,
-  /// в demo-режиме не зарегистрирован вовсе.
+  /// Регистрация FCM-токена после входа: сервис глотает все сбои.
   Future<void> _registerPushToken() async {
     if (getIt.isRegistered<PushRegistrationService>()) {
       await getIt<PushRegistrationService>().register();

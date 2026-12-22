@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';

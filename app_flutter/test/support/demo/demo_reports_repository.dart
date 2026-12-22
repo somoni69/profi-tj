@@ -1,6 +1,6 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/errors/failures.dart';
-import '../../domain/reports_repository.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/features/profile/domain/reports_repository.dart';
 
 class DemoReportsRepository implements ReportsRepository {
   DemoReportsRepository(this._store);

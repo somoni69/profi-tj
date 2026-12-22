@@ -13,13 +13,6 @@ class AppL10nRu extends AppL10n {
   String get appName => 'Profi TJ';
 
   @override
-  String get demoMode => 'Демо-режим';
-
-  @override
-  String get demoModeNotice =>
-      'Данные демонстрационные. Сервис ещё не запущен.';
-
-  @override
   String get retry => 'Повторить';
 
   @override
@@ -131,9 +124,6 @@ class AppL10nRu extends AppL10n {
   String otpSentTo(String phone) {
     return 'Код отправлен на $phone';
   }
-
-  @override
-  String get otpDemoHint => 'Демо-режим: код 1111';
 
   @override
   String get otpInvalid => 'Неверный код';
@@ -709,9 +699,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get photoMessage => 'Фото';
-
-  @override
-  String get chatDemoNotice => 'Демо-режим: сообщения остаются на устройстве';
 
   @override
   String unreadCount(int count) {

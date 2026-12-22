@@ -13,13 +13,6 @@ class AppL10nTg extends AppL10n {
   String get appName => 'Profi TJ';
 
   @override
-  String get demoMode => 'Реҷаи намоишӣ';
-
-  @override
-  String get demoModeNotice =>
-      'Маълумот намоишӣ аст. Хизматрасонӣ ҳанӯз оғоз нашудааст.';
-
-  @override
   String get retry => 'Такрор кардан';
 
   @override
@@ -131,9 +124,6 @@ class AppL10nTg extends AppL10n {
   String otpSentTo(String phone) {
     return 'Рамз ба $phone фиристода шуд';
   }
-
-  @override
-  String get otpDemoHint => 'Реҷаи намоишӣ: рамз 1111';
 
   @override
   String get otpInvalid => 'Рамзи нодуруст';
@@ -705,9 +695,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get photoMessage => 'Акс';
-
-  @override
-  String get chatDemoNotice => 'Реҷаи намоишӣ: паёмҳо дар дастгоҳ мемонанд';
 
   @override
   String unreadCount(int count) {

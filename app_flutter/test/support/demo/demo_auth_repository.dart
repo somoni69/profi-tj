@@ -1,9 +1,9 @@
-import '../../../../core/demo/demo_data.dart';
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/errors/failures.dart';
-import '../../../../core/utils/validators.dart';
-import '../../domain/auth_repository.dart';
-import '../../domain/entities.dart';
+import 'demo_data.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/core/utils/validators.dart';
+import 'package:profi_tj/features/auth/domain/auth_repository.dart';
+import 'package:profi_tj/features/auth/domain/entities.dart';
 
 /// Demo-auth: любой телефон +992, код 1111 (docs/api-contract.md).
 class DemoAuthRepository implements AuthRepository {

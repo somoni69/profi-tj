@@ -1,7 +1,7 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/network/paged.dart';
-import '../../domain/entities.dart';
-import '../../domain/orders_repository.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/network/paged.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 
 class DemoOrdersRepository implements OrdersRepository {
   DemoOrdersRepository(this._store);

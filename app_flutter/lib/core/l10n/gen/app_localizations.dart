@@ -103,18 +103,6 @@ abstract class AppL10n {
   /// **'Profi TJ'**
   String get appName;
 
-  /// No description provided for @demoMode.
-  ///
-  /// In ru, this message translates to:
-  /// **'Демо-режим'**
-  String get demoMode;
-
-  /// No description provided for @demoModeNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Данные демонстрационные. Сервис ещё не запущен.'**
-  String get demoModeNotice;
-
   /// No description provided for @retry.
   ///
   /// In ru, this message translates to:
@@ -324,12 +312,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Код отправлен на {phone}'**
   String otpSentTo(String phone);
-
-  /// No description provided for @otpDemoHint.
-  ///
-  /// In ru, this message translates to:
-  /// **'Демо-режим: код 1111'**
-  String get otpDemoHint;
 
   /// No description provided for @otpInvalid.
   ///
@@ -1350,12 +1332,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Фото'**
   String get photoMessage;
-
-  /// No description provided for @chatDemoNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Демо-режим: сообщения остаются на устройстве'**
-  String get chatDemoNotice;
 
   /// No description provided for @unreadCount.
   ///

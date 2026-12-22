@@ -5,7 +5,6 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/l10n/l10n.dart';
-import '../../../../core/widgets/common_widgets.dart';
 
 /// Заглушка ленты заказов для мастера без активированной анкеты.
 ///
@@ -23,9 +22,6 @@ class SpecialistActivationPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.verificationTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: Center(
         child: Padding(

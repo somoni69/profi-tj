@@ -42,9 +42,6 @@ class _CategoriesView extends StatelessWidget {
           height: 28,
           semanticLabel: 'Profi TJ',
         ),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: BlocBuilder<CatalogCubit, CatalogState>(
         builder: (context, state) {
@@ -71,7 +68,6 @@ class _CategoriesView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
     final children = <Widget>[
-      const DemoNoticeBar(),
       TextField(
         key: const Key('catalog_search_field'),
         decoration: InputDecoration(

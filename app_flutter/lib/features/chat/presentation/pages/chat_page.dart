@@ -365,15 +365,8 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
           Positioned.fill(
             child: Column(
               children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    8 + LiquidGlassInsets.top(context),
-                    16,
-                    0,
-                  ),
-                  child: DemoNoticeBar(message: l10n.chatDemoNotice),
-                ),
+                // Отступ под стеклянную шапку.
+                SizedBox(height: 8 + LiquidGlassInsets.top(context)),
                 Expanded(
                   child: BlocConsumer<ChatCubit, ChatState>(
                     listener: (context, state) {

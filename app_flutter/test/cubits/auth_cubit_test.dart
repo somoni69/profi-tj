@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/session_events.dart';
@@ -40,7 +40,6 @@ void main() {
         tokenStorage: getIt<TokenStorage>(),
         prefs: prefs,
         events: getIt<SessionEvents>(),
-        demoStore: getIt<DemoStore>(),
       );
       addTearDown(restored.close);
       await restored.bootstrap();

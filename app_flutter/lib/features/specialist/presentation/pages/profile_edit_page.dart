@@ -186,7 +186,6 @@ class _ProfileFormState extends State<_ProfileForm> {
     return ListView(
       padding: LiquidGlassInsets.content(context),
       children: [
-        const DemoNoticeBar(),
         TextField(
           key: const Key('profile_bio_field'),
           controller: _bioController,

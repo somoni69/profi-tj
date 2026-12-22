@@ -71,7 +71,6 @@ class SettingsPage extends StatelessWidget {
           return ListView(
             padding: LiquidGlassInsets.content(context),
             children: [
-              const DemoNoticeBar(),
               SectionTitle(l10n.languageSetting),
               LiquidGlassSegmentedControl<String>(
                 key: const Key('language_switch'),

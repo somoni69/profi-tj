@@ -10,12 +10,11 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/auth_repository.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/otp_cubit.dart';
 
-/// Auth: бренд-герой → телефон +992 → PIN из 4 цифр (demo: 1111), resend 60с.
+/// Auth: бренд-герой → телефон +992 → PIN из 4 цифр, resend 60с.
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key, this.returnTo});
 
@@ -141,7 +140,6 @@ class _OtpConsumer extends StatelessWidget {
                   child: _BrandHero(),
                 ),
                 const SizedBox(height: 24),
-                const DemoNoticeBar(),
                 AppStateSwitcher(
                   child: state.step == OtpStep.phone
                       ? _PhoneStep(
@@ -402,35 +400,6 @@ class _CodeStep extends StatelessWidget {
                 style: text.bodySmall,
               ),
             ],
-          ),
-        ],
-        if (isDemoMode) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 18,
-                  color: scheme.onSecondaryContainer,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.otpDemoHint,
-                    key: const Key('otp_demo_hint'),
-                    style: text.labelLarge?.copyWith(
-                      color: scheme.onSecondaryContainer,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
         const SizedBox(height: 20),

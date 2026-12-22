@@ -27,9 +27,6 @@ class MyOrdersPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.myOrdersTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       floatingActionButton: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),

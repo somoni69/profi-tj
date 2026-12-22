@@ -113,7 +113,6 @@ class _VerificationView extends StatelessWidget {
                   key: const ValueKey('verification-content'),
                   padding: LiquidGlassInsets.content(context),
                   children: [
-                    const DemoNoticeBar(),
                     Container(
                       key: const Key('verification_status_card'),
                       padding: const EdgeInsets.all(16),

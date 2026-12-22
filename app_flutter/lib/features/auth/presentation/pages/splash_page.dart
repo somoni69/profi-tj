@@ -10,7 +10,6 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../cubit/auth_cubit.dart';
 import '../../../../core/settings/settings_cubit.dart';
-import '../../../../core/widgets/common_widgets.dart';
 
 /// Онбординг: бренд, выбор языка, вход или гостевой режим.
 class SplashPage extends StatefulWidget {
@@ -211,7 +210,6 @@ class _SplashPageState extends State<SplashPage>
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Center(child: DemoBadge()),
                   const Spacer(),
                   _reveal(
                     5,

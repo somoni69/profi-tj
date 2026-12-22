@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/core/demo/demo_store.dart';
+import '../support/demo/demo_store.dart';
 import 'package:profi_tj/features/orders/data/pending_bids_viewed.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:profi_tj/core/di/injection.dart';

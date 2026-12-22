@@ -1,6 +1,6 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../domain/catalog_repository.dart';
-import '../../domain/entities.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
+import 'package:profi_tj/features/catalog/domain/entities.dart';
 
 class DemoCatalogRepository implements CatalogRepository {
   DemoCatalogRepository(this._store);

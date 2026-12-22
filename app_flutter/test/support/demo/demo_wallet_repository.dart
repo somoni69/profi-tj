@@ -1,7 +1,7 @@
-import '../../../../core/demo/demo_store.dart';
-import '../../../../core/errors/failures.dart';
-import '../../domain/entities.dart';
-import '../../domain/wallet_repository.dart';
+import 'demo_store.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/features/wallet/domain/entities.dart';
+import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 
 class DemoWalletRepository implements WalletRepository {
   DemoWalletRepository(this._store);

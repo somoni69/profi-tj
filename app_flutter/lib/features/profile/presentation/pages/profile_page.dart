@@ -33,9 +33,6 @@ class ProfilePage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.profileTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: BlocConsumer<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),

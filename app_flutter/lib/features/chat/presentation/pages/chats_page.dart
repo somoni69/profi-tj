@@ -39,9 +39,6 @@ class ChatsPage extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: LiquidGlassAppBar(
         title: Text(l10n.chatsTitle),
-        actions: const [
-          Padding(padding: EdgeInsets.only(right: 12), child: DemoBadge()),
-        ],
       ),
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),

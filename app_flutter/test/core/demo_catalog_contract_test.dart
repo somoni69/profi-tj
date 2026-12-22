@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/core/demo/demo_data.dart';
+import '../support/demo/demo_data.dart';
 import 'package:profi_tj/features/catalog/domain/entities.dart';
 
 /// Demo-каталог обязан совпадать с сидером бэкенда (docs/api-contract.md,
