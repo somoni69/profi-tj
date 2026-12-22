@@ -12,12 +12,12 @@ export async function POST(request: Request): Promise<Response> {
   const limit = checkAdminOtpLimit(request.headers);
   if (!limit.allowed) {
     return Response.json(
-      { message: "Слишком много запросов кода." },
+      { message: "Слишком много попыток входа. Подождите." },
       { status: 429, headers: { "Retry-After": String(limit.retryAfter) } },
     );
   }
 
-  const response = await backend("/api/v1/admin/verify", { method: "POST", body }, trustedClientIp(request.headers));
+  const response = await backend("/api/v1/admin/login", { method: "POST", body }, trustedClientIp(request.headers));
 
   if (!response.ok) return passthrough(response);
 

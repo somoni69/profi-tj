@@ -26,7 +26,7 @@ afterEach(() => {
   delete process.env.API_URL;
 });
 
-describe("POST /api/session/verify", () => {
+describe("POST /api/session/login", () => {
   it("keeps the Sanctum token in an httpOnly cookie and out of the JSON", async () => {
     process.env.API_URL = "http://api.test";
     const fetchMock = vi.fn().mockResolvedValue(
@@ -40,9 +40,9 @@ describe("POST /api/session/verify", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(
-      new Request("http://panel.test/api/session/verify", {
+      new Request("http://panel.test/api/session/login", {
         method: "POST",
-        body: JSON.stringify({ phone: "+992900000001", code: "1111" }),
+        body: JSON.stringify({ login: "operator", password: "test-password" }),
       }),
     );
     const body = await response.json();
@@ -54,7 +54,7 @@ describe("POST /api/session/verify", () => {
     expect(jar.get("profi_admin_token")).toBe("secret-token");
     expect(cookieOptions[0]).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://api.test/api/v1/admin/verify",
+      "http://api.test/api/v1/admin/login",
       expect.objectContaining({ method: "POST" }),
     );
   });
@@ -64,9 +64,9 @@ describe("POST /api/session/verify", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(
-      new Request("http://panel.test/api/session/verify", {
+      new Request("http://panel.test/api/session/login", {
         method: "POST",
-        body: JSON.stringify({ phone: "+992900000001", code: "1111" }),
+        body: JSON.stringify({ login: "operator", password: "test-password" }),
       }),
     );
 

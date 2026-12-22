@@ -25,7 +25,8 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Пользователь единого приложения (client ↔ specialist). Вход только по OTP.
+ * Пользователь единого приложения (client ↔ specialist). Вход в приложении по OTP;
+ * login/password есть только у операторов админки.
  *
  * @property string $id UUID v7
  * @property string $phone +992XXXXXXXXX
@@ -58,6 +59,7 @@ class User extends Authenticatable implements FilamentUser
 
     protected $hidden = [
         'fcm_token',
+        'password',
     ];
 
     /**
@@ -77,6 +79,7 @@ class User extends Authenticatable implements FilamentUser
             'is_specialist_activated' => 'boolean',
             'is_admin' => 'boolean',
             'role' => AdminRole::class,
+            'password' => 'hashed',
         ];
     }
 

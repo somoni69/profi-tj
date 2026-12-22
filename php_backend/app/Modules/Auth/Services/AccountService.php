@@ -61,6 +61,8 @@ class AccountService
 
             $user->forceFill([
                 'phone' => null,
+                'login' => null,
+                'password' => null,
                 'name' => 'Удалённый аккаунт',
                 'avatar_url' => null,
                 'fcm_token' => null,

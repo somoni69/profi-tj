@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsurePanelRole;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->group(function (): void {
+    Route::post('login', [AdminAuthController::class, 'login'])->middleware('throttle:otp-verify');
     Route::post('otp', [AdminAuthController::class, 'send'])->middleware('throttle:otp-send');
     Route::post('verify', [AdminAuthController::class, 'verify'])->middleware('throttle:otp-verify');
 

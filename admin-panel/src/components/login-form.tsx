@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+const FIELD =
+  "mt-1 w-full rounded-lg border border-line px-3 py-2.5 text-base transition-colors duration-150 focus:border-primary";
+
 export function LoginForm() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -21,46 +24,23 @@ export function LoginForm() {
     };
   }, [router]);
 
-  async function requestCode() {
-    setError("");
-    setPending(true);
-    try {
-      const response = await fetch("/api/session/otp", {
-        method: "POST",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(payload?.message || "Не удалось отправить код.");
-        return;
-      }
-      setSent(true);
-    } catch {
-      setError("Нет связи с сервером. Проверьте сеть и попробуйте ещё раз.");
-    } finally {
-      setPending(false);
-    }
-  }
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    // Enter в поле телефона: кода ещё нет, значит человек хочет его получить.
-    if (!code.trim()) {
-      await requestCode();
+    if (!login.trim() || !password) {
+      setError("Введите логин и пароль.");
       return;
     }
     setError("");
     setPending(true);
     try {
-      const response = await fetch("/api/session/verify", {
+      const response = await fetch("/api/session/login", {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, code }),
+        body: JSON.stringify({ login: login.trim(), password }),
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(payload?.message || "Неверный номер или код.");
+        setError(payload?.message || "Не удалось войти.");
         return;
       }
       router.replace("/");
@@ -74,36 +54,32 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} className="space-y-4">
       <label className="block text-sm font-medium text-navy">
-        Телефон
+        Логин
         <input
-          name="phone"
-          value={phone}
-          onChange={(event) => setPhone(event.target.value)}
-          autoComplete="tel"
-          placeholder="+992"
-          className="mt-1 w-full rounded-lg border border-line px-3 py-2.5 text-base transition-colors duration-150 focus:border-primary"
+          name="username"
+          value={login}
+          onChange={(event) => setLogin(event.target.value)}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          className={FIELD}
         />
       </label>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => void requestCode()}
-        className="pressable w-full rounded-lg border border-line px-4 py-2.5 font-semibold text-navy transition-colors duration-150 hover:border-primary"
-      >
-        Получить код
-      </button>
       <label className="block text-sm font-medium text-navy">
-        Код из 4 цифр
+        Пароль
         <input
-          name="code"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          className="mt-1 w-full rounded-lg border border-line px-3 py-2.5 text-base tracking-[0.3em] transition-colors duration-150 focus:border-primary"
+          name="password"
+          type={visible ? "text" : "password"}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete="current-password"
+          className={FIELD}
         />
       </label>
-      {sent && !error ? <p className="text-sm text-muted">Код отправлен. Введите его и войдите.</p> : null}
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
+        Показать пароль
+      </label>
       {error ? (
         <p role="alert" className="text-sm text-danger-text">
           {error}
@@ -112,7 +88,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="pressable w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-white transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-dark"
+        className="pressable w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-white transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-primary-dark disabled:opacity-60"
       >
         Войти
       </button>
