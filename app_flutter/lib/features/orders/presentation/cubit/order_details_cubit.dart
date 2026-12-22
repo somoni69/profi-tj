@@ -211,7 +211,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.choose(orderId, bidId);
-      return _refreshBidsAfter(order);
+      return await _refreshBidsAfter(order);
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
@@ -263,7 +263,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.cancel(orderId);
-      return _refreshBidsAfter(order);
+      return await _refreshBidsAfter(order);
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
