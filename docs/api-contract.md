@@ -135,6 +135,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 Отдельный JSON для Next-панели. Filament по `/admin` остаётся. Токен Sanctum в браузер не отдаётся: Next кладёт его в httpOnly-cookie `profi_admin_token` и ходит на Laravel сам. Пользователя эти маршруты не создают.
 
+- `POST /admin/login` public — `{login, password}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}`; `phone` может быть `null`. Неверный логин или пароль, чужая роль, неактивный статус — 422 с одним и тем же сообщением; после 5 неудач за 15 минут на пару логин+IP — 429 с `Retry-After`. Учётку создаёт только `php artisan profi:admin-login`. Этим входом пользуется `admin-panel`.
 - `POST /admin/otp` public — `{phone}` → 202 `{data: {expires_in, retry_after}}`. Те же лимиты, что у `/auth/send-otp`.
 - `POST /admin/verify` public — `{phone, code}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}` только если пользователь уже есть, роль `admin` или `moderator`, статус `active`. Иначе 403, учётка не создаётся.
 - `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, счета и журнал для него пустые. Коллекции деска обрезаны 50 строками (категории — 100), свежие сверху; у KYC, жалоб и лидов первыми идут ждущие решения; полное число строк каждой коллекции отдаётся аддитивным `data.totals` (для модератора у скрытых коллекций 0) — панель по нему показывает плашку «Показаны N из M» и честно помечает пустые состояния внутри показанных строк.
@@ -149,7 +150,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 | Операция | Filament | Next desk | Кто может |
 |---|---|---|---|
-| Вход | OTP-форма Filament (`Login`) | `POST /admin/otp` + `/admin/verify`, токен `panel` в httpOnly-cookie | только существующий active `admin`/`moderator` |
+| Вход | OTP-форма Filament (`Login`) | `POST /admin/login` (логин и пароль), токен `panel` в httpOnly-cookie | только существующий active `admin`/`moderator` |
 | Пользователи: просмотр | список+карточка | список в `GET /admin/desk` | admin; moderator — пусто |
 | Пользователи: block/unblock | правка статуса через Edit | отдельные действия block/unblock | admin |
 | Категории | полный CRUD (создание/правка/удаление) | только вкл/выкл активности (`toggleCategory`) | admin |

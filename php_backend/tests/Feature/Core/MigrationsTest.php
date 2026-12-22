@@ -37,9 +37,10 @@ it('creates all core tables', function (string $table) {
     'jobs',
 ]);
 
-it('has no email/password columns on users (OTP-only auth)', function () {
+it('has no email column on users; password exists only for panel operators', function () {
     expect(Schema::hasColumn('users', 'email'))->toBeFalse()
-        ->and(Schema::hasColumn('users', 'password'))->toBeFalse()
+        ->and(Schema::hasColumn('users', 'login'))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'password'))->toBeTrue()
         ->and(Schema::hasColumn('users', 'phone'))->toBeTrue()
         ->and(Schema::hasColumn('users', 'deleted_at'))->toBeTrue();
 });
