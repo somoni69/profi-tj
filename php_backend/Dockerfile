@@ -42,7 +42,10 @@ RUN composer dump-autoload --optimize --no-dev
 # кэш, сессии, скомпилированные views не должны попадать в образ), поэтому
 # в контексте сборки каталога может не быть — chown на отсутствующий путь
 # роняет сборку.
+# Воркер FrankenPHP кладём при сборке: иначе octane:frankenphp копирует его
+# на старте в /app/public, куда www-data писать не может.
 RUN mkdir -p /app/storage/framework/cache/data /app/storage/framework/sessions /app/storage/framework/views /app/storage/logs /app/storage/app/public /app/storage/app/private \
+    && cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
     && php artisan filament:assets \
     && mkdir -p /data/caddy /config/caddy \
     && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data /config
