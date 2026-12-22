@@ -7,6 +7,7 @@ namespace App\Modules\Auth\Http\Controllers;
 use App\Enums\UserRole;
 use App\Modules\Auth\Http\Requests\UpdateFcmTokenRequest;
 use App\Modules\Auth\Http\Requests\UpdateLocaleRequest;
+use App\Modules\Auth\Http\Requests\UpdateProfileRequest;
 use App\Modules\Auth\Http\Requests\UpdateRoleRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
 use App\Modules\Auth\Services\AccountService;
@@ -31,6 +32,17 @@ class AccountController
             $request->user(),
             UserRole::from($request->validated('active_role')),
         );
+
+        return new UserResource($user);
+    }
+
+    /**
+     * Имя аккаунта: при входе по OTP оно всегда «Пользователь».
+     */
+    public function updateProfile(UpdateProfileRequest $request): UserResource
+    {
+        $user = $request->user();
+        $user->update(['name' => $request->validated('name')]);
 
         return new UserResource($user);
     }

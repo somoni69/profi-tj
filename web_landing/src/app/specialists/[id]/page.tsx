@@ -9,7 +9,7 @@ import { getSpecialist } from "@/lib/api";
 import { findCategory, findCity } from "@/lib/catalog";
 import { getSiteUrl, getTelegramUrl, isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
-import { priceUnitLabel } from "@/lib/labels";
+import { experienceLabel, ordersLabel, priceUnitLabel, ratingLabel, reviewsLabel } from "@/lib/labels";
 import {
   buildSpecialistJsonLd,
   buildSpecialistMetadata,
@@ -95,6 +95,7 @@ export default async function SpecialistProfilePage({
   const city = profile.city?.slug ? findCity(profile.city?.slug) : undefined;
   const cityNameIn = city?.nameIn.ru ?? profile.city?.name_ru ?? "Таджикистане";
   const currentPath = specialistPagePath(profile.id);
+  const rating = ratingLabel(profile.rating_avg, profile.reviews_count);
 
   const serviceCategories = profile.services.flatMap((service) => {
     const category = service.category_slug ? findCategory(service.category_slug) : undefined;
@@ -164,7 +165,7 @@ export default async function SpecialistProfilePage({
           <div className="min-w-0">
             <h1 className="text-3xl font-bold tracking-tight text-navy">{profile.name}</h1>
             <p className="mt-1 text-muted">
-              {profile.city?.name_ru ?? "Город не указан"} · {profile.experience_years} лет опыта
+              {profile.city?.name_ru ?? "Город не указан"} · {experienceLabel(profile.experience_years)}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {profile.is_verified_passport ? (
@@ -191,11 +192,11 @@ export default async function SpecialistProfilePage({
                   clipRule="evenodd"
                 />
               </svg>
-              <span className="font-semibold tabular-nums text-navy">
-                {Number(profile.rating_avg).toFixed(1)}
-              </span>
+              {rating && <span className="font-semibold tabular-nums text-navy">{rating}</span>}
               <span className="text-muted">
-                {profile.reviews_count} отзывов · {profile.completed_orders_count} выполненных заказов
+                {rating ? reviewsLabel(profile.reviews_count) : "Пока нет отзывов"}
+                {profile.completed_orders_count > 0 &&
+                  ` · ${ordersLabel(profile.completed_orders_count)}`}
               </span>
             </p>
           </div>

@@ -21,6 +21,22 @@ afterEach(() => {
 });
 
 describe("LoginForm", () => {
+  it("requests a code on Enter and reports a network failure", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") return jsonResponse({}, 401);
+      if (String(input).endsWith("/api/session/otp")) throw new TypeError("offline");
+      return jsonResponse({}, 200);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText("Телефон"), "+992900000099{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Нет связи с сервером");
+    expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/session/verify"))).toBe(false);
+  });
+
   it("shows a server error and does not keep a session in the browser", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

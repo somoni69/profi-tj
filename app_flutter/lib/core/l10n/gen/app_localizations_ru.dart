@@ -461,7 +461,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String contactOpenCostNotice(String amount) {
-    return 'Если клиент откроет контакты, с вашего баланса спишется $amount сомони';
+    return 'Если клиент откроет контакты или выберет вас, с вашего баланса спишется $amount сомони';
   }
 
   @override
@@ -736,6 +736,9 @@ class AppL10nRu extends AppL10n {
   @override
   String get becomeSpecialistPromo =>
       'Станьте усто и откликайтесь на заказы в своём городе';
+
+  @override
+  String get editName => 'Изменить имя';
 
   @override
   String get editProfile => 'Редактировать анкету';

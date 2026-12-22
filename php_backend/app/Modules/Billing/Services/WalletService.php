@@ -209,8 +209,7 @@ class WalletService implements WalletServiceInterface
                     $charge->balance_type,
                     'order_bid',
                     $refund->bidId,
-                    'Возврат за отклик: контакты не открыты в течение '
-                        .config('profi.billing.bid_refund_after_hours', 48).' ч',
+                    'Возврат за отклик: контакты не открывались',
                 );
             }
 

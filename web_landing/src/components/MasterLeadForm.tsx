@@ -48,7 +48,13 @@ export default function MasterLeadForm() {
     event.preventDefault();
     const validationErrors = validateMasterLead(values);
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) return;
+    const firstInvalid = Object.keys(validationErrors)[0];
+    if (firstInvalid) {
+      // Фокус на первое поле с ошибкой: на телефоне оно может быть за экраном.
+      const form = event.currentTarget as HTMLFormElement;
+      form.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
+      return;
+    }
 
     const lead = toMasterLead(values)!;
     setState({ kind: "submitting" });
@@ -136,6 +142,7 @@ export default function MasterLeadForm() {
       <Input
         label="Ваше имя"
         required
+        name="name"
         value={values.name}
         onChange={(event) => set("name", event.target.value)}
         error={errors.name}
@@ -148,6 +155,7 @@ export default function MasterLeadForm() {
         required
         type="tel"
         inputMode="tel"
+        name="phone"
         value={values.phone}
         onChange={(event) => set("phone", formatPhoneInput(event.target.value))}
         error={errors.phone}
@@ -158,6 +166,7 @@ export default function MasterLeadForm() {
       <Select
         label="Город"
         required
+        name="city_slug"
         value={values.city_slug}
         onChange={(event) => set("city_slug", event.target.value)}
         error={errors.city_slug}
@@ -172,6 +181,7 @@ export default function MasterLeadForm() {
       <Select
         label="Категория услуг"
         required
+        name="category_slug"
         value={values.category_slug}
         onChange={(event) => set("category_slug", event.target.value)}
         error={errors.category_slug}
@@ -193,6 +203,7 @@ export default function MasterLeadForm() {
         inputMode="numeric"
         min={0}
         max={60}
+        name="experience_years"
         value={values.experience_years}
         onChange={(event) => set("experience_years", event.target.value)}
         error={errors.experience_years}
@@ -200,6 +211,7 @@ export default function MasterLeadForm() {
       />
       <Textarea
         label="Комментарий"
+        name="comment"
         value={values.comment}
         onChange={(event) => set("comment", event.target.value)}
         error={errors.comment}

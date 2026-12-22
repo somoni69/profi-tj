@@ -211,10 +211,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.choose(orderId, bidId);
-      final bids = await _repository.bidsForOrder(orderId);
-      if (isClosed) return false;
-      _emitBidPage(bids, order: order);
-      return true;
+      return _refreshBidsAfter(order);
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
@@ -266,15 +263,26 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.cancel(orderId);
-      final bids = await _repository.bidsForOrder(orderId);
-      if (isClosed) return false;
-      _emitBidPage(bids, order: order);
-      return true;
+      return _refreshBidsAfter(order);
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
       return false;
     }
+  }
+
+  /// Действие уже прошло на сервере: сбой дочитывания откликов не должен
+  /// показывать его как неудачное — повтор ответил бы 422.
+  Future<bool> _refreshBidsAfter(Order order) async {
+    try {
+      final bids = await _repository.bidsForOrder(orderId);
+      if (isClosed) return false;
+      _emitBidPage(bids, order: order);
+    } on Failure {
+      if (isClosed) return false;
+      emit(state.copyWith(busy: false, order: order));
+    }
+    return true;
   }
 
   /// После выбора, открытия контакта или отмены список откликов

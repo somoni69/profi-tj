@@ -377,12 +377,16 @@ export function searchServices(query: string, limit = 8): SearchSuggestion[] {
   const q = normalizeQuery(query);
   if (q.length < 2) return [];
 
+  // Слово ещё печатают: «репет» должно находить «репетитор».
+  const typing = q.split(/\s+/).pop() ?? "";
+
   const suggestions: SearchSuggestion[] = [];
   for (const root of ROOT_CATEGORIES) {
     for (const child of root.children) {
       let score = 0;
       for (const keyword of child.keywords) {
         if (q.includes(keyword)) score += keyword.length >= 5 ? 2 : 1;
+        else if (typing.length >= 3 && keyword.startsWith(typing)) score += 1;
       }
       const name = normalizeQuery(child.name.ru);
       if (name.includes(q) || q.includes(name)) score += 3;

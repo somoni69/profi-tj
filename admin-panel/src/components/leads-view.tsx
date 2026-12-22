@@ -22,6 +22,7 @@ export function LeadsView() {
               <Th>Телефон</Th>
               <Th>Город</Th>
               <Th>Категория</Th>
+              <Th>Подана</Th>
               <Th>Статус</Th>
               <Th>Действие</Th>
             </tr>
@@ -29,7 +30,7 @@ export function LeadsView() {
           <tbody>
             {leads.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Заявок пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Заявок пока нет."}</Td>
               </tr>
             ) : null}
             {leads.map((row) => (
@@ -38,6 +39,7 @@ export function LeadsView() {
                 <Td label="Телефон">{row.phone}</Td>
                 <Td label="Город">{row.city}</Td>
                 <Td label="Категория">{row.category}</Td>
+                <Td label="Подана">{row.createdOn}</Td>
                 <Td label="Статус"><Badge tone={row.status === "new" ? "warning" : "success"}>{leadStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && row.status === "new" ? (

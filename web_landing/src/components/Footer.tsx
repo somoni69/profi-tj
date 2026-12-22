@@ -2,6 +2,7 @@ import Link from "next/link";
 import CurrentYear from "@/components/CurrentYear";
 import Logo from "@/components/Logo";
 import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
+import { getApiBaseUrl } from "@/lib/config";
 import { getDictionary } from "@/lib/i18n";
 
 export default function Footer() {
@@ -12,7 +13,7 @@ export default function Footer() {
         <div>
           <Logo className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">
-            {t.tagline}. Сервис запускается. Сейчас на сайте примеры анкет.
+            {t.tagline}.{getApiBaseUrl() ? null : " Сервис запускается. Сейчас на сайте примеры анкет."}
           </p>
         </div>
         <nav aria-label="Категории услуг">

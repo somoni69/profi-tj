@@ -457,7 +457,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String contactOpenCostNotice(String amount) {
-    return 'Агар фармоишгар тамосҳоро кушояд, аз ҳисоби шумо $amount сомонӣ хориҷ мешавад';
+    return 'Агар фармоишгар тамосҳоро кушояд ё шуморо интихоб кунад, аз ҳисоби шумо $amount сомонӣ хориҷ мешавад';
   }
 
   @override
@@ -732,6 +732,9 @@ class AppL10nTg extends AppL10n {
   @override
   String get becomeSpecialistPromo =>
       'Усто шавед ва ба фармоишҳои шаҳри худ посух диҳед';
+
+  @override
+  String get editName => 'Тағйири ном';
 
   @override
   String get editProfile => 'Таҳрири анкета';

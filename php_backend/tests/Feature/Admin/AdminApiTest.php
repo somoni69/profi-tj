@@ -7,6 +7,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
+use App\Modules\Verification\Models\PassportVerification;
 use Laravel\Sanctum\Sanctum;
 
 it('rejects an application token even for an admin', function (): void {
@@ -124,4 +125,16 @@ it('records which admin resolved a report', function (): void {
 
     expect($report->fresh()->resolved_by)->toBe($admin->id)
         ->and($report->fresh()->status->value)->toBe('resolved');
+});
+
+it('keeps an old pending verification visible behind fifty newer decided ones', function (): void {
+    $old = PassportVerification::factory()->create(['created_at' => now()->subDays(30)]);
+    PassportVerification::factory()->count(50)->create(['status' => 'approved']);
+
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $this->getJson('/api/v1/admin/desk')
+        ->assertOk()
+        ->assertJsonCount(50, 'data.verifications')
+        ->assertJsonPath('data.verifications.0.id', $old->id);
 });

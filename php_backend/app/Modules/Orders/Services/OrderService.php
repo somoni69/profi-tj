@@ -195,7 +195,12 @@ class OrderService
 
     /**
      * Клиент выбрал мастера: заказ in_progress, bid accepted (контакты открыты),
-     * остальные rejected без возврата, пуши выбранному и отклонённым мастерам.
+     * остальные rejected, пуши выбранному и отклонённым мастерам.
+     *
+     * Выбор открывает контакты, поэтому стоит мастеру столько же, сколько
+     * open-contact; уже открытый контакт второй раз не оплачивается.
+     * Отклонённым отклик здесь не возвращается: возврат происходит после
+     * завершения или отмены заказа (RefundExpiredBidsAction, cancelOrder).
      */
     public function choose(User $client, Order $order, string $bidId): OrderBid
     {
@@ -230,6 +235,14 @@ class OrderService
 
             if (! in_array($lockedBid->status, [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::ContactsExchanged], true)) {
                 throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
+            }
+
+            if ($lockedBid->status !== BidStatus::ContactsExchanged) {
+                if ($bid->specialist === null) {
+                    throw ValidationException::withMessages(['bid_id' => 'Мастер отклика не найден.']);
+                }
+
+                $this->chargeContactOpen($locked, $lockedBid);
             }
 
             $locked->forceFill([
@@ -354,38 +367,11 @@ class OrderService
                 throw ValidationException::withMessages(['bid_id' => 'По этому отклику нельзя открыть контакты.']);
             }
 
-            $specialist = $lockedBid->specialist;
-
-            if ($specialist === null) {
+            if ($lockedBid->specialist === null) {
                 throw ValidationException::withMessages(['bid_id' => 'Мастер отклика не найден.']);
             }
 
-            $pricing = $this->catalog->pricing($locked->category_id);
-
-            if ($pricing === null) {
-                throw ValidationException::withMessages(['order' => 'Категория заказа недоступна.']);
-            }
-
-            // Нулевая цена открытия контакта (аудит H1): WalletService::debit()
-            // бросает RuntimeException на сумме <= 0 → постоянный 500.
-            // Контакт открываем, но деньги не трогаем.
-            if ((float) $pricing->contactOpenPriceTjs > 0) {
-                try {
-                    $this->wallet->chargeForContactOpen(new ContactOpenCharge(
-                        specialistId: $specialist->id,
-                        orderId: $locked->id,
-                        bidId: $lockedBid->id,
-                        amountTjs: $pricing->contactOpenPriceTjs,
-                        orderTitle: $locked->title,
-                    ));
-                } catch (InsufficientBalanceException) {
-                    // Списание идёт с кошелька МАСТЕРА, а вызывает его КЛИЕНТ
-                    // (аудит M4): 402 «пополните кошелёк» он исправить не может.
-                    throw ValidationException::withMessages([
-                        'bid_id' => 'Мастер не может оплатить открытие контакта: на его балансе недостаточно средств.',
-                    ]);
-                }
-            }
+            $this->chargeContactOpen($locked, $lockedBid);
 
             $lockedBid->forceFill(['status' => BidStatus::ContactsExchanged])->save();
             $changed = true;
@@ -394,6 +380,42 @@ class OrderService
         $bid->refresh();
 
         return ['bid' => $bid, 'changed' => $changed];
+    }
+
+    /**
+     * Списание contact_open_price с мастера. Вызывать только внутри транзакции,
+     * под блокировкой заказа и отклика.
+     */
+    private function chargeContactOpen(Order $order, OrderBid $bid): void
+    {
+        $pricing = $this->catalog->pricing($order->category_id);
+
+        if ($pricing === null) {
+            throw ValidationException::withMessages(['order' => 'Категория заказа недоступна.']);
+        }
+
+        // Нулевая цена открытия контакта (аудит H1): WalletService::debit()
+        // бросает RuntimeException на сумме <= 0 → постоянный 500.
+        // Контакт открываем, но деньги не трогаем.
+        if ((float) $pricing->contactOpenPriceTjs <= 0) {
+            return;
+        }
+
+        try {
+            $this->wallet->chargeForContactOpen(new ContactOpenCharge(
+                specialistId: $bid->specialist_id,
+                orderId: $order->id,
+                bidId: $bid->id,
+                amountTjs: $pricing->contactOpenPriceTjs,
+                orderTitle: $order->title,
+            ));
+        } catch (InsufficientBalanceException) {
+            // Списание идёт с кошелька МАСТЕРА, а вызывает его КЛИЕНТ
+            // (аудит M4): 402 «пополните кошелёк» он исправить не может.
+            throw ValidationException::withMessages([
+                'bid_id' => 'Мастер не может оплатить открытие контакта: на его балансе недостаточно средств.',
+            ]);
+        }
     }
 
     public function notifyContactOpened(OrderBid $bid, Order $order): void
@@ -464,17 +486,46 @@ class OrderService
         return $this->cancelOrder($order);
     }
 
-    private function cancelOrder(Order $order): Order
+    /**
+     * Отмена брошенного заказа (команда orders:cancel-stale): только пока
+     * мастер не выбран. Если клиент успел выбрать или отменить —
+     * ValidationException, заказ не трогаем.
+     */
+    public function cancelStale(Order $order): Order
     {
-        if (! in_array($order->status, [OrderStatus::Published, OrderStatus::InProgress], true)) {
+        $order = $this->cancelOrder($order, [OrderStatus::Published]);
+
+        $client = $order->client;
+
+        if ($client !== null) {
+            $tg = ($client->locale ?? 'ru') === 'tg';
+            SendPushJob::dispatch(
+                $client,
+                $tg ? 'Фармоиш баста шуд' : 'Заказ закрыт',
+                $tg
+                    ? "Фармоиши «{$order->title}» баста шуд: усто сари вақт интихоб нашуд."
+                    : "Заказ «{$order->title}» закрыт: мастер не был выбран вовремя.",
+                ['type' => 'order_expired', 'order_id' => $order->id],
+            );
+        }
+
+        return $order;
+    }
+
+    /**
+     * @param  array<int, OrderStatus>  $from  статусы, из которых отмена разрешена
+     */
+    private function cancelOrder(Order $order, array $from = [OrderStatus::Published, OrderStatus::InProgress]): Order
+    {
+        if (! in_array($order->status, $from, true)) {
             throw ValidationException::withMessages(['order' => 'Этот заказ уже нельзя отменить.']);
         }
 
-        DB::transaction(function () use ($order): void {
+        DB::transaction(function () use ($order, $from): void {
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->status, [OrderStatus::Published, OrderStatus::InProgress], true)) {
+            if (! in_array($locked->status, $from, true)) {
                 throw ValidationException::withMessages(['order' => 'Этот заказ уже нельзя отменить.']);
             }
 

@@ -70,7 +70,11 @@ it('chooses a master: in_progress, accepted bid, others rejected, push', functio
         ->and($this->bid->refresh()->status)->toBe(BidStatus::Accepted)
         ->and($otherBid->refresh()->status)->toBe(BidStatus::Rejected);
 
-    // Rejected без возврата (услуга лида оказана).
+    // Выбор открывает контакт — платит выбранный мастер.
+    expect($this->wallet->callsOf('chargeForContactOpen'))->toHaveCount(1)
+        ->and($this->wallet->callsOf('chargeForContactOpen')[0]['args'][0])->toBe($this->master->id);
+
+    // Отклонённым деньги в момент выбора не возвращаются.
     expect($this->wallet->callsOf('refundBid'))->toBe([]);
 
     Queue::assertPushed(SendPushJob::class, function (SendPushJob $job): bool {
@@ -359,6 +363,29 @@ it('does not charge contact open when the order was cancelled before the lock', 
 
     expect($this->wallet->callsOf('chargeForContactOpen'))->toBe([])
         ->and($this->bid->refresh()->status)->toBe(BidStatus::Sent);
+});
+
+it('returns 422 on choose when the specialist cannot pay for the contact', function () {
+    $this->wallet->insufficient = true;
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/choose', ['bid_id' => $this->bid->id])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['bid_id']);
+
+    expect($this->order->refresh()->status)->toBe(OrderStatus::Published)
+        ->and($this->order->chosen_specialist_id)->toBeNull()
+        ->and($this->bid->refresh()->status)->toBe(BidStatus::Sent);
+});
+
+it('does not charge on choose when the contact is already open', function () {
+    $this->bid->forceFill(['status' => BidStatus::ContactsExchanged])->save();
+
+    $this->actingAs($this->client, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/choose', ['bid_id' => $this->bid->id])
+        ->assertOk();
+
+    expect($this->wallet->callsOf('chargeForContactOpen'))->toBe([]);
 });
 
 it('keeps an already opened contact when another master is chosen', function () {

@@ -34,6 +34,7 @@ describe("MasterLeadForm: клиентская валидация", () => {
     expect(alertTexts).toContain("Укажите имя (минимум 2 символа)");
     expect(alertTexts).toContain("Выберите город");
     expect(alertTexts).toContain("Выберите категорию услуг");
+    expect(document.activeElement).toBe(screen.getByLabelText(/Ваше имя/));
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

@@ -22,6 +22,20 @@ describe("Header: мобильное меню", () => {
     expect(screen.getByRole("button", { name: "Закрыть меню" }).getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("кнопка «Стать мастером» внутри меню и Escape тоже закрывают его", async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+
+    await user.click(screen.getByRole("button", { name: "Открыть меню" }));
+    const links = screen.getByRole("navigation", { name: "Мобильная навигация" }).querySelectorAll("a");
+    await user.click(links[links.length - 1] as Element);
+    expect(screen.queryByRole("navigation", { name: "Мобильная навигация" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Открыть меню" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("navigation", { name: "Мобильная навигация" })).toBeNull();
+  });
+
   it("клик по ссылке закрывает меню", async () => {
     const user = userEvent.setup();
     render(<Header />);

@@ -155,7 +155,9 @@ class ChatService implements ChatServiceInterface
         // Фото без подписи: в превью пуша — слово «Фото», а не пустота.
         $pushBody = trim($text) !== '' ? $text : ($tg ? 'Акс' : 'Фото');
 
-        $this->pushNotifier->send(
+        // Best-effort: сообщение уже сохранено, сбой push не должен давать 500
+        // (отправитель повторил бы его и получил дубль).
+        rescue(fn () => $this->pushNotifier->send(
             $recipient,
             $tg ? 'Паёми нав' : 'Новое сообщение',
             Str::limit($pushBody, 100),
@@ -164,7 +166,7 @@ class ChatService implements ChatServiceInterface
                 'chat_id' => $chat->id,
                 'order_id' => $chat->order_id,
             ],
-        );
+        ), report: true);
 
         return $message;
     }

@@ -10,6 +10,7 @@ use App\Modules\Billing\Jobs\ProcessPaymentWebhookJob;
 use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\Wallet;
 use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\PaymentService;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Support\Facades\Queue;
@@ -168,7 +169,9 @@ it('does not credit the same provider payment against a second invoice', functio
 
     expect(WalletTransaction::query()->count())->toBe(1)
         ->and($second->fresh()->status)->toBe(InvoiceStatus::Pending)
-        ->and(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('50.00');
+        ->and(Wallet::query()->where('user_id', $this->user->id)->first()->balance_tjs)->toBe('50.00')
+        // Платёж не теряется молча: ждёт ручной сверки.
+        ->and(WebhookQuarantine::query()->where('invoice_id', $second->id)->count())->toBe(1);
 });
 
 it('rejects amount mismatch with 422 and keeps invoice pending', function () {

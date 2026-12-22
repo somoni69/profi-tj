@@ -14,6 +14,8 @@ const POST_ACTIONS: Record<string, readonly string[]> = {
   leads: ["contacted"],
 };
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 const OTP_WINDOW_MS = 10 * 60 * 1000;
 const OTP_MAX_IP = 5;
 const OTP_MAX_ANON = 20;
@@ -115,7 +117,18 @@ export async function backend(path: string, init: RequestInit = {}, clientIp?: s
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (clientIp) headers.set("X-Forwarded-For", clientIp);
 
-  return fetch(`${base}${path}`, { ...init, headers, cache: "no-store" });
+  try {
+    return await fetch(`${base}${path}`, {
+      ...init,
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    // Laravel лежит или не отвечает: понятный 502 вместо необработанного исключения.
+    console.error("admin: бэкенд недоступен", error);
+    return Response.json({ message: "Сервер недоступен. Попробуйте ещё раз." }, { status: 502 });
+  }
 }
 
 export async function passthrough(response: Response, stripToken = false): Promise<Response> {

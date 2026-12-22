@@ -73,6 +73,25 @@ void main() {
     expect(counting.messagePages, [1, 1]);
   });
 
+  testWidgets('открытый чат сам подтягивает новые сообщения', (tester) async {
+    await setupDemoDependencies();
+    await loginDemo();
+    final counting = _CountingChatRepository(getIt<ChatRepository>());
+    await getIt.unregister<ChatRepository>();
+    getIt.registerSingleton<ChatRepository>(counting);
+
+    await tester.pumpWidget(
+      wrapWithL10n(const ChatPage(chatId: 'chat-1', title: 'Фирдавс')),
+    );
+    await tester.pumpAndSettle();
+    expect(counting.messagePages, [1]);
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    expect(counting.messagePages, [1, 1]);
+  });
+
   testWidgets('ChatNotOpenFailure — отдельная фраза, не текст про контакты', (
     tester,
   ) async {

@@ -486,3 +486,19 @@ it('requires authentication for chat endpoints', function (): void {
     $this->getJson('/api/v1/chats/'.$chat->id.'/messages')->assertUnauthorized();
     $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'hi'])->assertUnauthorized();
 });
+
+it('keeps the message and answers 201 when the push fails', function (): void {
+    $this->app->instance(PushNotifierInterface::class, new class implements PushNotifierInterface
+    {
+        public function send(User $user, string $title, string $body, array $data = []): void
+        {
+            throw new RuntimeException('push недоступен');
+        }
+    });
+    $chat = Chat::factory()->create();
+    Sanctum::actingAs(User::query()->findOrFail($chat->client_id));
+
+    $this->postJson("/api/v1/chats/{$chat->id}/messages", ['body' => 'Привет'])->assertCreated();
+
+    expect(ChatMessage::query()->where('chat_id', $chat->id)->count())->toBe(1);
+});

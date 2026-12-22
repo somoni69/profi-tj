@@ -16,12 +16,14 @@ use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Models\Report;
+use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminActionLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AdminDeskController
@@ -309,7 +311,11 @@ class AdminDeskController
      */
     private function verifications(): array
     {
-        $query = PassportVerification::query()->with('user')->latest();
+        $query = PassportVerification::query()->with('user')
+            // Ждущие решения — первыми: иначе старая заявка выпадает за limit
+            // и из панели её уже не обработать.
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest();
 
         $this->totals['verifications'] = (clone $query)->count();
 
@@ -330,7 +336,9 @@ class AdminDeskController
      */
     private function reports(): array
     {
-        $query = Report::query()->with('reportable')->latest();
+        $query = Report::query()->with('reportable')
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->latest();
 
         $this->totals['reports'] = (clone $query)->count();
 
@@ -340,6 +348,9 @@ class AdminDeskController
                 $label = match (true) {
                     $target instanceof User => $target->name ?: 'Пользователь',
                     $target instanceof Order => $target->title,
+                    $target instanceof Review => 'Отзыв: '.(filled($target->comment)
+                        ? Str::limit($target->comment, 200)
+                        : "без текста, оценка {$target->rating}"),
                     default => $target !== null ? 'Объект' : 'Объект удалён',
                 };
 
@@ -360,7 +371,9 @@ class AdminDeskController
      */
     private function leads(): array
     {
-        $query = MasterLead::query()->latest();
+        $query = MasterLead::query()
+            ->orderByRaw("CASE WHEN status = 'new' THEN 0 ELSE 1 END")
+            ->latest();
 
         $this->totals['leads'] = (clone $query)->count();
 

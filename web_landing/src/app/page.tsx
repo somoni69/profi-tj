@@ -14,7 +14,7 @@ const FACTS = [
   { value: String(CITIES.length), label: "городов Таджикистана" },
   { value: String(ROOT_CATEGORIES.length), label: "категорий услуг" },
   { value: `от ${MIN_LEAD_PRICE}`, label: "сомони за отклик мастера" },
-  { value: "48", label: "часов — возврат за отклик без контактов" },
+  { value: "7", label: "дней — и возврат за отклики, если мастера не выбрали" },
 ];
 
 function CheckIcon() {
@@ -63,7 +63,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "Сколько стоит оставить заявку?",
-    a: "Для заказчика всё бесплатно: заявка, отклики мастеров и выбор исполнителя. Мастера платят небольшую сумму за отклик: от 3 до 8 сомони в зависимости от категории.",
+    a: "Для заказчика всё бесплатно: заявка, отклики мастеров и выбор исполнителя. Мастера платят за отклик от 3 до 8 сомони, а когда клиент открывает контакты или выбирает мастера — ещё от 8 до 13 сомони, в зависимости от категории.",
   },
   {
     q: "Что значит «Паспорт проверен»?",
@@ -241,7 +241,7 @@ export default function HomePage() {
         <Reveal className="bg-blueprint-dark rounded-2xl bg-navy p-8 text-white sm:p-12">
           <h2 className="max-w-3xl text-2xl font-bold tracking-tight sm:text-3xl">
             Станьте проверенным усто в Душанбе{" "}
-            <span className="text-accent-text">и откликайтесь на заказы рядом</span>
+            <span className="text-accent">и откликайтесь на заказы рядом</span>
           </h2>
           <p className="mt-3 max-w-2xl text-slate-300">
             После запуска сервиса активируем профиль, и вы будете получать заявки по своей

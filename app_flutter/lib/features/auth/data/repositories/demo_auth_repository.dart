@@ -50,6 +50,15 @@ class DemoAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<User> updateName(String name) async {
+    final user = _store.currentUser;
+    if (user == null) throw const UnauthorizedFailure();
+    final updated = user.copyWith(name: name);
+    _store.currentUser = updated;
+    return updated;
+  }
+
+  @override
   Future<void> logout() async => _store.logout();
 
   @override

@@ -54,7 +54,12 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
       nextErrors.comment = `Комментарий слишком длинный (максимум ${MAX_REPORT_COMMENT_LENGTH} символов)`;
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    const firstInvalid = Object.keys(nextErrors)[0];
+    if (firstInvalid) {
+      const form = event.currentTarget as HTMLFormElement;
+      form.querySelector<HTMLElement>(`[name="${firstInvalid}"]`)?.focus();
+      return;
+    }
 
     setState({ kind: "submitting" });
     try {
@@ -140,6 +145,7 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
       <Input
         label="Идентификатор объекта"
         required
+        name="id"
         value={reportableId}
         onChange={(event) => setReportableId(event.target.value)}
         error={errors.id}
@@ -164,6 +170,7 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
 
       <Textarea
         label="Комментарий"
+        name="comment"
         value={comment}
         onChange={(event) => setComment(event.target.value)}
         error={errors.comment}

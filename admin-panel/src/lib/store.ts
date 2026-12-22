@@ -134,7 +134,16 @@ export async function loadDesk(): Promise<void> {
     return;
   }
 
-  const payload = (await response.json()) as { data: AdminData & { role: "admin" | "moderator"; stats: DeskStats } };
+  const payload = (await response.json().catch(() => null)) as {
+    data?: AdminData & { role: "admin" | "moderator"; stats: DeskStats };
+  } | null;
+  if (!payload?.data) {
+    // 200 с HTML от прокси не должен оставлять вечное «Загружаем данные…».
+    status = "error";
+    setNotice({ text: "Сервер вернул непонятный ответ.", tone: "error" });
+    emit();
+    return;
+  }
   const { role: nextRole, stats: nextStats, ...rows } = payload.data;
   data = rows;
   stats = nextStats;

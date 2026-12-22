@@ -36,6 +36,8 @@ export function LoginForm() {
         return;
       }
       setSent(true);
+    } catch {
+      setError("Нет связи с сервером. Проверьте сеть и попробуйте ещё раз.");
     } finally {
       setPending(false);
     }
@@ -43,6 +45,11 @@ export function LoginForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    // Enter в поле телефона: кода ещё нет, значит человек хочет его получить.
+    if (!code.trim()) {
+      await requestCode();
+      return;
+    }
     setError("");
     setPending(true);
     try {
@@ -57,6 +64,8 @@ export function LoginForm() {
         return;
       }
       router.replace("/");
+    } catch {
+      setError("Нет связи с сервером. Проверьте сеть и попробуйте ещё раз.");
     } finally {
       setPending(false);
     }

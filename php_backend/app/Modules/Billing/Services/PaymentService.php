@@ -319,6 +319,18 @@ class PaymentService
                     'provider_invoice_id' => $providerInvoiceId,
                 ]);
 
+                // Одного лога мало: провайдер получил 2xx и повторять не будет,
+                // платёж нужно сверить вручную. Успешные — в карантин.
+                if (in_array($status, self::SUCCESS_STATUSES, true)) {
+                    $this->quarantine(
+                        $provider,
+                        $invoice->id,
+                        $providerInvoiceId,
+                        'provider_invoice_id уже проведён по другому инвойсу',
+                        $rawBody,
+                    );
+                }
+
                 return;
             }
 

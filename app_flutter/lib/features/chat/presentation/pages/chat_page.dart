@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -70,18 +72,25 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
 
   int _knownCount = 0;
 
+  /// Сокетов у чата нет: без опроса ответ собеседника появлялся только после
+  /// сворачивания приложения. 6 запросов в минуту — далеко от лимита API (60).
+  static const _pollInterval = Duration(seconds: 10);
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     SecureScreen.set(true);
+    _startPolling();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     SecureScreen.set(false);
+    _poll?.cancel();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -89,8 +98,21 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!mounted) return;
+    if (state != AppLifecycleState.resumed) {
+      // В фоне не опрашиваем: батарея и трафик.
+      _poll?.cancel();
+      return;
+    }
     context.read<ChatCubit>().refresh();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(_pollInterval, (_) {
+      if (mounted) context.read<ChatCubit>().refresh();
+    });
   }
 
   void _onScroll() {

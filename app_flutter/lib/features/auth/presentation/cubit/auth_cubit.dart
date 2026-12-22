@@ -159,6 +159,20 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  Future<void> updateName(String name) async {
+    if (!state.isAuthenticated) return;
+    try {
+      final updated = await _repository.updateName(name);
+      // Пока запрос летел, сессия могла закрыться: не воскрешаем её.
+      if (isClosed || !state.isAuthenticated) return;
+      _persistUser(updated);
+      emit(state.copyWith(user: updated));
+    } on Failure catch (failure) {
+      if (isClosed) return;
+      emit(state.copyWith(error: failure));
+    }
+  }
+
   Future<void> switchRole(UserRole role) async {
     final old = state.user;
     if (old == null) return;

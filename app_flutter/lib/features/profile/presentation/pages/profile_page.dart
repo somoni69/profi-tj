@@ -17,6 +17,15 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
+  Future<void> _editName(BuildContext context, String current) async {
+    final name = await showGlassDialog<String>(
+      context: context,
+      builder: (_) => _EditNameDialog(initial: current),
+    );
+    if (name == null || name == current) return;
+    await getIt<AuthCubit>().updateName(name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -100,6 +109,12 @@ class ProfilePage extends StatelessWidget {
                             ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      key: const Key('edit_name_button'),
+                      tooltip: l10n.editName,
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _editName(context, user.name ?? ''),
                     ),
                   ],
                 ),
@@ -196,6 +211,72 @@ class ProfilePage extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Диалог владеет контроллером: dispose — после анимации закрытия.
+class _EditNameDialog extends StatefulWidget {
+  const _EditNameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.length < 2) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      insetPadding: EdgeInsets.zero,
+      title: Text(l10n.editName),
+      content: TextField(
+        key: const Key('edit_name_field'),
+        controller: _controller,
+        autofocus: true,
+        maxLength: 120,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(
+          labelText: l10n.nameLabel,
+          errorText: _invalid ? l10n.errorValidation : null,
+        ),
+        onChanged: (_) {
+          if (_invalid) setState(() => _invalid = false);
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('edit_name_save'),
+          onPressed: _submit,
+          child: Text(l10n.save),
+        ),
+      ],
     );
   }
 }

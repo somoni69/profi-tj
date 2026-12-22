@@ -45,6 +45,12 @@ class RemoteAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<User> updateName(String name) async {
+    final data = await _api.patch('/auth/profile', body: {'name': name});
+    return UserModel.fromJson(jsonMap(data)).toEntity();
+  }
+
+  @override
   Future<void> logout() async => _api.post('/auth/logout');
 
   @override

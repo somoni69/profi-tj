@@ -25,6 +25,9 @@ Route::prefix('auth')->group(function (): void {
         Route::patch('role', [AccountController::class, 'updateRole'])
             ->middleware('throttle:auth-update')
             ->name('auth.role');
+        Route::patch('profile', [AccountController::class, 'updateProfile'])
+            ->middleware('throttle:auth-update')
+            ->name('auth.profile');
         Route::patch('fcm-token', [AccountController::class, 'updateFcmToken'])
             ->middleware('throttle:auth-update')
             ->name('auth.fcm-token');

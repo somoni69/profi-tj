@@ -46,7 +46,9 @@ class SpecialistProfileController
         $profile->refresh();
 
         $profile->fill([
-            'bio' => $data['bio'] ?? $profile->bio,
+            // Пустая строка приходит как null (ConvertEmptyStringsToNull): через ??
+            // мастер не мог стереть описание.
+            'bio' => array_key_exists('bio', $data) ? $data['bio'] : $profile->bio,
             'experience_years' => $data['experience_years'] ?? $profile->experience_years,
             'base_latitude' => $data['base_latitude'] ?? $profile->base_latitude,
             'base_longitude' => $data['base_longitude'] ?? $profile->base_longitude,

@@ -6,9 +6,11 @@ namespace App\Modules\Orders\Services\Push;
 
 use App\Modules\Auth\Models\User;
 use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -17,10 +19,17 @@ use Throwable;
  *
  * Credentials: config('profi.push.fcm.credentials') — путь к service-account json.
  * При отсутствии конфига/credentials — fallback на LogPushNotifier.
+ *
+ * Временный сбой (нет связи, 429, 5xx) пробрасывается: иначе SendPushJob считал
+ * push доставленным и не повторял его. Постоянные ошибки только пишутся в лог —
+ * повтор их не исправит.
  */
 class FcmPushNotifier implements PushNotifierInterface
 {
     private const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+    /** Два запроса (токен + отправка) должны уложиться в timeout SendPushJob. */
+    private const TIMEOUT_SECONDS = 5;
 
     private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
@@ -44,11 +53,14 @@ class FcmPushNotifier implements PushNotifierInterface
             return;
         }
 
+        $transientStatus = null;
+
         try {
             $accessToken = $this->accessToken($credentials);
 
             $response = Http::withToken($accessToken)
                 ->acceptJson()
+                ->timeout(self::TIMEOUT_SECONDS)
                 ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
                     'message' => [
                         'token' => $user->fcm_token,
@@ -63,9 +75,28 @@ class FcmPushNotifier implements PushNotifierInterface
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
+
+                if ($response->status() === 429 || $response->serverError()) {
+                    $transientStatus = $response->status();
+                } elseif (str_contains($response->body(), 'UNREGISTERED')) {
+                    // Приложение удалено или токен сменился: больше на него не шлём.
+                    // Условие по токену — чтобы не стереть уже обновлённый.
+                    User::query()
+                        ->whereKey($user->id)
+                        ->where('fcm_token', $user->fcm_token)
+                        ->update(['fcm_token' => null]);
+                }
             }
+        } catch (ConnectionException $e) {
+            Log::warning('push.fcm_unreachable', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            throw $e;
         } catch (Throwable $e) {
             Log::warning('push.fcm_error', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+        }
+
+        if ($transientStatus !== null) {
+            throw new RuntimeException("FCM временно недоступен: HTTP {$transientStatus}.");
         }
     }
 
@@ -117,18 +148,18 @@ class FcmPushNotifier implements PushNotifierInterface
             );
 
             if (! $signed) {
-                throw new \RuntimeException('FCM JWT signing failed (openssl).');
+                throw new RuntimeException('FCM JWT signing failed (openssl).');
             }
 
             $jwt = "{$header}.{$claims}.".$this->base64Url($signature);
 
-            $response = Http::asForm()->post(self::TOKEN_URL, [
+            $response = Http::asForm()->timeout(self::TIMEOUT_SECONDS)->post(self::TOKEN_URL, [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion' => $jwt,
             ]);
 
             if (! $response->successful() || ! $response->json('access_token')) {
-                throw new \RuntimeException('FCM oauth2 token request failed: '.$response->body());
+                throw new RuntimeException('FCM oauth2 token request failed: '.$response->body());
             }
 
             return (string) $response->json('access_token');

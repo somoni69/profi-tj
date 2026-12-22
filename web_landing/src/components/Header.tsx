@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/Button";
 import Logo from "@/components/Logo";
 import { getDictionary } from "@/lib/i18n";
@@ -9,6 +9,15 @@ import { getDictionary } from "@/lib/i18n";
 export default function Header() {
   const t = getDictionary();
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   const links = [
     { href: "/#categories", label: t.nav.categories },
@@ -20,7 +29,12 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center" aria-label="Profi TJ — на главную">
+        <Link
+          href="/"
+          className="flex items-center"
+          aria-label="Profi TJ — на главную"
+          onClick={() => setOpen(false)}
+        >
           <Logo className="h-8 w-auto sm:h-9" />
         </Link>
 
@@ -74,13 +88,18 @@ export default function Header() {
           aria-label="Мобильная навигация"
           className="border-t border-line bg-white px-4 py-3 md:hidden"
         >
-          <ul className="flex flex-col gap-1">
+          {/* Любая ссылка меню, включая кнопку «Стать мастером», закрывает его. */}
+          <ul
+            className="flex flex-col gap-1"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a")) setOpen(false);
+            }}
+          >
             {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}
                   className="block rounded-lg px-3 py-2.5 text-sm font-medium text-navy hover:bg-primary-light hover:text-primary"
-                  onClick={() => setOpen(false)}
                 >
                   {link.label}
                 </Link>

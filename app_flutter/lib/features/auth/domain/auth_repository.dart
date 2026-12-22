@@ -9,6 +9,9 @@ abstract interface class AuthRepository {
   /// PATCH /auth/locale — локаль пушей и профиля на сервере (ru|tg).
   Future<User> updateLocale(String locale);
 
+  /// PATCH /auth/profile — имя, которое видят клиенты и мастера.
+  Future<User> updateName(String name);
+
   Future<void> logout();
   Future<void> deleteAccount();
 }

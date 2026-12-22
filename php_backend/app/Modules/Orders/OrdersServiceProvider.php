@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Orders;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Orders\Console\CancelStaleOrdersCommand;
 use App\Modules\Orders\Console\PruneIdempotencyRecordsCommand;
 use App\Modules\Orders\Contracts\CompletedOrderLookup;
 use App\Modules\Orders\Contracts\RefundExpiredBids;
@@ -74,9 +75,15 @@ class OrdersServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 PruneIdempotencyRecordsCommand::class,
+                CancelStaleOrdersCommand::class,
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                // Брошенные заказы: без отмены деньги за отклики зависают.
+                $schedule->command('orders:cancel-stale')
+                    ->hourly()
+                    ->withoutOverlapping();
+
                 // Записи идемпотентности — по сроку хранения (ежедневно):
                 // без чистки таблица растёт на каждый денежный POST.
                 $schedule->command('orders:prune-idempotency-records')

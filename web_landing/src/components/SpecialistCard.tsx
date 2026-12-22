@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Badge from "@/components/ui/Badge";
 import { findCategory } from "@/lib/catalog";
-import { priceUnitLabel } from "@/lib/labels";
+import { experienceLabel, ordersLabel, priceUnitLabel, ratingLabel, reviewsLabel } from "@/lib/labels";
 import { isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { specialistPagePath } from "@/lib/seo";
 import type { SpecialistCard as SpecialistCardData } from "@/lib/types";
@@ -27,6 +27,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
   const avatar = isAllowedMediaUrl(specialist.avatar_url) ? specialist.avatar_url : null;
   // Идентификатор из БД попадает в href — проверяем формат (аудит W-M5).
   const linkable = isUuid(specialist.id);
+  const rating = ratingLabel(specialist.rating_avg, specialist.reviews_count);
 
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-line bg-white p-5 shadow-sm">
@@ -60,7 +61,7 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             )}
           </h3>
           <p className="text-sm text-muted">
-            {specialist.city?.name_ru ?? "Город не указан"} · {specialist.experience_years} лет опыта
+            {specialist.city?.name_ru ?? "Город не указан"} · {experienceLabel(specialist.experience_years)}
           </p>
         </div>
       </div>
@@ -82,11 +83,11 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
             clipRule="evenodd"
           />
         </svg>
-        <span className="font-semibold tabular-nums text-navy">
-          {Number.isFinite(Number(specialist.rating_avg)) ? Number(specialist.rating_avg).toFixed(1) : "—"}
-        </span>
+        {rating && <span className="font-semibold tabular-nums text-navy">{rating}</span>}
         <span className="text-muted">
-          {specialist.reviews_count} отзывов · {specialist.completed_orders_count} заказов
+          {rating ? reviewsLabel(specialist.reviews_count) : "Пока нет отзывов"}
+          {specialist.completed_orders_count > 0 &&
+            ` · ${ordersLabel(specialist.completed_orders_count)}`}
         </span>
       </p>
 

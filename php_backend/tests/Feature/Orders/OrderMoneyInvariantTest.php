@@ -92,7 +92,8 @@ it('does not refund a master whose contacts were opened when the client picks so
     expect(OrderBid::query()->find($openedBidId)->status)->toBe(BidStatus::ContactsExchanged)
         ->and(OrderBid::query()->find($chosenBidId)->status)->toBe(BidStatus::Accepted)
         ->and(Wallet::query()->where('user_id', $opened->id)->first()->balance_tjs)->toBe('85.00')
-        ->and(Wallet::query()->where('user_id', $chosen->id)->first()->balance_tjs)->toBe('95.00');
+        // Выбранный платит и за отклик (5), и за открытый выбором контакт (10).
+        ->and(Wallet::query()->where('user_id', $chosen->id)->first()->balance_tjs)->toBe('85.00');
 });
 
 it('cancels an order without refunding a rejected bid that already paid for contacts', function () {

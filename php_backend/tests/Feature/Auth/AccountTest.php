@@ -213,3 +213,23 @@ it('гость не может удалять/менять роль/разлог
     $this->patchJson('/api/v1/auth/fcm-token', ['fcm_token' => 'x'])->assertStatus(401);
     $this->postJson('/api/v1/auth/logout')->assertStatus(401);
 });
+
+it('PATCH /auth/profile меняет имя', function () {
+    [$user, $token] = authUser(['name' => 'Пользователь']);
+
+    $this->patchJson('/api/v1/auth/profile', ['name' => '  Усто Карим  '], bearer($token))
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Усто Карим');
+
+    expect($user->fresh()->name)->toBe('Усто Карим');
+});
+
+it('PATCH /auth/profile отклоняет пустое имя и телефон в имени', function (string $name) {
+    [$user, $token] = authUser(['name' => 'Карим']);
+
+    $this->patchJson('/api/v1/auth/profile', ['name' => $name], bearer($token))
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('name');
+
+    expect($user->fresh()->name)->toBe('Карим');
+})->with(['', 'К', 'Карим 90 123-45-67', '+992901234567']);

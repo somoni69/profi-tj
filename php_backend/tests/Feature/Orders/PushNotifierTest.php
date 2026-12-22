@@ -7,6 +7,7 @@ use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Services\Push\FcmPushNotifier;
 use App\Modules\Orders\Services\Push\LogPushNotifier;
 use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -175,4 +176,38 @@ it('fcm notifier logs failures instead of throwing', function () {
     } finally {
         @unlink($credentialsPath);
     }
+});
+
+/**
+ * FCM настроен, OAuth-токен уже в кэше: запрос идёт сразу на отправку.
+ */
+function sendThroughFakeFcm(User $user, int $status, array $body): void
+{
+    $email = 'push@profi-tj.iam.gserviceaccount.com';
+    $credentialsPath = tempnam(sys_get_temp_dir(), 'fcm-creds-');
+    file_put_contents($credentialsPath, json_encode(['client_email' => $email, 'private_key' => 'unused']));
+    Cache::put('push.fcm.access_token:'.md5($email), 'ya29.cached', 60);
+    config(['profi.push.fcm.project_id' => 'profi-tj', 'profi.push.fcm.credentials' => $credentialsPath]);
+    Http::fake(['fcm.googleapis.com/*' => Http::response($body, $status)]);
+
+    try {
+        (new FcmPushNotifier)->send($user, 'T', 'B');
+    } finally {
+        @unlink($credentialsPath);
+    }
+}
+
+it('fcm notifier throws on a temporary failure so the job retries', function (int $status) {
+    $user = User::factory()->create(['fcm_token' => 'token']);
+
+    expect(fn () => sendThroughFakeFcm($user, $status, []))->toThrow(RuntimeException::class);
+    expect($user->fresh()->fcm_token)->toBe('token');
+})->with([429, 500, 503]);
+
+it('fcm notifier forgets an unregistered device token', function () {
+    $user = User::factory()->create(['fcm_token' => 'dead-token']);
+
+    sendThroughFakeFcm($user, 404, ['error' => ['details' => [['errorCode' => 'UNREGISTERED']]]]);
+
+    expect($user->fresh()->fcm_token)->toBeNull();
 });

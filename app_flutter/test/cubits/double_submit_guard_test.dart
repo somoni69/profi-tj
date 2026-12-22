@@ -282,6 +282,9 @@ class _StubAuthRepository implements AuthRepository {
   Future<User> updateLocale(String locale) async => throw UnimplementedError();
 
   @override
+  Future<User> updateName(String name) async => throw UnimplementedError();
+
+  @override
   Future<void> logout() async {}
 
   @override

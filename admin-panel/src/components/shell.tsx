@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { dismissNotice, loadDesk, resetDesk, useAdminNotice } from "@/lib/store";
+import { dismissNotice, loadDesk, notify, resetDesk, useAdminNotice } from "@/lib/store";
 import { Logo } from "./Logo";
+import { Button } from "./ui";
 
 interface AdminSession {
   name: string;
@@ -34,7 +35,8 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<AdminSession | null | undefined>(undefined);
-  const [offline, setOffline] = useState(false);
+  // 503 — API_URL не задан; остальное — сбой, который может пройти сам.
+  const [offline, setOffline] = useState<"unconfigured" | "down" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const notice = useAdminNotice();
 
@@ -44,7 +46,13 @@ export function DeskShell({ children }: { children: ReactNode }) {
       .then(async (response) => {
         if (cancelled) return;
         if (response.status === 503) {
-          setOffline(true);
+          setOffline("unconfigured");
+          setSession(null);
+          return;
+        }
+        // На вход уводим только без прав: 429 и 5xx сессию не отменяют.
+        if (!response.ok && response.status !== 401 && response.status !== 403) {
+          setOffline("down");
           setSession(null);
           return;
         }
@@ -58,7 +66,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (!cancelled) {
-          setOffline(true);
+          setOffline("down");
           setSession(null);
         }
       });
@@ -103,8 +111,29 @@ export function DeskShell({ children }: { children: ReactNode }) {
 
   async function logout() {
     resetDesk();
-    await fetch("/api/session", { method: "DELETE" });
+    try {
+      await fetch("/api/session", { method: "DELETE" });
+    } catch {
+      // Cookie httpOnly: без сервера её не стереть, поэтому не изображаем выход.
+      notify({ text: "Не удалось выйти: нет связи с сервером.", tone: "error" });
+      void loadDesk();
+      return;
+    }
     router.replace("/login");
+  }
+
+  if (offline === "down") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white px-6">
+        <div role="alert" className="max-w-md rounded-2xl border border-line bg-white p-8 text-center">
+          <h1 className="text-lg font-semibold text-navy">Сервер недоступен</h1>
+          <p className="mt-3 text-sm text-muted">Сессия сохранена. Подождите немного и попробуйте снова.</p>
+          <div className="mt-4 flex justify-center">
+            <Button onClick={() => window.location.reload()}>Повторить</Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (offline) {

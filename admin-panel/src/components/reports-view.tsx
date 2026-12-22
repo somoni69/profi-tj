@@ -22,6 +22,7 @@ export function ReportsView() {
               <Th>Объект</Th>
               <Th>Причина</Th>
               <Th>Комментарий</Th>
+              <Th>Подана</Th>
               <Th>Статус</Th>
               <Th>Действие</Th>
             </tr>
@@ -29,7 +30,7 @@ export function ReportsView() {
           <tbody>
             {reports.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Жалоб нет."}</Td>
+                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Жалоб нет."}</Td>
               </tr>
             ) : null}
             {reports.map((row) => (
@@ -37,6 +38,7 @@ export function ReportsView() {
                 <Td label="Объект">{row.target}</Td>
                 <Td label="Причина">{reasonLabel[row.reason]}</Td>
                 <Td label="Комментарий">{row.comment}</Td>
+                <Td label="Подана">{row.createdOn}</Td>
                 <Td label="Статус"><Badge tone={toneForReport(row.status)}>{reportStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && row.status === "pending" ? (

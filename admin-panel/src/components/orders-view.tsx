@@ -28,6 +28,7 @@ export function OrdersView() {
               <Th>Клиент</Th>
               <Th>Категория</Th>
               <Th>Город</Th>
+              <Th>Создан</Th>
               <Th>Бюджет</Th>
               <Th>Статус</Th>
               <Th>Действие</Th>
@@ -36,7 +37,7 @@ export function OrdersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Заказов не нашли. Измените запрос."}</Td>
+                <Td label="Результат" colSpan={8}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Заказов не нашли. Измените запрос."}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
@@ -45,11 +46,12 @@ export function OrdersView() {
                 <Td label="Клиент">{row.clientName}</Td>
                 <Td label="Категория">{row.category}</Td>
                 <Td label="Город">{row.city}</Td>
+                <Td label="Создан">{row.createdOn}</Td>
                 <Td label="Бюджет">{row.budget ?? "Договорная"}</Td>
                 <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && (row.status === "published" || row.status === "in_progress") ? (
-                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => adminActions.cancelOrder(row.id)}>Отменить</Button>
+                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => { if (window.confirm(`Отменить заказ «${row.title}»? Вернуть его будет нельзя.`)) adminActions.cancelOrder(row.id); }}>Отменить</Button>
                   ) : (
                     <span className="text-muted">—</span>
                   )}

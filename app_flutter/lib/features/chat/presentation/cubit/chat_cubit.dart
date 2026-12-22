@@ -68,6 +68,8 @@ class ChatCubit extends Cubit<ChatState> {
   final String chatId;
   final String currentUserId;
 
+  bool _refreshing = false;
+
   /// Первая страница — свежие сообщения. История длиннее подгружается
   /// отдельно, чтобы открытие чата не ждало десятки запросов.
   Future<void> load() async {
@@ -90,9 +92,10 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   /// Тихое обновление свежей страницы: уже загруженная история остаётся.
-  /// Вызывается при возврате приложения на передний план.
+  /// Вызывается по таймеру открытого чата и при возврате на передний план.
   Future<void> refresh() async {
-    if (state.loading || state.loadingOlder) return;
+    if (_refreshing || state.loading || state.loadingOlder) return;
+    _refreshing = true;
     try {
       final page = await _repository.messages(chatId);
       if (isClosed) return;
@@ -121,6 +124,8 @@ class ChatCubit extends Cubit<ChatState> {
       if (state.messages.isEmpty) {
         emit(state.copyWith(loading: false, error: failure));
       }
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -168,8 +173,13 @@ class ChatCubit extends Cubit<ChatState> {
         attachmentPath: attachmentPath,
       );
       if (isClosed) return;
+      // Опрос мог принести это сообщение раньше ответа на отправку.
+      final known = state.messages.any((item) => item.id == message.id);
       emit(
-        state.copyWith(sending: false, messages: [...state.messages, message]),
+        state.copyWith(
+          sending: false,
+          messages: known ? state.messages : [...state.messages, message],
+        ),
       );
     } on Failure catch (failure) {
       if (isClosed) return;

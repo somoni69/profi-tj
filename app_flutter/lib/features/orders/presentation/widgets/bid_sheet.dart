@@ -135,6 +135,18 @@ class _BidSheetView extends StatelessWidget {
                             l10n.bonusFirstNotice,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                          // Вторая плата — до отклика, а не сюрпризом после.
+                          if (cubit.order.categoryContactOpenPrice > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.contactOpenCostNotice(
+                                formatMoney(
+                                  cubit.order.categoryContactOpenPrice,
+                                ),
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -12,7 +12,17 @@ function KycDecision({ id }: { id: string }) {
 
   return (
     <div className="flex w-full flex-col items-stretch gap-2 md:items-end">
-      <Button disabled={busy} onClick={() => adminActions.approveKyc(id)}>Одобрить</Button>
+      <Button
+        disabled={busy}
+        onClick={() => {
+          // Фото здесь не видно: одобрение вслепую выдаёт бейдж «Паспорт проверен».
+          if (window.confirm("Фото паспорта здесь не показываются. Вы уже проверили их в Filament?")) {
+            adminActions.approveKyc(id);
+          }
+        }}
+      >
+        Одобрить
+      </Button>
       <label className="block w-full text-left text-xs text-muted md:max-w-xs">
         Причина отказа
         <input

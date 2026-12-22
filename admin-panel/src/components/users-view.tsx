@@ -52,7 +52,7 @@ export function UsersView() {
                   {!canWrite || user.panel || user.status === "deleted" ? (
                     <span className="text-muted">{user.isAdmin ? "Администратор" : user.panel ? "Модератор" : "—"}</span>
                   ) : user.status === "active" ? (
-                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.block(user.id)}>Заблокировать</Button>
+                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => { if (window.confirm(`Заблокировать «${user.name}»? Доступ к приложению закроется сразу.`)) adminActions.block(user.id); }}>Заблокировать</Button>
                   ) : (
                     <Button tone="ghost" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id)}>Разблокировать</Button>
                   )}

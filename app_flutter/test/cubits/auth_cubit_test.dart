@@ -101,6 +101,19 @@ void main() {
     });
   });
 
+  test('updateName меняет имя в сессии и в сохранённом профиле', () async {
+    await loginDemo();
+    final auth = getIt<AuthCubit>();
+
+    await auth.updateName('Усто Карим');
+
+    expect(auth.state.user!.name, 'Усто Карим');
+    expect(
+      getIt<SharedPreferences>().getString('auth_user_json'),
+      contains('Усто Карим'),
+    );
+  });
+
   group('OTP demo-флоу', () {
     test('валидный +992 → шаг кода, resend 60с', () async {
       final otp = OtpCubit(getIt<AuthRepository>(), getIt<AuthCubit>());

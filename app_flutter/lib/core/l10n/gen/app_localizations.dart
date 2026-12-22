@@ -886,7 +886,7 @@ abstract class AppL10n {
   /// No description provided for @contactOpenCostNotice.
   ///
   /// In ru, this message translates to:
-  /// **'Если клиент откроет контакты, с вашего баланса спишется {amount} сомони'**
+  /// **'Если клиент откроет контакты или выберет вас, с вашего баланса спишется {amount} сомони'**
   String contactOpenCostNotice(String amount);
 
   /// No description provided for @proposedPrice.
@@ -1398,6 +1398,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Станьте усто и откликайтесь на заказы в своём городе'**
   String get becomeSpecialistPromo;
+
+  /// No description provided for @editName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изменить имя'**
+  String get editName;
 
   /// No description provided for @editProfile.
   ///

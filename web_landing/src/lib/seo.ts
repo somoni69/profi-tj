@@ -4,6 +4,7 @@ import type { CatalogCategory, CatalogCity } from "./catalog";
 import { findCategory, findCategoryWithParent, findCity, leadPriceFrom } from "./catalog";
 import { isAllowedMediaUrl, isUuid } from "./config";
 import { OG_ALTERNATE_LOCALES, OG_LOCALE } from "./i18n";
+import { ordersLabel, ratingLabel, reviewsLabel } from "./labels";
 import type { SpecialistCard, SpecialistProfile } from "./types";
 
 export const SITE_NAME = "Profi TJ";
@@ -299,14 +300,23 @@ export function buildSpecialistTitle(profile: SpecialistProfile): string {
 }
 
 export function buildSpecialistDescription(profile: SpecialistProfile): string {
-  const rating = Number(profile.rating_avg).toFixed(1);
+  const rating = ratingLabel(profile.rating_avg, profile.reviews_count);
   const rawBio = profile.bio ?? "";
   const bio = rawBio.length > 160 ? `${rawBio.slice(0, 157)}…` : rawBio;
-  const verified = profile.is_verified_passport ? " Паспорт проверен." : "";
-  return (
-    `${profile.name}: ${bio} Рейтинг ${rating}, ${profile.reviews_count} отзывов, ` +
-    `${profile.completed_orders_count} выполненных заказов.${verified}`
-  );
+  // Пустые части пропускаем: у новичка было «Имя:  Рейтинг 0.0, 0 отзывов».
+  const facts = [
+    rating ? `Рейтинг ${rating}, ${reviewsLabel(profile.reviews_count)}` : null,
+    profile.completed_orders_count > 0 ? ordersLabel(profile.completed_orders_count) : null,
+  ].filter(Boolean);
+  return [
+    bio
+      ? `${profile.name}: ${bio}`
+      : `${profile.name} — ${specialistServiceName(profile)} в ${specialistCityNameIn(profile)}.`,
+    facts.length > 0 ? `${facts.join(", ")}.` : null,
+    profile.is_verified_passport ? "Паспорт проверен." : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export function buildSpecialistMetadata(params: {

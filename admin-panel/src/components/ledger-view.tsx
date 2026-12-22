@@ -16,6 +16,7 @@ export function LedgerView() {
         <Table>
           <thead>
             <tr>
+              <Th>Дата</Th>
               <Th>Мастер</Th>
               <Th>Тип</Th>
               <Th>Сумма</Th>
@@ -27,11 +28,12 @@ export function LedgerView() {
           <tbody>
             {ledger.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Движений по кошельку пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Движений по кошельку пока нет."}</Td>
               </tr>
             ) : null}
             {ledger.map((row) => (
               <tr key={row.id}>
+                <Td label="Дата">{row.createdOn}</Td>
                 <Td label="Мастер">{row.userName}</Td>
                 <Td label="Тип">{ledgerTypeLabel[row.type]}</Td>
                 <Td label="Сумма">{row.amount}</Td>
