@@ -173,8 +173,54 @@ export async function getSpecialists(
   return { data: list, source: "api", truncated };
 }
 
-export async function getSpecialist(
-  id: string,
+/** Мастера города целиком: одна выборка на все страницы категорий города. */
+const cityCache = new Map<string, { at: number; promise: Promise<ApiResult<SpecialistCard[]>> }>();
+
+function loadCitySpecialists(citySlug: string): Promise<ApiResult<SpecialistCard[]>> {
+  const key = `${getApiBaseUrl()}|${citySlug}`;
+  const cached = cityCache.get(key);
+  if (cached && Date.now() - cached.at < CATALOG_TTL_MS) return cached.promise;
+
+  const promise = getSpecialists({ citySlug, sort: "rating" });
+  cityCache.set(key, { at: Date.now(), promise });
+  // Сбой не кэшируем: следующая страница должна попробовать снова.
+  promise.catch(() => {
+    if (cityCache.get(key)?.promise === promise) cityCache.delete(key);
+  });
+  return promise;
+}
+
+/**
+ * Мастера для страницы /[city]/[categorySlug].
+ *
+ * Сборка рендерит все города × категории подряд. Запрос на каждую страницу
+ * упирался в общий лимит API (60/мин на IP), и сборка падала с 429. Поэтому
+ * берём город одним запросом, а категорию отбираем здесь — по тому же правилу,
+ * что бэкенд (withRelatives): сама категория, её родитель и подкатегории.
+ */
+export async function getCategoryPageSpecialists(
+  citySlug: string,
+  categorySlug: string,
+): Promise<ApiResult<SpecialistCard[]>> {
+  if (!getApiBaseUrl()) return getSpecialists({ citySlug, categorySlug });
+
+  const { categories } = await loadCatalog();
+  const category = flattenCategories(categories).find((c) => c.slug === categorySlug);
+  if (!category) return { data: [], source: "api" };
+
+  const city = await loadCitySpecialists(citySlug);
+  // Город не поместился в потолок страниц: отбор по неполному списку потерял бы
+  // анкеты, поэтому фильтрует бэкенд.
+  if (city.truncated) return getSpecialists({ citySlug, categorySlug, sort: "rating" });
+
+  const ids = new Set([category.id, category.parent_id, ...category.children.map((c) => c.id)]);
+  return {
+    data: city.data.filter((card) => card.services.some((s) => ids.has(s.category_id))),
+    source: "api",
+  };
+}
+
+export async function getSpecialist(  id: string,
 ): Promise<ApiResult<SpecialistProfile | null>> {
   if (!getApiBaseUrl()) {
     return { data: getDemoSpecialist(id) ?? null, source: "demo" };

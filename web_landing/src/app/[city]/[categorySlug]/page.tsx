@@ -6,7 +6,7 @@ import SpecialistCard from "@/components/SpecialistCard";
 import TruncationNotice from "@/components/TruncationNotice";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
-import { getSpecialists } from "@/lib/api";
+import { getCategoryPageSpecialists } from "@/lib/api";
 import {
   CITIES,
   ROOT_CATEGORIES,
@@ -75,11 +75,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
 
   const siteUrl = getSiteUrl();
   const telegramUrl = getTelegramUrl();
-  const specialistsResult = await getSpecialists({
-    citySlug: city.slug,
-    categorySlug: category.slug,
-    sort: "rating",
-  });
+  const specialistsResult = await getCategoryPageSpecialists(city.slug, category.slug);
   const specialists = specialistsResult.data;
   const isDemo = specialistsResult.source === "demo";
 
