@@ -10,11 +10,13 @@
 #   docker buildx imagetools inspect composer:2
 FROM dunglas/frankenphp:1-php8.4-alpine@sha256:ea2f9583764127c80e7d1889cacc8ac88a7b112fd237d71cb1270ede51b285c4
 
-# Установка системных зависимостей и расширений PHP для PostgreSQL, Redis, GD/Intl и Octane
+# Установка системных зависимостей и расширений PHP для PostgreSQL, Redis, GD/Intl и Octane.
+# Версия redis закреплена: без неё PECL иногда отдавал ветку 6.4, и сборка
+# падала на «Cannot find php_phpser_api.h».
 RUN install-php-extensions \
     pdo_pgsql \
     pgsql \
-    redis \
+    redis-6.3.0 \
     intl \
     gd \
     zip \
