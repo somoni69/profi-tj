@@ -64,7 +64,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
         onSubmit={handleSubmit}
         role="search"
         aria-label="Поиск услуг Profi TJ"
-        className="flex flex-col gap-1.5 rounded-2xl border border-navy/15 bg-white p-1.5 shadow-[0_12px_32px_-16px_rgb(23_25_29/0.25)] sm:flex-row sm:items-center"
+        className="flex flex-col gap-1.5 rounded-2xl border-[3px] border-navy bg-white p-1.5 sm:flex-row sm:items-center"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
             setOpen(false);
@@ -79,7 +79,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
             id={cityId}
             value={citySlug}
             onChange={(event) => setCitySlug(event.target.value)}
-            className="w-full cursor-pointer rounded-xl bg-white px-3 py-3 text-base font-medium text-navy"
+            className="w-full cursor-pointer rounded-xl bg-white px-3 py-3 text-lg font-semibold text-navy"
           >
             {CITIES.map((city) => (
               <option key={city.slug} value={city.slug}>
@@ -114,7 +114,7 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
-            className="w-full rounded-xl bg-white px-3 py-3 text-base text-navy placeholder:text-muted"
+            className="w-full rounded-xl bg-white px-3 py-3 text-lg text-navy placeholder:text-muted"
           />
           {showList && (
             <ul

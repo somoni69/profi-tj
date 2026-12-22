@@ -1,12 +1,15 @@
 import { ButtonLink } from "@/components/ui/Button";
+import { RepairRoom } from "@/components/house/rooms";
 import { ROOT_CATEGORIES } from "@/lib/catalog";
 import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-24 sm:px-6">
-      <p className="text-7xl font-semibold tracking-tight text-primary">404</p>
-      <h1 className="mt-4 text-4xl font-semibold tracking-tight text-navy">Такой страницы нет</h1>
+    <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+      <div className="max-w-md border-8 border-navy">
+        <RepairRoom />
+      </div>
+      <h1 className="mt-8 text-4xl font-bold tracking-[-0.035em] text-navy">404: страница упала вместе с полкой</h1>
       <p className="mt-2 text-muted">
         Возможно, услуга или город указаны неверно. Начните с главной или выберите категорию:
       </p>

@@ -41,9 +41,9 @@ const FLOW = [
 
 export default function MasterPage() {
   return (
-    <div className="mx-auto grid max-w-6xl items-start gap-12 px-4 pb-20 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <div className="mx-auto grid max-w-7xl items-start gap-12 px-4 pb-20 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <div>
-        <h1 className="text-balance text-4xl font-semibold leading-[1.08] tracking-[-0.025em] text-navy sm:text-5xl">
+        <h1 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-5xl">
           Станьте проверенным усто в Душанбе и получайте заказы рядом
         </h1>
         <p className="mt-5 max-w-xl text-pretty text-lg leading-relaxed text-muted">

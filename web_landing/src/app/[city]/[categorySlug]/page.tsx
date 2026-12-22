@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import DemoNotice from "@/components/DemoNotice";
+import { ROOM_BY_CATEGORY } from "@/components/house/rooms";
 import SpecialistCard from "@/components/SpecialistCard";
 import TruncationNotice from "@/components/TruncationNotice";
 import { ButtonLink } from "@/components/ui/Button";
@@ -13,7 +14,6 @@ import {
   allCategories,
   findCategoryWithParent,
   findCity,
-  leadPriceFrom,
 } from "@/lib/catalog";
 import { getSiteUrl, getTelegramUrl } from "@/lib/config";
 import { buildJsonLd, buildSeoMetadata, categoryPagePath, serializeJsonLd } from "@/lib/seo";
@@ -93,6 +93,8 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
     : ROOT_CATEGORIES.filter((root) => root.slug !== category.slug);
   const otherCities = CITIES.filter((other) => other.slug !== city.slug);
 
+  const Room = ROOM_BY_CATEGORY[(parent ?? category).slug];
+
   const serviceName = `${category.name.ru} в ${city.nameIn.ru}`;
 
   return (
@@ -102,7 +104,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
         <Breadcrumbs
           items={[
             { label: "Главная", href: "/" },
@@ -113,18 +115,25 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
           ]}
         />
 
-        <header className="mt-8">
-          <h1 className="max-w-3xl text-balance text-4xl font-semibold leading-[1.08] tracking-[-0.025em] text-navy sm:text-5xl">
+        <header className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <div>
+          <h1 className="max-w-3xl text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-5xl">
             {serviceName}
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-lg leading-relaxed text-muted">
-            Сравнивайте рейтинги, отзывы по завершённым заказам и проверку паспорта. Для заказчика
-            поиск бесплатный, мастер платит за отклик от {leadPriceFrom(category)} сомони.
+            Сравнивайте рейтинги, отзывы по завершённым заказам и проверку паспорта. Для вас
+            всё бесплатно: и поиск, и заявка.
           </p>
           {city.districts.length > 0 && (
             <p className="mt-3 text-sm text-muted">
               Районы: {city.districts.map((district) => district.name.ru).join(", ")}
             </p>
+          )}
+          </div>
+          {Room && (
+            <div className="border-8 border-navy">
+              <Room citySlug={city.slug} />
+            </div>
           )}
         </header>
 
@@ -159,7 +168,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
       </div>
 
       <section aria-labelledby="how-to-order" className="bg-surface">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <h2 id="how-to-order" className="text-balance text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
             Как оставить заявку в {city.nameIn.ru}
           </h2>
@@ -174,7 +183,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
         <section className="rounded-3xl bg-navy p-6 text-white sm:p-10">
           <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
             Нужен мастер «{category.name.ru}» в {city.nameIn.ru}?

@@ -109,7 +109,7 @@ export default async function SpecialistProfilePage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
         <Breadcrumbs
           items={[
             { label: "Главная", href: "/" },

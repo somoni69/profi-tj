@@ -9,7 +9,7 @@ export default function Footer() {
   const t = getDictionary();
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div>
           <Logo className="h-8 w-auto" />
           <p className="mt-2 text-sm text-muted">
@@ -62,8 +62,8 @@ export default function Footer() {
           </ul>
         </nav>
       </div>
-      <div className="border-t border-line px-4 py-4 text-center text-xs text-muted">
-        © <CurrentYear /> Profi TJ (рабочее название). Душанбе · Худжанд · Таджикистан. Цены в
+      <div className="border-t border-line mx-auto max-w-7xl px-4 py-5 text-sm text-muted sm:px-6">
+        © <CurrentYear /> Profi TJ. Душанбе · Худжанд · Таджикистан. Цены в
         сомони (TJS).
       </div>
     </footer>

@@ -8,6 +8,8 @@
   --color-primary-light: #fcefef;
   --color-navy: #17191d;
   --color-surface: #f3f4f5;
+  /* Небо за домом: холодный серый */
+  --color-sky: #e4e9ed;
   --color-accent: #f59e0b;
   --color-accent-light: #fffbeb;
   --color-success: #16a34a;
@@ -42,4 +44,120 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/* Дом в разрезе: сломанные вещи — ссылки. */
+.spot-label {
+  position: absolute;
+  z-index: 1;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--color-navy);
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: var(--color-navy);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+.spot:hover,
+.spot:focus-visible {
+  z-index: 20;
+}
+.spot:hover .spot-label,
+.spot:focus-visible .spot-label {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+.spot-thing {
+  transform-origin: 50% 100%;
+  transition: transform 220ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.spot:hover .spot-thing {
+  transform: scale(1.05);
+}
+
+@media (max-width: 40rem) {
+  .spot-label {
+    padding: 0.25rem 0.45rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drip {
+    animation: drip 1.8s ease-in infinite;
+  }
+  .spark {
+    animation: spark 2.6s steps(1) infinite;
+  }
+  .puff {
+    animation: puff 3s ease-in-out infinite;
+  }
+  .noise {
+    animation: noise 0.5s steps(2) infinite;
+  }
+  .spot:hover .shake {
+    animation: shake 0.16s linear infinite;
+  }
+}
+@keyframes drip {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  25% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+}
+@keyframes spark {
+  0%,
+  12%,
+  24% {
+    opacity: 1;
+  }
+  6%,
+  18%,
+  30% {
+    opacity: 0;
+  }
+  36% {
+    opacity: 1;
+  }
+}
+@keyframes puff {
+  50% {
+    transform: translateY(4px);
+    opacity: 0.35;
+  }
+}
+@keyframes noise {
+  50% {
+    transform: translateX(3px);
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+/* Чек: нижний край оторван зубчиками. */
+.receipt {
+  --tooth: 14px;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth)) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--tooth) * 2)
+      var(--tooth) repeat-x;
 }
