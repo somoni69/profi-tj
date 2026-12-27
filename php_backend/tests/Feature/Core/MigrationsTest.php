@@ -33,6 +33,7 @@ it('creates all core tables', function (string $table) {
     'chat_messages',
     'reviews',
     'reports',
+    'user_notifications',
     'personal_access_tokens',
     'cache',
     'jobs',

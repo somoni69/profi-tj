@@ -137,6 +137,11 @@ return [
         'delivery_retention_days' => (int) env('PUSH_DELIVERY_RETENTION_DAYS', 30),
     ],
 
+    // Лента уведомлений в приложении (модуль Notifications).
+    'notifications' => [
+        'retention_days' => (int) env('NOTIFICATION_RETENTION_DAYS', 90),
+    ],
+
     'geo' => [
         'default_radius_km' => (int) env('GEO_DEFAULT_RADIUS_KM', 15),
     ],

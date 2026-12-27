@@ -131,9 +131,21 @@ IP гостя сайта: серверы `web_landing` и `admin-panel` шлют
 
 Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_page, last_page, per_page: 20, total}}`.
 
+## Уведомления (лента)
+
+События копятся в базе и доступны, даже если push выключены. Только свои записи, `auth:sanctum`.
+
+- `GET /notifications` — пагинация по 20, свежие сверху; `?unread=1` — только непрочитанные. Элемент: `{id, type, title, body, data: {order_id?, bid_id?, invoice_id?, verification_id?, status?}, read_at, created_at}`. Текст готовый, на языке получателя (`users.locale`). Чтение списка ничего не отмечает.
+- `GET /notifications/unread-count` → `{data: {unread: N}}`.
+- `POST /notifications/read` — `{ids?: [uuid] 1–100}`; без `ids` отмечаются все → `{data: {read: N}}`. Чужие id молча пропускаются, пустой список — 422.
+
+`type`: `bid_received`, `bid_accepted`, `bid_rejected`, `contacts_exchanged`, `order_completed`, `order_cancelled`, `order_expired`, `bid_refunded`, `topup_credited`, `verification_approved`, `verification_rejected`, `verification_revoked`. Новый заказ (`order_published`) и сообщение чата (`chat_message`) в ленту не пишутся: для них есть лента заказов и `unread_count` чата. Неизвестный `type` клиент показывает как обычный текст.
+
+Записи хранятся `NOTIFICATION_RETENTION_DAYS` дней (по умолчанию 90). Удаление аккаунта стирает его ленту и чужие записи, где он назван по имени.
+
 ## Push (FCM)
 
-События: новый заказ по матчингу (`order_published`), новый отклик клиенту, отклик принят (`bid_accepted`), отклик отклонён при выборе другого мастера (`bid_rejected`), контакты открыты, KYC approved/rejected/revoked, пополнение баланса (`topup_credited`), сообщение в чате (`chat_message`), брошенный заказ закрыт (`order_expired`). Два пути доставки: события модуля Orders идут через очередь (`SendPushJob` → `PushNotifierInterface`, лог-драйвер в local/testing, FCM в проде); KYC (`PassportDecision`), пополнение (`PaymentService`) и чат шлют через `PushNotifierInterface` напрямую, best-effort — сбой push не ломает основную операцию. Временный сбой FCM (нет связи, 429, 5xx) — исключение, поэтому `SendPushJob` повторяет отправку; ответ `UNREGISTERED` стирает мёртвый `fcm_token`.
+События: новый заказ по матчингу (`order_published`), новый отклик клиенту, отклик принят (`bid_accepted`), отклик отклонён при выборе другого мастера (`bid_rejected`), контакты открыты, KYC approved/rejected/revoked, пополнение баланса (`topup_credited`), сообщение в чате (`chat_message`), брошенный заказ закрыт (`order_expired`), возврат оплаты отклика по расписанию (`bid_refunded`). Два пути доставки: события модуля Orders идут через очередь (`SendPushJob` → `PushNotifierInterface`, лог-драйвер в local/testing, FCM в проде); KYC (`PassportDecision`), пополнение (`PaymentService`) и чат шлют через `PushNotifierInterface` напрямую, best-effort — сбой push не ломает основную операцию. Временный сбой FCM (нет связи, 429, 5xx) — исключение, поэтому `SendPushJob` повторяет отправку; ответ `UNREGISTERED` стирает мёртвый `fcm_token`.
 
 **Дубли при ретрае.** `MatchSpecialistsJob` (tries=3) при повторном запуске не должен слать второе уведомление о том же заказе тому же мастеру. Для этого ведётся учёт доставок в таблице `push_deliveries`: `dedupe_key` (уникальный; для `order_published` — `order:{order_id}:order_published:{user_id}`, ключ на пару «заказ + мастер»), `user_id`, `type`, `status` (`pending` → `sent`), `attempts`, `sent_at`. Джоба перед отправкой «захватывает» доставку: если по ключу уже есть запись в статусе `sent` — отправка пропускается (дубль не отправляется); если запись `pending` — это ретрай после неудачной отправки, отправка повторяется. Неудачная отправка оставляет запись в `pending`, чтобы ретрай джобы мог её повторить. Записи старше `PUSH_DELIVERY_RETENTION_DAYS` (по умолчанию 30) чистит artisan-команда `push-deliveries:prune` (расписание — ежедневно). Учёт доставок включён только для push с явным `dedupe_key`; остальные события (`bid_received`, `bid_accepted`, `bid_rejected`, `contacts_exchanged`, `topup_credited`, KYC, чат) шлются как раньше — без изменений.
 

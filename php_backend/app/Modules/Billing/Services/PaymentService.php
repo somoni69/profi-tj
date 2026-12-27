@@ -13,6 +13,7 @@ use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Support\Money;
+use App\Support\Contracts\NotificationFeed;
 use App\Support\Database\Savepoint;
 use App\Support\Push\DeliverPushJob;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -49,6 +50,7 @@ class PaymentService
         private readonly PaymentProviderRegistry $providers,
         private readonly WalletServiceInterface $wallets,
         private readonly WebhookQuarantinePruner $quarantinePruner,
+        private readonly NotificationFeed $feed,
     ) {}
 
     /**
@@ -409,8 +411,8 @@ class PaymentService
     }
 
     /**
-     * Push о зачислении пополнения. Best-effort: деньги уже в ledger,
-     * сбой отправки не должен ронять обработку вебхука (как PassportDecision).
+     * Уведомление о зачислении: лента и push. Best-effort: деньги уже в ledger,
+     * сбой не должен ронять обработку вебхука (как PassportDecision).
      */
     private function pushTopupCredited(PaymentInvoice $invoice): void
     {
@@ -423,17 +425,29 @@ class PaymentService
         $amount = (string) $invoice->amount_tjs;
 
         $invoiceId = $invoice->id;
+        $title = $tg ? 'Тавозун пур шуд' : 'Баланс пополнен';
+        $body = $tg
+            ? "Маблағи {$amount} сомонӣ ба тавозун илова шуд."
+            : "Пополнение на {$amount} TJS зачислено.";
+
+        // В той же транзакции, что и зачисление: откатится оно — исчезнет и запись.
+        $this->feed->record(
+            $user,
+            'topup_credited',
+            $title,
+            $body,
+            ['invoice_id' => $invoiceId],
+            dedupeKey: "invoice:{$invoiceId}:credited",
+        );
 
         // После коммита: блокировка инвойса не держится на время похода в FCM,
         // а откатившееся зачисление не присылает уведомление.
-        DB::afterCommit(function () use ($user, $tg, $amount, $invoiceId): void {
-            rescue(function () use ($user, $tg, $amount, $invoiceId): void {
+        DB::afterCommit(function () use ($user, $title, $body, $invoiceId): void {
+            rescue(function () use ($user, $title, $body, $invoiceId): void {
                 DeliverPushJob::dispatch(
                     $user,
-                    $tg ? 'Тавозун пур шуд' : 'Баланс пополнен',
-                    $tg
-                        ? "Маблағи {$amount} сомонӣ ба тавозун илова шуд."
-                        : "Пополнение на {$amount} TJS зачислено.",
+                    $title,
+                    $body,
                     ['type' => 'topup_credited', 'invoice_id' => $invoiceId],
                 );
             }, report: true);

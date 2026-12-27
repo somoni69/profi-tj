@@ -8,6 +8,7 @@ use App\Modules\Auth\AuthServiceProvider;
 use App\Modules\Billing\BillingServiceProvider;
 use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Chat\ChatServiceProvider;
+use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Orders\OrdersServiceProvider;
 use App\Modules\Reviews\ReviewsServiceProvider;
 use App\Modules\Specialist\SpecialistServiceProvider;
@@ -30,6 +31,8 @@ class ModulesServiceProvider extends ServiceProvider
         BillingServiceProvider::class,
         ChatServiceProvider::class,
         ReviewsServiceProvider::class,
+        // Последним: при удалении аккаунта другие модули ещё пишут в ленту.
+        NotificationsServiceProvider::class,
     ];
 
     public function register(): void

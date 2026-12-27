@@ -23,6 +23,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
+use App\Support\Contracts\NotificationFeed;
 use App\Support\Geo\GeoMatching;
 use App\Support\Media\PhotoMetadata;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,7 @@ use Throwable;
  * открытие контактов, завершение и отмена со статусными переходами.
  *
  * Деньги — только через WalletServiceInterface (ledger модуля Billing);
- * чат — через ChatServiceInterface; push — через SendPushJob.
+ * чат — через ChatServiceInterface; уведомления — лента и SendPushJob (notify).
  * InsufficientBalanceException (402) пробрасывается наверх (renderable).
  */
 class OrderService
@@ -47,6 +48,7 @@ class OrderService
         private readonly GeoMatching $geo,
         private readonly CatalogReader $catalog,
         private readonly SpecialistDirectory $specialists,
+        private readonly NotificationFeed $feed,
     ) {}
 
     /**
@@ -222,14 +224,13 @@ class OrderService
             return;
         }
 
-        $tg = ($client->locale ?? 'ru') === 'tg';
-        SendPushJob::dispatch(
+        $this->notify(
             $client,
-            $tg ? 'Пешниҳоди нав' : 'Новый отклик',
-            $tg
-                ? "Усто {$specialist->name} ба фармоиши «{$order->title}» пешниҳод фиристод."
-                : "Мастер {$specialist->name} откликнулся на ваш заказ «{$order->title}».",
-            ['type' => 'bid_received', 'order_id' => $order->id, 'bid_id' => $bid->id],
+            'bid_received',
+            ['Новый отклик', "Мастер {$specialist->name} откликнулся на ваш заказ «{$order->title}»."],
+            ['Пешниҳоди нав', "Усто {$specialist->name} ба фармоиши «{$order->title}» пешниҳод фиристод."],
+            ['order_id' => $order->id, 'bid_id' => $bid->id],
+            actorId: $specialist->id,
         );
     }
 
@@ -308,14 +309,12 @@ class OrderService
 
         $specialist = $bid->specialist;
         if ($specialist !== null) {
-            $tg = ($specialist->locale ?? 'ru') === 'tg';
-            SendPushJob::dispatch(
+            $this->notify(
                 $specialist,
-                $tg ? 'Шумо интихоб шудед!' : 'Вас выбрали!',
-                $tg
-                    ? "Фармоишдиҳанда пешниҳоди шуморо дар фармоиши «{$order->title}» қабул кард. Тамосҳо кушодаанд."
-                    : "Клиент выбрал ваш отклик на заказ «{$order->title}». Контакты открыты.",
-                ['type' => 'bid_accepted', 'order_id' => $order->id, 'bid_id' => $bid->id],
+                'bid_accepted',
+                ['Вас выбрали!', "Клиент выбрал ваш отклик на заказ «{$order->title}». Контакты открыты."],
+                ['Шумо интихоб шудед!', "Фармоишдиҳанда пешниҳоди шуморо дар фармоиши «{$order->title}» қабул кард. Тамосҳо кушодаанд."],
+                ['order_id' => $order->id, 'bid_id' => $bid->id],
             );
         }
 
@@ -331,15 +330,12 @@ class OrderService
                 continue;
             }
 
-            $tg = ($rejectedSpecialist->locale ?? 'ru') === 'tg';
-
-            SendPushJob::dispatch(
+            $this->notify(
                 $rejectedSpecialist,
-                $tg ? 'Пешниҳоди шумо рад шуд' : 'Ваш отклик отклонён',
-                $tg
-                    ? "Фармоишдиҳанда устои дигарро барои фармоиши «{$order->title}» интихоб кард."
-                    : "Клиент выбрал другого мастера для заказа «{$order->title}».",
-                ['type' => 'bid_rejected', 'order_id' => $order->id, 'bid_id' => $rejectedBid->id],
+                'bid_rejected',
+                ['Ваш отклик отклонён', "Клиент выбрал другого мастера для заказа «{$order->title}»."],
+                ['Пешниҳоди шумо рад шуд', "Фармоишдиҳанда устои дигарро барои фармоиши «{$order->title}» интихоб кард."],
+                ['order_id' => $order->id, 'bid_id' => $rejectedBid->id],
             );
         }
 
@@ -463,14 +459,12 @@ class OrderService
             return;
         }
 
-        $tg = ($specialist->locale ?? 'ru') === 'tg';
-        SendPushJob::dispatch(
+        $this->notify(
             $specialist,
-            $tg ? 'Тамосҳо кушода шуданд' : 'Контакты открыты',
-            $tg
-                ? "Фармоишдиҳанда тамосҳоро дар фармоиши «{$order->title}» кушод. Рақами телефон дастрас аст."
-                : "Клиент открыл контакты по заказу «{$order->title}». Телефон клиента доступен.",
-            ['type' => 'contacts_exchanged', 'order_id' => $order->id, 'bid_id' => $bid->id],
+            'contacts_exchanged',
+            ['Контакты открыты', "Клиент открыл контакты по заказу «{$order->title}». Телефон клиента доступен."],
+            ['Тамосҳо кушода шуданд', "Фармоишдиҳанда тамосҳоро дар фармоиши «{$order->title}» кушод. Рақами телефон дастрас аст."],
+            ['order_id' => $order->id, 'bid_id' => $bid->id],
         );
     }
 
@@ -547,14 +541,12 @@ class OrderService
         $client = $order->client;
 
         if ($client !== null) {
-            $tg = ($client->locale ?? 'ru') === 'tg';
-            SendPushJob::dispatch(
+            $this->notify(
                 $client,
-                $tg ? 'Фармоиш баста шуд' : 'Заказ закрыт',
-                $tg
-                    ? "Фармоиши «{$order->title}» баста шуд: усто сари вақт интихоб нашуд."
-                    : "Заказ «{$order->title}» закрыт: мастер не был выбран вовремя.",
-                ['type' => 'order_expired', 'order_id' => $order->id],
+                'order_expired',
+                ['Заказ закрыт', "Заказ «{$order->title}» закрыт: мастер не был выбран вовремя."],
+                ['Фармоиш баста шуд', "Фармоиши «{$order->title}» баста шуд: усто сари вақт интихоб нашуд."],
+                ['order_id' => $order->id],
             );
         }
 
@@ -630,7 +622,7 @@ class OrderService
     }
 
     /**
-     * Пуш мастерам по заказу: через очередь, после коммита. Заблокированным и
+     * Уведомление мастерам по заказу, после коммита. Заблокированным и
      * удалённым не шлём. Best-effort: статус уже сменён и деньги возвращены,
      * сбой уведомления не должен превращаться в 500.
      *
@@ -651,17 +643,39 @@ class OrderService
                 ->get();
 
             foreach ($masters as $master) {
-                [$title, $body] = ($master->locale ?? 'ru') === 'tg' ? $tg : $ru;
-
-                SendPushJob::dispatch(
+                $this->notify(
                     $master,
-                    $title,
-                    $body,
-                    ['type' => $type, 'order_id' => $order->id],
-                    "order:{$order->id}:{$type}:{$master->id}",
-                )->afterCommit();
+                    $type,
+                    $ru,
+                    $tg,
+                    ['order_id' => $order->id],
+                    dedupeKey: "order:{$order->id}:{$type}:{$master->id}",
+                );
             }
         });
+    }
+
+    /**
+     * Событие заказа одному человеку: запись в ленту и push, на его языке.
+     *
+     * @param  array{0: string, 1: string}  $ru  заголовок и текст
+     * @param  array{0: string, 1: string}  $tg  заголовок и текст
+     * @param  array<string, string>  $data
+     */
+    private function notify(
+        User $user,
+        string $type,
+        array $ru,
+        array $tg,
+        array $data,
+        ?string $actorId = null,
+        ?string $dedupeKey = null,
+    ): void {
+        [$title, $body] = ($user->locale ?? 'ru') === 'tg' ? $tg : $ru;
+
+        $this->feed->record($user, $type, $title, $body, $data, $actorId, $dedupeKey);
+
+        SendPushJob::dispatch($user, $title, $body, ['type' => $type, ...$data], $dedupeKey)->afterCommit();
     }
 
     /**

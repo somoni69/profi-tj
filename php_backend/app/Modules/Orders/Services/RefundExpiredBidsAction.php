@@ -6,11 +6,14 @@ namespace App\Modules\Orders\Services;
 
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
+use App\Enums\UserStatus;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\DTOs\BidRefund;
 use App\Modules\Billing\Exceptions\RefundNotAllowedException;
 use App\Modules\Orders\Contracts\RefundExpiredBids;
+use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\OrderBid;
+use App\Support\Contracts\NotificationFeed;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -30,7 +33,10 @@ use Throwable;
  */
 class RefundExpiredBidsAction implements RefundExpiredBids
 {
-    public function __construct(private readonly WalletServiceInterface $wallets) {}
+    public function __construct(
+        private readonly WalletServiceInterface $wallets,
+        private readonly NotificationFeed $feed,
+    ) {}
 
     public function run(int $olderThanHours): array
     {
@@ -39,6 +45,7 @@ class RefundExpiredBidsAction implements RefundExpiredBids
         $failed = 0;
 
         OrderBid::query()
+            ->with(['specialist', 'order'])
             ->where('created_at', '<=', $deadline)
             ->where(function ($query): void {
                 $query
@@ -68,6 +75,7 @@ class RefundExpiredBidsAction implements RefundExpiredBids
                         ));
                         $bid->forceFill(['status' => BidStatus::Refunded])->save();
                         $refunded++;
+                        $this->notifyRefunded($bid);
                     } catch (RefundNotAllowedException $e) {
                         Log::warning($e->getMessage());
                     } catch (Throwable $e) {
@@ -79,5 +87,30 @@ class RefundExpiredBidsAction implements RefundExpiredBids
             });
 
         return ['refunded' => $refunded, 'failed' => $failed];
+    }
+
+    /**
+     * Best-effort: деньги уже возвращены, сбой уведомления не считается
+     * ошибкой возврата.
+     */
+    private function notifyRefunded(OrderBid $bid): void
+    {
+        rescue(function () use ($bid): void {
+            $master = $bid->specialist;
+
+            if ($master === null || $master->status !== UserStatus::Active) {
+                return;
+            }
+
+            $title = $bid->order?->title ?? '';
+            [$heading, $body] = ($master->locale ?? 'ru') === 'tg'
+                ? ['Маблағи пешниҳод баргашт', "{$bid->paid_amount_tjs} сомонӣ барои пешниҳод ба фармоиши «{$title}» ба тавозуни шумо баргашт."]
+                : ['Деньги за отклик вернулись', "{$bid->paid_amount_tjs} TJS за отклик на заказ «{$title}» снова на вашем балансе."];
+            $data = ['order_id' => $bid->order_id, 'bid_id' => $bid->id];
+            $dedupeKey = "bid:{$bid->id}:refunded";
+
+            $this->feed->record($master, 'bid_refunded', $heading, $body, $data, dedupeKey: $dedupeKey);
+            SendPushJob::dispatch($master, $heading, $body, ['type' => 'bid_refunded', ...$data], $dedupeKey);
+        });
     }
 }

@@ -9,6 +9,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Events\VerificationApproved;
 use App\Modules\Verification\Events\VerificationRevoked;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Support\Contracts\NotificationFeed;
 use App\Support\Contracts\PushNotifierInterface;
 use App\Support\Push\DeliverPushJob;
 use Illuminate\Support\Facades\Auth;
@@ -58,8 +59,9 @@ final class PassportDecision
 
         $tg = ($approved->user->locale ?? 'ru') === 'tg';
 
-        self::push(
+        self::notify(
             $approved->user,
+            'verification_approved',
             $tg ? 'Санҷида шуд' : 'Проверено',
             $tg
                 ? 'Нишони «Санҷида шуд» дар профили шумо фаъол гардид.'
@@ -102,8 +104,9 @@ final class PassportDecision
 
         $tg = ($rejected->user->locale ?? 'ru') === 'tg';
 
-        self::push(
+        self::notify(
             $rejected->user,
+            'verification_rejected',
             $tg ? 'Санҷиш нагузашт' : 'Проверка не пройдена',
             $tg
                 ? 'Сабаб: '.$reason.'. Акси нав бор кунед ва дархостро аз нав фиристед.'
@@ -150,8 +153,9 @@ final class PassportDecision
 
         $tg = ($revoked->user->locale ?? 'ru') === 'tg';
 
-        self::push(
+        self::notify(
             $revoked->user,
+            'verification_revoked',
             $tg ? 'Нишони «Санҷида шуд» бозпас гирифта шуд' : 'Бейдж «Проверено» отозван',
             $tg
                 ? 'Сабаб: '.$reason.'. Акси нав бор кунед ва дархостро аз нав фиристед.'
@@ -163,13 +167,15 @@ final class PassportDecision
     }
 
     /**
-     * Пуш мастеру. Биндинг PushNotifierInterface даёт модуль D (wave-2);
-     * пока биндинга нет или драйвер упал — решение по заявке не ломается.
+     * Решение мастеру: запись в ленту и push. Best-effort: пока драйвер push
+     * не привязан или упал, решение по заявке не ломается.
      *
      * @param  array<string, mixed>  $data
      */
-    private static function push(User $user, string $title, string $body, array $data = []): void
+    private static function notify(User $user, string $type, string $title, string $body, array $data = []): void
     {
+        app(NotificationFeed::class)->record($user, $type, $title, $body, $data);
+
         if (! app()->bound(PushNotifierInterface::class)) {
             return;
         }
