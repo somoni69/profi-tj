@@ -7,6 +7,7 @@ namespace App\Modules\Auth\Services;
 use App\Modules\Auth\Contracts\OtpSenderInterface;
 use App\Modules\Auth\DTOs\OtpDeliveryResult;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -31,7 +32,8 @@ class TelegramGatewaySender implements OtpSenderInterface
                 ->acceptJson()
                 ->timeout(10)
                 ->post(self::ENDPOINT, [
-                    'phone_number' => ltrim($phone, '+'),
+                    // Gateway ждёт E.164, то есть с «+».
+                    'phone_number' => $phone,
                     'code' => $code,
                     'code_length' => mb_strlen($code),
                     'ttl' => (int) config('profi.otp.ttl', 300),
@@ -39,8 +41,19 @@ class TelegramGatewaySender implements OtpSenderInterface
 
             $ok = $response->successful() && $response->json('ok') === true;
 
+            if (! $ok) {
+                // Без причины отказ шлюза (нет баланса, неверный токен) не отличить
+                // от неподключённого Telegram. Номер и код в лог не пишем.
+                Log::warning('[Auth] Telegram Gateway не принял код', [
+                    'status' => $response->status(),
+                    'error' => $response->json('error'),
+                ]);
+            }
+
             return new OtpDeliveryResult($ok ? 'telegram' : 'sms', $ok);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('[Auth] Telegram Gateway недоступен', ['exception' => $e::class]);
+
             return new OtpDeliveryResult('sms', false);
         }
     }

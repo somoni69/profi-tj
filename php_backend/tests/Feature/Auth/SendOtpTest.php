@@ -93,7 +93,7 @@ it('каскад: успешный Telegram Gateway → channel telegram, без
         ->assertJsonPath('data.channel', 'telegram');
 
     Http::assertSent(fn ($request) => str_contains($request->url(), 'gatewayapi.telegram.org/sendVerificationMessage')
-        && $request['phone_number'] === '992901234567');
+        && $request['phone_number'] === SEND_OTP_PHONE);
     Queue::assertNothingPushed();
 });
 

@@ -33,7 +33,7 @@ it('TelegramGatewaySender шлёт POST в Gateway API и парсит ok=true',
     Http::assertSent(function (Request $request) {
         return str_contains($request->url(), 'gatewayapi.telegram.org/sendVerificationMessage')
             && $request->method() === 'POST'
-            && $request['phone_number'] === '992901234567'
+            && $request['phone_number'] === SENDER_PHONE
             && $request->hasHeader('Authorization', 'Bearer tg-token');
     });
 });
