@@ -1,0 +1,61 @@
+name: APK
+
+# Сборка APK для установки на телефон. Запуск: Actions → APK → Run workflow.
+# Файл лежит внизу страницы запуска, в разделе Artifacts.
+# Правка самого workflow тоже запускает сборку, остальные пуши — нет.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/apk.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android APK (release, debug-подпись)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app_flutter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: flutter pub get
+      # Подпись — debug-ключ (android/app/build.gradle.kts). Он создаётся заново
+      # на каждом запуске, поэтому поверх прошлой сборки APK не встанет.
+      # Один повтор — по той же причине, что и в ci.yml: Gradle иногда падает
+      # на скачивании зависимостей.
+      - name: flutter build apk --release
+        run: |
+          set -o pipefail
+          for attempt in 1 2; do
+            if flutter build apk --release 2>&1 | tee /tmp/apk.log; then exit 0; fi
+            reason=$(sed -n '/What went wrong/,/\* Try/p' /tmp/apk.log | head -30)
+            [ -n "$reason" ] || reason=$(tail -n 30 /tmp/apk.log)
+            reason=${reason//'%'/'%25'}
+            reason=${reason//$'\r'/}
+            reason=${reason//$'\n'/'%0A'}
+            echo "::warning title=build apk, attempt ${attempt}::${reason}"
+            [ "$attempt" = 2 ] || sleep 30
+          done
+          echo "::error::flutter build apk --release failed twice, see warnings"
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: profi-tj-apk
+          path: app_flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
