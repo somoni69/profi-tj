@@ -6,50 +6,84 @@ import { ROOT_CATEGORIES } from "@/lib/catalog";
 import { getApiBaseUrl } from "@/lib/config";
 import { getDictionary } from "@/lib/i18n";
 
+/** Верхний край подвала — горы ночью: те же, что стоят за домом днём. */
+function NightMountains() {
+  return (
+    <svg
+      viewBox="0 0 1600 150"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+      className="relative -mb-0.5 block h-24 w-full sm:h-36"
+    >
+      <path
+        d="M0 110L130 60L210 92L360 14L470 84L560 52L720 112L860 34L960 88L1090 6L1230 88L1330 50L1460 104L1600 58V151H0Z"
+        className="fill-navy"
+      />
+      <path
+        d="M360 14L312 39L338 46L356 34L378 52L399 39ZM860 34L818 57L844 64L862 52L880 66L903 57ZM1090 6L1037 38L1066 48L1088 32L1112 52L1140 36Z"
+        fill="#fff"
+        strokeWidth="5"
+        strokeLinejoin="round"
+        className="stroke-navy"
+      />
+    </svg>
+  );
+}
+
 export default function Footer() {
   const t = getDictionary();
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1.5fr_1fr]">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <Logo className="h-8 w-auto" />
-          <p className="mt-2 text-sm text-muted">
-            {t.tagline}.{getApiBaseUrl() ? null : " Сервис запускается. Сейчас на сайте примеры анкет."}
-          </p>
-        </div>
-        <nav aria-label="Категории услуг">
-          <h2 className="text-sm font-semibold text-navy">{t.nav.categories}</h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            {ROOT_CATEGORIES.map((category) => (
-              <li key={category.slug}>
-                <CityLink
-                  slug={category.slug}
-                  className="text-sm text-muted hover:text-primary"
-                >
-                  {category.name.ru}
-                </CityLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <nav aria-label="Компания">
-          <h2 className="text-sm font-semibold text-navy">Profi TJ</h2>
-          <ul className="mt-3 flex flex-col gap-2">
-            <li>
-              <Link href="/master" className="text-sm text-muted hover:text-primary">
+    <footer>
+      <NightMountains />
+      <div className="bg-navy text-white">
+        <div className="mx-auto max-w-7xl px-4 pb-7 pt-6 sm:px-6 sm:pt-8">
+          <nav aria-label="Категории услуг">
+            <ul className="grid gap-x-10 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {ROOT_CATEGORIES.map((category) => (
+                <li key={category.slug}>
+                  <CityLink
+                    slug={category.slug}
+                    className="group flex items-start justify-between gap-4 border-b border-white/15 pb-3 text-xl font-bold leading-tight tracking-tight transition-colors hover:border-white sm:text-2xl"
+                  >
+                    {category.name.ru}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="mt-1 h-5 w-5 shrink-0 text-white/40 transition-[transform,color] duration-200 group-hover:translate-x-1 group-hover:text-white motion-reduce:transition-none"
+                    >
+                      <path d="M4 10h12M11 5l5 5-5 5" />
+                    </svg>
+                  </CityLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm text-white/70">
+            <Logo variant="dark" className="h-10 w-auto" />
+            <p>
+              © <CurrentYear /> Profi TJ. Душанбе · Таджикистан
+            </p>
+            <nav aria-label="Компания" className="flex flex-wrap gap-x-6 gap-y-2 sm:ml-auto">
+              <Link href="/master" className="transition-colors hover:text-white">
                 {t.nav.forMasters}
               </Link>
-            </li>
-            <li>
-              <Link href="/privacy" className="text-sm text-muted hover:text-primary">
+              <Link href="/privacy" className="transition-colors hover:text-white">
                 {t.nav.privacy}
               </Link>
-            </li>
-          </ul>
-        </nav>
-      </div>
-      <div className="border-t border-line mx-auto max-w-7xl px-4 py-5 text-sm text-muted sm:px-6">
-        © <CurrentYear /> Profi TJ. Душанбе · Таджикистан
+            </nav>
+          </div>
+          {!getApiBaseUrl() && (
+            <p className="mt-4 text-sm text-white/70">
+              Сервис запускается. Сейчас на сайте примеры анкет.
+            </p>
+          )}
+        </div>
       </div>
     </footer>
   );

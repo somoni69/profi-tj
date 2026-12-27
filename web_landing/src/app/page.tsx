@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import CityRoute from "@/components/CityRoute";
 import LeadReceipt from "@/components/LeadReceipt";
 import Peephole from "@/components/Peephole";
@@ -78,20 +77,8 @@ export default function HomePage() {
         <div className={`${WRAP} pt-8 sm:pt-12`}>
           <h1 className="text-[min(2.75rem,12.5vw)] font-extrabold leading-[0.95] tracking-[-0.045em] text-navy sm:text-7xl lg:text-[7.25rem]">
             Что-то сломалось?
-            {/* Высота и сдвиг подогнаны по файлу логотипа: «P» ростом с прописную
-                букву заголовка и стоит на той же линии. */}
-            <span className="-mb-[0.12em] -mt-[0.08em] block whitespace-nowrap">
-              Есть{" "}
-              <Image
-                src="/brand/profi_tj_logo_light.svg"
-                alt="Profi.tj"
-                width={1102}
-                height={386}
-                unoptimized
-                priority
-                className="-ml-[0.04em] inline-block h-[1.535em] w-auto max-w-none align-[-0.408em]"
-              />
-            </span>
+            <br />
+            Есть Profi<span className="text-primary">.tj</span>
           </h1>
           <div className="mt-7 grid items-center gap-6 lg:mt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
             <SearchBar />
