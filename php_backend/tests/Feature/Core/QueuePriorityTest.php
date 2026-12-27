@@ -32,14 +32,19 @@ function queuePriorityStoredJob(): array
 {
     $row = DB::table('jobs')->sole();
     $payload = json_decode($row->payload, true, flags: JSON_THROW_ON_ERROR);
+    $command = $payload['data']['command'];
 
-    return [$row->queue, unserialize($payload['data']['command'])];
+    // Зашифрованная задача (ShouldBeEncrypted) — не сериализованный объект «O:…».
+    return [$row->queue, unserialize(str_starts_with($command, 'O:') ? $command : decrypt($command))];
 }
 
 it('puts login codes on the high queue', function (): void {
     SendOtpJob::dispatch('+992901234567', '4321');
 
     [$queue, $job] = queuePriorityStoredJob();
+
+    // Номер и код не лежат в очереди открытым текстом.
+    expect(DB::table('jobs')->value('payload'))->not->toContain('992901234567');
 
     expect($queue)->toBe('high')
         ->and($job)->toBeInstanceOf(SendOtpJob::class)
