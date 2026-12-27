@@ -10,6 +10,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/navigation.dart';
 import '../../domain/auth_repository.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/otp_cubit.dart';
@@ -112,7 +113,7 @@ class _OtpConsumer extends StatelessWidget {
     return BlocConsumer<OtpCubit, OtpState>(
       listener: (context, state) {
         if (state.verified) {
-          context.go(returnTo ?? '/home/main');
+          leaveTo(GoRouter.of(context), returnTo ?? '/home/main');
         } else if (state.invalidCode) {
           HapticFeedback.lightImpact();
         }
@@ -412,7 +413,10 @@ class _CodeStep extends StatelessWidget {
         ),
         if (state.invalidCode) ...[
           const SizedBox(height: 8),
-          Text(l10n.otpInvalid, style: TextStyle(color: scheme.error)),
+          Text(
+            state.codeExpired ? l10n.otpExpired : l10n.otpInvalid,
+            style: TextStyle(color: scheme.error),
+          ),
         ],
         if (state.error != null) ...[
           const SizedBox(height: 8),

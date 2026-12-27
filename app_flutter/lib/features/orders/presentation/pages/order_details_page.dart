@@ -77,14 +77,18 @@ class _OrderDetailsView extends StatelessWidget {
     }
   }
 
-  Future<void> _cancel(BuildContext context) async {
+  Future<void> _cancel(BuildContext context, OrderStatus status) async {
     final l10n = context.l10n;
     final confirmed = await showGlassDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         insetPadding: EdgeInsets.zero,
         title: Text(l10n.cancelOrder),
-        content: Text(l10n.cancelOrderConfirm),
+        content: Text(
+          status == OrderStatus.inProgress
+              ? l10n.cancelOrderInProgressConfirm
+              : l10n.cancelOrderConfirm,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -122,6 +126,12 @@ class _OrderDetailsView extends StatelessWidget {
     final ok = await cubit.complete();
     if (!ok || !context.mounted) return;
     showAppSnackBar(context, l10n.orderCompleted);
+    await _review(context);
+  }
+
+  Future<void> _review(BuildContext context) async {
+    final l10n = context.l10n;
+    final cubit = context.read<OrderDetailsCubit>();
     final review = await showGlassDialog<(int, String)>(
       context: context,
       builder: (_) => const _ReviewDialog(),
@@ -372,12 +382,27 @@ class _OrderDetailsView extends StatelessWidget {
                                       ),
                                     ),
                                   const SizedBox(height: 16),
-                                  if (order.status == OrderStatus.published)
+                                  if (order.status == OrderStatus.inProgress)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: FilledButton.icon(
+                                        key: const Key('complete_order_button'),
+                                        onPressed: state.busy
+                                            ? null
+                                            : () => _complete(context),
+                                        icon: const Icon(
+                                          Icons.check_circle_outline,
+                                        ),
+                                        label: Text(l10n.completeOrder),
+                                      ),
+                                    ),
+                                  if (order.status == OrderStatus.published ||
+                                      order.status == OrderStatus.inProgress)
                                     OutlinedButton.icon(
                                       key: const Key('cancel_order_button'),
                                       onPressed: state.busy
                                           ? null
-                                          : () => _cancel(context),
+                                          : () => _cancel(context, order.status),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor:
                                             Theme.of(context).colorScheme.error,
@@ -389,14 +414,16 @@ class _OrderDetailsView extends StatelessWidget {
                                       icon: const Icon(Icons.cancel_outlined),
                                       label: Text(l10n.cancelOrder),
                                     ),
-                                  if (order.status == OrderStatus.inProgress)
+                                  if (order.status == OrderStatus.completed &&
+                                      order.chosenSpecialistId != null &&
+                                      order.hasReview != true)
                                     FilledButton.icon(
-                                      key: const Key('complete_order_button'),
+                                      key: const Key('leave_review_button'),
                                       onPressed: state.busy
                                           ? null
-                                          : () => _complete(context),
-                                      icon: const Icon(Icons.check_circle_outline),
-                                      label: Text(l10n.completeOrder),
+                                          : () => _review(context),
+                                      icon: const Icon(Icons.star_outline),
+                                      label: Text(l10n.leaveReview),
                                     ),
                                 ] else ...[
                                   const SizedBox(height: 16),

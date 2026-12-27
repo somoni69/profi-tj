@@ -11,6 +11,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class OrderActionController
     public function __construct(
         private readonly OrderService $orders,
         private readonly IdempotencyStore $idempotency,
+        private readonly ReviewFeed $reviews,
     ) {}
 
     public function choose(ChooseBidRequest $request, Order $order): JsonResponse
@@ -85,7 +87,11 @@ class OrderActionController
         $order = $this->orders->complete($request->user(), $order);
         $order->load(['category', 'city', 'district', 'client', 'attachments']);
 
-        return (new OrderResource($order, ownerView: true))->response();
+        return (new OrderResource(
+            $order,
+            ownerView: true,
+            hasReview: $this->reviews->existsForOrder($order->id),
+        ))->response();
     }
 
     public function cancel(Request $request, Order $order): JsonResponse

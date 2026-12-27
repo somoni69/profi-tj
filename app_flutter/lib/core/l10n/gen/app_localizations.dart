@@ -319,6 +319,12 @@ abstract class AppL10n {
   /// **'Неверный код'**
   String get otpInvalid;
 
+  /// No description provided for @otpExpired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Код истёк. Запросите новый.'**
+  String get otpExpired;
+
   /// No description provided for @verifyCode.
   ///
   /// In ru, this message translates to:
@@ -840,6 +846,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Отменить заказ? Неотвеченные отклики будут возвращены мастерам.'**
   String get cancelOrderConfirm;
+
+  /// No description provided for @cancelOrderInProgressConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мастер уже выбран для этого заказа. Всё равно отменить заказ?'**
+  String get cancelOrderInProgressConfirm;
 
   /// No description provided for @orderCancelled.
   ///
@@ -1662,6 +1674,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Слишком много запросов. Подождите минуту.'**
   String get errorRateLimit;
+
+  /// No description provided for @errorRateLimitMinutes.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слишком много запросов. Повторите через {minutes} мин.'**
+  String errorRateLimitMinutes(int minutes);
+
+  /// No description provided for @errorRateLimitHours.
+  ///
+  /// In ru, this message translates to:
+  /// **'Лимит запросов исчерпан. Повторите через {hours} ч.'**
+  String errorRateLimitHours(int hours);
 
   /// No description provided for @errorValidation.
   ///

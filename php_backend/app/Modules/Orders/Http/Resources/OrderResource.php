@@ -21,6 +21,7 @@ class OrderResource extends JsonResource
         $resource,
         private readonly bool $ownerView = false,
         private readonly bool $contactsExchanged = false,
+        private readonly ?bool $hasReview = null,
     ) {
         parent::__construct($resource);
     }
@@ -62,6 +63,11 @@ class OrderResource extends JsonResource
                 ]
                 : null;
             $data['client']['phone'] = $this->client?->phone;
+        }
+
+        // Оставлен ли отзыв — только владельцу (контроллер передаёт значение).
+        if ($isOwner && $this->hasReview !== null) {
+            $data['has_review'] = $this->hasReview;
         }
 
         // Отклики видит только владелец (relation загружает контроллер).

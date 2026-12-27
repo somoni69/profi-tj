@@ -5,6 +5,7 @@ use App\Http\Middleware\RequestId;
 use App\Http\Middleware\ResolveSanctumUser;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetApiLocale;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -48,6 +50,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // 'api' больше нет (RouteServiceProvider выпилен из скелета).
         $middleware->throttleApi();
 
+        // Маршрута с именем 'login' нет: без этого гость на защищённом API без
+        // Accept: application/json получал 500 вместо 401.
+        $middleware->redirectGuestsTo(
+            fn (Request $request): ?string => $request->is('api/*') ? null : '/admin/login'
+        );
+
         $middleware->prependToGroup('api', SetApiLocale::class);
         $middleware->prependToGroup('api', ResolveSanctumUser::class);
         // RequestId — последним prepend'ом, чтобы оказаться первым в группе:
@@ -65,6 +73,20 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RequestId::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // API всегда отвечает JSON, даже без заголовка Accept.
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, Throwable $e): bool => $request->is('api/*') || $request->expectsJson()
+        );
+
+        // 404 от route model binding не должен раскрывать имя класса модели.
+        $exceptions->render(function (NotFoundHttpException $e, Request $request): ?JsonResponse {
+            if (! $request->is('api/*') || ! $e->getPrevious() instanceof ModelNotFoundException) {
+                return null;
+            }
+
+            return new JsonResponse(['message' => 'Не найдено.'], 404, [], JSON_UNESCAPED_UNICODE);
+        });
+
         // Идентификатор запроса в 5xx-ответе: пользователь называет его в
         // поддержке, по нему запрос находится в логах. Формат ошибки прежний —
         // {"message", "errors"} + аддитивное поле request_id. Для 4xx поле не

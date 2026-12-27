@@ -135,7 +135,13 @@ class RemoteOrdersRepository implements OrdersRepository {
   @override
   Future<Order> byId(String orderId) async {
     final data = await _api.get('/orders/$orderId');
-    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+    final json = jsonMap(data);
+    // has_review читается мимо freezed-модели: поле необязательное.
+    return _withCategoryPrices(
+      OrderModel.fromApiJson(json)
+          .toEntity()
+          .copyWith(hasReview: json['has_review'] as bool?),
+    );
   }
 
   @override

@@ -22,6 +22,7 @@ class OtpState extends Equatable {
     this.verified = false,
     this.resendSeconds = 0,
     this.invalidCode = false,
+    this.codeExpired = false,
     this.error,
   });
 
@@ -34,6 +35,9 @@ class OtpState extends Equatable {
   final bool verified;
   final int resendSeconds;
   final bool invalidCode;
+
+  /// Уточняет [invalidCode]: код не неверный, а истёк.
+  final bool codeExpired;
   final Failure? error;
 
   OtpState copyWith({
@@ -46,6 +50,7 @@ class OtpState extends Equatable {
     bool? verified,
     int? resendSeconds,
     bool? invalidCode,
+    bool? codeExpired,
     Failure? error,
   }) => OtpState(
     step: step ?? this.step,
@@ -57,6 +62,7 @@ class OtpState extends Equatable {
     verified: verified ?? this.verified,
     resendSeconds: resendSeconds ?? this.resendSeconds,
     invalidCode: invalidCode ?? this.invalidCode,
+    codeExpired: codeExpired ?? this.codeExpired,
     error: error,
   );
 
@@ -71,6 +77,7 @@ class OtpState extends Equatable {
     verified,
     resendSeconds,
     invalidCode,
+    codeExpired,
     error,
   ];
 }
@@ -109,9 +116,17 @@ class OtpCubit extends Cubit<OtpState> {
       _timer?.cancel();
       _timer = null;
       _resendDeadline = null;
-      emit(state.copyWith(resendSeconds: 0));
+      // Ожидание кончилось — сообщение о лимите больше не актуально.
+      final error = state.error;
+      emit(
+        state.copyWith(
+          resendSeconds: 0,
+          error: error is RateLimitFailure ? null : error,
+        ),
+      );
     } else if (remaining != state.resendSeconds) {
-      emit(state.copyWith(resendSeconds: remaining));
+      // Тик таймера не должен стирать сообщение об ошибке.
+      emit(state.copyWith(resendSeconds: remaining, error: state.error));
     }
   }
 
@@ -202,7 +217,7 @@ class OtpCubit extends Cubit<OtpState> {
     // Проверка уже идёт: повторный тап не должен бить код ещё раз.
     if (state.verifying) return;
     if (!isValidOtp(code)) {
-      emit(state.copyWith(invalidCode: true));
+      emit(state.copyWith(invalidCode: true, codeExpired: false));
       return;
     }
     final phone = state.phone;
@@ -213,14 +228,26 @@ class OtpCubit extends Cubit<OtpState> {
       await _authCubit.onLoggedIn(session);
       if (isClosed) return;
       emit(state.copyWith(verifying: false, verified: true));
-    } on ValidationFailure {
+    } on ValidationFailure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(verifying: false, invalidCode: true));
+      emit(
+        state.copyWith(
+          verifying: false,
+          invalidCode: true,
+          codeExpired: _isExpiredCode(failure),
+        ),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(verifying: false, error: failure));
     }
   }
+
+  /// Машинного кода у сервера нет: истёкший код отличается только текстом
+  /// ошибки поля `code` («Код не найден или истёк…», OtpService).
+  static bool _isExpiredCode(ValidationFailure failure) =>
+      failure.errors['code']?.any((message) => message.contains('истёк')) ??
+      false;
 
   void _startTimer() {
     _timer?.cancel();

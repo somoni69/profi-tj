@@ -129,6 +129,10 @@ class AppL10nRu extends AppL10n {
   String get otpInvalid => 'Неверный код';
 
   @override
+  String get otpExpired =>
+      'Код истёк. Запросите новый.';
+
+  @override
   String get verifyCode => 'Подтвердить';
 
   @override
@@ -436,6 +440,10 @@ class AppL10nRu extends AppL10n {
   @override
   String get cancelOrderConfirm =>
       'Отменить заказ? Неотвеченные отклики будут возвращены мастерам.';
+
+  @override
+  String get cancelOrderInProgressConfirm =>
+      'Мастер уже выбран для этого заказа. Всё равно отменить заказ?';
 
   @override
   String get orderCancelled => 'Заказ отменён';
@@ -871,6 +879,16 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get errorRateLimit => 'Слишком много запросов. Подождите минуту.';
+
+  @override
+  String errorRateLimitMinutes(int minutes) {
+    return 'Слишком много запросов. Повторите через $minutes мин.';
+  }
+
+  @override
+  String errorRateLimitHours(int hours) {
+    return 'Лимит запросов исчерпан. Повторите через $hours ч.';
+  }
 
   @override
   String get errorValidation => 'Проверьте введённые данные';

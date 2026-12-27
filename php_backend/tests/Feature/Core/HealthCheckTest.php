@@ -39,6 +39,23 @@ it('is public and needs no authorization', function (): void {
         ->assertJsonPath('data.status', 'ok');
 });
 
+it('reports degraded with 200 when only the storage is down', function (): void {
+    config(['filesystems.disks.public_media.root' => storage_path('app/health-missing-root')]);
+
+    $this->getJson('/health')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'degraded')
+        ->assertJsonPath('data.checks.storage', 'fail');
+});
+
+it('has its own per-ip rate limit', function (): void {
+    config(['profi.rate_limits.health_per_minute' => 2]);
+
+    $this->getJson('/health')->assertOk();
+    $this->getJson('/health')->assertOk();
+    $this->getJson('/health')->assertStatus(429);
+});
+
 it('is not throttled by the global api limiter', function (): void {
     config(['profi.rate_limits.api_per_minute' => 1]);
 

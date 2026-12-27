@@ -59,6 +59,7 @@ class Order extends Equatable {
     this.clientPhone,
     this.attachments = const [],
     this.chosenSpecialistId,
+    this.hasReview,
   });
 
   final String id;
@@ -94,6 +95,9 @@ class Order extends Equatable {
   final List<PortfolioPhoto> attachments;
   final String? chosenSpecialistId;
 
+  /// Отзыв по заказу уже оставлен; null — сервер об этом не сообщил.
+  final bool? hasReview;
+
   Order copyWith({
     OrderStatus? status,
     int? bidsCount,
@@ -101,6 +105,7 @@ class Order extends Equatable {
     double? categoryLeadPrice,
     double? categoryContactOpenPrice,
     String? clientPhone,
+    bool? hasReview,
   }) =>
       Order(
         id: id,
@@ -129,6 +134,7 @@ class Order extends Equatable {
         clientPhone: clientPhone ?? this.clientPhone,
         attachments: attachments,
         chosenSpecialistId: chosenSpecialistId ?? this.chosenSpecialistId,
+        hasReview: hasReview ?? this.hasReview,
       );
 
   @override
@@ -137,7 +143,7 @@ class Order extends Equatable {
         categoryLeadPrice, categoryContactOpenPrice, cityId, cityNameRu, cityNameTg,
         districtId, districtNameRu, districtNameTg, addressText, desiredDate, urgency,
         status, bidsCount, createdAt, clientId, clientName, clientPhone, attachments,
-        chosenSpecialistId,
+        chosenSpecialistId, hasReview,
       ];
 }
 

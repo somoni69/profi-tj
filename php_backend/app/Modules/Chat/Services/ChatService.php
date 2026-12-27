@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Бизнес-логика чатов (wave-2, агент H).
@@ -125,6 +126,13 @@ class ChatService implements ChatServiceInterface
 
         $text = $body ?? '';
         $attachmentKey = $attachment?->store("chat/{$chat->id}", 'public_media');
+
+        // Диск настроен с throw = false: сбой записи приходит как false.
+        if ($attachmentKey === false) {
+            throw ValidationException::withMessages([
+                'attachment' => 'Не удалось сохранить фото. Попробуйте ещё раз.',
+            ]);
+        }
 
         try {
             $message = DB::transaction(function () use ($chat, $sender, $text, $attachmentKey): ChatMessage {
