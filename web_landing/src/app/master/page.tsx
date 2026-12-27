@@ -23,36 +23,40 @@ const MONEY = [
 
 export default function MasterPage() {
   return (
-    <div className="mx-auto grid max-w-7xl items-start gap-12 px-4 pb-20 pt-6 sm:px-6 sm:pt-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
-      <div className="lg:sticky lg:top-28">
-        <h1 className="text-balance text-5xl font-extrabold leading-[0.98] tracking-[-0.045em] text-navy sm:text-7xl">
+    <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 pb-20 pt-2 sm:px-6 sm:pt-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-10">
+      <div>
+        <h1 className="text-balance text-4xl font-extrabold leading-[0.98] tracking-[-0.045em] text-navy sm:text-7xl">
           Вы усто? Заказы найдут вас
         </h1>
-        <p className="mt-5 max-w-md text-lg leading-snug text-muted">
+        <p className="mt-5 hidden max-w-md text-lg leading-snug text-muted lg:block">
           Оставьте анкету. Когда сервис запустится, мы активируем ваш профиль.
         </p>
-
-        <dl className="mt-10 border-t-[3px] border-navy">
-          {MONEY.map((item) => (
-            <div
-              key={item.value}
-              className="grid items-center gap-x-6 gap-y-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr]"
-            >
-              <dt className="text-4xl font-bold tracking-[-0.035em] text-navy">{item.value}</dt>
-              <dd className="max-w-xs leading-snug text-muted">{item.text}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
 
-      <div className="rounded-3xl bg-sky p-3 sm:p-4">
+      {/* В разметке анкета идёт раньше цен: на телефоне она должна быть первой. */}
+      <div className="rounded-3xl bg-sky p-3 sm:p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="rounded-2xl bg-white p-5 sm:p-7">
           <h2 className="text-2xl font-bold tracking-tight text-navy">Анкета на минуту</h2>
+          <p className="mt-1 text-sm leading-snug text-muted lg:hidden">
+            Активируем профиль, когда сервис запустится.
+          </p>
           <div className="mt-5">
             <MasterLeadForm />
           </div>
         </div>
       </div>
+
+      <dl className="border-t-[3px] border-navy max-lg:mt-8">
+        {MONEY.map((item) => (
+          <div
+            key={item.value}
+            className="grid items-center gap-x-6 gap-y-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr]"
+          >
+            <dt className="text-4xl font-bold tracking-[-0.035em] text-navy">{item.value}</dt>
+            <dd className="max-w-xs leading-snug text-muted">{item.text}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
