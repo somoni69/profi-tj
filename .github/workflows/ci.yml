@@ -270,4 +270,21 @@ jobs:
           retention-days: 30
       # Compile-smoke: analyze+test не компилируют Gradle/манифест Android.
       # Debug APK ловит битую конфигурацию сборки до релизного дня.
-      - run: flutter build apk --debug
+      # Шаг иногда падает в первые ~35 секунд на неизменённом коде (Gradle и
+      # зависимости каждый раз качаются из сети), поэтому один повтор. Логи без
+      # прав на репозиторий не читаются — причину печатаем в аннотацию.
+      - name: flutter build apk --debug
+        run: |
+          set -o pipefail
+          for attempt in 1 2; do
+            if flutter build apk --debug 2>&1 | tee /tmp/apk.log; then exit 0; fi
+            reason=$(sed -n '/What went wrong/,/\* Try/p' /tmp/apk.log | head -30)
+            [ -n "$reason" ] || reason=$(tail -n 30 /tmp/apk.log)
+            reason=${reason//'%'/'%25'}
+            reason=${reason//$'\r'/}
+            reason=${reason//$'\n'/'%0A'}
+            echo "::warning title=build apk, attempt ${attempt}::${reason}"
+            [ "$attempt" = 2 ] || sleep 30
+          done
+          echo "::error::flutter build apk --debug failed twice, see warnings"
+          exit 1
