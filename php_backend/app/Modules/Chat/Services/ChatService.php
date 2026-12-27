@@ -10,6 +10,7 @@ use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Support\Database\Savepoint;
+use App\Support\Media\PhotoMetadata;
 use App\Support\Push\DeliverPushJob;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -125,6 +126,11 @@ class ChatService implements ChatServiceInterface
         $this->assertParticipant($chat, $sender);
 
         $text = $body ?? '';
+
+        if ($attachment !== null) {
+            PhotoMetadata::strip($attachment);
+        }
+
         $attachmentKey = $attachment?->store("chat/{$chat->id}", 'public_media');
 
         // Диск настроен с throw = false: сбой записи приходит как false.

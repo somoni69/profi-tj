@@ -24,6 +24,7 @@ use App\Modules\Orders\Models\OrderAttachment;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Support\Geo\GeoMatching;
+use App\Support\Media\PhotoMetadata;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -103,6 +104,7 @@ class OrderService
             ]);
 
             foreach ($photos as $index => $photo) {
+                PhotoMetadata::strip($photo);
                 $key = $photo->store("orders/{$order->id}", 'public_media');
 
                 // Диск настроен с throw = false: сбой записи приходит как false.

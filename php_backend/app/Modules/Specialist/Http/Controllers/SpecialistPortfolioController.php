@@ -7,6 +7,7 @@ namespace App\Modules\Specialist\Http\Controllers;
 use App\Modules\Auth\Models\User;
 use App\Modules\Specialist\Http\Requests\StorePortfolioRequest;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
+use App\Support\Media\PhotoMetadata;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class SpecialistPortfolioController
                 $created = [];
 
                 foreach ($photos as $index => $photo) {
+                    PhotoMetadata::strip($photo);
                     $key = $photo->store("portfolio/{$user->id}", 'public_media');
 
                     // store() отдаёт false при ошибке записи (аудит M1):
