@@ -1,17 +1,89 @@
-# profi_tj
+# Profi TJ — мобильное приложение
 
-A new Flutter project.
+Одно приложение для клиента и мастера на Android и iOS. Языки — русский и таджикский, темы — светлая и тёмная.
 
-## Getting Started
+Контракт API: [docs/api-contract.md](../docs/api-contract.md).
 
-This project is a starting point for a Flutter application.
+## Стек
 
-A few resources to get you started if this is your first Flutter project:
+Flutter 3.50.1, flutter_bloc (Cubit), go_router, dio, get_it, freezed, firebase_messaging.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Запуск
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run
+```
+
+> По умолчанию приложение ходит в **боевой API**. Заказы и сообщения из отладочной сборки попадут в настоящую базу.
+
+| Параметр сборки | Назначение |
+|---|---|
+| `--dart-define=API_URL=https://…` | Другой адрес бэкенда, без `/api/v1`. Только HTTPS: Android блокирует HTTP |
+| `--dart-define=FCM_ENABLED=false` | Не запускать Firebase |
+
+## Проверки
+
+```bash
+flutter analyze --no-fatal-infos
+flutter test
+```
+
+Тесты работают без сети на фейковых репозиториях из `test/support/demo/`. В самом приложении демо-режима нет.
+CI требует не меньше 68% покрытия строк и собирает debug APK.
+
+## Структура
+
+```
+lib/
+├── main.dart, app.dart
+├── core/
+│   ├── di/         сборка зависимостей, адрес API
+│   ├── glass/      «стеклянные» панели, диалоги, пикеры
+│   ├── l10n/       тексты app_ru.arb и app_tg.arb
+│   ├── network/    клиент API, токен, офлайн-кэш
+│   ├── push/       регистрация токена FCM
+│   ├── router/     маршруты и защита экранов
+│   └── theme/      цвета и типографика
+└── features/       auth, catalog, chat, orders, profile, specialist, verification, wallet
+```
+
+Внутри `features/*` слои `data` (API и модели), `domain` (сущности и интерфейсы) и `presentation` (Cubit и экраны).
+
+### Навигация
+
+| Вкладка | Клиент | Мастер |
+|---|---|---|
+| 1 | Категории | Лента заказов |
+| 2 | Мои заказы | Мои отклики |
+| 3 | Чаты | Кошелёк |
+| 4 | Профиль | Профиль |
+
+Без входа доступны каталог, анкеты мастеров, черновик заказа и жалоба. Заказ, чат, проверка паспорта, пополнение
+и правка профиля отправляют на вход и после него возвращают обратно.
+
+## Генерация кода
+
+Сгенерированные файлы лежат в git. После правки моделей:
+
+```bash
+dart run build_runner build
+```
+
+После правки текстов (ключ нужен в обоих файлах, `ru` и `tg`):
+
+```bash
+flutter gen-l10n
+```
+
+## Правила
+
+- Деньги приходят строками. Разбирайте и выводите их через `core/utils/money.dart`: там точное округление до двух знаков.
+- Публикация заказа, отклик, открытие контакта и пополнение отправляют `Idempotency-Key`: повтор после обрыва связи не спишет деньги дважды.
+- Фото перед отправкой сжимаются до 300 КБ.
+
+## Чего не хватает для релиза
+
+- **Push.** Нет `google-services.json` и `GoogleService-Info.plist`. Без них приложение работает, но уведомления не приходят.
+- **Подпись Android.** Релизная сборка подписывается debug-ключом (`android/app/build.gradle.kts`), Google Play такую не примет.
+- **iOS.** Нужны ключ APNs и сборка на macOS.

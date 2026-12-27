@@ -1,115 +1,128 @@
-# Profi TJ — Backend Core (Laravel 12, модульный монолит)
+# Profi TJ — бэкенд
 
-Маркетплейс мастеров в Таджикистане (аналог Profi.ru). Единое приложение
-«клиент ↔ специалист», вход по OTP (`+992`), pay-per-lead биллинг с
-неизменяемым ledger, KYC-верификация паспорта, чаты, отзывы, UGC-модерация.
+Модульный монолит на Laravel 12: API для сайта, приложения и операторской панели, плюс админка Filament.
 
-Спека: `../ROADMAP.md`, правила агентов: `../AGENTS.md`,
-API-контракт: `../docs/api-contract.md`.
+Контракт API: [docs/api-contract.md](../docs/api-contract.md). Деплой: [docs/railway-backend.md](../docs/railway-backend.md).
 
 ## Стек
 
-- PHP 8.4 + Laravel 12 + **Octane (FrankenPHP)** — прод на Railway (Docker)
-- **Filament v3** — админ-панель (`/admin`, ресурсы добавляет wave-2)
-- **Sanctum** — API-токены, **spatie/laravel-data** — DTO
-- PostgreSQL 16 + PostGIS (прод), **SQLite `:memory:` (тесты)**
-- Redis (кэш/очереди прод), Predis, Cloudflare R2 (`public_media`, `private_kyc`)
-- **Pest 3** — тесты
+- PHP 8.4, Laravel 12, Octane на FrankenPHP
+- Filament 3 (`/admin`), Sanctum, spatie/laravel-data
+- PostgreSQL + PostGIS и Redis в бою, SQLite `:memory:` в тестах
+- Cloudflare R2 для файлов
+- Pest 3, Pint
 
-## Важно: сервер локально НЕ поднимается
+## Установка и тесты
 
-На дев-машине запрещены `artisan serve`, `octane:start`, `queue:work`,
-PostgreSQL, Redis. Только код и тесты на SQLite. Прод поднимается на Railway.
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan test
+php vendor/bin/pint --test
+```
 
-## Архитектура
+Тестам не нужны PostgreSQL и Redis: `phpunit.xml` сам задаёт SQLite в памяти, кэш `array` и очередь `sync`.
+Проверки, которые есть только в PostgreSQL, выполняет отдельный джоб CI `backend-pgsql`.
+
+`.env.example` рассчитан на бой (`pgsql`, `redis`). Чтобы посмотреть каталог локально, задайте в `.env`
+`DB_CONNECTION=sqlite`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`, `SESSION_DRIVER=file`, уберите `DB_DATABASE`
+и выполните:
+
+```bash
+touch database/database.sqlite
+php artisan migrate --seed
+```
+
+Сидер создаёт 6 городов, 5 районов Душанбе, 5 корневых категорий и 25 подкатегорий. Повторный запуск ничего не дублирует.
+
+ИИ-агентам запускать `serve`, `octane:start`, `queue:work`, PostgreSQL и Redis на машине разработчика нельзя
+([AGENTS.md](../AGENTS.md)).
+
+## Структура
 
 ```
 app/
-├── Enums/                  # shared kernel: UserRole, OrderStatus, BidStatus, ...
-├── Support/
-│   ├── Concerns/HasVersion7Uuids.php   # UUID v7 для всех публичных PK
-│   ├── Contracts/PushNotifierInterface.php
-│   └── Geo/GeoSchema.php               # PostGIS guard (pgsql-only колонки)
-├── Providers/ModulesServiceProvider.php # регистрирует все модули
-└── Modules/
-    ├── Auth/          # User, OTP-контракт (OtpSenderInterface)
-    ├── Catalog/       # City, District, Category
-    ├── Specialist/    # SpecialistProfile, SpecialistService, SpecialistPortfolioItem
-    ├── Verification/  # PassportVerification (KYC, private_kyc)
-    ├── Orders/        # Order, OrderAttachment, OrderBid
-    ├── Billing/       # Wallet, WalletTransaction (immutable ledger), PaymentInvoice
-    ├── Chat/          # Chat, ChatMessage
-    └── Reviews/       # Review, Report
+├── Console/Commands/     выдача доступа в админки, чистка push
+├── Enums/                общие статусы и роли
+├── Filament/             админка /admin
+├── Http/                 JSON API операторской панели, /health, middleware
+├── Modules/
+│   ├── Auth/             вход по коду, профиль, удаление аккаунта
+│   ├── Billing/          кошелёк, журнал операций, пополнение, вебхуки
+│   ├── Catalog/          города, районы, категории
+│   ├── Chat/             чаты и фото в них
+│   ├── Orders/           заказы, отклики, заявки с сайта, подбор мастеров, push
+│   ├── Reviews/          отзывы, рейтинг, жалобы
+│   ├── Specialist/       анкеты, услуги, портфолио, анкеты мастеров с сайта
+│   └── Verification/     проверка паспорта
+├── Providers/
+└── Support/              UUID v7, гео, push, журнал действий администраторов
 ```
 
-Каждый модуль: `{Module}ServiceProvider.php`, `Contracts/`, `Models/`,
-`Services/`, `Http/Controllers/`, `Http/Requests/`, `Events/`, `Jobs/`,
-`DTOs/`, `routes/api.php`.
+Маршруты модулей лежат в `app/Modules/*/routes/api.php`, маршруты операторской панели — в `routes/admin.php`.
+У всех префикс `/api/v1`.
 
-Правила (AGENTS.md): кросс-модульные обращения — только через `Contracts/`,
-DTO и события; баланс — только строками `wallet_transactions` внутри
-`DB::transaction` + `lockForUpdate` (бонус списывается первым); все PK —
-UUID v7; деньги — `decimal:2` строки (`"5.00"`); локализация `name_ru`/`name_tg`.
+### Правила
 
-### Как wave-2 агенту добавить бизнес-логику модуля
+- Модули обращаются друг к другу через `Contracts/`, DTO и события. Исключения перечислены в [AGENTS.md](../AGENTS.md).
+- Баланс меняется только через `WalletService`: строка в `wallet_transactions` внутри транзакции с `lockForUpdate()`.
+- Публичные ID — UUID v7 (`HasVersion7Uuids`). Деньги — `decimal(10,2)`, в API строкой.
+- Колонки и запросы PostGIS выполняются только на `pgsql`. На SQLite работают пары широта и долгота.
 
-1. **Сервис**: `app/Modules/{M}/Services/MyService.php`, реализует контракт
-   из `app/Modules/{M}/Contracts/`.
-2. **Биндинг**: в `{M}ServiceProvider::register()`:
-   `$this->app->bind(Contracts\MyInterface::class, Services\MyService::class);`
-3. **Контроллер**: `app/Modules/{M}/Http/Controllers/MyController.php`
-   (+ FormRequest в `Http/Requests/`).
-4. **Маршруты**: `app/Modules/{M}/routes/api.php` — уже грузятся с префиксом
-   `api/v1` и middleware `api`; `auth:sanctum` навешивайте внутри своих групп:
-   `Route::middleware('auth:sanctum')->group(...)`.
-5. **Тесты**: `tests/Feature/{M}/` (RefreshDatabase подключён автоматически
-   в `tests/Pest.php`), фабрики моделей — в `database/factories/`.
+### Как добавить логику в модуль
 
-`config/profi.php` и миграции владеет core-агент: нужные изменения — в отчёт.
+1. Напишите сервис в `Services/`, при необходимости — интерфейс в `Contracts/`.
+2. Привяжите интерфейс к сервису в `{Module}ServiceProvider::register()`.
+3. Добавьте контроллер, FormRequest и маршрут в `routes/api.php` модуля. Закрытые маршруты оборачивайте в `auth:sanctum`.
+4. Покройте тестом в `tests/Feature/{Module}/`.
+5. Обновите [docs/api-contract.md](../docs/api-contract.md), если изменился API.
 
-## Тесты (SQLite :memory:)
+## Команды
 
-```bash
-export PATH="/c/Users/Farzod/tools/php:$PATH"   # Windows, Git Bash
-cd php_backend
-php artisan test            # или: php vendor/bin/pest
-```
+| Команда | Что делает | Запуск |
+|---|---|---|
+| `profi:admin-login <логин>` | Создаёт администратора операторской панели. Пароль печатается один раз, `--reset` выдаёт новый | вручную |
+| `profi:make-admin <телефон>` | Даёт существующему пользователю роль `admin` или `moderator` (`--role=`) | вручную |
+| `catalog:export [файл]` | Выгружает каталог в JSON для контрактных тестов сайта | вручную |
+| `orders:cancel-stale` | Отменяет заказы без выбранного мастера старше 7 дней | каждый час |
+| `billing:refund-expired-bids` | Возвращает деньги за отклики по отменённым заказам | каждый час |
+| `billing:reconcile-pending-invoices` | Сверяет зависшие счета на пополнение | каждый час |
+| `billing:prune-webhook-quarantine` | Чистит карантин вебхуков | каждый час |
+| `billing:prune-webhook-events` | Чистит события вебхуков | раз в сутки |
+| `orders:prune-idempotency-records` | Чистит ключи идемпотентности | раз в сутки |
+| `push-deliveries:prune` | Чистит отметки о доставке push | раз в сутки |
 
-`phpunit.xml` фиксирует: `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`,
-`CACHE_STORE=array`, `QUEUE_CONNECTION=sync`, `SESSION_DRIVER=array`,
-`MAIL_MAILER=array`, `BROADCAST_CONNECTION=log`, `FILESYSTEM_DISK=local`.
-PostGIS-колонки (`base_location`, `location`) создаются только на `pgsql`
-(guard `App\Support\Geo\GeoSchema`); на SQLite приложение работает через
-пары `lat/lng decimal(10,7)`.
+## Боевая среда
 
-Локальный `.env` — SQLite-файл `database/database.sqlite`:
+Один Docker-образ работает как три сервиса Railway, рядом стоят PostGIS и Redis:
 
-```bash
-php artisan migrate:fresh --seed   # каталог РТ: 6 городов, районы, 30 категорий
-```
+| Сервис | Команда старта | Роль |
+|---|---|---|
+| `api-core` | `sh docker/start-api.sh` | миграции, затем API и Filament |
+| `queue-worker` | `sh docker/start-worker.sh` | очереди `high`, `default`, `low` |
+| `scheduler` | `sh docker/start-scheduler.sh` | команды по расписанию из таблицы выше |
 
-Wave-1 тесты: `tests/Feature/Core/` — миграции, сидер (идемпотентность),
-UUID v7, relations, immutable ledger.
+Без воркера не уходят SMS и push и не зачисляются оплаты. Без планировщика не возвращаются деньги за отклики.
 
-## Деплой на Railway
+Проверка состояния:
 
-Пошаговая инструкция для агента, по текущим `Dockerfile` и `docker/start-*.sh`:
-[docs/railway-backend.md](../docs/railway-backend.md).
+- `GET /up` — процесс отвечает.
+- `GET /health` — база, кэш, хранилище, очередь. Код 503, если недоступны база или кэш. При сбое хранилища код 200 и `status: "degraded"`.
 
-Кратко: один проект, пять сервисов — PostGIS (не обычный Postgres), Redis,
-`api-core`, `queue-worker`, `scheduler`. Корень сборки — `/php_backend`.
-Каталог `docker/FrankenPHP/Caddyfile` в репозитории нет, свой Caddyfile не подкладывать.
+У каждого ответа API есть `X-Request-Id`, по нему запрос находится в логах.
 
-Файлы пользователей — только в Cloudflare R2: `public_media` (аватарки,
-портфолио, фото заказов) и `private_kyc` (паспорта; доступ из админки через
-`temporaryUrl(+5 min)`). На диске контейнера файлы не хранятся.
+## Переменные окружения
 
-## Отклонения/заметки wave-1
+Полный список с пояснениями — в [`.env.example`](.env.example), боевые значения для Railway — в
+[docs/railway-backend.md](../docs/railway-backend.md). Копировать `.env.example` в Railway целиком нельзя.
 
-- Laravel 12.73: фреймворковый `HasUuids` уже генерирует UUID v7; трейт
-  `App\Support\Concerns\HasVersion7Uuids` фиксирует v7 явно (имя из спеки).
-- `personal_access_tokens` (Sanctum) — служебная таблица с autoincrement `id`,
-  `tokenable` — `uuidMorphs` под UUID-пользователей.
-- В каталоге 25 подкатегорий (20 из ТЗ + 5 дополнительных, по одной на корень),
-  чтобы попасть в диапазон «25–30 подкатегорий» из тест-плана.
-- Районов Душанбе 5 (включая «103 мкр» из ТЗ).
+| Группа | Переменные | Если не задать |
+|---|---|---|
+| Коды входа | `TELEGRAM_GATEWAY_TOKEN`, `OSONSMS_LOGIN`, `OSONSMS_PASSWORD` | код не доставляется, войти по телефону нельзя |
+| Файлы | `R2_*` | фото и паспорта не сохраняются |
+| Оплата | `PAYMENTS_MODE`, `SMARTPAY_*`, `ALIF_*`, `DCNEXT_*`, `ESKHATA_*` | пополнение отвечает 503 |
+| Push | `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID`, `FCM_CREDENTIALS_BASE64` | уведомления только пишутся в лог |
+| CORS | `WEB_LANDING_URL` | разрешён только `https://profi.tj` и локальный адрес |
+
+`OTP_FIXED_CODE` действует только при `APP_ENV=local` или `testing`. В бою его не задавайте.

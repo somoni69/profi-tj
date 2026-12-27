@@ -1,169 +1,159 @@
 # Profi TJ — маркетплейс мастеров в Таджикистане
 
-> Рабочее название бренда: **Profi TJ** (утверждается отдельно). Аналог Profi.ru для Таджикистана:
-> клиент публикует заказ, проверенные мастера («усто») откликаются, контакты открываются за плату из кошелька.
-> Валюта — **сомони (TJS)**, города — Душанбе, Худжанд и др. Локализация **ru / tg** с первого дня.
+Клиент публикует заказ, мастера («усто») откликаются, контакты открываются за плату с кошелька мастера.
+Для клиента сервис бесплатный. Валюта — сомони (TJS), интерфейс приложения — русский и таджикский.
+На старте шесть городов: Душанбе, Худжанд, Бохтар, Куляб, Канибадам, Истаравшан.
 
-Приватный монорепозиторий MVP: backend + web-лендинг + мобильное приложение (iOS & Android).
-Полная продуктовая спека — [ROADMAP.md](ROADMAP.md), бизнес-план — [docs/business-roadmap.md](docs/business-roadmap.md),
-API-контракт — [docs/api-contract.md](docs/api-contract.md).
+«Profi TJ» — рабочее название, бренд утверждается отдельно. Репозиторий приватный.
 
----
+## Состав
 
-## Состав монорепо
-
-| Каталог | Стек | Назначение |
+| Каталог | Стек | Что это |
 |---|---|---|
-| `php_backend/` | Laravel 12, PHP 8.4, Pest, PostgreSQL + PostGIS, Redis, Filament | Модульный монолит: API `/api/v1`, админка, ledger кошелька, KYC, модерация |
-| `web_landing/` | Next.js 15 (App Router), TypeScript, Tailwind v4, Vitest | SEO-лендинг и публичные страницы мастеров (`/specialists/[id]`, Schema.org), промо-регистрация усто |
-| `admin-panel/` | Next.js 15, TypeScript, Tailwind v4, Vitest | Операторская панель на JSON API Laravel (`POST /api/desk/*`): вход по OTP существующего `admin`/`moderator`, токен Sanctum (`ability: panel`) только в httpOnly-cookie на сервере Next. Вторая поверхность модерации рядом с Filament; матрица паритета — в [docs/api-contract.md](docs/api-contract.md). Фото паспорта панель не показывает (только Filament, временная ссылка 5 минут) |
-| `app_flutter/` | Flutter 3.50 / Dart, Clean Architecture + BLoC/Cubit, `go_router`, `dio`, `freezed` | Единое приложение Клиент ↔ Специалист, Material 3 (light/dark), ru/tg ARB |
-| `docs/` | Markdown + PDF | Бизнес-роадмап, API-контракт, стартовый роадмап (PDF) |
-| `ROADMAP.md` | Markdown | Продуктово-инженерная спека по спринтам, Dockerfile для Railway |
-| `AGENTS.md` | Markdown | Правила для ИИ-агентов: ограничения, владение файлами, бренд, форматы |
+| [`php_backend/`](php_backend/README.md) | PHP 8.4, Laravel 12, Octane (FrankenPHP), Filament 3, PostgreSQL + PostGIS, Redis | API `/api/v1`, админка Filament `/admin`, кошелёк, проверка паспортов |
+| [`web_landing/`](web_landing/README.md) | Next.js 16, React 19, TypeScript, Tailwind 4 | Сайт: каталог, анкеты мастеров, заявка клиента, анкета мастера, жалобы |
+| [`admin-panel/`](admin-panel/README.md) | Next.js 16, React 19, TypeScript, Tailwind 4 | Операторская панель поверх API |
+| [`app_flutter/`](app_flutter/README.md) | Flutter 3.50.1, BLoC/Cubit, go_router, dio | Одно приложение клиента и мастера для Android и iOS |
+| [`docs/`](docs/) | Markdown, PDF | Контракт API, деплой, аудит, бизнес-план |
 
-Модули backend: `Auth`, `Billing`, `Catalog`, `Chat`, `Orders`, `Reviews`, `Specialist`, `Verification`.
-Кросс-модульные обращения — только через `Contracts/`-интерфейсы, DTO (`spatie/laravel-data`) и события.
+## Где развёрнуто
 
----
+| Часть | Платформа | Адрес |
+|---|---|---|
+| API и Filament | Railway | <https://api-core-production-17f46c0a.up.railway.app> (`/api/v1`, `/admin`) |
+| Сайт | Vercel | <https://profi-tj-web.vercel.app> |
+| Операторская панель | Vercel | <https://profi-tj-admin.vercel.app> |
 
-## Ключевые продуктовые правила
+Пуш в `main` выкатывает всё сам. Vercel собирает сайт и панель сразу, Railway ждёт зелёного CI
+и пересобирает бэкенд, только если изменились файлы в `php_backend/`.
 
-- **Guest Mode**: каталог, анкеты мастеров и черновик заказа доступны без входа. Телефон запрашивается
-  только при публикации заказа или отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`
-  (требования ревью App Store / Google Play).
-- **Роли**: один аккаунт, переключение Клиент ↔ Специалист. Первая активация специалиста создаёт анкету. Деньги при активации не начисляются.
-- **Деньги**: TJS, `decimal(10,2)`, в API — строки (`"5.00"`). ID — UUID-строки (**UUID v7**), даты — ISO 8601.
-- **Ledger неизменяем**: баланс меняется только строками `wallet_transactions` внутри
-  `DB::transaction` + `lockForUpdate()`. Бонусный баланс списывается первым.
-- **Отклики**: 3–10 TJS по категории. Открытие контакта (в том числе выбором мастера) оплачивается отдельно.
-  Отклик без открытых контактов возвращается при отмене или завершении заказа; заказ без выбранного мастера
-  отменяется сам через 7 дней.
-- **KYC**: фото паспорта/селфи только в приватный диск `private_kyc` (S3/R2), доступ через
-  `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`. Бейдж «Паспорт проверен».
-- **Вход**: телефон +992 → OTP из 4 цифр (Telegram или SMS).
+> **Ловушка.** Новый пуш в `main` отменяет идущий CI, и Railway пропускает деплой того коммита.
+> Если следующий коммит не трогает `php_backend/`, правка бэкенда так и не выкатится.
+> После пуша бэкенда проверьте, что деплой в Railway не в статусе `SKIPPED`.
 
----
+Подробная инструкция: [docs/railway-backend.md](docs/railway-backend.md).
 
 ## Быстрый старт
 
-### Требования
-
-- PHP 8.4 CLI + Composer
-- Node.js 24 + npm
-- Flutter 3.50.x / Dart
-- PostgreSQL 16 + PostGIS и Redis — только для полноценного backend-прогона (тесты обходятся без них)
-
-### Backend (`php_backend/`)
+Нужны PHP 8.4 с Composer, Node.js 24 с npm 11 и Flutter 3.50.1. Для тестов PostgreSQL и Redis не нужны.
 
 ```bash
+# Бэкенд
 cd php_backend
-cp .env.example .env          # секреты только локально, .env не коммитится
 composer install
+cp .env.example .env
 php artisan key:generate
-php artisan migrate --seed    # PostgreSQL + PostGIS
-php artisan test              # тесты на SQLite :memory: (PostGIS guarded по драйверу)
-```
+php artisan test
 
-Тесты не требуют PostgreSQL/Redis: `phpunit.xml` использует SQLite `:memory:`,
-`ST_*`-запросы и PostGIS-колонки защищены проверкой драйвера (`pgsql` → PostGIS, иначе Haversine/PHP-fallback).
-
-Прод-деплой: [docs/railway-backend.md](docs/railway-backend.md). Образ — `php_backend/Dockerfile`
-(FrankenPHP + Octane). Очередь и планировщик — отдельные сервисы того же образа.
-Фрагмент Dockerfile в [ROADMAP.md](ROADMAP.md) §6 устарел, по нему не собирать.
-
-### Web (`web_landing/`)
-
-```bash
+# Сайт (без NEXT_PUBLIC_API_URL работает на примерах анкет)
 cd web_landing
 npm ci
-npm run test      # vitest
-npm run build     # next build (SSG/SSR, sitemap, Schema.org)
-npm run dev       # локальная разработка
-```
+npm run dev
 
-Деплой — Vercel. SEO-страницы мастеров генерируются статически из демо-данных и принимают реальные UUID
-(`dynamicParams`), JSON-LD: `Person`, `AggregateRating`, `Review`, `BreadcrumbList`.
-
-### Админка (`admin-panel/`)
-
-```bash
+# Операторская панель (нужен API_URL, см. admin-panel/.env.example)
 cd admin-panel
 npm ci
-npm test
-npm run build
-```
+npm run dev
 
-Панель подключена к боевому API: вход — одноразовый код существующего пользователя с ролью `admin` или `moderator` (учётку панель не создаёт), токен Sanctum остаётся в httpOnly-cookie `profi_admin_token` на сервере Next и в JS не попадает. Модератор видит заказы и жалобы без телефонов и без кнопок записи; запись — только у `admin`. Нужен `API_URL` на уже поднятый Laravel (см. `admin-panel/.env.example`); без него панель честно показывает, что API не настроен. Рядом живёт Filament (`/admin` в `php_backend`) — единственная поверхность с фото паспорта и полным CRUD; операторские действия и права обеих панелей сверяются по матрице паритета в [docs/api-contract.md](docs/api-contract.md).
-
-### Mobile (`app_flutter/`)
-
-```bash
+# Приложение (по умолчанию ходит в боевой API)
 cd app_flutter
 flutter pub get
-flutter analyze
-flutter test
-flutter run                 # боевой API на Railway
+flutter run
 ```
 
-- **API**: по умолчанию боевой бэкенд на Railway; другой адрес — `--dart-define=API_URL=https://…`.
-  Demo-режима в приложении нет, фейковые репозитории для тестов лежат в `test/support/demo/`.
-- Дизайн: **Material 3** (`ColorScheme.fromSeed` + тональные поверхности) + **Liquid Glass** — стеклянный хром
-  поверх контента (панели, диалоги, снекбары, FAB, пикеры, expanding label в нижней навигации), Cupertino-переходы
-  на iOS, хаптик, светлая и тёмная темы. На слабых Android blur снижается автоматически. Лендинг и админка — без стекла.
-- Фото заказов сжимаются `flutter_image_compress` до ≤300 КБ перед загрузкой.
+Каждый блок запускается из корня репозитория. Переменные окружения описаны в README нужной части.
 
----
+ИИ-агентам поднимать серверы на машине разработчика нельзя, правила — в [AGENTS.md](AGENTS.md).
 
-## Тесты и текущее состояние
+## Как устроен продукт
 
-| Часть | Команда | Результат на 11.12.2026 |
+**Вход.** Телефон `+992` и код из 4 цифр: сначала Telegram, при отказе SMS. Каталог, анкеты мастеров
+и черновик заказа доступны без входа, номер спрашивается при публикации или отклике.
+
+**Роли.** Один аккаунт переключается между клиентом и мастером. Анкета мастера создаётся при первом переключении.
+
+**Заказ.**
+
+1. Клиент публикует заказ, подходящие по категории, городу и радиусу мастера получают уведомление.
+2. Мастер откликается. Отклик стоит 3–8 сомони по категории (допустимый диапазон — 3–10).
+3. Клиент открывает контакты или выбирает мастера. С мастера списывается ещё 8–13 сомони, один раз на отклик.
+4. Клиент завершает заказ и может оставить отзыв.
+
+Отклик без открытых контактов возвращается мастеру при отмене или завершении заказа. Заказ без выбранного
+мастера отменяется сам через 7 дней.
+
+**Заявка с сайта** — не заказ. Телефон в ней не подтверждён, мастерам она не рассылается, её разбирает
+администратор в операторской панели.
+
+**Деньги.** Баланс меняется только строками неизменяемого журнала `wallet_transactions`. Бонусный баланс,
+если он есть, списывается первым. Приветственного бонуса нет.
+
+**Паспорта.** Фото паспорта и селфи лежат в закрытом хранилище, посмотреть их можно только в Filament
+по ссылке на 5 минут.
+
+**Форматы API.** Деньги — строки (`"5.00"`), ID — UUID v7, даты — ISO 8601.
+
+## Две админки
+
+| | Filament (`/admin`) | Операторская панель (`admin-panel/`) |
 |---|---|---|
-| Backend | `php artisan test` (+ Pint в CI) | 685 passed (3224 assertions); Pint чист |
-| Web | `npx vitest run && npm run build` | 178 passed, 203 статические страницы |
-| Admin | `npx vitest run && npm run build` | 27 passed |
-| Flutter | `flutter analyze && flutter test` | 62 info (депрекация material.dart), 0 errors/warnings, 255 passed |
+| Вход | телефон и код | логин и пароль |
+| Как выдать доступ | `php artisan profi:make-admin +992XXXXXXXXX` | `php artisan profi:admin-login <логин>` |
+| Фото паспорта | да | нет |
+| Категории | создание, правка, удаление | включить или выключить |
+| Заявки клиентов с сайта | нет | да |
+| Журнал действий | нет | да |
 
-Линт (`npx next lint --max-warnings=0`) у обоих Next-приложений чистый и проверяется в CI.
+Роль `admin` может всё, `moderator` только читает заказы и жалобы, без телефонов.
+Решение по паспорту принимайте в Filament: в панели фото не видно.
+Полная матрица прав — в [docs/api-contract.md](docs/api-contract.md).
 
-Покрыто: OTP-флоу и сессии, переключение роли, ledger и возвраты откликов,
-open-contact/choose и раскрытие телефона, черновик заказа и лимит фото, KYC-статусы, кошелёк и пополнение,
-guest-навигация, локализация ru→tg, модалка отклика, SEO-метаданные и JSON-LD.
+## Проверки
 
-Остаток до сторов (см. ROADMAP, Спринт 5.4): релизные билды `flutter build ipa` / `appbundle` →
-TestFlight / Google Play, push-уведомления (FCM/APNs) с боевым конфигом Firebase. Что ещё открыто по аудиту 11.12.2026 — [docs/audit-report.md](docs/audit-report.md).
+| Часть | Команды |
+|---|---|
+| Бэкенд | `php vendor/bin/pint --test`, `php artisan test` |
+| Сайт и панель | `npm run lint -- --max-warnings=0`, `npm test`, `npm run build` |
+| Приложение | `flutter analyze --no-fatal-infos`, `flutter test` |
 
----
+[CI](.github/workflows/ci.yml) запускает их на каждый пуш в `main` и каждый pull request. Дополнительно он прогоняет
+тесты бэкенда на PostgreSQL + PostGIS, собирает Docker-образ и debug APK и проверяет пороги покрытия у сайта,
+панели и приложения.
 
-## Дизайн и бренд
+## Что ещё не готово
 
-- Палитра: primary deep-blue `#2563EB`, navy-текст `#0F172A`, тёплый акцент amber `#F59E0B`, success `#16A34A`.
-- Web: шрифт Inter, светлая тема. Mobile: Material 3 + Liquid Glass, светлая + тёмная.
-- Тон: «усто» (мастер), сомони (TJS), бейдж «Паспорт проверен». Без неона и кислотных градиентов; glassmorphism запрещён на лендинге и в админке, в мобильном приложении — Liquid Glass (см. выше).
+По состоянию на 27.12.2026:
 
----
+- **Коды входа.** На `api-core` нет ключей Telegram Gateway и OsonSMS, поэтому войти по телефону нельзя.
+- **Файлы.** Хранилище Cloudflare R2 не подключено (`/health` отвечает `storage: fail`): фото заказов, портфолио и паспорта не сохраняются.
+- **Пополнение кошелька.** Выключено (`PAYMENTS_MODE=template`, ответ 503), пока адаптеры Smartpay, Alif, DC Next и Эсхаты не сверены с банками.
+- **Push.** Код готов, но в приложении нет конфига Firebase, а на бэкенде — ключей FCM.
+- **Магазины приложений.** Релизной подписи Android нет, публикаций в Google Play и TestFlight не было.
+
+Остальные открытые пункты — в конце [docs/audit-report.md](docs/audit-report.md).
+
+## Дизайн
+
+- Сайт и приложение: красный `#C8161D`, графит `#17191D`, фон `#F3F4F5`, шрифт Onest. Янтарный `#F59E0B` — для звёзд и предупреждений.
+- Операторская панель: пока прежний синий `#2563EB` и шрифт Inter. Filament использует тот же синий.
+- Приложение: Material 3 и «стеклянные» панели, светлая и тёмная темы. На сайт и в панель стекло не переносится.
 
 ## Документация
 
-- [ROADMAP.md](ROADMAP.md) — спека по спринтам (backend, web, Flutter), чек-листы сторов, Dockerfile.
-- [docs/business-roadmap.md](docs/business-roadmap.md) — бизнес-план, юнит-экономика, этапы запуска.
-- [docs/api-contract.md](docs/api-contract.md) — контракт `/api/v1`: формы ответов, коды ошибок, деньги/UUID/даты.
-- [docs/Profi_TJ_Startup_Roadmap.pdf](docs/Profi_TJ_Startup_Roadmap.pdf) — стартовый роадмап (PDF).
-- [AGENTS.md](AGENTS.md) — правила для ИИ-агентов и параллельной разработки (владение файлами, ограничения).
+| Документ | О чём |
+|---|---|
+| [docs/api-contract.md](docs/api-contract.md) | Эндпоинты, форматы, лимиты, права админок |
+| [docs/railway-backend.md](docs/railway-backend.md) | Деплой бэкенда, переменные, разбор сбоев |
+| [docs/audit-report.md](docs/audit-report.md) | Что закрыто аудитами и что осталось |
+| [docs/business-roadmap.md](docs/business-roadmap.md) | Бизнес-план и этапы запуска |
+| [ROADMAP.md](ROADMAP.md) | Исходная спецификация по спринтам. Dockerfile из раздела 6 устарел |
+| [AGENTS.md](AGENTS.md) | Правила для ИИ-агентов |
+| [docs/Profi_TJ_Startup_Roadmap.pdf](docs/Profi_TJ_Startup_Roadmap.pdf) | Стартовый роадмап |
 
----
+## Безопасность
 
-## Безопасность и приватность
+- Секреты хранятся только в переменных Railway и Vercel и в локальных `.env`. В git лежат лишь `.env.example`.
+- Платёжные вебхуки проверяются по HMAC-подписи и не зачисляются дважды.
+- Аккаунт можно удалить из приложения, данные при этом обезличиваются. Пожаловаться можно без регистрации.
 
-- Секреты (APP_KEY, токены Telegram/SMS-шлюзов, платёжные HMAC, R2-ключи) — только в `.env`,
-  в репозитории лишь пустые `.env.example`.
-- KYC-фото недоступны публично: приватный диск + временные ссылки на 5 минут.
-- UGC-модерация: `POST /reports` (spam / fraud / abuse / other), удаление аккаунта по запросу пользователя.
-- Платёжные вебхуки проверяют криптографическую подпись (HMAC) и идемпотентны.
-
----
-
-## Статус
-
-Приватный репозиторий. MVP функционально завершён (backend + web + Flutter), ведётся подготовка
-к публикации в сторах. Все права защищены.
+Все права защищены.

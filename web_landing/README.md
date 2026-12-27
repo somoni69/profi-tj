@@ -1,78 +1,82 @@
-# Profi TJ — веб-лендинг
+# Profi TJ — сайт
 
-SEO-лендинг маркетплейса мастеров Таджикистана: публичные страницы
-`/[city]/[categorySlug]` и `/specialists/[id]`, промо-регистрация мастеров
-`/master` (лиды → `POST /api/leads` → бэкенд), жалобы гостя
-(`/report` → `POST /api/report` → `POST {API}/api/v1/reports`).
+Публичный сайт маркетплейса: каталог по городам и категориям, анкеты мастеров, заявка клиента и анкета для мастеров.
+
+Боевой адрес: <https://profi-tj-web.vercel.app>. Бэкенд — [`php_backend/`](../php_backend/README.md),
+контракт — [docs/api-contract.md](../docs/api-contract.md).
 
 ## Стек
 
-Next.js 15 (App Router, Turbopack), TypeScript strict, Tailwind v4, Vitest.
-Бэкенд — Laravel (`../php_backend`), контракт — `../docs/api-contract.md`.
+Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind 4, Vitest. Нужны Node.js 24 и npm 11.
 
 ## Запуск
 
 ```bash
 npm ci
-npm run dev        # http://localhost:3000
-npx vitest run     # тесты (контракт каталога, SEO, формы, API-слой)
-npm run build      # SSG/ISR-сборка
+npm run dev                          # http://localhost:3000
+npm test
+npm run lint -- --max-warnings=0
+npm run build
 ```
 
-## Режимы данных
+Переменные необязательны: скопируйте `.env.example` в `.env.local`, если нужен живой API.
 
-- **Demo (по умолчанию):** без `NEXT_PUBLIC_API_URL` страницы рендерятся из
-  `src/lib/demo-data.ts` с пометкой «Пример анкеты». Демо-анкеты **не**
-  попадают в JSON-LD Person/рейтинги и sitemap (аудит H4).
-- **API:** с `NEXT_PUBLIC_API_URL` данные берутся из Laravel
-  (`GET /catalog/*`, `GET /specialists` — все страницы пагинации).
-  При недоступном API реальные анкеты отдают 503, а не soft-404 (M21).
-  Каталог догружается до `meta.last_page`, но не более 20 страниц за выборку:
-  если анкет больше, страница честно показывает «показаны первые N из M»
-  (`TruncationNotice`), молчаливого обрезания нет.
+## Страницы
+
+| Путь | Что там |
+|---|---|
+| `/` | Главная: дом в разрезе с услугами, поиск, форма заявки, частые вопросы |
+| `/[city]/[categorySlug]` | Мастера города по категории |
+| `/specialists/[id]` | Анкета мастера: услуги, портфолио, отзывы |
+| `/master` | Анкета для мастеров, которые хотят подключиться |
+| `/report` | Жалоба без регистрации |
+| `/privacy` | Политика конфиденциальности |
+
+Формы отправляются в серверные обработчики сайта, а те передают их в Laravel:
+
+| Обработчик | Куда уходит | Кто разбирает |
+|---|---|---|
+| `POST /api/requests` | `POST /api/v1/requests` | администратор, раздел «Заявки» |
+| `POST /api/leads` | `POST /api/v1/leads` | администратор, раздел «Лиды» |
+| `POST /api/report` | `POST /api/v1/reports` | администратор, раздел «Жалобы» |
+
+Обработчики проверяют данные и размер запроса и пропускают до 5 отправок за 10 минут с одного IP
+(до 20 на всех, если IP неизвестен). Свои суточные лимиты есть и у бэкенда.
+
+## Откуда берутся данные
+
+- **Без `NEXT_PUBLIC_API_URL`** сайт показывает примеры анкет из `src/lib/demo-data.ts` с пометкой. В sitemap и разметку для поисковиков они не попадают.
+- **С `NEXT_PUBLIC_API_URL`** анкеты приходят из Laravel. За одну выборку загружается не больше 20 страниц, при обрезке сайт пишет «показаны первые N из M».
+- **Боевая сборка на Vercel без `NEXT_PUBLIC_API_URL` падает намеренно**, чтобы примеры не ушли в поиск как настоящие анкеты.
+
+Города и категории зашиты в `src/lib/catalog.ts` и должны совпадать с сидером бэкенда `TajikistanCatalogSeeder`.
+Если каталог изменился, обновите фикстуру. Команда для папки `php_backend`:
+
+```bash
+php artisan catalog:export ../web_landing/src/lib/__tests__/fixtures/backend-catalog.json
+```
+
+Расхождение поймают тесты с обеих сторон.
 
 ## Переменные окружения
 
 | Переменная | Назначение |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | База Laravel API, напр. `https://api.profi.tj` (пусто → demo) |
-| `NEXT_PUBLIC_SITE_URL` | Канонический домен для SEO/sitemap |
-| `NEXT_PUBLIC_TELEGRAM_URL` | Ссылка на Telegram для `/master` до запуска сервиса |
-| `NEXT_PUBLIC_MEDIA_URL` | Домен публичных медиа (whitelist для `next/image`) |
-| `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок оператора платформы с IP клиента (напр. `x-vercel-forwarded-for`). Пусто → IP в бэкенд не форвардится, лимиты `/api/leads` и `/api/report` считаются по IP прокси |
-| `UPSTASH_REDIS_REST_URL` | Upstash Redis REST URL: распределённый burst-лимит `/api/leads` и `/api/report` на все serverless-инстансы. Пусто → счётчик в памяти процесса. Серверная переменная, не NEXT_PUBLIC_ |
-| `UPSTASH_REDIS_REST_TOKEN` | Токен Upstash Redis REST (секрет). Пусто → лимит в памяти процесса |
-
-## Жалобы (гость, без авторизации)
-
-- Кнопка «Пожаловаться на анкету» — на каждой странице `/specialists/[id]`,
-  ведёт на `/report?type=user&id=<uuid>`.
-- `/report` — форма без телефона и логина: тип объекта, причина
-  (`spam|fraud|abuse|other`), комментарий (≤ 2000 символов).
-- `POST /api/report` (route handler) валидирует payload, ограничивает тело
-  16 КБ, режет частоту (5 жалоб / 10 мин на IP, `lib/rate-limit`: память
-  процесса или распределённый счётчик при заданном Upstash REST),
-  ловит ботов honeypot-полем и проксирует нормализованную жалобу на
-  `POST {API}/api/v1/reports`. Без `NEXT_PUBLIC_API_URL` отвечает 503 —
-  модерации без бэкенда нет.
-
-## Каталог
-
-`src/lib/catalog.ts` синхронизирован с сидером бэкенда
-(`TajikistanCatalogSeeder`). Источник правды — бэкенд; fixture
-`src/lib/__tests__/fixtures/backend-catalog.json` генерируется
-`php artisan catalog:export`, расхождения ловят контрактные тесты
-с обеих сторон (vitest + Pest `CatalogContractTest`).
+| `NEXT_PUBLIC_API_URL` | Адрес Laravel без `/api/v1`. В бою обязательна |
+| `NEXT_PUBLIC_SITE_URL` | Канонический домен для SEO, по умолчанию `https://profi.tj` |
+| `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок платформы с IP посетителя, на Vercel `x-vercel-forwarded-for`. Без него суточные лимиты бэкенда по IP общие на всех посетителей |
+| `NEXT_PUBLIC_MEDIA_URL` | Домен хранилища с фото. Без него картинки с этого домена не показываются |
+| `NEXT_PUBLIC_TELEGRAM_URL` | Ссылка на Telegram, только `https://t.me/...` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Общий счётчик лимитов для всех серверов Vercel. Без них у каждого сервера свой. Токен секретный |
 
 ## SEO
 
-- SSG + ISR (`revalidate = 3600`): новые мастера появляются без редеплоя.
-- JSON-LD: `ProfessionalService` + `ItemList` + `BreadcrumbList` на
-  страницах категорий, `Person` — только для реальных анкет.
-- og:image (`/brand/og_image.png`) объявлен в метаданных каждой страницы:
-  Next.js shallow-merge заменяет `openGraph` целиком, поэтому картинку
-  нельзя оставить только в `layout`.
-- Локализация страниц — только ru: tg-версий нет, поэтому hreflang ru/tg
-  не объявляется (несуществующая альтернатива — ложный сигнал поисковику).
-- Год в футере рендерится на клиенте (`CurrentYear`): в статику год не
-  запекается, поэтому после 1 января страница не показывает прошлый год.
+- Страницы категорий и анкет обновляются раз в час без нового деплоя.
+- Разметка Schema.org есть на главной, в категориях и в анкетах. `Person` ставится только настоящим мастерам.
+- Каждая страница должна сама указывать картинку Open Graph: Next.js заменяет блок `openGraph` целиком, а не дополняет.
+- Сайт только на русском, поэтому `hreflang` не указывается.
+
+## Деплой
+
+Vercel собирает проект `profi-tj-web` из `main`, корневая папка — `web_landing`.
+Если деплоите через CLI, запускайте его из корня репозитория.
