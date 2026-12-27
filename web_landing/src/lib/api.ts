@@ -10,6 +10,7 @@
  * проверен» на час.
  */
 
+import { cache } from "react";
 import { getApiBaseUrl, isAllowedMediaUrl, isUuid, isValidIp } from "./config";
 import { getDemoSpecialist, getDemoSpecialists } from "./demo-data";
 import { UI_LOCALE } from "./i18n";
@@ -221,7 +222,12 @@ export async function getCategoryPageSpecialists(
   };
 }
 
-export async function getSpecialist(  id: string,
+/**
+ * cache(): generateMetadata и сама страница берут анкету одним запросом.
+ * Встроенная мемоизация fetch здесь не работает — её отключает `signal`.
+ */
+export const getSpecialist = cache(async function getSpecialist(
+  id: string,
 ): Promise<ApiResult<SpecialistProfile | null>> {
   if (!getApiBaseUrl()) {
     return { data: getDemoSpecialist(id) ?? null, source: "demo" };
@@ -245,7 +251,7 @@ export async function getSpecialist(  id: string,
     }
     throw error;
   }
-}
+});
 
 /**
  * Отправка заявки мастера на бэкенд (POST /api/v1/leads, api-contract.md §Specialist).

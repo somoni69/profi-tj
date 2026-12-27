@@ -9,8 +9,8 @@ use App\Modules\Chat\Contracts\ChatServiceInterface;
 use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
-use App\Support\Contracts\PushNotifierInterface;
 use App\Support\Database\Savepoint;
+use App\Support\Push\DeliverPushJob;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -23,14 +23,10 @@ use Illuminate\Support\Str;
  *
  * Кросс-модульные эффекты:
  * - открывает чат по DTO отклика (order, client, specialist);
- * - push второму участнику через PushNotifierInterface (реализация модуля D).
+ * - push второму участнику через очередь (DeliverPushJob).
  */
 class ChatService implements ChatServiceInterface
 {
-    public function __construct(
-        private readonly PushNotifierInterface $pushNotifier,
-    ) {}
-
     /**
      * Идемпотентное открытие чата по отклику: UNIQUE(order_id, specialist_id).
      */
@@ -157,16 +153,20 @@ class ChatService implements ChatServiceInterface
 
         // Best-effort: сообщение уже сохранено, сбой push не должен давать 500
         // (отправитель повторил бы его и получил дубль).
-        rescue(fn () => $this->pushNotifier->send(
-            $recipient,
-            $tg ? 'Паёми нав' : 'Новое сообщение',
-            Str::limit($pushBody, 100),
-            [
-                'type' => 'chat_message',
-                'chat_id' => $chat->id,
-                'order_id' => $chat->order_id,
-            ],
-        ), report: true);
+        // Блок, а не стрелочная функция: PendingDispatch должен отправиться
+        // внутри rescue, а не после выхода из него.
+        rescue(function () use ($recipient, $tg, $pushBody, $chat): void {
+            DeliverPushJob::dispatch(
+                $recipient,
+                $tg ? 'Паёми нав' : 'Новое сообщение',
+                Str::limit($pushBody, 100),
+                [
+                    'type' => 'chat_message',
+                    'chat_id' => $chat->id,
+                    'order_id' => $chat->order_id,
+                ],
+            );
+        }, report: true);
 
         return $message;
     }

@@ -8,11 +8,11 @@ import { getTelegramUrl } from "@/lib/config";
 import type { LeadSubmitResult } from "@/lib/types";
 import {
   MAX_REQUEST_DESCRIPTION,
-  clientRequestFromPayload,
   formatPhoneInput,
+  normalizePhone,
   validateClientRequest,
   type ClientRequestErrors,
-} from "@/lib/validation";
+} from "@/lib/form-input";
 
 interface ClientRequestFormProps {
   citySlug: string;
@@ -46,12 +46,10 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...clientRequestFromPayload({
-            description,
-            phone,
-            city_slug: citySlug,
-            category_slug: categorySlug,
-          }),
+          phone: normalizePhone(phone),
+          city_slug: citySlug,
+          category_slug: categorySlug,
+          description: description.trim(),
           trap_field: trap,
         }),
       });

@@ -28,6 +28,14 @@ describe("DeskShell: проверка сессии", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("запрашивает стол, не дожидаясь ответа о сессии", () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DeskShell>раздел</DeskShell>);
+
+    expect(fetchMock.mock.calls.map((call) => (call as unknown[])[0])).toEqual(["/api/desk", "/api/session"]);
+  });
+
   it("без сессии уводит на вход", async () => {
     stubSession(401);
     render(<DeskShell>раздел</DeskShell>);

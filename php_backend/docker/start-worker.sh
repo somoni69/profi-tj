@@ -19,7 +19,7 @@ while true; do
   # --timeout=60 < retry_after=90 (config/queue.php): иначе задача может
   # выполниться дважды (аудит M26).
   php artisan queue:work redis \
-    --sleep=3 \
+    --sleep=1 \
     --tries=3 \
     --timeout=60 \
     --max-time=3600 || echo "queue-worker exited with status $?" >&2

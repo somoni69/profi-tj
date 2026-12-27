@@ -61,23 +61,17 @@ class Chat extends Model
     /**
      * Последнее сообщение чата.
      *
-     * Раньше здесь был latestOfMany('created_at'): Laravel строит подзапрос
-     * с max(id) по PK, а в PostgreSQL 16 нет агрегата max(uuid) (его добавили
-     * только в PG 20) — GET /chats падал с «function max(uuid) does not exist».
-     *
-     * Поэтому «одно из многих» собрано вручную: id последнего сообщения
-     * ищем подзапросом с LIMIT 1 (индекс chat_messages(chat_id, created_at)
-     * покрывает поиск). В отличие от hasOne()->orderByDesc() тянет ровно
-     * одно сообщение на чат, а не всю переписку — как и было на latestOfMany.
+     * latestOfMany() здесь нельзя: он берёт max(id), а max(uuid) в PostgreSQL
+     * нет. limit(1) при eager load Laravel превращает в row_number() с
+     * разбиением по chat_id: один проход по сообщениям страницы чатов вместо
+     * коррелированного подзапроса на каждую строку переписки.
      */
     public function lastMessage(): HasOne
     {
         return $this->hasOne(ChatMessage::class)
-            ->whereRaw(
-                'chat_messages.id = (select lm.id from chat_messages lm'
-                .' where lm.chat_id = chat_messages.chat_id'
-                .' order by lm.created_at desc, lm.id desc limit 1)'
-            );
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(1);
     }
 
     protected static function newFactory(): ChatFactory

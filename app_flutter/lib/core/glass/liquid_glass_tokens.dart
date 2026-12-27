@@ -50,8 +50,10 @@ class LiquidGlassTokens {
   static const Color solidDark = Color(0xFF17191D);
 
   static bool reduceTransparency(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return media.accessibleNavigation || media.highContrast;
+    // Точечные подписки: MediaQuery.of перестраивал бы всё стекло на каждый
+    // кадр выезда клавиатуры.
+    return MediaQuery.accessibleNavigationOf(context) ||
+        MediaQuery.highContrastOf(context);
   }
 
   static Color fill(ColorScheme scheme, {required bool solid}) {

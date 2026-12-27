@@ -9,7 +9,7 @@ import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { getSpecialist } from "@/lib/api";
 import { findCategory, findCity } from "@/lib/catalog";
-import { getSiteUrl, getTelegramUrl, isAllowedMediaUrl, isUuid } from "@/lib/config";
+import { getApiBaseUrl, getSiteUrl, getTelegramUrl, isAllowedMediaUrl, isUuid } from "@/lib/config";
 import { DEMO_SPECIALISTS } from "@/lib/demo-data";
 import { experienceLabel, ordersLabel, priceUnitLabel, ratingLabel, reviewsLabel } from "@/lib/labels";
 import {
@@ -43,6 +43,9 @@ function formatDate(iso: string): string {
 
 /** Demo-анкеты prerender-ятся статически; реальные UUID бэкенда — по запросу. */
 export function generateStaticParams(): PageParams[] {
+  // С настоящим API демо-id там нет: это 12 лишних запросов с ответом 404
+  // из лимита 60/мин на каждой сборке.
+  if (getApiBaseUrl()) return [];
   return DEMO_SPECIALISTS.map((specialist) => ({ id: specialist.id }));
 }
 

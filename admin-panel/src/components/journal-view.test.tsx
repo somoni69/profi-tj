@@ -147,4 +147,17 @@ describe("JournalView", () => {
     expect(within(table).getByText("Блокировка пользователя")).toBeInTheDocument();
     expect(journalCalls(fetchMock).length).toBeGreaterThanOrEqual(2);
   });
+
+  it("недописанный ID администратора не шлёт повторных запросов", async () => {
+    const fetchMock = stubFetch("admin", () => jsonResponse(journalPayload([ROW]), 200));
+    await loadDesk();
+
+    const user = userEvent.setup();
+    render(<JournalView />);
+    await screen.findByRole("table");
+
+    await user.type(screen.getByLabelText("ID администратора"), "018f5a10");
+
+    expect(journalCalls(fetchMock)).toHaveLength(1);
+  });
 });

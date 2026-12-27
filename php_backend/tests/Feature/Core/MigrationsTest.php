@@ -90,9 +90,11 @@ it('records all core migrations in the migration log', function () {
 
 it('adds hot-path indexes for feed, my lists, geo bbox and refund cron', function () {
     $expected = [
-        'orders' => ['orders_feed_idx', 'orders_client_created_idx', 'orders_location_bbox_idx'],
+        'orders' => ['orders_feed_idx', 'orders_client_created_idx', 'orders_location_bbox_idx', 'orders_status_created_idx'],
         'order_bids' => ['order_bids_specialist_created_idx', 'order_bids_status_created_idx'],
         'specialist_profiles' => ['specialist_profiles_bbox_idx'],
+        'users' => ['users_city_id_index'],
+        'reviews' => ['reviews_specialist_created_idx'],
         'chats' => ['chats_client_last_message_idx', 'chats_specialist_last_message_idx'],
     ];
 

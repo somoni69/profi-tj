@@ -109,6 +109,38 @@ describe("loadDesk", () => {
   });
 });
 
+describe("loadDesk: порядок ответов", () => {
+  it("старый ответ, пришедший позже нового, не перетирает строки", async () => {
+    const resolvers: Array<(value: Response) => void> = [];
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => resolvers.push(resolve))));
+    const fresh = deskPayload();
+    fresh.data.users = [];
+
+    const first = loadDesk();
+    const second = loadDesk();
+    resolvers[1](jsonResponse(fresh, 200));
+    await second;
+    resolvers[0](jsonResponse(deskPayload(), 200));
+    await first;
+
+    expect(getAdminData().users).toHaveLength(0);
+  });
+
+  it("ответ, пришедший после выхода, не возвращает строки", async () => {
+    const pendingGet: { resolve?: (value: Response) => void } = {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => {
+      pendingGet.resolve = resolve;
+    })));
+
+    const load = loadDesk();
+    resetDesk();
+    pendingGet.resolve?.(jsonResponse(deskPayload(), 200));
+    await load;
+
+    expect(getAdminData().users).toHaveLength(0);
+  });
+});
+
 describe("mutate", () => {
   it("успех: сообщение success и перезагрузка строк", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

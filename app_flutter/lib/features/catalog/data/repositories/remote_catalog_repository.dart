@@ -11,6 +11,10 @@ class RemoteCatalogRepository implements CatalogRepository {
   final ApiClient _api;
   final OfflineCache? _cache;
 
+  /// Незавершённые запросы каталога: лента и цены лида спрашивают его
+  /// одновременно. Результат после ответа не хранится.
+  final Map<String, Future<dynamic>> _inFlight = {};
+
   @override
   Future<List<Category>> categories() async {
     final data = await _cachedGet('catalog.categories', '/catalog/categories');
@@ -23,7 +27,12 @@ class RemoteCatalogRepository implements CatalogRepository {
     return jsonList(data).map((e) => CityModel.fromJson(e).toEntity()).toList();
   }
 
-  Future<dynamic> _cachedGet(String key, String path) {
+  Future<dynamic> _cachedGet(String key, String path) =>
+      _inFlight[key] ??= _fetch(key, path).whenComplete(() {
+        _inFlight.remove(key);
+      });
+
+  Future<dynamic> _fetch(String key, String path) {
     final cache = _cache;
     if (cache == null) return _api.get(path);
     return cache.getOrFetch(key, () => _api.get(path));

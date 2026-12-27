@@ -13,8 +13,8 @@ use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Billing\Models\WebhookQuarantine;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
 use App\Modules\Billing\Support\Money;
-use App\Support\Contracts\PushNotifierInterface;
 use App\Support\Database\Savepoint;
+use App\Support\Push\DeliverPushJob;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -49,9 +49,6 @@ class PaymentService
         private readonly PaymentProviderRegistry $providers,
         private readonly WalletServiceInterface $wallets,
         private readonly WebhookQuarantinePruner $quarantinePruner,
-        // Опционален: ручные сборки сервиса в тестах без контейнера
-        // работают без push (деньги от него не зависят).
-        private readonly ?PushNotifierInterface $pushNotifier = null,
     ) {}
 
     /**
@@ -417,7 +414,7 @@ class PaymentService
      */
     private function pushTopupCredited(PaymentInvoice $invoice): void
     {
-        if ($this->pushNotifier === null || $invoice->user === null) {
+        if ($invoice->user === null) {
             return;
         }
 
@@ -425,14 +422,22 @@ class PaymentService
         $tg = ($user->locale ?? 'ru') === 'tg';
         $amount = (string) $invoice->amount_tjs;
 
-        rescue(fn () => $this->pushNotifier->send(
-            $user,
-            $tg ? 'Тавозун пур шуд' : 'Баланс пополнен',
-            $tg
-                ? "Маблағи {$amount} сомонӣ ба тавозун илова шуд."
-                : "Пополнение на {$amount} TJS зачислено.",
-            ['type' => 'topup_credited', 'invoice_id' => $invoice->id],
-        ), report: true);
+        $invoiceId = $invoice->id;
+
+        // После коммита: блокировка инвойса не держится на время похода в FCM,
+        // а откатившееся зачисление не присылает уведомление.
+        DB::afterCommit(function () use ($user, $tg, $amount, $invoiceId): void {
+            rescue(function () use ($user, $tg, $amount, $invoiceId): void {
+                DeliverPushJob::dispatch(
+                    $user,
+                    $tg ? 'Тавозун пур шуд' : 'Баланс пополнен',
+                    $tg
+                        ? "Маблағи {$amount} сомонӣ ба тавозун илова шуд."
+                        : "Пополнение на {$amount} TJS зачислено.",
+                    ['type' => 'topup_credited', 'invoice_id' => $invoiceId],
+                );
+            }, report: true);
+        });
     }
 
     private function rememberWebhook(string $provider, string $rawBody, string $invoiceId): PaymentWebhookEvent

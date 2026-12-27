@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/paged.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../domain/entities.dart';
@@ -105,20 +106,22 @@ class FeedCubit extends Cubit<FeedState> {
     final reuseCatalog = state.categories.isNotEmpty && state.cities.isNotEmpty;
     emit(state.copyWith(loading: true));
     try {
-      final categoriesFuture = reuseCatalog
-          ? Future.value(state.categories)
-          : _catalog.categories();
-      final citiesFuture = reuseCatalog
-          ? Future.value(state.cities)
-          : _catalog.cities();
-      final feedFuture = _repository.feed(
-        categoryId: state.categoryId,
-        cityId: state.cityId,
-        districtId: state.districtId,
-      );
-      final categories = await categoriesFuture;
-      final cities = await citiesFuture;
-      final result = await feedFuture;
+      // Future.wait, а не await по очереди: иначе ранний сбой ленты, пока
+      // ждём каталог, уходил бы в зону как необработанный.
+      final results = await Future.wait<Object>([
+        reuseCatalog
+            ? Future.value(state.categories)
+            : _catalog.categories(),
+        reuseCatalog ? Future.value(state.cities) : _catalog.cities(),
+        _repository.feed(
+          categoryId: state.categoryId,
+          cityId: state.cityId,
+          districtId: state.districtId,
+        ),
+      ]);
+      final categories = results[0] as List<Category>;
+      final cities = results[1] as List<City>;
+      final result = results[2] as Page<Order>;
       if (isClosed) return;
       emit(state.copyWith(
         loading: false,

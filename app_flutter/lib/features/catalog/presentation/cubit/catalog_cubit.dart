@@ -57,8 +57,12 @@ class CatalogCubit extends Cubit<CatalogState> {
   Future<void> load() async {
     emit(state.copyWith(loading: true));
     try {
-      final categories = await _repository.categories();
-      final cities = await _repository.cities();
+      final results = await Future.wait<Object>([
+        _repository.categories(),
+        _repository.cities(),
+      ]);
+      final categories = results[0] as List<Category>;
+      final cities = results[1] as List<City>;
       if (isClosed) return;
       emit(state.copyWith(loading: false, categories: categories, cities: cities));
     } on Failure catch (failure) {

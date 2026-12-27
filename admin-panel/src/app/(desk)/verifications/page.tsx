@@ -1,4 +1,4 @@
-import { VerificationsView } from "@/components/views";
+import { VerificationsView } from "@/components/verifications-view";
 
 export default function Page() {
   return <VerificationsView />;

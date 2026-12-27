@@ -10,6 +10,7 @@ import {
   targetTitle,
 } from "@/lib/labels";
 import {
+  buildJournalQuery,
   emptyJournalFilters,
   fetchJournal,
   formatActionMeta,
@@ -47,14 +48,16 @@ export function JournalView() {
   // который ругается правило react-hooks/set-state-in-effect).
   const [loaded, setLoaded] = useState<{ key: string; result: JournalResult } | null>(null);
 
-  const requestKey = `${filters.action}|${filters.targetType}|${filters.actorId}|${filters.from}|${filters.to}|${page}|${reload}`;
+  // Ключ — сам запрос: недописанный UUID или дата его не меняют и повторно не грузят.
+  const query = buildJournalQuery(filters, page);
+  const requestKey = `${query}|${reload}`;
   const result = loaded !== null && loaded.key === requestKey ? loaded.result : null;
   const loading = loaded === null || loaded.key !== requestKey;
 
   useEffect(() => {
     if (forbiddenByRole) return;
     const controller = new AbortController();
-    void fetchJournal(filters, page, controller.signal).then((next) => {
+    void fetchJournal(query, controller.signal).then((next) => {
       if (controller.signal.aborted) return;
       setLoaded({ key: requestKey, result: next });
       if (next.status === "unauthorized") {
@@ -70,7 +73,7 @@ export function JournalView() {
       }
     });
     return () => controller.abort();
-  }, [filters, page, reload, forbiddenByRole, requestKey]);
+  }, [query, forbiddenByRole, requestKey]);
 
   function updateFilter(next: Partial<JournalFilters>) {
     setFilters((current) => ({ ...current, ...next }));

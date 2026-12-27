@@ -59,9 +59,15 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
   Future<void> load() async {
     emit(state.copyWith(loading: true));
     try {
-      final profile = await _repository.myProfile();
-      final cities = await _catalog.cities();
-      final categories = await _catalog.categories();
+      // Запросы независимы — ждём их разом, а не по очереди.
+      final results = await Future.wait<Object>([
+        _repository.myProfile(),
+        _catalog.cities(),
+        _catalog.categories(),
+      ]);
+      final profile = results[0] as SpecialistProfile;
+      final cities = results[1] as List<City>;
+      final categories = results[2] as List<Category>;
       if (isClosed) return;
       emit(state.copyWith(
         loading: false,

@@ -10,6 +10,7 @@ use App\Modules\Verification\Events\VerificationApproved;
 use App\Modules\Verification\Events\VerificationRevoked;
 use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Contracts\PushNotifierInterface;
+use App\Support\Push\DeliverPushJob;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -173,9 +174,8 @@ final class PassportDecision
             return;
         }
 
-        rescue(
-            fn () => app(PushNotifierInterface::class)->send($user, $title, $body, $data),
-            report: true,
-        );
+        rescue(function () use ($user, $title, $body, $data): void {
+            DeliverPushJob::dispatch($user, $title, $body, $data);
+        }, report: true);
     }
 }

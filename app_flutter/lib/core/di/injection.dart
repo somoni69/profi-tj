@@ -88,7 +88,8 @@ Future<void> configureDependencies({
     // Push-регистрация: провайдер с настоящим Firebase — только если
     // инициализация нашла конфиг проекта, иначе заглушка без токена
     // (приложение работает, push просто нет). Сервис сам глотает сбои.
-    final pushProvider = await createPushTokenProvider();
+    // Инициализацию не ждём: она не должна задерживать первый кадр.
+    final pushProvider = LazyPushTokenProvider(createPushTokenProvider());
     getIt.registerSingleton<PushRegistrationService>(
       PushRegistrationService(
         provider: pushProvider,

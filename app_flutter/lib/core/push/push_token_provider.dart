@@ -58,13 +58,32 @@ class UnavailablePushTokenProvider implements PushTokenProvider {
   Stream<String> get onTokenRefresh => const Stream.empty();
 }
 
+/// Провайдер, который ещё инициализируется: старт приложения не ждёт
+/// Firebase, а первые обращения дожидаются готовности.
+class LazyPushTokenProvider implements PushTokenProvider {
+  LazyPushTokenProvider(this._provider);
+
+  final Future<PushTokenProvider> _provider;
+
+  @override
+  Future<void> requestPermission() async =>
+      (await _provider).requestPermission();
+
+  @override
+  Future<String?> getToken() async => (await _provider).getToken();
+
+  @override
+  Stream<String> get onTokenRefresh =>
+      Stream.fromFuture(_provider).asyncExpand((p) => p.onTokenRefresh);
+}
+
 /// Подобрать провайдер по наличию конфига: инициализация Firebase без
 /// google-services.json бросает — тогда честно уходим в заглушку.
 Future<PushTokenProvider> createPushTokenProvider() async {
   if (!fcmEnabled) return UnavailablePushTokenProvider();
   try {
-    // Таймаут обязателен: configureDependencies ждёт этот Future до runApp,
-    // зависшая инициализация без конфига не должна держать splash вечно.
+    // Таймаут обязателен: зависшая инициализация без конфига не должна
+    // держать регистрацию push вечно.
     await Firebase.initializeApp().timeout(const Duration(seconds: 10));
     return FirebasePushTokenProvider();
   } catch (_) {

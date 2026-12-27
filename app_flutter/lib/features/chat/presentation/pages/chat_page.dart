@@ -268,7 +268,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.75,
+              maxWidth: MediaQuery.sizeOf(context).width * 0.75,
             ),
             decoration: BoxDecoration(
               color: mine ? scheme.primary : scheme.surfaceContainerHighest,

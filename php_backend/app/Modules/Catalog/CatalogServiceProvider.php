@@ -9,6 +9,7 @@ use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
+use App\Modules\Catalog\Models\District;
 use App\Modules\Catalog\Services\EloquentCatalogReader;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,9 @@ class CatalogServiceProvider extends ServiceProvider
         Category::deleted($forget);
         City::saved($forget);
         City::deleted($forget);
+        // Районы входят в ответ /catalog/cities.
+        District::saved($forget);
+        District::deleted($forget);
 
         Route::middleware('api')
             ->prefix('api/v1')

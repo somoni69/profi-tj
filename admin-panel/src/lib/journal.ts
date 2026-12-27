@@ -7,7 +7,8 @@ export const JOURNAL_PER_PAGE = 20;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTION_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 const TARGET_PATTERN = /^[a-z][a-z0-9_]*$/;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+// Год с ведущим нулём — это ещё не дописанное поле даты (0002, 0020, 0202).
+const DATE_PATTERN = /^[1-9]\d{3}-\d{2}-\d{2}$/;
 const ISO_PARTS = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/;
 
 export interface JournalFilters {
@@ -169,12 +170,8 @@ export function formatActionMeta(meta: Record<string, unknown> | null): string {
   return parts.length > 0 ? parts.join("; ") : "—";
 }
 
-export async function fetchJournal(
-  filters: JournalFilters,
-  page: number,
-  signal?: AbortSignal,
-): Promise<JournalResult> {
-  const query = buildJournalQuery(filters, page);
+/** `query` — результат buildJournalQuery(). */
+export async function fetchJournal(query: string, signal?: AbortSignal): Promise<JournalResult> {
   let response: Response;
   try {
     response = await fetch(`/api/journal?${query}`, {

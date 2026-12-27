@@ -7,7 +7,9 @@ import "./globals.css";
 
 const onest = Onest({
   variable: "--font-onest",
-  subsets: ["latin", "cyrillic", "cyrillic-ext"],
+  // subsets управляет только preload: @font-face для остальных диапазонов
+  // (в том числе таджикских букв, cyrillic-ext) остаётся и грузится по запросу.
+  subsets: ["latin", "cyrillic"],
   display: "swap",
 });
 

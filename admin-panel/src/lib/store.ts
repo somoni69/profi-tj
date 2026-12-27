@@ -101,6 +101,9 @@ function clearRows() {
 }
 
 export function resetDesk(): void {
+  // Ответ, отправленный до выхода, не должен вернуть строки в очищенный стор.
+  loadSeq += 1;
+  latestLoad = Promise.resolve();
   clearRows();
   notice = null;
   status = "loading";
@@ -108,20 +111,40 @@ export function resetDesk(): void {
   emit();
 }
 
-export async function loadDesk(): Promise<void> {
+let loadSeq = 0;
+let latestLoad: Promise<void> = Promise.resolve();
+
+export function fetchDesk(): Promise<Response> {
+  return fetch("/api/desk", { headers: { Accept: "application/json" } });
+}
+
+/**
+ * Применяется только ответ на самый свежий запрос: после двух действий подряд
+ * старый ответ не должен перетереть новые строки.
+ * `request` — уже отправленный fetchDesk(), чтобы не ждать проверки сессии.
+ */
+export function loadDesk(request?: Promise<Response>): Promise<void> {
+  loadSeq += 1;
+  latestLoad = runLoad(loadSeq, request);
+  return latestLoad;
+}
+
+async function runLoad(seq: number, request?: Promise<Response>): Promise<void> {
   // Строки не сбрасываем: повторная загрузка после действия не должна мигать пустой таблицей.
   if (data === emptyData) status = "loading";
   emit();
 
   let response: Response;
   try {
-    response = await fetch("/api/desk", { headers: { Accept: "application/json" } });
+    response = await (request ?? fetchDesk());
   } catch {
+    if (seq !== loadSeq) return latestLoad;
     status = "error";
     setNotice({ text: "Сервер админки недоступен. Проверьте сеть.", tone: "error" });
     emit();
     return;
   }
+  if (seq !== loadSeq) return latestLoad;
 
   if (response.status === 401) {
     window.location.replace("/login");
@@ -137,6 +160,7 @@ export async function loadDesk(): Promise<void> {
   const payload = (await response.json().catch(() => null)) as {
     data?: AdminData & { role: "admin" | "moderator"; stats: DeskStats };
   } | null;
+  if (seq !== loadSeq) return latestLoad;
   if (!payload?.data) {
     // 200 с HTML от прокси не должен оставлять вечное «Загружаем данные…».
     status = "error";

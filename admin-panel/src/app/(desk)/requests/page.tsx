@@ -1,4 +1,4 @@
-import { RequestsView } from "@/components/views";
+import { RequestsView } from "@/components/requests-view";
 
 export default function Page() {
   return <RequestsView />;

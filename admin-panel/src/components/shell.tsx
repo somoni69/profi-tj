@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { queueCounts } from "@/lib/queues";
-import { dismissNotice, loadDesk, notify, resetDesk, useAdminData, useAdminNotice, useAdminStats } from "@/lib/store";
+import { dismissNotice, fetchDesk, loadDesk, notify, resetDesk, useAdminData, useAdminNotice, useAdminStats } from "@/lib/store";
 import { Logo } from "./Logo";
 import { NAV_GROUPS, NavList } from "./nav";
 import { Button } from "./ui";
@@ -32,6 +32,9 @@ export function DeskShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    // Данные стола запрашиваем параллельно с сессией, применяем только после неё.
+    const desk = fetchDesk();
+    desk.catch(() => {});
     void fetch("/api/session", { headers: { Accept: "application/json" } })
       .then(async (response) => {
         if (cancelled) return;
@@ -52,7 +55,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
         }
         const payload = (await response.json()) as { data: AdminSession };
         setSession(payload.data);
-        void loadDesk();
+        void loadDesk(desk);
       })
       .catch(() => {
         if (!cancelled) {

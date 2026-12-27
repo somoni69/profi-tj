@@ -48,6 +48,7 @@ RUN composer dump-autoload --optimize --no-dev
 # на старте в /app/public, куда www-data писать не может.
 RUN mkdir -p /app/storage/framework/cache/data /app/storage/framework/sessions /app/storage/framework/views /app/storage/logs /app/storage/app/public /app/storage/app/private \
     && cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
+    && cp docker/php.ini /usr/local/etc/php/conf.d/zz-profi.ini \
     && php artisan filament:assets \
     && mkdir -p /data/caddy /config/caddy \
     && chown -R www-data:www-data /app/storage /app/bootstrap/cache /data /config

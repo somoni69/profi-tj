@@ -96,23 +96,18 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     emit(state.copyWith(loading: true));
     await _flushPendingViewed();
     try {
-      final order = await _repository.byId(orderId);
-      var bids = const <Bid>[];
-      var bidsHasMore = false;
-      var bidsPage = 1;
-      var bidsLoaded = false;
-      try {
-        final page = await _repository.bidsForOrder(orderId);
-        bids = page.items;
-        bidsHasMore = page.hasMore;
-        bidsPage = page.currentPage;
-        bidsLoaded = true;
-      } on NotFoundFailure {
-        // Специалист видит заказ без откликов клиента: список доступен только
-        // владельцу (бэкенд отдаёт 404). Это штатный путь, а не ошибка.
-        // Любой другой сбой (500/429/401) пробрасывается наружу — иначе
-        // страница показывала бы «Откликов пока нет» вместо ошибки с повтором.
-      }
+      // Заказ и отклики запрашиваются параллельно: экран ждёт один
+      // круг до сервера, а не два.
+      final results = await Future.wait<Object?>([
+        _repository.byId(orderId),
+        _bidsOrNull(),
+      ]);
+      final order = results[0]! as Order;
+      final page = results[1] as Page<Bid>?;
+      final bids = page?.items ?? const <Bid>[];
+      final bidsHasMore = page?.hasMore ?? false;
+      final bidsPage = page?.currentPage ?? 1;
+      final bidsLoaded = page != null;
       if (isClosed) return;
       emit(
         state.copyWith(
@@ -129,6 +124,19 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
+    }
+  }
+
+  /// Первая страница откликов; null — список этому пользователю недоступен.
+  Future<Page<Bid>?> _bidsOrNull() async {
+    try {
+      return await _repository.bidsForOrder(orderId);
+    } on NotFoundFailure {
+      // Специалист видит заказ без откликов клиента: список доступен только
+      // владельцу (бэкенд отдаёт 404). Это штатный путь, а не ошибка.
+      // Любой другой сбой (500/429/401) пробрасывается наружу — иначе
+      // страница показывала бы «Откликов пока нет» вместо ошибки с повтором.
+      return null;
     }
   }
 

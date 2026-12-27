@@ -12,6 +12,9 @@ export APP_DEBUG="${APP_DEBUG:-false}"
 # остальные ждут снятия блокировки.
 php artisan migrate --force --isolated
 php artisan config:cache
+# Ускорение первого открытия /admin. Не критично: сбой не должен ронять API.
+php artisan view:cache || echo "view:cache failed, continuing" >&2
+php artisan filament:optimize || echo "filament:optimize failed, continuing" >&2
 # route:cache здесь нельзя: routes/api.php и routes/web.php — замыкания,
 # artisan завершится до запуска Octane.
 

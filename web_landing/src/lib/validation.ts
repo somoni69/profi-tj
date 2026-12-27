@@ -1,6 +1,7 @@
 /** Валидация формы предрегистрации мастера (клиент + route handler). */
 
 import { findCategory, findCity } from "./catalog";
+import { normalizePhone, validateClientRequest } from "./form-input";
 import type { ClientRequest, MasterLead } from "./types";
 
 export interface MasterLeadInput {
@@ -14,36 +15,13 @@ export interface MasterLeadInput {
 
 export type MasterLeadErrors = Partial<Record<keyof MasterLeadInput, string>>;
 
-/**
- * Нормализует телефон к формату +992XXXXXXXXX (9 цифр после кода).
- * Принимает: «+992 90 123 45 67», «992901234567», «901234567», «(90) 123-45-67».
- * Возвращает null, если формат не приводится к валидному.
- */
-export function normalizePhone(input: string): string | null {
-  let digits = input.replace(/\D/g, "");
-  if (digits.startsWith("992")) digits = digits.slice(3);
-  if (digits.length !== 9) return null;
-  // Мобильные/городские номера РТ: первая цифра 0-9 допустима, но не 0 у мобильных.
-  return `+992${digits}`;
-}
-
-/**
- * Маска ввода: пользователь печатает что угодно — оставляем «+992 » и до 9 цифр,
- * группируя 2-3-2-2: «+992 90 123 45 67».
- */
-export function formatPhoneInput(input: string): string {
-  let digits = input.replace(/\D/g, "");
-  if (digits.startsWith("992")) digits = digits.slice(3);
-  digits = digits.slice(0, 9);
-  if (digits.length === 0) return "+992 ";
-  const parts = [
-    digits.slice(0, 2),
-    digits.slice(2, 5),
-    digits.slice(5, 7),
-    digits.slice(7, 9),
-  ].filter(Boolean);
-  return `+992 ${parts.join(" ")}`;
-}
+export {
+  MAX_REQUEST_DESCRIPTION,
+  formatPhoneInput,
+  normalizePhone,
+  validateClientRequest,
+  type ClientRequestErrors,
+} from "./form-input";
 
 export function validateMasterLead(input: MasterLeadInput): MasterLeadErrors {
   const errors: MasterLeadErrors = {};
@@ -132,27 +110,6 @@ export function masterLeadFromPayload(payload: unknown): MasterLead | null {
   });
 
   return lead;
-}
-
-export const MAX_REQUEST_DESCRIPTION = 1000;
-
-export type ClientRequestErrors = Partial<Record<"description" | "phone", string>>;
-
-export function validateClientRequest(input: {
-  description: string;
-  phone: string;
-}): ClientRequestErrors {
-  const errors: ClientRequestErrors = {};
-  const length = input.description.trim().length;
-  if (length < 5) {
-    errors.description = "Опишите в двух словах, что нужно";
-  } else if (length > MAX_REQUEST_DESCRIPTION) {
-    errors.description = `Слишком длинно (максимум ${MAX_REQUEST_DESCRIPTION} символов)`;
-  }
-  if (!normalizePhone(input.phone)) {
-    errors.phone = "Введите номер в формате +992 XX XXX XX XX (9 цифр)";
-  }
-  return errors;
 }
 
 /** Заявка заказчика из произвольного payload: только проверенные поля либо null. */

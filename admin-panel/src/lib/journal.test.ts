@@ -189,7 +189,7 @@ describe("fetchJournal", () => {
       ),
     );
 
-    const result = await fetchJournal(emptyJournalFilters, 1);
+    const result = await fetchJournal("page=1");
 
     expect(result.status).toBe("ok");
     if (result.status === "ok") {
@@ -200,16 +200,16 @@ describe("fetchJournal", () => {
 
   it("403 и 401 разводит по разным состояниям", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "Нужен админ." }, 403)));
-    expect((await fetchJournal(emptyJournalFilters, 1)).status).toBe("forbidden");
+    expect((await fetchJournal("page=1")).status).toBe("forbidden");
 
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "Нужна авторизация." }, 401)));
-    expect((await fetchJournal(emptyJournalFilters, 1)).status).toBe("unauthorized");
+    expect((await fetchJournal("page=1")).status).toBe("unauthorized");
   });
 
   it("ошибку сервера показывает с текстом бэкенда", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "Журнал недоступен." }, 500)));
 
-    const result = await fetchJournal(emptyJournalFilters, 1);
+    const result = await fetchJournal("page=1");
 
     expect(result.status).toBe("error");
     if (result.status === "error") expect(result.message).toBe("Журнал недоступен.");
@@ -223,7 +223,7 @@ describe("fetchJournal", () => {
       }),
     );
 
-    const result = await fetchJournal(emptyJournalFilters, 1);
+    const result = await fetchJournal("page=1");
 
     expect(result.status).toBe("error");
     if (result.status === "error") expect(result.message).toContain("Сервер админки недоступен");
@@ -237,11 +237,17 @@ describe("fetchJournal", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await fetchJournal({ ...emptyJournalFilters, action: "user.block" }, 2);
+    await fetchJournal(buildJournalQuery({ ...emptyJournalFilters, action: "user.block" }, 2));
 
     const url = String(fetchMock.mock.calls[0]?.[0]);
     expect(url).toContain("/api/journal?");
     expect(url).toContain("action=user.block");
     expect(url).toContain("page=2");
+  });
+});
+
+describe("buildJournalQuery: недописанная дата", () => {
+  it.each(["0002-12-01", "0020-12-01", "0202-12-01"])("год %s не уходит на бэкенд", (from) => {
+    expect(buildJournalQuery({ ...emptyJournalFilters, from }, 1)).toBe("page=1");
   });
 });

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/paged.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../domain/entities.dart';
@@ -75,12 +76,19 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
   Future<void> load() async {
     emit(state.copyWith(loading: true));
     try {
-      final cities = await _catalog.cities();
-      final result = await _repository.list(
-        categoryId: categoryId,
-        cityId: state.cityId,
-        query: query,
-      );
+      // Города уже загружены — смена фильтра не должна тянуть их заново.
+      final results = await Future.wait<Object>([
+        state.cities.isNotEmpty
+            ? Future.value(state.cities)
+            : _catalog.cities(),
+        _repository.list(
+          categoryId: categoryId,
+          cityId: state.cityId,
+          query: query,
+        ),
+      ]);
+      final cities = results[0] as List<City>;
+      final result = results[1] as Page<SpecialistCard>;
       if (isClosed) return;
       emit(state.copyWith(
         loading: false,
