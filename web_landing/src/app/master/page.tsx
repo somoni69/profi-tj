@@ -34,15 +34,13 @@ export default function MasterPage() {
       </div>
 
       {/* В разметке анкета идёт раньше цен: на телефоне она должна быть первой. */}
-      <div className="rounded-3xl bg-sky p-3 sm:p-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <div className="rounded-2xl bg-white p-5 sm:p-7">
-          <h2 className="text-2xl font-bold tracking-tight text-navy">Анкета на минуту</h2>
-          <p className="mt-1 text-sm leading-snug text-muted lg:hidden">
-            Активируем профиль, когда сервис запустится.
-          </p>
-          <div className="mt-5">
-            <MasterLeadForm />
-          </div>
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <h2 className="text-2xl font-bold tracking-tight text-navy">Анкета на минуту</h2>
+        <p className="mt-1 text-sm leading-snug text-muted lg:hidden">
+          Активируем профиль, когда сервис запустится.
+        </p>
+        <div className="mt-5">
+          <MasterLeadForm />
         </div>
       </div>
 
