@@ -8,7 +8,7 @@ use App\Modules\Orders\Contracts\RefundExpiredBids;
 use Illuminate\Console\Command;
 
 /**
- * Крон возврата платных откликов по ОТМЕНЁННЫМ заказам.
+ * Крон возврата платных откликов: отменённые заказы и отклонённые отклики.
  * Выбор строк и смена статуса — в Orders. Здесь только запуск.
  * Живые published-заказы крон НЕ трогает (аудит C4).
  * Регистрация: hourly в BillingServiceProvider::boot().

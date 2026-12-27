@@ -237,8 +237,8 @@ class OrderService
      *
      * Выбор открывает контакты, поэтому стоит мастеру столько же, сколько
      * open-contact; уже открытый контакт второй раз не оплачивается.
-     * Отклонённым отклик здесь не возвращается: возврат происходит после
-     * завершения или отмены заказа (RefundExpiredBidsAction, cancelOrder).
+     * Отклонённым отклик здесь не возвращается: возврат делает крон через
+     * 48 ч после отклика (RefundExpiredBidsAction) или отмена заказа.
      */
     public function choose(User $client, Order $order, string $bidId): OrderBid
     {

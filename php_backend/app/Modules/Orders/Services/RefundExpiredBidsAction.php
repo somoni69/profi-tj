@@ -15,17 +15,18 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Возврат оплаты откликов закрытых заказов старше порога.
+ * Возврат оплаты откликов, по которым мастера уже не выберут, старше порога.
  *
  * Отбор:
  * - заказ cancelled → возвращаем sent/viewed_by_client/rejected (заказ не
  *   принимает отклики, деньги мастера не должны сгорать);
- * - заказ completed → возвращаем только rejected: choose() переводит все
- *   остальные отклики в rejected, а contacts_exchanged/accepted деньги не
- *   возвращаются (контакт уже показан мастеру).
+ * - заказ in_progress или completed → возвращаем только rejected: choose()
+ *   переводит в него все остальные отклики, и обратно пути нет. Ждать
+ *   завершения нельзя: если клиент его не нажмёт, деньги зависнут навсегда.
+ *   contacts_exchanged/accepted не возвращаются (контакт уже показан мастеру).
  *
- * Живые published/in_progress заказы не выбираются: мастер должен иметь
- * возможность откликнуться снова. Статус Refunded пишет Orders.
+ * Заказы published не выбираются: клиент ещё может выбрать любого.
+ * Статус Refunded пишет Orders.
  */
 class RefundExpiredBidsAction implements RefundExpiredBids
 {
@@ -46,9 +47,12 @@ class RefundExpiredBidsAction implements RefundExpiredBids
                             ->whereHas('order', fn ($order) => $order->where('status', OrderStatus::Cancelled))
                             ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::Rejected]);
                     })
-                    ->orWhere(function ($completed): void {
-                        $completed
-                            ->whereHas('order', fn ($order) => $order->where('status', OrderStatus::Completed))
+                    ->orWhere(function ($rejected): void {
+                        $rejected
+                            ->whereHas('order', fn ($order) => $order->whereIn('status', [
+                                OrderStatus::InProgress,
+                                OrderStatus::Completed,
+                            ]))
                             ->where('status', BidStatus::Rejected);
                     });
             })

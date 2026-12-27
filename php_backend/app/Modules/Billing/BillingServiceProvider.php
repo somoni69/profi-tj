@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Billing\Console\AuditWalletsCommand;
 use App\Modules\Billing\Console\PruneWebhookEventsCommand;
 use App\Modules\Billing\Console\PruneWebhookQuarantineCommand;
 use App\Modules\Billing\Console\ReconcilePendingInvoicesCommand;
@@ -61,6 +62,7 @@ class BillingServiceProvider extends ServiceProvider
                 ReconcilePendingInvoicesCommand::class,
                 PruneWebhookQuarantineCommand::class,
                 PruneWebhookEventsCommand::class,
+                AuditWalletsCommand::class,
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
@@ -81,6 +83,12 @@ class BillingServiceProvider extends ServiceProvider
                 // таблица растёт бесконечно. Повтор старого вебхука безопасен:
                 // зачисление защищено уникальным индексом ledger.
                 $schedule->command('billing:prune-webhook-events')
+                    ->daily()
+                    ->withoutOverlapping();
+
+                // Сверка балансов с ledger: расхождение видно в логе на
+                // следующий день, а не после жалобы мастера.
+                $schedule->command('billing:audit-wallets')
                     ->daily()
                     ->withoutOverlapping();
             });

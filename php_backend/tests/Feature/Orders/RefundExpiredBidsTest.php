@@ -110,14 +110,34 @@ it('does not touch bids on a live published order', function () {
         ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->balance_tjs)->toBe('95.00');
 });
 
-it('does not touch bids on an in-progress order', function () {
+it('refunds a rejected bid on an in-progress order exactly once', function () {
     $bid = ($this->makeChargedBid)('rejected', 'in_progress', 72);
+
+    app(RefundExpiredBids::class)->run(48);
+    app(RefundExpiredBids::class)->run(48);
+
+    expect($bid->fresh()->status)->toBe(BidStatus::Refunded)
+        ->and(($this->refundCount)($bid))->toBe(1)
+        ->and(Wallet::query()->where('user_id', $bid->specialist_id)->first()->balance_tjs)->toBe('100.00');
+});
+
+it('waits 48 hours before refunding a rejected bid on an in-progress order', function () {
+    $bid = ($this->makeChargedBid)('rejected', 'in_progress', 47);
 
     app(RefundExpiredBids::class)->run(48);
 
     expect($bid->fresh()->status)->toBe(BidStatus::Rejected)
         ->and(($this->refundCount)($bid))->toBe(0);
 });
+
+it('keeps the charge of every other bid on an in-progress order', function (string $status) {
+    $bid = ($this->makeChargedBid)($status, 'in_progress', 72);
+
+    app(RefundExpiredBids::class)->run(48);
+
+    expect($bid->fresh()->status->value)->toBe($status)
+        ->and(($this->refundCount)($bid))->toBe(0);
+})->with(['accepted', 'contacts_exchanged']);
 
 it('keeps refunds of cancelled orders working', function () {
     $bid = ($this->makeChargedBid)('sent', 'cancelled', 72);
