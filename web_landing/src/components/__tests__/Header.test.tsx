@@ -70,7 +70,7 @@ describe("Header: мобильное меню", () => {
 describe("Header: плавающая шапка", () => {
   it("выбор города виден и без открытия меню", () => {
     render(<Header />);
-    expect(screen.getByLabelText("Город")).toHaveValue("dushanbe");
+    expect(screen.getByRole("button", { name: "Город: Душанбе" })).toBeInTheDocument();
   });
 
   it("на страницу мастеров ведёт одна ссылка, без повтора в меню", () => {

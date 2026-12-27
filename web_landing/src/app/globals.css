@@ -176,3 +176,16 @@ body {
     clip-path: circle(150vmax at calc(100% - 2.5rem) 2.5rem);
   }
 }
+
+/* Список городов выпадает из шапки. */
+@media (prefers-reduced-motion: no-preference) {
+  .list-in {
+    animation: list-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

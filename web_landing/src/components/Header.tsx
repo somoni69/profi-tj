@@ -99,7 +99,6 @@ export default function Header() {
             : "max-w-[78rem] border-transparent px-[5px]"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Link
           href="/"
           className="shrink-0 rounded-lg"
@@ -108,8 +107,6 @@ export default function Header() {
         >
           <Logo className="h-9 w-auto" />
         </Link>
-        <CityPicker />
-        </div>
 
         <nav
           ref={navRef}
@@ -140,41 +137,45 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="ml-auto hidden shrink-0 md:block lg:ml-0">
-          <ButtonLink href="/master" variant="accent" className="group h-11 whitespace-nowrap">
-            {t.common.becomeMaster}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
-            >
-              <path d="M4 10h12M11 5l5 5-5 5" />
-            </svg>
-          </ButtonLink>
-        </div>
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <CityPicker />
 
-        <button
-          type="button"
-          className="relative h-11 w-11 shrink-0 rounded-xl bg-navy text-white lg:hidden"
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          aria-label={open ? "Закрыть меню" : "Открыть меню"}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute left-3 h-0.5 w-5 rounded-full bg-current transition-[top,rotate] duration-200 motion-reduce:transition-none ${open ? "top-[1.3rem] rotate-45" : "top-[1.05rem]"}`}
-          />
-          <span
-            aria-hidden="true"
-            className={`absolute left-3 h-0.5 w-5 rounded-full bg-current transition-[top,rotate] duration-200 motion-reduce:transition-none ${open ? "top-[1.3rem] -rotate-45" : "top-[1.55rem]"}`}
-          />
-        </button>
+          <div className="hidden shrink-0 md:block">
+            <ButtonLink href="/master" variant="accent" className="group h-11 whitespace-nowrap">
+              {t.common.becomeMaster}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+              >
+                <path d="M4 10h12M11 5l5 5-5 5" />
+              </svg>
+            </ButtonLink>
+          </div>
+
+          <button
+            type="button"
+            className="relative h-11 w-11 shrink-0 rounded-xl bg-navy text-white lg:hidden"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            aria-label={open ? "Закрыть меню" : "Открыть меню"}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <span
+              aria-hidden="true"
+              className={`absolute left-3 h-0.5 w-5 rounded-full bg-current transition-[top,rotate] duration-200 motion-reduce:transition-none ${open ? "top-[1.3rem] rotate-45" : "top-[1.05rem]"}`}
+            />
+            <span
+              aria-hidden="true"
+              className={`absolute left-3 h-0.5 w-5 rounded-full bg-current transition-[top,rotate] duration-200 motion-reduce:transition-none ${open ? "top-[1.3rem] -rotate-45" : "top-[1.55rem]"}`}
+            />
+          </button>
+        </div>
       </div>
 
       {open && (
