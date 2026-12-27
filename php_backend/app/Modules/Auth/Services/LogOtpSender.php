@@ -14,6 +14,11 @@ use Illuminate\Support\Facades\Log;
  */
 class LogOtpSender implements OtpSenderInterface
 {
+    public function isConfigured(): bool
+    {
+        return true;
+    }
+
     public function send(string $phone, string $code): OtpDeliveryResult
     {
         Log::info('[Auth] OTP (local/testing, реальная отправка отключена)', [

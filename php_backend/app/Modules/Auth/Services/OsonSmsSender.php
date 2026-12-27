@@ -17,13 +17,18 @@ class OsonSmsSender implements OtpSenderInterface
 {
     private const ENDPOINT = 'https://api.osonsms.com/sendsms_v1.php';
 
+    public function isConfigured(): bool
+    {
+        return filled(config('profi.otp.osonsms.login')) && filled(config('profi.otp.osonsms.password'));
+    }
+
     public function send(string $phone, string $code): OtpDeliveryResult
     {
         $login = config('profi.otp.osonsms.login');
         $password = config('profi.otp.osonsms.password');
         $sender = (string) config('profi.otp.osonsms.sender', 'ProfiTJ');
 
-        if (blank($login) || blank($password)) {
+        if (! $this->isConfigured()) {
             return new OtpDeliveryResult('sms', false);
         }
 

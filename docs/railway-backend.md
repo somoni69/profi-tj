@@ -166,7 +166,8 @@ php artisan key:generate --show
 | `OTP_TTL` | `300` |
 | `OTP_RESEND_SECONDS` | `60` |
 | `OTP_DAILY_LIMIT` | `5` |
-| `OTP_IP_DAILY_LIMIT` | `20` — суточный потолок отправок OTP с одного IP |
+| `OTP_IP_DAILY_LIMIT` | `100` — суточный потолок отправок OTP с одного IP (за IP мобильного оператора много людей) |
+| `OTP_GLOBAL_DAILY_LIMIT` | `2000` — суточный потолок отправок OTP на весь сервис, предел счёта за шлюз |
 | `OTP_SEND_RATE_LIMIT` | `5` — запросов `POST /auth/send-otp` в минуту с одного IP |
 | `API_RATE_LIMIT` | `60` — общий предохранитель API на пользователя/мин |
 | `ORDERS_RATE_LIMIT` | `10` — `POST /orders` в минуту на пользователя |

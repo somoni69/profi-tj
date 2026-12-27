@@ -7,8 +7,10 @@ namespace App\Modules\Auth\Services;
 use App\Modules\Auth\Contracts\OtpSenderInterface;
 use App\Modules\Auth\DTOs\OtpSendResult;
 use App\Modules\Auth\Exceptions\OtpRateLimitException;
+use App\Modules\Auth\Exceptions\OtpUnavailableException;
 use App\Modules\Auth\Jobs\SendOtpJob;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -21,8 +23,9 @@ use Illuminate\Validation\ValidationException;
  * при неудаче — SendOtpJob → OsonSMS в очереди.
  *
  * Лимиты отправки: 1/60с на номер+IP ("otp:resend"), 5/сут на номер
- * ("otp:daily", аудит M10) и 20/сут на IP ("otp:ip-daily", аудит B-H2 —
- * защита от пампинга SMS/Telegram по чужим номерам с одного адреса).
+ * ("otp:daily", аудит M10), 100/сут на IP ("otp:ip-daily", аудит B-H2 —
+ * защита от пампинга SMS/Telegram по чужим номерам с одного адреса) и общий
+ * потолок сервиса ("otp:global-daily") — предел счёта за шлюз.
  */
 class OtpService
 {
@@ -31,13 +34,25 @@ class OtpService
     /** Окно суточного лимита отправки (номер/IP). */
     private const DAY_SECONDS = 86400;
 
-    public function __construct(private readonly OtpSenderInterface $sender) {}
+    /** Общий на весь сервис суточный счётчик отправок. */
+    private const GLOBAL_DAILY_KEY = 'otp:global-daily';
+
+    public function __construct(
+        private readonly OtpSenderInterface $sender,
+        private readonly OsonSmsSender $sms,
+    ) {}
 
     public function send(string $phone, string $ip): OtpSendResult
     {
+        // Ни одного канала: код не уйдёт точно. Говорим об этом сразу и не
+        // тратим лимиты номера.
+        if (! $this->sender->isConfigured() && ! $this->sms->isConfigured()) {
+            $this->failUnavailable('не заданы ключи Telegram Gateway и OsonSMS');
+        }
+
         $resendSeconds = (int) config('profi.otp.resend_seconds', 60);
         $dailyLimit = (int) config('profi.otp.daily_limit', 5);
-        $ipDailyLimit = (int) config('profi.otp.ip_daily_limit', 20);
+        $ipDailyLimit = (int) config('profi.otp.ip_daily_limit', 100);
         $ttl = (int) config('profi.otp.ttl', 300);
 
         $resendKey = "otp:resend:{$phone}:{$ip}";
@@ -49,17 +64,12 @@ class OtpService
         // коды по тысячам чужих номеров (счёт за шлюз + рассылка кодов).
         $ipDailyKey = "otp:ip-daily:{$ip}";
 
-        if (RateLimiter::tooManyAttempts($resendKey, 1)) {
-            throw new OtpRateLimitException(RateLimiter::availableIn($resendKey));
-        }
-
-        if (RateLimiter::tooManyAttempts($dailyKey, $dailyLimit)) {
-            throw new OtpRateLimitException(RateLimiter::availableIn($dailyKey));
-        }
-
-        if (RateLimiter::tooManyAttempts($ipDailyKey, $ipDailyLimit)) {
-            throw new OtpRateLimitException(RateLimiter::availableIn($ipDailyKey));
-        }
+        $this->reserve([
+            $resendKey => [1, $resendSeconds],
+            $dailyKey => [$dailyLimit, self::DAY_SECONDS],
+            $ipDailyKey => [$ipDailyLimit, self::DAY_SECONDS],
+            self::GLOBAL_DAILY_KEY => [(int) config('profi.otp.global_daily_limit', 2000), self::DAY_SECONDS],
+        ]);
 
         $code = $this->generateCode();
 
@@ -74,16 +84,74 @@ class OtpService
         $channel = $delivery->channel;
 
         if (! $delivery->success) {
+            if (! $this->sms->isConfigured()) {
+                // Код никто не получил: суточные лимиты возвращаем, паузу
+                // между попытками оставляем.
+                Cache::forget($this->cacheKey($phone));
+                $this->release([$dailyKey, $ipDailyKey, self::GLOBAL_DAILY_KEY]);
+                $this->failUnavailable('Telegram Gateway не принял код, OsonSMS не настроен');
+            }
+
             // Telegram недоступен — fallback OsonSMS в фоновой очереди.
             SendOtpJob::dispatch($phone, $code);
             $channel = 'sms';
         }
 
-        RateLimiter::hit($resendKey, $resendSeconds);
-        RateLimiter::hit($dailyKey, self::DAY_SECONDS);
-        RateLimiter::hit($ipDailyKey, self::DAY_SECONDS);
-
         return new OtpSendResult($channel, $ttl, $resendSeconds);
+    }
+
+    /**
+     * Занять место во всех лимитах ДО отправки. Проверки мало: параллельные
+     * запросы читают одно и то же значение счётчика и проходят все разом.
+     * hit() атомарен (INCR в Redis), поэтому лишний запрос видит своё
+     * превышение и возвращает занятое.
+     *
+     * @param  array<string, array{0: int, 1: int}>  $limits  ключ → [максимум, окно в секундах]
+     */
+    private function reserve(array $limits): void
+    {
+        foreach ($limits as $key => [$max, $decay]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                $this->failRateLimited($key);
+            }
+        }
+
+        $taken = [];
+
+        foreach ($limits as $key => [$max, $decay]) {
+            $taken[] = $key;
+
+            if (RateLimiter::hit($key, $decay) > $max) {
+                $this->release($taken);
+                $this->failRateLimited($key);
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $keys
+     */
+    private function release(array $keys): void
+    {
+        foreach ($keys as $key) {
+            RateLimiter::decrement($key, self::DAY_SECONDS);
+        }
+    }
+
+    private function failRateLimited(string $key): never
+    {
+        if ($key === self::GLOBAL_DAILY_KEY) {
+            Log::critical('[Auth] Исчерпан общий суточный лимит отправки кодов');
+        }
+
+        throw new OtpRateLimitException(RateLimiter::availableIn($key));
+    }
+
+    private function failUnavailable(string $reason): never
+    {
+        Log::critical('[Auth] Код входа отправить нечем', ['reason' => $reason]);
+
+        throw new OtpUnavailableException;
     }
 
     /**

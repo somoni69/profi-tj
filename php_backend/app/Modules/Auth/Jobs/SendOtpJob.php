@@ -7,6 +7,7 @@ namespace App\Modules\Auth\Jobs;
 use App\Modules\Auth\Services\OsonSmsSender;
 use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -16,8 +17,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * Fallback-доставка OTP через OsonSMS, когда Telegram Gateway недоступен.
  * Ставится в очередь из OtpService (sync-драйвер в тестах).
+ * Шифруется: иначе код и номер лежат открытым текстом в Redis и failed_jobs.
  */
-class SendOtpJob implements ShouldQueue
+class SendOtpJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

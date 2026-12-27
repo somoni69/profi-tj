@@ -21,7 +21,10 @@ return [
         'resend_seconds' => (int) env('OTP_RESEND_SECONDS', 60),
         'daily_limit' => (int) env('OTP_DAILY_LIMIT', 5),
         // Дневной лимит отправки OTP по IP (защита от SMS/звонкового флуда).
-        'ip_daily_limit' => (int) env('OTP_IP_DAILY_LIMIT', 20),
+        // Не жмём сильнее: за одним IP мобильного оператора много людей.
+        'ip_daily_limit' => (int) env('OTP_IP_DAILY_LIMIT', 100),
+        // Общий потолок отправок в сутки на весь сервис: предел счёта за шлюз.
+        'global_daily_limit' => (int) env('OTP_GLOBAL_DAILY_LIMIT', 2000),
         // Фиксированный код — ТОЛЬКО для local/testing (задаётся OTP_FIXED_CODE).
         // В проде дефолт null: код всегда генерируется случайно.
         'fixed_code' => env('OTP_FIXED_CODE'),

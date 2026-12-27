@@ -19,11 +19,16 @@ class TelegramGatewaySender implements OtpSenderInterface
 {
     private const ENDPOINT = 'https://gatewayapi.telegram.org/sendVerificationMessage';
 
+    public function isConfigured(): bool
+    {
+        return filled(config('profi.otp.telegram_gateway.token'));
+    }
+
     public function send(string $phone, string $code): OtpDeliveryResult
     {
         $token = config('profi.otp.telegram_gateway.token');
 
-        if (blank($token)) {
+        if (! $this->isConfigured()) {
             return new OtpDeliveryResult('sms', false);
         }
 

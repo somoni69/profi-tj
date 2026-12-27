@@ -13,5 +13,8 @@ use App\Modules\Auth\DTOs\OtpDeliveryResult;
  */
 interface OtpSenderInterface
 {
+    /** Заданы ли ключи канала: без них отправка заведомо не удастся. */
+    public function isConfigured(): bool;
+
     public function send(string $phone, string $code): OtpDeliveryResult;
 }

@@ -7,7 +7,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 ## Auth (модуль Auth)
 
-- `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на **номер**, 5/мин и 20/сутки на **IP** → 429 (счётчики живут в кэше). В `local`/`testing` код всегда `1111`.
+- `POST /auth/send-otp` public — `{phone: "+992XXXXXXXXX"}` → `202 {data: {channel: "telegram"|"sms", expires_in: 300, retry_after: 60}}`. Rate limit: 1/60с и 5/сутки на **номер**, 5/мин и 100/сутки на **IP**, 2000/сутки на весь сервис → 429 (счётчики живут в кэше). Если отправить код нечем (нет ключей Telegram Gateway и OsonSMS или шлюз отказал, а SMS не настроены) — **503** с `errors.code = "otp_unavailable"`, суточные лимиты не тратятся. В `local`/`testing` код всегда `1111`.
 - `POST /auth/verify-otp` public — `{phone, code}` → `200 {data: {token, user: UserResource, is_new_user: bool}}`. Создаёт user + wallet (balance 0, bonus 0).
 - `GET /auth/me` → UserResource.
 - `GET /user` — алиас `GET /auth/me` (тот же `UserResource`, `auth:sanctum`, ответ идентичен). Оставлен для клиентов, которые зовут профиль по короткому пути. Поля `is_admin` в ответе нет — ни в корне, ни в `data`; отдаются только поля `UserResource`. Раньше маршрут был вне контракта — теперь задокументирован.
@@ -99,7 +99,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 | Эндпоинт | Лимит | Ключ |
 |---|---|---|
-| `POST /auth/send-otp` | 5/мин + 20/сут | IP |
+| `POST /auth/send-otp` | 5/мин + 100/сут | IP |
 | `POST /auth/verify-otp` | 30/мин; 5 попыток на номер | IP / номер |
 | `POST /leads` | 5/сут + 3/сут | IP / телефон |
 | `POST /requests` | 5/сут + 100/сут | телефон / IP |
@@ -114,7 +114,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в хранилище на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
 
-Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
+Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `OTP_GLOBAL_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
 
 Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону. Поведение зафиксировано тестом `php_backend/tests/Feature/Core/ClientIpResolutionTest.php`.
 

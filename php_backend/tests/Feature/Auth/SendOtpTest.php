@@ -99,7 +99,11 @@ it('каскад: успешный Telegram Gateway → channel telegram, без
 
 it('каскад: неудача Telegram → SendOtpJob (OsonSMS) в очереди, channel sms', function () {
     $this->app->detectEnvironment(fn () => 'production');
-    config(['profi.otp.telegram_gateway.token' => 'tg-test-token']);
+    config([
+        'profi.otp.telegram_gateway.token' => 'tg-test-token',
+        'profi.otp.osonsms.login' => 'sms-login',
+        'profi.otp.osonsms.password' => 'sms-password',
+    ]);
     Queue::fake();
     Http::fake(['gatewayapi.telegram.org/*' => Http::response(['ok' => false], 400)]);
 
@@ -113,7 +117,11 @@ it('каскад: неудача Telegram → SendOtpJob (OsonSMS) в очере
 
 it('каскад: без Telegram-токена сразу fallback в очередь SMS', function () {
     $this->app->detectEnvironment(fn () => 'production');
-    config(['profi.otp.telegram_gateway.token' => null]);
+    config([
+        'profi.otp.telegram_gateway.token' => null,
+        'profi.otp.osonsms.login' => 'sms-login',
+        'profi.otp.osonsms.password' => 'sms-password',
+    ]);
     Queue::fake();
     Http::fake();
 

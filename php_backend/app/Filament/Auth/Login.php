@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Auth;
 
 use App\Modules\Auth\Exceptions\OtpRateLimitException;
+use App\Modules\Auth\Exceptions\OtpUnavailableException;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\OtpService;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
@@ -71,6 +72,14 @@ class Login extends BaseLogin
                 ->title('Слишком много запросов кода')
                 ->body("Повторите отправку через {$exception->retryAfter} сек.")
                 ->warning()
+                ->send();
+
+            return;
+        } catch (OtpUnavailableException $exception) {
+            Notification::make()
+                ->title('Код не отправлен')
+                ->body($exception->getMessage())
+                ->danger()
                 ->send();
 
             return;
