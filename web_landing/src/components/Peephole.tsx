@@ -7,7 +7,7 @@ export default function Peephole() {
     <svg
       viewBox="0 0 600 600"
       role="img"
-      aria-label="Вид в дверной глазок: мастер с ящиком инструментов показывает проверенный документ"
+      aria-label="Вид в дверной глазок: мастер с ящиком инструментов показывает карточку с галочкой «Проверено»"
       className="h-auto w-full"
       fill="none"
       stroke={ink}

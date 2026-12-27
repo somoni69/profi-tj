@@ -160,11 +160,7 @@ export default async function SpecialistProfilePage({
               {profile.city?.name_ru ?? "Город не указан"} · {experienceLabel(profile.experience_years)}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {profile.is_verified_passport ? (
-                <Badge variant="verified" />
-              ) : (
-                <Badge variant="pending" />
-              )}
+              {profile.is_verified_passport && <Badge variant="verified" />}
               {isDemo && <Badge variant="demo" />}
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${

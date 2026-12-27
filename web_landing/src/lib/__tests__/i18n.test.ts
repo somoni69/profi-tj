@@ -11,7 +11,7 @@ describe("локализация ru/tg (аудит H13, AGENTS.md п.7)", () => 
     expect(Object.keys(tg.common)).toEqual(Object.keys(ru.common));
     expect(tg.nav.categories).not.toBe(ru.nav.categories);
     expect(tg.common.currency).toBe("сомонӣ");
-    expect(tg.badge.passportVerified).toBe("Шиноснома санҷида шуд");
+    expect(tg.badge.verified).toBe("Санҷида шуд");
   });
 
   it("неизвестная локаль не поддерживается типом, дефолт — ru", () => {

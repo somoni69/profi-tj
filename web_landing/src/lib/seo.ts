@@ -45,7 +45,7 @@ export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): str
 export function buildSeoDescription(city: CatalogCity, category: CatalogCategory): string {
   const lead = leadPriceFrom(category);
   return (
-    `${category.name.ru} в ${city.nameIn.ru}: мастера с бейджем «Паспорт проверен», ` +
+    `${category.name.ru} в ${city.nameIn.ru}: мастера с галочкой «Проверено», ` +
     `рейтинги и отзывы по заказам. Отклик мастера от ${lead} сомони.`
   );
 }
@@ -313,7 +313,7 @@ export function buildSpecialistDescription(profile: SpecialistProfile): string {
       ? `${profile.name}: ${bio}`
       : `${profile.name} — ${specialistServiceName(profile)} в ${specialistCityNameIn(profile)}.`,
     facts.length > 0 ? `${facts.join(", ")}.` : null,
-    profile.is_verified_passport ? "Паспорт проверен." : null,
+    profile.is_verified_passport ? "Проверено." : null,
   ]
     .filter(Boolean)
     .join(" ");

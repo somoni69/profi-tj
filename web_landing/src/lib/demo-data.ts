@@ -234,7 +234,7 @@ export const DEMO_SPECIALISTS: SpecialistProfile[] = [
     id: demoId("specialist", "nigina-mirzoeva"),
     name: "Нигина Мирзоева",
     avatar_url: null,
-    bio: "Уборка квартир и химчистка мебели в Худжанде. Аккуратная, пунктуальная. Проверка паспорта на модерации.",
+    bio: "Уборка квартир и химчистка мебели в Худжанде. Аккуратная, пунктуальная.",
     experience_years: 4,
     is_verified_passport: false,
     rating_avg: "4.60",

@@ -1,11 +1,11 @@
 import { getDictionary } from "@/lib/i18n";
 
 interface BadgeProps {
-  variant?: "verified" | "pending" | "demo";
+  variant?: "verified" | "demo";
   children?: React.ReactNode;
 }
 
-/** Бейдж доверия: «Паспорт проверен» (success), на проверке, demo-пометка. */
+/** Галочка «Проверено» или demo-пометка. Непроверенным ничего не рисуем. */
 export default function Badge({ variant = "verified", children }: BadgeProps) {
   const t = getDictionary();
   if (variant === "verified") {
@@ -18,14 +18,7 @@ export default function Badge({ variant = "verified", children }: BadgeProps) {
             clipRule="evenodd"
           />
         </svg>
-        {children ?? t.badge.passportVerified}
-      </span>
-    );
-  }
-  if (variant === "pending") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-muted">
-        Паспорт на проверке
+        {children ?? t.badge.verified}
       </span>
     );
   }

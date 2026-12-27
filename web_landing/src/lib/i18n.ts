@@ -35,8 +35,7 @@ const ru = {
     privacy: "Конфиденциальность",
   },
   badge: {
-    passportVerified: "Паспорт проверен",
-    passportVerifiedFull: "Паспорт проверен администрацией",
+    verified: "Проверено",
   },
   demo: {
     notice: "Примеры анкет: сервис запускается",
@@ -77,8 +76,7 @@ const tg: Dictionary = {
     privacy: "Махфият",
   },
   badge: {
-    passportVerified: "Шиноснома санҷида шуд",
-    passportVerifiedFull: "Шиноснома аз ҷониби маъмурият санҷида шуд",
+    verified: "Санҷида шуд",
   },
   demo: {
     notice: "Намунаи анкетаҳо: хизматрасонӣ оғоз мешавад",

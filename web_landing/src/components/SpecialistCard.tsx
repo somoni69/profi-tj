@@ -67,14 +67,12 @@ export default function SpecialistCard({ specialist, isDemo = false }: Specialis
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {specialist.is_verified_passport ? (
-          <Badge variant="verified" />
-        ) : (
-          <Badge variant="pending" />
-        )}
-        {isDemo && <Badge variant="demo" />}
-      </div>
+      {(specialist.is_verified_passport || isDemo) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {specialist.is_verified_passport && <Badge variant="verified" />}
+          {isDemo && <Badge variant="demo" />}
+        </div>
+      )}
 
       <p className="flex items-center gap-1.5 text-sm">
         <StarIcon />

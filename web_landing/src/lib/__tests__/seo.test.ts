@@ -30,7 +30,7 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
   it("description содержит услугу, город, бейдж и цену отклика", () => {
     const description = buildSeoDescription(city, category);
     expect(description).toContain("Сантехники в Душанбе");
-    expect(description).toContain("Паспорт проверен");
+    expect(description).toContain("Проверено");
     expect(description).toContain("от 5 сомони");
     expect(description.length).toBeLessThan(300);
   });
@@ -226,7 +226,7 @@ describe("SEO анкеты мастера: /specialists/[id]", () => {
     expect(description).toContain("Далер Рахимов");
     expect(description).toContain("Рейтинг 4.9");
     expect(description).toContain("87 отзывов");
-    expect(description).toContain("Паспорт проверен");
+    expect(description).toContain("Проверено");
     expect(description.length).toBeLessThan(300);
   });
 
