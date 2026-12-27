@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Jobs;
 
 use App\Modules\Auth\Services\OsonSmsSender;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,7 +32,9 @@ class SendOtpJob implements ShouldQueue
     public function __construct(
         public string $phone,
         public string $code,
-    ) {}
+    ) {
+        $this->onQueue(QueueName::HIGH);
+    }
 
     public function handle(OsonSmsSender $sender): void
     {

@@ -6,6 +6,7 @@ namespace App\Support\Push;
 
 use App\Modules\Auth\Models\User;
 use App\Support\Contracts\PushNotifierInterface;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -40,7 +41,9 @@ class DeliverPushJob implements ShouldQueue
         public string $title,
         public string $body,
         public array $data = [],
-    ) {}
+    ) {
+        $this->onQueue(QueueName::LOW);
+    }
 
     public function handle(PushNotifierInterface $notifier): void
     {

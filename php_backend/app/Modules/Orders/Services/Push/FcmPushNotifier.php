@@ -20,9 +20,12 @@ use Throwable;
  * Credentials: config('profi.push.fcm.credentials') — путь к service-account json.
  * При отсутствии конфига/credentials — fallback на LogPushNotifier.
  *
- * Временный сбой (нет связи, 429, 5xx) пробрасывается: иначе SendPushJob считал
- * push доставленным и не повторял его. Постоянные ошибки только пишутся в лог —
- * повтор их не исправит.
+ * Сбой, из-за которого push не ушёл, пробрасывается: иначе SendPushJob отметил бы
+ * доставку выполненной. Это нет связи, 429, 5xx и 401 от FCM, а также любой сбой
+ * получения OAuth-токена. Неверный ключ повтор не исправит, но без токена не уходит
+ * ни один push: джобы должны попасть в failed_jobs, откуда их можно перезапустить
+ * после исправления конфига. Остальные отказы FCM по конкретному сообщению только
+ * пишутся в лог.
  */
 class FcmPushNotifier implements PushNotifierInterface
 {
@@ -53,7 +56,7 @@ class FcmPushNotifier implements PushNotifierInterface
             return;
         }
 
-        $transientStatus = null;
+        $retryStatus = null;
 
         try {
             $accessToken = $this->accessToken($credentials);
@@ -77,7 +80,15 @@ class FcmPushNotifier implements PushNotifierInterface
                 ]);
 
                 if ($response->status() === 429 || $response->serverError()) {
-                    $transientStatus = $response->status();
+                    $retryStatus = $response->status();
+                } elseif ($response->status() === 401) {
+                    $retryStatus = 401;
+
+                    // Токен отозван или устарел: повтор джобы получит новый.
+                    // THIRD_PARTY_AUTH_ERROR — это ключ APNs, наш токен исправен.
+                    if (! str_contains($response->body(), 'THIRD_PARTY_AUTH_ERROR')) {
+                        Cache::forget($this->tokenCacheKey($credentials));
+                    }
                 } elseif (str_contains($response->body(), 'UNREGISTERED')) {
                     // Приложение удалено или токен сменился: больше на него не шлём.
                     // Условие по токену — чтобы не стереть уже обновлённый.
@@ -93,10 +104,12 @@ class FcmPushNotifier implements PushNotifierInterface
             throw $e;
         } catch (Throwable $e) {
             Log::warning('push.fcm_error', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+
+            throw $e;
         }
 
-        if ($transientStatus !== null) {
-            throw new RuntimeException("FCM временно недоступен: HTTP {$transientStatus}.");
+        if ($retryStatus !== null) {
+            throw new RuntimeException("FCM не принял push: HTTP {$retryStatus}.");
         }
     }
 
@@ -125,9 +138,7 @@ class FcmPushNotifier implements PushNotifierInterface
      */
     private function accessToken(array $credentials): string
     {
-        $cacheKey = 'push.fcm.access_token:'.md5($credentials['client_email']);
-
-        return Cache::remember($cacheKey, 3300, function () use ($credentials): string {
+        return Cache::remember($this->tokenCacheKey($credentials), 3300, function () use ($credentials): string {
             $now = time();
 
             $header = $this->base64Url((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
@@ -159,11 +170,23 @@ class FcmPushNotifier implements PushNotifierInterface
             ]);
 
             if (! $response->successful() || ! $response->json('access_token')) {
-                throw new RuntimeException('FCM oauth2 token request failed: '.$response->body());
+                // Тело ответа не пишем: в нём может быть токен. Только статус и код.
+                $error = $response->json('error');
+                $code = is_string($error) && preg_match('/\A[a-z_]{1,40}\z/', $error) === 1 ? $error : 'unknown';
+
+                throw new RuntimeException("FCM oauth2 token request failed: HTTP {$response->status()} ({$code}).");
             }
 
             return (string) $response->json('access_token');
         });
+    }
+
+    /**
+     * @param  array{client_email: string, private_key: string}  $credentials
+     */
+    private function tokenCacheKey(array $credentials): string
+    {
+        return 'push.fcm.access_token:'.md5($credentials['client_email']);
     }
 
     private function base64Url(string $value): string

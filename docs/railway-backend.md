@@ -23,7 +23,7 @@
 
 1. `php_backend/Dockerfile` не содержит `COPY docker/FrankenPHP/Caddyfile`. Перед `USER www-data` есть `chown` на `/app/storage`, `/app/bootstrap/cache`, `/data`, `/config`. `HEALTHCHECK` смотрит `http://127.0.0.1:${PORT:-8000}/up`. Базовые образы зафиксированы по digest: `FROM dunglas/frankenphp:1-php8.4-alpine@sha256:…` и `COPY --from=composer:2@sha256:…` — мутабельные теги тянут новый frankenphp/composer в каждый релиз без правок в репозитории. Digest — мультиплатформенный OCI-индекс, amd64/arm64 выбираются как раньше. Требуется BuildKit (Railway собирает им).
 2. `php_backend/docker/start-api.sh` сначала подключает `prepare-runtime.sh` (ждёт PostGIS и Redis, при наличии ключа пишет FCM в `/tmp`), затем `migrate --force --isolated`, `config:cache` и `octane:frankenphp`. Строки `route:cache` нет.
-3. `php_backend/docker/start-worker.sh` крутит `queue:work` в `while true`. `--timeout=60` меньше `retry_after` 90. `--max-time=3600` остаётся, но выход с кодом 0 больше не останавливает контейнер. Перед стартом выставляет `APP_ENV=production` и `APP_DEBUG=false` по умолчанию.
+3. `php_backend/docker/start-worker.sh` крутит `queue:work` в `while true` по очередям `high,default,low` (см. «Приоритеты очередей»). `--timeout=60` меньше `retry_after` 90. `--max-time=3600` остаётся, но выход с кодом 0 больше не останавливает контейнер. Перед стартом выставляет `APP_ENV=production` и `APP_DEBUG=false` по умолчанию.
 4. `php_backend/docker/start-scheduler.sh` так же крутит `schedule:work` в цикле. Системный cron не настраивать. `APP_ENV=production` и `APP_DEBUG=false` — те же дефолты, что в `start-api.sh`.
 5. `php_backend/config/octane.php` → `caddy.env.CADDY_GLOBAL_OPTIONS` содержит `auto_https disable_redirects` и `trusted_proxies static private_ranges`. Переменную `CADDY_GLOBAL_OPTIONS` в панели Railway не задавать: Octane всё равно подставляет свою, а этот ключ конфига её перекрывает.
 6. `bootstrap/app.php` содержит `$middleware->trustProxies(at: '*');`. Не удалять.
@@ -71,7 +71,28 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 6. Добавить `queue-worker` и `scheduler` с теми же переменными, но со своими Start Command и без домена.
 7. Выдать первого админа только после того, как OTP реально доставляется. До этого `/admin` откроется, но войти нельзя.
 
-Воркер и планировщик не деплоить раньше успешного migrate API: таблиц ещё нет, процессы будут перезапускаться с ошибками.
+Воркер и планировщик не деплоить раньше успешного migrate API: таблиц ещё нет, процессы будут перезапускаться с ошибками. Это порядок первой сборки. Релиз, который добавляет имя очереди, выкатывается наоборот, воркер первым: см. ниже.
+
+## Приоритеты очередей
+
+| Очередь | Задачи |
+|---|---|
+| `high` | `SendOtpJob` (SMS с кодом входа), `ProcessPaymentWebhookJob` (зачисление оплаты) |
+| `default` | всё остальное: `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото |
+| `low` | push: `SendPushJob`, `DeliverPushJob` |
+
+Воркер один. Перед каждой задачей он смотрит очереди слева направо, поэтому код входа ждёт только уже начатую задачу и другие `high`, а не всю рассылку. Приоритет строгий: пока есть `high` и `default`, push ждут. Имена `high` и `low` заданы в `app/Support/Queue/QueueName.php`. Имя `default` берётся из `REDIS_QUEUE`, и `start-worker.sh` читает ту же переменную.
+
+**Выкатка: `queue-worker` первым.** Старый воркер слушает только `default`. Если новый `api-core` поднимется раньше, SMS с кодами, зачисления и push лягут в `high` и `low` и будут ждать нового воркера. Они не теряются, но код живёт 5 минут и может устареть.
+
+1. Выкатить `queue-worker`. В логе должны быть `high,default,low`. Новый воркер совместим со старым API.
+2. Затем `api-core` и `scheduler`.
+
+Если на сервисах включён автодеплой из `main`, один пуш запускает все три сразу и порядок не гарантирован. Тогда либо сначала запушить только `docker/start-worker.sh` и дождаться воркера, либо на время выключить автодеплой у `api-core` и `scheduler`.
+
+Задачи, уже лежащие в `default` (включая отложенные повторы), новый воркер доработает: очередь остаётся в списке. Переносить или чистить ничего не нужно.
+
+Откат в обратном порядке: сначала `api-core` и `scheduler`, потом дождаться, пока `high` и `low` опустеют, и только затем `queue-worker`. `queue:clear redis` без `--queue` чистит только `default`; остальные указывать явно.
 
 ## Настройка трёх сервисов приложения
 
@@ -128,6 +149,7 @@ php artisan key:generate --show
 | `REDIS_URL` | `${{Redis.REDIS_URL}}` |
 | `CACHE_STORE` | `redis` |
 | `QUEUE_CONNECTION` | `redis` |
+| `REDIS_QUEUE` | не задавать. Если задана, значение одинаковое на всех трёх сервисах и не `high`/`low` |
 | `SESSION_DRIVER` | `redis` |
 | `SESSION_LIFETIME` | `120` |
 | `SESSION_SECURE_COOKIE` | `true` |
@@ -297,7 +319,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 
 - `api-core`: в логах нет ошибки migrate, далее FrankenPHP слушает порт. `GET /up` стабильно `200`. `GET /api/v1/catalog/cities` отдаёт города после сида.
 - `api-core`, диагностика зависимостей: `GET /health` (вне `/api/v1`, без троттлинга) → `200 {"data":{"status":"ok","checks":{"database":"ok","cache":"ok","storage":"ok","queue":"ok"}}}`. `status: "degraded"` с кодом 503 = упала БД или кэш; `status: "degraded"` с кодом 200 и `storage: "fail"` = недоступен R2 (сервис при этом работает, но файлы не сохраняются). Детали падения — в логах по `request_id` из ответа.
-- `queue-worker`: в логах строка, что воркер обрабатывает очередь `default` через `redis`. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
+- `queue-worker`: в логах строка, что воркер обрабатывает очереди `high,default,low` через `redis`. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
 - `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
 - Filament: `GET /admin` отдаёт страницу входа, не 500 и не 419. Отправка формы входа не должна отвечать `419 Page Expired`.
 
@@ -318,6 +340,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 | `backends not ready (30/30)` | За минуту не поднялись DNS или порты PostGIS/Redis. Сервисы базы должны быть healthy и в том же проекте. `DB_URL` / `REDIS_URL` — приватные ссылки, не `127.0.0.1`. В сообщении только тип ошибки (`postgres:` / `redis:`) — хост и порт в лог не пишутся, сверяться с переменными. |
 | `FCM json is missing` или `not valid base64` | В `FCM_CREDENTIALS_BASE64` не весь JSON или попал префикс `data:`. Перекодировать файл: содержимое JSON → base64, одна строка. |
 | Воркер молчит, а `POST` оплаты отвечает 200, деньги не на кошельке | `queue-worker` не запущен или у него другой Redis. Вебхук только сохраняет событие; зачисление делает `ProcessPaymentWebhookJob`. |
+| SMS с кодами, зачисления и push стоят, а матчинг работает | Воркер старый или в Start Command своя команда `queue:work` без `--queue`: слушается только `default`. Выкатить `queue-worker` с `sh docker/start-worker.sh`. |
 | Отклики отменённых заказов не возвращаются | Нет `scheduler`, либо у него не тот `DB_URL`. Команда сама по себе в API не тикает. |
 | `curl: not found` в Docker HEALTHCHECK | На ответ Railway это не влияет, если его HTTP-проверка `/up` зелёная. Образ FrankenPHP обычно содержит `curl`. Отдельный пакет ставить только если падает сама проверка Railway. |
 | `php artisan filament:assets` или `package:discover` падает на сборке без `.env` | Ключ на этапе сборки не запекается в runtime-конфиг. Если команда требует `APP_KEY` уже в `docker build`, добавить в Dockerfile перед `composer dump-autoload` временный `ENV APP_KEY=base64:...` из 32 байт. Боевой ключ по-прежнему только в переменных Railway: `config:cache` выполняется при старте и перезаписывает конфиг. |

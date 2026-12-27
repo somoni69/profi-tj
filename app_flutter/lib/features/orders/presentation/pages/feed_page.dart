@@ -176,7 +176,11 @@ class _FeedView extends StatelessWidget {
   /// Содержимое ленты: список заказов с каскадным появлением.
   Widget _content(BuildContext context, FeedState state, FeedCubit cubit) {
     final l10n = context.l10n;
-    if (state.loading) return const LoadingView(key: ValueKey('feed-loading'));
+    // Скелетон — только когда показать нечего: обновление не должно
+    // выбрасывать список, прокрутку и RefreshIndicator.
+    if (state.loading && state.orders.isEmpty) {
+      return const LoadingView(key: ValueKey('feed-loading'));
+    }
     // Экран ошибки — только когда показать нечего: иначе сбой обновления
     // выбрасывал бы уже загруженные заказы.
     if (state.error != null && state.orders.isEmpty) {

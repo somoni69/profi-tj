@@ -50,11 +50,17 @@ class ChatListCubit extends Cubit<ChatListState> {
 
   final ChatRepository _repository;
 
+  /// Номер последней загрузки: ответ, начатый до более новой [load],
+  /// устарел и не должен менять список.
+  int _generation = 0;
+
   Future<void> load() async {
-    emit(state.copyWith(loading: true));
+    final generation = ++_generation;
+    // Догрузка в полёте отброшена вместе со старым поколением: снимаем её флаг.
+    emit(state.copyWith(loading: true, loadingMore: false));
     try {
       final result = await _repository.threads();
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loading: false,
         threads: result.items,
@@ -62,17 +68,18 @@ class ChatListCubit extends Cubit<ChatListState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
+    final generation = _generation;
     emit(state.copyWith(loadingMore: true));
     try {
       final result = await _repository.threads(page: state.page + 1);
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loadingMore: false,
         threads: [...state.threads, ...result.items],
@@ -80,7 +87,7 @@ class ChatListCubit extends Cubit<ChatListState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loadingMore: false, error: failure));
     }
   }

@@ -96,7 +96,9 @@ class _MyOrdersList extends StatelessWidget {
   Widget _content(BuildContext context, MyOrdersState state) {
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) {
+    // Скелетон — только когда показать нечего: обновление не должно
+    // выбрасывать список, прокрутку и RefreshIndicator.
+    if (state.loading && state.orders.isEmpty) {
       return const LoadingView(key: ValueKey('my-orders-loading'));
     }
     // Экран ошибки — только когда показать нечем: иначе сбой обновления

@@ -79,7 +79,9 @@ class _WalletView extends StatelessWidget {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) {
+    // Скелетон — только пока кошелёк не загружен ни разу. Пустая история при
+    // известном балансе — уже данные, обновление их не прячет.
+    if (state.loading && state.wallet == null) {
       return const LoadingView(key: ValueKey('wallet-loading'));
     }
     if (state.error != null && state.wallet == null) {
