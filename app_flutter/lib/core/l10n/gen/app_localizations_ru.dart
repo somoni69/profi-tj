@@ -227,7 +227,7 @@ class AppL10nRu extends AppL10n {
   String get noSpecialists => 'В этой категории пока нет мастеров';
 
   @override
-  String get passportVerified => 'Паспорт проверен';
+  String get passportVerified => 'Проверено';
 
   @override
   String reviewsCount(int count) {
@@ -649,11 +649,11 @@ class AppL10nRu extends AppL10n {
   String get specialistFeedLockedCta => 'Пройти верификацию';
 
   @override
-  String get verificationTitle => 'Верификация паспорта';
+  String get verificationTitle => 'Проверка';
 
   @override
   String get verificationIntro =>
-      'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Паспорт проверен».';
+      'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Проверено».';
 
   @override
   String get verificationStatusNone => 'Не отправлено';
@@ -662,7 +662,7 @@ class AppL10nRu extends AppL10n {
   String get verificationStatusPending => 'На проверке';
 
   @override
-  String get verificationStatusApproved => 'Паспорт проверен';
+  String get verificationStatusApproved => 'Проверено';
 
   @override
   String get verificationStatusRejected => 'Отклонено';

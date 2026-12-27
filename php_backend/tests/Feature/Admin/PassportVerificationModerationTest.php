@@ -54,7 +54,7 @@ it('approves a pending verification, sets the badge and sends push', function ()
 
     expect($this->push->sent)->toHaveCount(1)
         ->and($this->push->sent[0]['user_id'])->toBe($verification->user_id)
-        ->and($this->push->sent[0]['title'])->toBe('Паспорт проверен');
+        ->and($this->push->sent[0]['title'])->toBe('Проверено');
 });
 
 it('creates the specialist profile with badge when approving without one', function () {

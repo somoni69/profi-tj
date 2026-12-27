@@ -229,7 +229,7 @@ class AppL10nTg extends AppL10n {
   String get noSpecialists => 'Дар ин категория ҳоло усто нест';
 
   @override
-  String get passportVerified => 'Шиноснома санҷида шуд';
+  String get passportVerified => 'Санҷида шуд';
 
   @override
   String reviewsCount(int count) {
@@ -645,11 +645,11 @@ class AppL10nTg extends AppL10n {
   String get specialistFeedLockedCta => 'Санҷиди шиноснома';
 
   @override
-  String get verificationTitle => 'Тасдиқи шиноснома';
+  String get verificationTitle => 'Санҷиш';
 
   @override
   String get verificationIntro =>
-      'Акси шиносномаи ҶТ ва селфи бо шиноснамаро бор кунед. Аксҳоро танҳо модератор мебинад, мизоҷон нишони «Шиноснома санҷида шуд» мегиранд.';
+      'Акси шиносномаи ҶТ ва селфи бо шиноснамаро бор кунед. Аксҳоро танҳо модератор мебинад, мизоҷон нишони «Санҷида шуд» мегиранд.';
 
   @override
   String get verificationStatusNone => 'Фиристода нашуда';
@@ -658,7 +658,7 @@ class AppL10nTg extends AppL10n {
   String get verificationStatusPending => 'Дар санҷиш';
 
   @override
-  String get verificationStatusApproved => 'Шиноснома санҷида шуд';
+  String get verificationStatusApproved => 'Санҷида шуд';
 
   @override
   String get verificationStatusRejected => 'Рад шуд';

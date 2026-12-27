@@ -67,7 +67,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Мастера'), findsOneWidget);
       expect(find.text('Фирдавс Раҳимов'), findsOneWidget);
-      expect(find.text('Паспорт проверен'), findsWidgets);
+      expect(find.text('Проверено'), findsWidgets);
     });
   });
 

@@ -508,7 +508,7 @@ abstract class AppL10n {
   /// No description provided for @passportVerified.
   ///
   /// In ru, this message translates to:
-  /// **'Паспорт проверен'**
+  /// **'Проверено'**
   String get passportVerified;
 
   /// No description provided for @reviewsCount.
@@ -1234,13 +1234,13 @@ abstract class AppL10n {
   /// No description provided for @verificationTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Верификация паспорта'**
+  /// **'Проверка'**
   String get verificationTitle;
 
   /// No description provided for @verificationIntro.
   ///
   /// In ru, this message translates to:
-  /// **'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Паспорт проверен».'**
+  /// **'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Проверено».'**
   String get verificationIntro;
 
   /// No description provided for @verificationStatusNone.
@@ -1258,7 +1258,7 @@ abstract class AppL10n {
   /// No description provided for @verificationStatusApproved.
   ///
   /// In ru, this message translates to:
-  /// **'Паспорт проверен'**
+  /// **'Проверено'**
   String get verificationStatusApproved;
 
   /// No description provided for @verificationStatusRejected.

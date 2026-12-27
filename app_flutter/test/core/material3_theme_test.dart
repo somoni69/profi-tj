@@ -67,7 +67,7 @@ void main() {
         ),
       );
 
-      final text = tester.widget<Text>(find.text('Паспорт проверен'));
+      final text = tester.widget<Text>(find.text('Проверено'));
       expect(text.style?.color, dark.colorScheme.onTertiaryContainer);
       expect(text.style?.color, isNot(AppColors.success));
     },
