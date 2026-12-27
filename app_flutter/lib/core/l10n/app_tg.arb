@@ -276,5 +276,11 @@
   "errorConflict": "Амал иҷро шудааст. Экранро нав кун.",
   "errorRequestId": "Рақами дархоста: {code}",
   "ordersFeedCardClient": "Фармоишгар: {name}",
-  "distanceKm": "{km} км"
+  "distanceKm": "{km} км",
+  "splashPlumbing": "Сантехникҳо",
+  "splashElectric": "Барқчиҳо",
+  "splashCleaning": "Тозакунӣ",
+  "splashTutors": "Репетиторҳо",
+  "splashAppliances": "Техникаи маишӣ",
+  "splashRepair": "Таъмири хурд"
 }

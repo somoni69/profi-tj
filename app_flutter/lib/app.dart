@@ -9,6 +9,7 @@ import 'core/glass/liquid_glass.dart';
 import 'core/l10n/l10n.dart';
 import 'core/router/app_router.dart';
 import 'core/settings/settings_cubit.dart';
+import 'core/splash/service_splash.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 
@@ -54,8 +55,15 @@ class _ProfiAppState extends State<ProfiApp> {
             routerConfig: _router,
             builder: (context, child) => LiquidGlassQuality(
               reduced: Platform.isAndroid,
-              child: LiquidGlassBackdrop(
-                child: child ?? const SizedBox.shrink(),
+              child: BlocSelector<AuthCubit, AuthState, bool>(
+                bloc: _authCubit,
+                selector: (auth) => auth.status != AuthStatus.initializing,
+                builder: (context, ready) => ServiceSplash(
+                  ready: ready,
+                  child: LiquidGlassBackdrop(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                ),
               ),
             ),
           );

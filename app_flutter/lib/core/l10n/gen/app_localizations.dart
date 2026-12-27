@@ -1740,6 +1740,42 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'{km} км'**
   String distanceKm(String km);
+
+  /// No description provided for @splashPlumbing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сантехники'**
+  String get splashPlumbing;
+
+  /// No description provided for @splashElectric.
+  ///
+  /// In ru, this message translates to:
+  /// **'Электрики'**
+  String get splashElectric;
+
+  /// No description provided for @splashCleaning.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уборка'**
+  String get splashCleaning;
+
+  /// No description provided for @splashTutors.
+  ///
+  /// In ru, this message translates to:
+  /// **'Репетиторы'**
+  String get splashTutors;
+
+  /// No description provided for @splashAppliances.
+  ///
+  /// In ru, this message translates to:
+  /// **'Бытовая техника'**
+  String get splashAppliances;
+
+  /// No description provided for @splashRepair.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мелкий ремонт'**
+  String get splashRepair;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -922,4 +922,22 @@ class AppL10nRu extends AppL10n {
   String distanceKm(String km) {
     return '$km км';
   }
+
+  @override
+  String get splashPlumbing => 'Сантехники';
+
+  @override
+  String get splashElectric => 'Электрики';
+
+  @override
+  String get splashCleaning => 'Уборка';
+
+  @override
+  String get splashTutors => 'Репетиторы';
+
+  @override
+  String get splashAppliances => 'Бытовая техника';
+
+  @override
+  String get splashRepair => 'Мелкий ремонт';
 }

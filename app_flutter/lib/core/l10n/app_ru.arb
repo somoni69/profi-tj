@@ -292,5 +292,11 @@
   "ordersFeedCardClient": "Заказчик: {name}",
   "@ordersFeedCardClient": { "placeholders": { "name": { "type": "String" } } },
   "distanceKm": "{km} км",
-  "@distanceKm": { "placeholders": { "km": { "type": "String" } } }
+  "@distanceKm": { "placeholders": { "km": { "type": "String" } } },
+  "splashPlumbing": "Сантехники",
+  "splashElectric": "Электрики",
+  "splashCleaning": "Уборка",
+  "splashTutors": "Репетиторы",
+  "splashAppliances": "Бытовая техника",
+  "splashRepair": "Мелкий ремонт"
 }

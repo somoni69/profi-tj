@@ -920,4 +920,22 @@ class AppL10nTg extends AppL10n {
   String distanceKm(String km) {
     return '$km км';
   }
+
+  @override
+  String get splashPlumbing => 'Сантехникҳо';
+
+  @override
+  String get splashElectric => 'Барқчиҳо';
+
+  @override
+  String get splashCleaning => 'Тозакунӣ';
+
+  @override
+  String get splashTutors => 'Репетиторҳо';
+
+  @override
+  String get splashAppliances => 'Техникаи маишӣ';
+
+  @override
+  String get splashRepair => 'Таъмири хурд';
 }
