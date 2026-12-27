@@ -36,6 +36,9 @@ class SendPushJob implements ShouldQueue
 
     public int $timeout = 15;
 
+    /** Аккаунт удалили, пока push ждал очереди: слать некому, это не сбой. */
+    public bool $deleteWhenMissingModels = true;
+
     /**
      * @param  array<string, mixed>  $data
      */

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Support\Health\Heartbeat;
+use App\Support\Health\QueueHeartbeatJob;
+use Illuminate\Console\Scheduling\Schedule;
+
 /*
 | Публичный /health: проверка зависимостей без утечки деталей.
 |
@@ -20,6 +24,9 @@ beforeEach(function (): void {
         'root' => storage_path('app/public'),
         'throw' => false,
     ]]);
+
+    Heartbeat::beat(Heartbeat::WORKER);
+    Heartbeat::beat(Heartbeat::SCHEDULER);
 });
 
 it('reports ok when every dependency is available', function (): void {
@@ -29,7 +36,39 @@ it('reports ok when every dependency is available', function (): void {
         ->assertJsonPath('data.checks.database', 'ok')
         ->assertJsonPath('data.checks.cache', 'ok')
         ->assertJsonPath('data.checks.storage', 'ok')
-        ->assertJsonPath('data.checks.queue', 'ok');
+        ->assertJsonPath('data.checks.queue', 'ok')
+        ->assertJsonPath('data.checks.worker', 'ok')
+        ->assertJsonPath('data.checks.scheduler', 'ok');
+});
+
+it('reports degraded with 200 when a background process stops', function (string $stopped, string $alive): void {
+    $this->travel(6)->minutes();
+    Heartbeat::beat($alive);
+
+    $this->getJson('/health')
+        ->assertOk()
+        ->assertJsonPath('data.status', 'degraded')
+        ->assertJsonPath("data.checks.{$stopped}", 'fail')
+        ->assertJsonPath("data.checks.{$alive}", 'ok');
+})->with([
+    'worker' => [Heartbeat::WORKER, Heartbeat::SCHEDULER],
+    'scheduler' => [Heartbeat::SCHEDULER, Heartbeat::WORKER],
+]);
+
+it('marks the worker alive only after the queued job runs', function (): void {
+    $this->travel(6)->minutes();
+    expect(Heartbeat::isFresh(Heartbeat::WORKER))->toBeFalse();
+
+    (new QueueHeartbeatJob)->handle();
+    expect(Heartbeat::isFresh(Heartbeat::WORKER))->toBeTrue();
+});
+
+it('schedules heartbeats every minute', function (): void {
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($event): bool => $event->description === 'health:heartbeat');
+
+    expect($event)->not->toBeNull()
+        ->and($event->expression)->toBe('* * * * *');
 });
 
 it('is public and needs no authorization', function (): void {

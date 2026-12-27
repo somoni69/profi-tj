@@ -36,6 +36,8 @@ class MatchSpecialistsJob implements ShouldQueue
 
     public int $timeout = 30;
 
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(public Order $order) {}
 
     public function handle(): void

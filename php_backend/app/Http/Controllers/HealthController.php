@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Health\Heartbeat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,9 +44,10 @@ class HealthController extends Controller
 
     /**
      * Сбой виден в статусе («degraded»), но код остаётся 200: каталог и
-     * заказы без хранилища работают, перезапуск контейнера его не починит.
+     * заказы без хранилища и фоновых процессов работают, перезапуск
+     * контейнера API их не починит.
      */
-    private const DEGRADING_CHECKS = ['storage'];
+    private const DEGRADING_CHECKS = ['storage', 'worker', 'scheduler'];
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -58,6 +60,8 @@ class HealthController extends Controller
             'cache' => $this->probe('cache', $this->checkCache(...)),
             'storage' => $this->probe('storage', $this->checkStorage(...)),
             'queue' => $this->probe('queue', $this->checkQueue(...)),
+            'worker' => $this->probe('worker', fn () => $this->checkHeartbeat(Heartbeat::WORKER)),
+            'scheduler' => $this->probe('scheduler', fn () => $this->checkHeartbeat(Heartbeat::SCHEDULER)),
         ];
 
         $failed = array_keys($checks, 'fail', true);
@@ -182,6 +186,17 @@ class HealthController extends Controller
 
         // Read-only проба: ключ заведомо отсутствующий, файлы не создаются.
         $disk->fileExists('health-check/'.Str::random(24).'.tmp');
+    }
+
+    /**
+     * Фоновый процесс недавно отмечался. «queue: ok» значит лишь, что Redis
+     * отвечает: воркер при этом может стоять.
+     */
+    private function checkHeartbeat(string $process): void
+    {
+        if (! Heartbeat::isFresh($process)) {
+            throw new RuntimeException("Процесс {$process} давно не отмечался.");
+        }
     }
 
     /**
