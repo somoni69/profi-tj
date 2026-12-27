@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Jobs\SendPushJob;
+use App\Modules\Orders\Models\PushDelivery;
 use App\Modules\Orders\Services\Push\FcmPushNotifier;
 use App\Modules\Orders\Services\Push\LogPushNotifier;
 use App\Support\Contracts\PushNotifierInterface;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Assert;
 
 /*
 | Push-инфраструктура: биндинг драйвера, LogPushNotifier, SendPushJob,
@@ -86,9 +90,13 @@ it('fcm notifier skips users without fcm token', function () {
     Http::assertNothingSent();
 });
 
-it('fcm notifier signs jwt, gets oauth token and sends FCM v1 message', function () {
+/**
+ * RSA-ключ для подписи JWT: создаётся на лету, в репозитории его нет.
+ */
+function fcmTestPrivateKey(): string
+{
     if (! function_exists('openssl_pkey_new')) {
-        $this->markTestSkipped('openssl extension is not available.');
+        Assert::markTestSkipped('openssl extension is not available.');
     }
 
     $opensslConfig = array_filter([
@@ -99,9 +107,15 @@ it('fcm notifier signs jwt, gets oauth token and sends FCM v1 message', function
 
     $key = openssl_pkey_new($opensslConfig);
     if ($key === false) {
-        $this->markTestSkipped('Cannot generate RSA key (openssl config).');
+        Assert::markTestSkipped('Cannot generate RSA key (openssl config).');
     }
     openssl_pkey_export($key, $privateKeyPem, null, $opensslConfig);
+
+    return $privateKeyPem;
+}
+
+it('fcm notifier signs jwt, gets oauth token and sends FCM v1 message', function () {
+    $privateKeyPem = fcmTestPrivateKey();
 
     $credentialsPath = tempnam(sys_get_temp_dir(), 'fcm-creds-');
     file_put_contents($credentialsPath, json_encode([
@@ -150,34 +164,6 @@ it('fcm notifier signs jwt, gets oauth token and sends FCM v1 message', function
     }
 });
 
-it('fcm notifier logs failures instead of throwing', function () {
-    Log::spy();
-    Http::fake([
-        'oauth2.googleapis.com/*' => Http::response(['error' => 'invalid_grant'], 400),
-    ]);
-
-    $credentialsPath = tempnam(sys_get_temp_dir(), 'fcm-creds-');
-    file_put_contents($credentialsPath, json_encode([
-        'client_email' => 'push@profi-tj.iam.gserviceaccount.com',
-        'private_key' => 'not-a-valid-key',
-    ]));
-
-    try {
-        config([
-            'profi.push.driver' => 'fcm',
-            'profi.push.fcm.project_id' => 'profi-tj',
-            'profi.push.fcm.credentials' => $credentialsPath,
-        ]);
-
-        $user = User::factory()->create(['fcm_token' => 'token']);
-        (new FcmPushNotifier)->send($user, 'T', 'B'); // не бросает исключение
-
-        Log::shouldHaveReceived('warning')->once();
-    } finally {
-        @unlink($credentialsPath);
-    }
-});
-
 /**
  * FCM настроен, OAuth-токен уже в кэше: запрос идёт сразу на отправку.
  */
@@ -210,4 +196,132 @@ it('fcm notifier forgets an unregistered device token', function () {
     sendThroughFakeFcm($user, 404, ['error' => ['details' => [['errorCode' => 'UNREGISTERED']]]]);
 
     expect($user->fresh()->fcm_token)->toBeNull();
+});
+
+/**
+ * Одна попытка SendPushJob через настоящий FcmPushNotifier.
+ * Возвращает исключение, с которым упала джоба, или null.
+ */
+function attemptFcmPushJob(User $user, string $privateKey): ?Throwable
+{
+    $credentialsPath = tempnam(sys_get_temp_dir(), 'fcm-creds-');
+    file_put_contents($credentialsPath, json_encode([
+        'client_email' => 'push@profi-tj.iam.gserviceaccount.com',
+        'private_key' => $privateKey,
+    ]));
+    config([
+        'profi.push.driver' => 'fcm',
+        'profi.push.fcm.project_id' => 'profi-tj',
+        'profi.push.fcm.credentials' => $credentialsPath,
+    ]);
+
+    try {
+        SendPushJob::dispatchSync($user, 'T', 'B', ['type' => 'test'], 'fcm-test-key');
+
+        return null;
+    } catch (Throwable $e) {
+        return $e;
+    } finally {
+        @unlink($credentialsPath);
+    }
+}
+
+it('keeps the delivery pending on an oauth failure and sends it on a later attempt', function (int $status, array $body) {
+    $privateKey = fcmTestPrivateKey();
+    Http::fake([
+        'oauth2.googleapis.com/*' => Http::sequence()
+            ->push($body, $status)
+            ->push(['access_token' => 'ya29.fresh', 'expires_in' => 3600]),
+        'fcm.googleapis.com/*' => Http::response(['name' => 'projects/profi-tj/messages/0']),
+    ]);
+    $user = User::factory()->create(['fcm_token' => 'token']);
+
+    $error = attemptFcmPushJob($user, $privateKey);
+
+    expect($error)->toBeInstanceOf(RuntimeException::class)
+        ->and($error->getMessage())->toContain("HTTP {$status}");
+    $delivery = PushDelivery::query()->sole();
+    expect($delivery->status)->toBe(PushDelivery::STATUS_PENDING)
+        ->and($delivery->sent_at)->toBeNull();
+    Http::assertSentCount(1);
+
+    expect(attemptFcmPushJob($user, $privateKey))->toBeNull();
+    $delivery = PushDelivery::query()->sole();
+    expect($delivery->status)->toBe(PushDelivery::STATUS_SENT)
+        ->and($delivery->attempts)->toBe(2);
+    Http::assertSentCount(3);
+})->with([
+    'unavailable' => [503, []],
+    'rate limited' => [429, ['error' => 'rate_limit_exceeded']],
+    'rejected key' => [400, ['error' => 'invalid_grant']],
+    'unauthorized' => [401, ['error' => 'invalid_client']],
+    'no token in the response' => [200, []],
+]);
+
+it('keeps the delivery pending when the jwt cannot be signed', function () {
+    Http::fake();
+    $user = User::factory()->create(['fcm_token' => 'token']);
+
+    expect(attemptFcmPushJob($user, 'not-a-valid-key'))->toBeInstanceOf(Exception::class);
+
+    expect(PushDelivery::query()->sole()->status)->toBe(PushDelivery::STATUS_PENDING);
+    Http::assertNothingSent();
+});
+
+it('does not leak secrets when the oauth request fails', function () {
+    $privateKey = fcmTestPrivateKey();
+    $logged = '';
+    Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged): void {
+        $logged .= $log->message.' '.json_encode($log->context);
+    });
+    Http::fake([
+        'oauth2.googleapis.com/*' => Http::response([
+            'error' => 'invalid_grant',
+            'error_description' => 'secret-description',
+            'id_token' => 'secret-token',
+        ], 400),
+    ]);
+
+    $error = attemptFcmPushJob(User::factory()->create(['fcm_token' => 'token']), $privateKey);
+    $jwt = Http::recorded()->first()[0]->data()['assertion'];
+
+    expect($error)->not->toBeNull()
+        ->and($logged)->toContain('push.fcm_error');
+
+    foreach ([$logged, $error->getMessage()] as $output) {
+        expect($output)->toContain('HTTP 400 (invalid_grant)')
+            ->not->toContain('secret-')
+            ->not->toContain('PRIVATE KEY')
+            ->not->toContain($jwt);
+    }
+});
+
+it('drops a rejected cached access token and gets a new one on the retry', function () {
+    $privateKey = fcmTestPrivateKey();
+    $cacheKey = 'push.fcm.access_token:'.md5('push@profi-tj.iam.gserviceaccount.com');
+    Cache::put($cacheKey, 'ya29.stale', 3300);
+    Http::fake([
+        'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.fresh', 'expires_in' => 3600]),
+        'fcm.googleapis.com/*' => Http::sequence()
+            ->push(['error' => ['status' => 'UNAUTHENTICATED']], 401)
+            ->push(['name' => 'projects/profi-tj/messages/0']),
+    ]);
+    $user = User::factory()->create(['fcm_token' => 'token']);
+
+    expect(attemptFcmPushJob($user, $privateKey))->toBeInstanceOf(RuntimeException::class)
+        ->and(Cache::has($cacheKey))->toBeFalse()
+        ->and(PushDelivery::query()->sole()->status)->toBe(PushDelivery::STATUS_PENDING);
+
+    expect(attemptFcmPushJob($user, $privateKey))->toBeNull()
+        ->and(PushDelivery::query()->sole()->status)->toBe(PushDelivery::STATUS_SENT);
+    Http::assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Bearer ya29.fresh'));
+});
+
+it('keeps the cached access token when fcm rejects the apns key', function () {
+    $user = User::factory()->create(['fcm_token' => 'token']);
+
+    expect(fn () => sendThroughFakeFcm($user, 401, ['error' => ['details' => [['errorCode' => 'THIRD_PARTY_AUTH_ERROR']]]]))
+        ->toThrow(RuntimeException::class);
+
+    expect(Cache::get('push.fcm.access_token:'.md5('push@profi-tj.iam.gserviceaccount.com')))->toBe('ya29.cached');
 });
