@@ -1,6 +1,11 @@
 #!/bin/sh
 # Railway сервис queue-worker: Start Command = sh docker/start-worker.sh
-# Очереди redis: матчинг OrderPublished, FCM-пуши, OTP fallback, вебхуки оплаты.
+# Очереди redis по приоритету (имена: app/Support/Queue/QueueName.php):
+#   high    — OTP fallback (SMS), вебхуки оплаты;
+#   default — матчинг OrderPublished и всё остальное;
+#   low     — FCM-пуши.
+# Имя default меняет REDIS_QUEUE (config/queue.php), поэтому воркер берёт его
+# из той же переменной. Она должна совпадать на всех трёх сервисах.
 #
 # --max-time=3600 завершает queue:work с кодом 0. Политика Railway On Failure
 # (она же единственная на Free и Trial; Always там нет) такой выход не
@@ -19,6 +24,7 @@ while true; do
   # --timeout=60 < retry_after=90 (config/queue.php): иначе задача может
   # выполниться дважды (аудит M26).
   php artisan queue:work redis \
+    --queue="high,${REDIS_QUEUE-default},low" \
     --sleep=1 \
     --tries=3 \
     --timeout=60 \
