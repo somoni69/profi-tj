@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useDeskList } from "@/lib/desk-list";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
+import type { KycRow } from "@/lib/types";
 import { PassportPhotos } from "./passport-photos";
 import { toneForKyc } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 function KycDecision({ id, name }: { id: string; name: string }) {
   const [seen, setSeen] = useState(false);
@@ -59,16 +61,20 @@ function KycDecision({ id, name }: { id: string; name: string }) {
   );
 }
 
+const searchText = (row: KycRow) => [row.userName, row.phone];
+
 export function VerificationsView() {
   const { verifications, totals } = useAdminData();
-  const truncated = (totals?.verifications ?? 0) > verifications.length;
+  const list = useDeskList("verifications", verifications, totals?.verifications, searchText);
+  const rows = list.rows;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Проверка" hint="Откройте фото, сверьте паспорт с селфи и примите решение. Ссылка на фото живёт 5 минут." />
+      <SearchBox label="Найти по имени или телефону мастера" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={verifications.length} total={totals?.verifications} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -81,12 +87,12 @@ export function VerificationsView() {
             </tr>
           </thead>
           <tbody>
-            {verifications.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Заявок на проверку нет."}</Td>
+                <Td label="Результат" colSpan={5}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Заявок на проверку нет."}</Td>
               </tr>
             ) : null}
-            {verifications.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Мастер">{row.userName}</Td>
                 <Td label="Телефон">{row.phone}</Td>
@@ -107,6 +113,7 @@ export function VerificationsView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

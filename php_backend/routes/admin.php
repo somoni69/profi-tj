@@ -19,6 +19,7 @@ Route::prefix('admin')->group(function (): void {
         Route::post('logout', [AdminAuthController::class, 'logout']);
         Route::get('desk', [AdminDeskController::class, 'show']);
         Route::get('orders', [AdminSearchController::class, 'orders']);
+        Route::get('reports', [AdminSearchController::class, 'reports']);
 
         // Журнал действий администраторов — только для роли admin: модератору
         // журнал закрыт (в контракте он пустой). Режим ':write' у
@@ -29,6 +30,11 @@ Route::prefix('admin')->group(function (): void {
 
         Route::middleware(EnsurePanelRole::class.':write')->group(function (): void {
             Route::get('users', [AdminSearchController::class, 'users']);
+            Route::get('verifications', [AdminSearchController::class, 'verifications']);
+            Route::get('leads', [AdminSearchController::class, 'leads']);
+            Route::get('requests', [AdminSearchController::class, 'requests']);
+            Route::get('invoices', [AdminSearchController::class, 'invoices']);
+            Route::get('ledger', [AdminSearchController::class, 'ledger']);
 
             // whereUuid: не-UUID в параметре → 404 до похода в БД. На PostgreSQL
             // сравнение uuid-колонки с невалидной строкой даёт SQLSTATE 22P02 (500).

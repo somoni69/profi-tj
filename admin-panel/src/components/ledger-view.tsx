@@ -1,17 +1,24 @@
 "use client";
 
+import { useDeskList } from "@/lib/desk-list";
 import { ledgerTypeLabel } from "@/lib/labels";
 import { loadDesk, useAdminData, useAdminStatus } from "@/lib/store";
-import { DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import type { LedgerRow } from "@/lib/types";
+import { DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+const searchText = (row: LedgerRow) => [row.userName, row.description];
+
 export function LedgerView() {
   const { ledger, totals } = useAdminData();
-  const truncated = (totals?.ledger ?? 0) > ledger.length;
+  const list = useDeskList("ledger", ledger, totals?.ledger, searchText);
+  const rows = list.rows;
   const status = useAdminStatus();
   return (
     <>
       <PageHeader title="Журнал кошелька" hint="Только чтение. Баланс меняется строками ledger, править сумму здесь нельзя." />
+      <SearchBox label="Найти по мастеру, телефону или описанию" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={ledger.length} total={totals?.ledger} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -26,12 +33,12 @@ export function LedgerView() {
             </tr>
           </thead>
           <tbody>
-            {ledger.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Движений по кошельку пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Движений по кошельку пока нет."}</Td>
               </tr>
             ) : null}
-            {ledger.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Дата">{row.createdOn}</Td>
                 <Td label="Мастер">{row.userName}</Td>
@@ -45,6 +52,7 @@ export function LedgerView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

@@ -24,8 +24,11 @@ use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminActionLog;
 use App\Support\Admin\AdminTime;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -133,6 +136,135 @@ class AdminDeskController
             'budget' => $order->budget_tjs !== null ? number_format((float) $order->budget_tjs, 2, '.', '') : null,
             'createdOn' => AdminTime::date($order->created_at) ?? '',
         ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function verificationRow(PassportVerification $row): array
+    {
+        return [
+            'id' => $row->id,
+            'userName' => $row->user?->name ?? '',
+            'phone' => $row->user?->phone ?? '',
+            'status' => $row->status->value,
+            'submittedOn' => AdminTime::date($row->created_at) ?? '',
+            'reason' => $row->rejection_reason,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function reportRow(Report $report): array
+    {
+        $target = $report->reportable;
+
+        return [
+            'id' => $report->id,
+            'target' => match (true) {
+                $target instanceof User => $target->name ?: 'Пользователь',
+                $target instanceof Order => $target->title,
+                $target instanceof Review => 'Отзыв: '.(filled($target->comment)
+                    ? Str::limit($target->comment, 200)
+                    : "без текста, оценка {$target->rating}"),
+                default => $target !== null ? 'Объект' : 'Объект удалён',
+            },
+            'reason' => $report->reason->value,
+            'status' => $report->status->value,
+            'comment' => $report->comment ?? '',
+            'createdOn' => AdminTime::date($report->created_at) ?? '',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function leadRow(MasterLead $lead): array
+    {
+        return [
+            'id' => $lead->id,
+            'name' => $lead->name,
+            'phone' => $lead->phone,
+            'city' => $lead->city_slug,
+            'category' => $lead->category_slug,
+            'status' => $lead->status,
+            'createdOn' => AdminTime::date($lead->created_at) ?? '',
+        ];
+    }
+
+    /**
+     * Сразу все строки: названия городов и категорий берутся одним запросом.
+     *
+     * @param  Collection<int, ClientRequest>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function requestRows(Collection $rows): array
+    {
+        $categories = Category::query()->whereIn('slug', $rows->pluck('category_slug'))->pluck('name_ru', 'slug');
+        $cities = City::query()->whereIn('slug', $rows->pluck('city_slug'))->pluck('name_ru', 'slug');
+
+        return $rows
+            ->map(fn (ClientRequest $row): array => [
+                'id' => $row->id,
+                'phone' => $row->phone,
+                'description' => $row->description,
+                'city' => $cities[$row->city_slug] ?? $row->city_slug,
+                'category' => $categories[$row->category_slug] ?? $row->category_slug,
+                'status' => $row->status,
+                'createdOn' => AdminTime::date($row->created_at) ?? '',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function invoiceRow(PaymentInvoice $invoice): array
+    {
+        return [
+            'id' => $invoice->id,
+            'userName' => $invoice->user?->name ?? '',
+            'provider' => $invoice->provider,
+            'amount' => number_format((float) $invoice->amount_tjs, 2, '.', ''),
+            'status' => $invoice->status->value,
+            'paidOn' => AdminTime::date($invoice->paid_at),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function ledgerRow(WalletTransaction $row): array
+    {
+        return [
+            'id' => $row->id,
+            'userName' => $row->user?->name ?? '',
+            'type' => $row->type->value,
+            'amount' => number_format((float) $row->amount_tjs, 2, '.', ''),
+            'balanceType' => $row->balance_type->value,
+            'balanceAfter' => number_format((float) $row->balance_after_tjs, 2, '.', ''),
+            'description' => $row->description ?? '',
+            'createdOn' => AdminTime::date($row->created_at) ?? '',
+        ];
+    }
+
+    /**
+     * Ждущие решения — первыми: иначе старая заявка выпадает за limit деска.
+     * Порядок общий с поиском: его вторая страница продолжает деск.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function waitingFirst(Builder $query, string $waitingStatus): Builder
+    {
+        return $query
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [$waitingStatus])
+            ->latest()
+            ->orderByDesc('id');
     }
 
     public function block(Request $request, User $user): JsonResponse
@@ -371,23 +503,12 @@ class AdminDeskController
      */
     private function verifications(): array
     {
-        $query = PassportVerification::query()->with('user')
-            // Ждущие решения — первыми: иначе старая заявка выпадает за limit
-            // и из панели её уже не обработать.
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->latest();
+        $query = self::waitingFirst(PassportVerification::query()->with('user'), 'pending');
 
         $this->totals['verifications'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (PassportVerification $row): array => [
-                'id' => $row->id,
-                'userName' => $row->user?->name ?? '',
-                'phone' => $row->user?->phone ?? '',
-                'status' => $row->status->value,
-                'submittedOn' => AdminTime::date($row->created_at) ?? '',
-                'reason' => $row->rejection_reason,
-            ])
+            ->map(fn (PassportVerification $row): array => self::verificationRow($row))
             ->all();
     }
 
@@ -396,33 +517,12 @@ class AdminDeskController
      */
     private function reports(): array
     {
-        $query = Report::query()->with('reportable')
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->latest();
+        $query = self::waitingFirst(Report::query()->with('reportable'), 'pending');
 
         $this->totals['reports'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(function (Report $report): array {
-                $target = $report->reportable;
-                $label = match (true) {
-                    $target instanceof User => $target->name ?: 'Пользователь',
-                    $target instanceof Order => $target->title,
-                    $target instanceof Review => 'Отзыв: '.(filled($target->comment)
-                        ? Str::limit($target->comment, 200)
-                        : "без текста, оценка {$target->rating}"),
-                    default => $target !== null ? 'Объект' : 'Объект удалён',
-                };
-
-                return [
-                    'id' => $report->id,
-                    'target' => $label,
-                    'reason' => $report->reason->value,
-                    'status' => $report->status->value,
-                    'comment' => $report->comment ?? '',
-                    'createdOn' => AdminTime::date($report->created_at) ?? '',
-                ];
-            })
+            ->map(fn (Report $report): array => self::reportRow($report))
             ->all();
     }
 
@@ -431,22 +531,12 @@ class AdminDeskController
      */
     private function leads(): array
     {
-        $query = MasterLead::query()
-            ->orderByRaw("CASE WHEN status = 'new' THEN 0 ELSE 1 END")
-            ->latest();
+        $query = self::waitingFirst(MasterLead::query(), 'new');
 
         $this->totals['leads'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (MasterLead $lead): array => [
-                'id' => $lead->id,
-                'name' => $lead->name,
-                'phone' => $lead->phone,
-                'city' => $lead->city_slug,
-                'category' => $lead->category_slug,
-                'status' => $lead->status,
-                'createdOn' => AdminTime::date($lead->created_at) ?? '',
-            ])
+            ->map(fn (MasterLead $lead): array => self::leadRow($lead))
             ->all();
     }
 
@@ -455,27 +545,11 @@ class AdminDeskController
      */
     private function clientRequests(): array
     {
-        $query = ClientRequest::query()
-            ->orderByRaw("CASE WHEN status = 'new' THEN 0 ELSE 1 END")
-            ->latest();
+        $query = self::waitingFirst(ClientRequest::query(), 'new');
 
         $this->totals['requests'] = (clone $query)->count();
 
-        $rows = $query->limit(50)->get();
-        $categories = Category::query()->whereIn('slug', $rows->pluck('category_slug'))->pluck('name_ru', 'slug');
-        $cities = City::query()->whereIn('slug', $rows->pluck('city_slug'))->pluck('name_ru', 'slug');
-
-        return $rows
-            ->map(fn (ClientRequest $row): array => [
-                'id' => $row->id,
-                'phone' => $row->phone,
-                'description' => $row->description,
-                'city' => $cities[$row->city_slug] ?? $row->city_slug,
-                'category' => $categories[$row->category_slug] ?? $row->category_slug,
-                'status' => $row->status,
-                'createdOn' => AdminTime::date($row->created_at) ?? '',
-            ])
-            ->all();
+        return self::requestRows($query->limit(50)->get());
     }
 
     /**
@@ -483,19 +557,12 @@ class AdminDeskController
      */
     private function invoices(): array
     {
-        $query = PaymentInvoice::query()->with('user')->latest();
+        $query = PaymentInvoice::query()->with('user')->latest()->orderByDesc('id');
 
         $this->totals['invoices'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (PaymentInvoice $invoice): array => [
-                'id' => $invoice->id,
-                'userName' => $invoice->user?->name ?? '',
-                'provider' => $invoice->provider,
-                'amount' => number_format((float) $invoice->amount_tjs, 2, '.', ''),
-                'status' => $invoice->status->value,
-                'paidOn' => AdminTime::date($invoice->paid_at),
-            ])
+            ->map(fn (PaymentInvoice $invoice): array => self::invoiceRow($invoice))
             ->all();
     }
 
@@ -504,21 +571,12 @@ class AdminDeskController
      */
     private function ledger(): array
     {
-        $query = WalletTransaction::query()->with('user')->latest();
+        $query = WalletTransaction::query()->with('user')->latest()->orderByDesc('id');
 
         $this->totals['ledger'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (WalletTransaction $row): array => [
-                'id' => $row->id,
-                'userName' => $row->user?->name ?? '',
-                'type' => $row->type->value,
-                'amount' => number_format((float) $row->amount_tjs, 2, '.', ''),
-                'balanceType' => $row->balance_type->value,
-                'balanceAfter' => number_format((float) $row->balance_after_tjs, 2, '.', ''),
-                'description' => $row->description ?? '',
-                'createdOn' => AdminTime::date($row->created_at) ?? '',
-            ])
+            ->map(fn (WalletTransaction $row): array => self::ledgerRow($row))
             ->all();
     }
 }

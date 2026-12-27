@@ -1,19 +1,26 @@
 "use client";
 
+import { useDeskList } from "@/lib/desk-list";
 import { leadStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import type { LeadRow } from "@/lib/types";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+const searchText = (row: LeadRow) => [row.name, row.phone, row.city, row.category];
+
 export function LeadsView() {
   const { leads, totals } = useAdminData();
-  const truncated = (totals?.leads ?? 0) > leads.length;
+  const list = useDeskList("leads", leads, totals?.leads, searchText);
+  const rows = list.rows;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Лиды с лендинга" hint="Заявки «стать усто» до запуска приложения. Новую можно отметить как «связались»." />
+      <SearchBox label="Найти по имени, телефону, городу или категории" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={leads.length} total={totals?.leads} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -28,12 +35,12 @@ export function LeadsView() {
             </tr>
           </thead>
           <tbody>
-            {leads.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Заявок пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Заявок пока нет."}</Td>
               </tr>
             ) : null}
-            {leads.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Имя">{row.name}</Td>
                 <Td label="Телефон">{row.phone}</Td>
@@ -53,6 +60,7 @@ export function LeadsView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

@@ -5,7 +5,16 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
+use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Reviews\Models\Report;
+use App\Modules\Reviews\Models\Review;
+use App\Modules\Specialist\Models\MasterLead;
+use App\Modules\Verification\Models\PassportVerification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -81,6 +90,161 @@ class AdminSearchController
         return $this->respond($page, fn (Order $order): array => AdminDeskController::orderRow($order));
     }
 
+    /**
+     * GET /api/v1/admin/verifications — только admin.
+     */
+    public function verifications(Request $request): JsonResponse
+    {
+        $query = PassportVerification::query()->with('user');
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $query->whereHas('user', fn (Builder $user) => $this->matchPerson($user, $term));
+        }
+
+        return $this->respond(
+            AdminDeskController::waitingFirst($query, 'pending')->paginate(self::PER_PAGE),
+            fn (PassportVerification $row): array => AdminDeskController::verificationRow($row),
+        );
+    }
+
+    /**
+     * GET /api/v1/admin/reports — admin и moderator. Ищем по тому, что
+     * модератор и так видит в строке: комментарий и объект жалобы.
+     */
+    public function reports(Request $request): JsonResponse
+    {
+        $query = Report::query()->with('reportable');
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $like = $this->like($term);
+            $column = [User::class => 'name', Order::class => 'title', Review::class => 'comment'];
+
+            $query->where(fn (Builder $match) => $match
+                ->whereLike('comment', $like, caseSensitive: false)
+                ->orWhereHasMorph('reportable', array_keys($column), fn (Builder $target, string $type) => $target
+                    ->whereLike($column[$type], $like, caseSensitive: false)));
+        }
+
+        return $this->respond(
+            AdminDeskController::waitingFirst($query, 'pending')->paginate(self::PER_PAGE),
+            fn (Report $row): array => AdminDeskController::reportRow($row),
+        );
+    }
+
+    /**
+     * GET /api/v1/admin/leads — только admin.
+     */
+    public function leads(Request $request): JsonResponse
+    {
+        $query = MasterLead::query();
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $query->where(function (Builder $match) use ($term): void {
+                $this->matchPerson($match, $term);
+                $this->orMatchPlace($match, $term);
+            });
+        }
+
+        return $this->respond(
+            AdminDeskController::waitingFirst($query, 'new')->paginate(self::PER_PAGE),
+            fn (MasterLead $row): array => AdminDeskController::leadRow($row),
+        );
+    }
+
+    /**
+     * GET /api/v1/admin/requests — только admin.
+     */
+    public function requests(Request $request): JsonResponse
+    {
+        $query = ClientRequest::query();
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $query->where(function (Builder $match) use ($term): void {
+                $this->matchPerson($match, $term, 'description');
+                $this->orMatchPlace($match, $term);
+            });
+        }
+
+        $page = AdminDeskController::waitingFirst($query, 'new')->paginate(self::PER_PAGE);
+
+        return $this->respondRows($page, AdminDeskController::requestRows($page->getCollection()));
+    }
+
+    /**
+     * GET /api/v1/admin/invoices — только admin. Номер платежа у банка —
+     * чтобы найти счёт по обращению в поддержку.
+     */
+    public function invoices(Request $request): JsonResponse
+    {
+        $query = PaymentInvoice::query()->with('user');
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $query->where(fn (Builder $match) => $match
+                ->whereLike('provider_invoice_id', $this->like($term), caseSensitive: false)
+                ->orWhereLike('provider', $this->like($term), caseSensitive: false)
+                ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
+        }
+
+        return $this->respond(
+            $query->latest()->orderByDesc('id')->paginate(self::PER_PAGE),
+            fn (PaymentInvoice $row): array => AdminDeskController::invoiceRow($row),
+        );
+    }
+
+    /**
+     * GET /api/v1/admin/ledger — только admin.
+     */
+    public function ledger(Request $request): JsonResponse
+    {
+        $query = WalletTransaction::query()->with('user');
+        $term = $this->term($request);
+
+        if ($term !== null) {
+            $query->where(fn (Builder $match) => $match
+                ->whereLike('description', $this->like($term), caseSensitive: false)
+                ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
+        }
+
+        return $this->respond(
+            $query->latest()->orderByDesc('id')->paginate(self::PER_PAGE),
+            fn (WalletTransaction $row): array => AdminDeskController::ledgerRow($row),
+        );
+    }
+
+    /**
+     * Имя (или другое текстовое поле) либо телефон. Скобки обязательны: внутри
+     * whereHas голый OR обошёл бы связь с внешним запросом.
+     */
+    private function matchPerson(Builder $query, string $term, string $column = 'name'): void
+    {
+        $query->where(function (Builder $match) use ($term, $column): void {
+            $match->whereLike($column, $this->like($term), caseSensitive: false);
+
+            $phone = $this->phoneLike($term);
+
+            if ($phone !== null) {
+                $match->orWhere('phone', 'like', $phone);
+            }
+        });
+    }
+
+    /**
+     * Заявки с сайта хранят slug, а оператор ищет по названию.
+     */
+    private function orMatchPlace(Builder $query, string $term): void
+    {
+        $like = $this->like($term);
+
+        $query
+            ->orWhereIn('city_slug', City::query()->whereLike('name_ru', $like, caseSensitive: false)->select('slug'))
+            ->orWhereIn('category_slug', Category::query()->whereLike('name_ru', $like, caseSensitive: false)->select('slug'));
+    }
+
     private function term(Request $request): ?string
     {
         $data = $request->validate([
@@ -114,8 +278,16 @@ class AdminSearchController
 
     private function respond(LengthAwarePaginator $page, callable $row): JsonResponse
     {
+        return $this->respondRows($page, array_map($row, $page->items()));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function respondRows(LengthAwarePaginator $page, array $rows): JsonResponse
+    {
         return response()->json([
-            'data' => array_map($row, $page->items()),
+            'data' => $rows,
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),

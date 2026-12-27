@@ -1,19 +1,28 @@
 "use client";
 
+import { useDeskList } from "@/lib/desk-list";
 import { leadStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import type { ClientRequestRow } from "@/lib/types";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+// Одна и та же ссылка: новый массив на каждый рендер перезапускал бы поиск.
+const NO_REQUESTS: ClientRequestRow[] = [];
+const searchText = (row: ClientRequestRow) => [row.description, row.phone, row.city, row.category];
 
 export function RequestsView() {
-  const { requests = [], totals } = useAdminData();
+  const { requests = NO_REQUESTS, totals } = useAdminData();
+  const list = useDeskList("requests", requests, totals?.requests, searchText);
+  const rows = list.rows;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Заявки клиентов" hint="Людям с сайта нужен мастер. Позвоните и отметьте заявку как «связались»." />
+      <SearchBox label="Найти по описанию, телефону, городу или услуге" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-        <TruncationNotice shown={requests.length} total={totals?.requests} />
+        <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
         <Panel>
           <Table>
             <thead>
@@ -28,12 +37,12 @@ export function RequestsView() {
               </tr>
             </thead>
             <tbody>
-              {requests.length === 0 ? (
+              {rows.length === 0 ? (
                 <tr>
-                  <Td label="Результат" colSpan={7}>Заявок пока нет.</Td>
+                  <Td label="Результат" colSpan={7}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Заявок пока нет."}</Td>
                 </tr>
               ) : null}
-              {requests.map((row) => (
+              {rows.map((row) => (
                 <tr key={row.id}>
                   <Td label="Что случилось"><span className="block max-w-md break-words whitespace-pre-line">{row.description}</span></Td>
                   <Td label="Телефон"><a href={`tel:${row.phone}`} className="font-semibold whitespace-nowrap text-primary hover:underline">{row.phone}</a></Td>
@@ -53,6 +62,7 @@ export function RequestsView() {
             </tbody>
           </Table>
         </Panel>
+        <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

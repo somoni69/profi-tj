@@ -1,20 +1,27 @@
 "use client";
 
+import { useDeskList } from "@/lib/desk-list";
 import { reasonLabel, reportStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
+import type { ReportRow } from "@/lib/types";
 import { toneForReport } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+const searchText = (row: ReportRow) => [row.target, row.comment];
+
 export function ReportsView() {
   const { reports, totals } = useAdminData();
-  const truncated = (totals?.reports ?? 0) > reports.length;
+  const list = useDeskList("reports", reports, totals?.reports, searchText);
+  const rows = list.rows;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
   return (
     <>
       <PageHeader title="Жалобы" hint="UGC-модерация: спам, мошенничество, оскорбления. Гость тоже может пожаловаться." />
+      <SearchBox label="Найти по комментарию или объекту жалобы" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={reports.length} total={totals?.reports} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -28,12 +35,12 @@ export function ReportsView() {
             </tr>
           </thead>
           <tbody>
-            {reports.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Жалоб нет."}</Td>
+                <Td label="Результат" colSpan={6}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Жалоб нет."}</Td>
               </tr>
             ) : null}
-            {reports.map((row) => (
+            {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Объект">{row.target}</Td>
                 <Td label="Причина">{reasonLabel[row.reason]}</Td>
@@ -55,6 +62,7 @@ export function ReportsView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

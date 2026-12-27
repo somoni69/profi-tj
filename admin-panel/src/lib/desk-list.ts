@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { matchesQuery } from "./search";
+import type { DeskListName } from "./types";
 
 export const LIST_PER_PAGE = 50;
 const SEARCH_DELAY_MS = 300;
@@ -30,7 +31,7 @@ export interface DeskList<T> {
  * совпадения среди загруженных строк.
  */
 export function useDeskList<T>(
-  resource: "users" | "orders",
+  resource: DeskListName,
   latest: T[],
   total: number | undefined,
   searchText: (row: T) => Array<string | null | undefined>,

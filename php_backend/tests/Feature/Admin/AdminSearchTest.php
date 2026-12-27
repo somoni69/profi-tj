@@ -3,7 +3,13 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Catalog\Models\City;
+use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Reviews\Models\Report;
+use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Verification\Models\PassportVerification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -88,3 +94,79 @@ it('gives passport photo links to an admin only', function (): void {
         ->and($response->json('data.selfie'))->toBeString()
         ->and($response->headers->get('Cache-Control'))->toContain('no-store');
 });
+
+it('finds an old row of every section by what the operator knows', function (string $section, string $term, Closure $make): void {
+    $id = $make();
+
+    Sanctum::actingAs(User::factory()->admin()->create(['name' => 'Админ']), ['panel']);
+
+    $this->getJson("/api/v1/admin/{$section}?q=".urlencode($term))
+        ->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.id', $id);
+
+    $this->getJson("/api/v1/admin/{$section}?q=".urlencode('нет такого'))
+        ->assertOk()
+        ->assertJsonPath('meta.total', 0);
+})->with([
+    'проверка по телефону' => ['verifications', '90 765 43 21', function (): string {
+        PassportVerification::factory()->create();
+
+        return PassportVerification::factory()
+            ->create(['user_id' => User::factory()->specialist()->create(['phone' => '+992907654321'])->id])->id;
+    }],
+    'лид по городу' => ['leads', 'Худжанд', function (): string {
+        City::factory()->create(['slug' => 'khujand', 'name_ru' => 'Худжанд']);
+        MasterLead::factory()->create(['city_slug' => 'dushanbe']);
+
+        return MasterLead::factory()->create(['city_slug' => 'khujand'])->id;
+    }],
+    'заявка по описанию' => ['requests', 'бойлер', function (): string {
+        ClientRequest::factory()->create(['description' => 'Повесить люстру']);
+
+        return ClientRequest::factory()->create(['description' => 'Не греет бойлер'])->id;
+    }],
+    'счёт по номеру банка' => ['invoices', 'BANK-777', function (): string {
+        PaymentInvoice::factory()->create();
+
+        return PaymentInvoice::factory()->create(['provider_invoice_id' => 'BANK-777'])->id;
+    }],
+    'движение по описанию' => ['ledger', 'Ремонт печи', function (): string {
+        WalletTransaction::factory()->create();
+
+        return WalletTransaction::factory()->create(['description' => 'Отклик на заказ «Ремонт печи»'])->id;
+    }],
+    'жалоба по названию заказа' => ['reports', 'Подозрительный', function (): string {
+        $make = fn (string $title): string => Report::factory()->create([
+            'reportable_type' => 'order',
+            'reportable_id' => Order::factory()->create(['title' => $title])->id,
+            'comment' => null,
+        ])->id;
+        $make('Обычный заказ');
+
+        return $make('Подозрительный заказ');
+    }],
+]);
+
+it('continues the desk on the second page, waiting rows first', function (): void {
+    MasterLead::factory()->count(50)->create(['status' => 'contacted']);
+    $waiting = MasterLead::factory()->create(['status' => 'new', 'created_at' => now()->subYear()]);
+
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $desk = $this->getJson('/api/v1/admin/desk')->json('data.leads');
+    $first = $this->getJson('/api/v1/admin/leads')->json('data');
+    $second = $this->getJson('/api/v1/admin/leads?page=2')->json('data');
+
+    expect($first[0]['id'])->toBe($waiting->id)
+        ->and(array_column($first, 'id'))->toBe(array_column($desk, 'id'))
+        ->and($second)->toHaveCount(1)
+        ->and(array_column($first, 'id'))->not->toContain($second[0]['id']);
+});
+
+it('opens only complaints to a moderator', function (string $section): void {
+    Sanctum::actingAs(User::factory()->create(['role' => 'moderator']), ['panel']);
+
+    $this->getJson('/api/v1/admin/reports')->assertOk();
+    $this->getJson("/api/v1/admin/{$section}")->assertForbidden();
+})->with(['verifications', 'leads', 'requests', 'invoices', 'ledger']);

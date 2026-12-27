@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { DESK_LISTS } from "./types";
 
 export const ADMIN_COOKIE = "profi_admin_token";
 
@@ -83,9 +84,11 @@ export function isAllowedDeskAction(method: "POST" | "PATCH", path: string[]): b
   return POST_ACTIONS[resource]?.includes(action) ?? false;
 }
 
+const LIST_RESOURCES: readonly string[] = DESK_LISTS;
+
 /** Чтение помимо самого стола: поиск по всей базе и фото паспорта. */
 export function isAllowedDeskRead(path: string[]): boolean {
-  if (path.length === 1) return path[0] === "users" || path[0] === "orders";
+  if (path.length === 1) return LIST_RESOURCES.includes(path[0]);
   const [resource, id, action] = path;
   return path.length === 3 && resource === "verifications" && UUID_PATTERN.test(id) && action === "photos";
 }

@@ -1,3 +1,16 @@
+/** Разделы с поиском по всей базе: `GET /api/v1/admin/{раздел}`. */
+export const DESK_LISTS = [
+  "users",
+  "orders",
+  "verifications",
+  "reports",
+  "leads",
+  "requests",
+  "invoices",
+  "ledger",
+] as const;
+export type DeskListName = (typeof DESK_LISTS)[number];
+
 export type UserStatus = "active" | "blocked" | "deleted";
 export type UserRole = "client" | "specialist";
 export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled";
