@@ -8,6 +8,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\OrderStatus;
 use App\Enums\ReportStatus;
 use App\Enums\UserStatus;
+use App\Filament\Support\KycPhoto;
 use App\Filament\Support\PassportDecision;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\PaymentInvoice;
@@ -22,6 +23,7 @@ use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminActionLog;
+use App\Support\Admin\AdminTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -46,7 +48,7 @@ class AdminDeskController
     public function show(Request $request): JsonResponse
     {
         $admin = $request->user()->isAdmin();
-        $today = now()->toDateString();
+        [$todayStart, $todayEnd] = AdminTime::today();
 
         // Модератору админ-коллекции не отдаём — их totals не светим (0),
         // как pendingKyc/topups в stats ниже.
@@ -67,11 +69,15 @@ class AdminDeskController
                 'role' => $admin ? 'admin' : 'moderator',
                 'stats' => [
                     'pendingKyc' => $admin ? PassportVerification::query()->where('status', 'pending')->count() : 0,
-                    'ordersToday' => Order::query()->whereDate('created_at', $today)->count(),
+                    'ordersToday' => Order::query()
+                        ->where('created_at', '>=', $todayStart)
+                        ->where('created_at', '<', $todayEnd)
+                        ->count(),
                     'topupsToday' => $admin
                         ? number_format((float) PaymentInvoice::query()
                             ->where('status', InvoiceStatus::Paid)
-                            ->whereDate('paid_at', $today)
+                            ->where('paid_at', '>=', $todayStart)
+                            ->where('paid_at', '<', $todayEnd)
                             ->sum('amount_tjs'), 2, '.', '')
                         : '0.00',
                     'openReports' => Report::query()->where('status', ReportStatus::Pending)->count(),
@@ -88,6 +94,45 @@ class AdminDeskController
                 'totals' => $this->totals,
             ],
         ]);
+    }
+
+    /**
+     * Строка пользователя: одинаковая в деске и в поиске.
+     *
+     * @return array<string, mixed>
+     */
+    public static function userRow(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name ?? '',
+            'phone' => $user->phone ?? '',
+            'role' => $user->active_role?->value ?? 'client',
+            'status' => $user->status?->value ?? 'active',
+            'city' => $user->city?->name_ru ?? '',
+            'verified' => (bool) $user->specialistProfile?->is_verified_passport,
+            'isAdmin' => $user->isAdmin(),
+            'panel' => $user->role?->canAccessPanel() === true,
+        ];
+    }
+
+    /**
+     * Строка заказа без телефона и адреса клиента.
+     *
+     * @return array<string, mixed>
+     */
+    public static function orderRow(Order $order): array
+    {
+        return [
+            'id' => $order->id,
+            'title' => $order->title,
+            'clientName' => $order->client?->name ?? 'Удалённый аккаунт',
+            'category' => $order->category?->name_ru ?? '',
+            'city' => $order->city?->name_ru ?? '',
+            'status' => $order->status->value,
+            'budget' => $order->budget_tjs !== null ? number_format((float) $order->budget_tjs, 2, '.', '') : null,
+            'createdOn' => AdminTime::date($order->created_at) ?? '',
+        ];
     }
 
     public function block(Request $request, User $user): JsonResponse
@@ -146,6 +191,21 @@ class AdminDeskController
         ]);
 
         return response()->json(['data' => ['ok' => true]]);
+    }
+
+    /**
+     * Фото паспорта и селфи: подписанные ссылки на 5 минут (AGENTS.md, п. 9).
+     * null — файла нет или хранилище не отвечает.
+     */
+    public function kycPhotos(PassportVerification $verification): JsonResponse
+    {
+        return response()->json([
+            'data' => [
+                'front' => KycPhoto::url($verification->passport_front_s3_key),
+                'selfie' => KycPhoto::url($verification->passport_selfie_s3_key),
+                'expires_in' => 300,
+            ],
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function approveKyc(Request $request, PassportVerification $verification): JsonResponse
@@ -266,17 +326,7 @@ class AdminDeskController
         return $query
             ->limit(50)
             ->get()
-            ->map(fn (User $user): array => [
-                'id' => $user->id,
-                'name' => $user->name ?? '',
-                'phone' => $user->phone ?? '',
-                'role' => $user->active_role?->value ?? 'client',
-                'status' => $user->status?->value ?? 'active',
-                'city' => $user->city?->name_ru ?? '',
-                'verified' => (bool) $user->specialistProfile?->is_verified_passport,
-                'isAdmin' => $user->isAdmin(),
-                'panel' => $user->role?->canAccessPanel() === true,
-            ])
+            ->map(fn (User $user): array => self::userRow($user))
             ->all();
     }
 
@@ -312,16 +362,7 @@ class AdminDeskController
         $this->totals['orders'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (Order $order): array => [
-                'id' => $order->id,
-                'title' => $order->title,
-                'clientName' => $order->client?->name ?? 'Удалённый аккаунт',
-                'category' => $order->category?->name_ru ?? '',
-                'city' => $order->city?->name_ru ?? '',
-                'status' => $order->status->value,
-                'budget' => $order->budget_tjs !== null ? number_format((float) $order->budget_tjs, 2, '.', '') : null,
-                'createdOn' => $order->created_at?->toDateString() ?? '',
-            ])
+            ->map(fn (Order $order): array => self::orderRow($order))
             ->all();
     }
 
@@ -344,7 +385,7 @@ class AdminDeskController
                 'userName' => $row->user?->name ?? '',
                 'phone' => $row->user?->phone ?? '',
                 'status' => $row->status->value,
-                'submittedOn' => $row->created_at?->toDateString() ?? '',
+                'submittedOn' => AdminTime::date($row->created_at) ?? '',
                 'reason' => $row->rejection_reason,
             ])
             ->all();
@@ -379,7 +420,7 @@ class AdminDeskController
                     'reason' => $report->reason->value,
                     'status' => $report->status->value,
                     'comment' => $report->comment ?? '',
-                    'createdOn' => $report->created_at?->toDateString() ?? '',
+                    'createdOn' => AdminTime::date($report->created_at) ?? '',
                 ];
             })
             ->all();
@@ -404,7 +445,7 @@ class AdminDeskController
                 'city' => $lead->city_slug,
                 'category' => $lead->category_slug,
                 'status' => $lead->status,
-                'createdOn' => $lead->created_at?->toDateString() ?? '',
+                'createdOn' => AdminTime::date($lead->created_at) ?? '',
             ])
             ->all();
     }
@@ -432,7 +473,7 @@ class AdminDeskController
                 'city' => $cities[$row->city_slug] ?? $row->city_slug,
                 'category' => $categories[$row->category_slug] ?? $row->category_slug,
                 'status' => $row->status,
-                'createdOn' => $row->created_at?->toDateString() ?? '',
+                'createdOn' => AdminTime::date($row->created_at) ?? '',
             ])
             ->all();
     }
@@ -453,7 +494,7 @@ class AdminDeskController
                 'provider' => $invoice->provider,
                 'amount' => number_format((float) $invoice->amount_tjs, 2, '.', ''),
                 'status' => $invoice->status->value,
-                'paidOn' => $invoice->paid_at?->toDateString(),
+                'paidOn' => AdminTime::date($invoice->paid_at),
             ])
             ->all();
     }
@@ -476,7 +517,7 @@ class AdminDeskController
                 'balanceType' => $row->balance_type->value,
                 'balanceAfter' => number_format((float) $row->balance_after_tjs, 2, '.', ''),
                 'description' => $row->description ?? '',
-                'createdOn' => $row->created_at?->toDateString() ?? '',
+                'createdOn' => AdminTime::date($row->created_at) ?? '',
             ])
             ->all();
     }

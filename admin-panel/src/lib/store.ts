@@ -218,12 +218,11 @@ async function mutate(
 }
 
 export const adminActions = {
-  block(id: string) {
-    const name = data.users.find((user) => user.id === id)?.name ?? "Пользователь";
+  // Имя передаёт таблица: найденной поиском строки в столе может не быть.
+  block(id: string, name = "Пользователь") {
     void mutate(`users:${id}`, `/api/desk/users/${id}/block`, "POST", {}, `${name}: доступ закрыт.`);
   },
-  unblock(id: string) {
-    const name = data.users.find((user) => user.id === id)?.name ?? "Пользователь";
+  unblock(id: string, name = "Пользователь") {
     void mutate(`users:${id}`, `/api/desk/users/${id}/unblock`, "POST", {}, `${name}: доступ восстановлен.`);
   },
   toggleCategory(id: string, active: boolean) {
@@ -236,8 +235,7 @@ export const adminActions = {
       active ? `${name} снова в каталоге.` : `${name} скрыта из каталога.`,
     );
   },
-  cancelOrder(id: string) {
-    const title = data.orders.find((row) => row.id === id)?.title ?? "Заказ";
+  cancelOrder(id: string, title = "Заказ") {
     void mutate(`orders:${id}`, `/api/desk/orders/${id}/cancel`, "POST", {}, `«${title}» отменён.`);
   },
   approveKyc(id: string) {

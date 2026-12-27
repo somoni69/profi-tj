@@ -142,11 +142,13 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 - `POST /admin/login` public — `{login, password}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}`; `phone` может быть `null`. Неверный логин или пароль, чужая роль, неактивный статус — 422 с одним и тем же сообщением; после 5 неудач за 15 минут на пару логин+IP — 429 с `Retry-After`. Учётку создаёт только `php artisan profi:admin-login`. Этим входом пользуется `admin-panel`.
 - `POST /admin/otp` public — `{phone}` → 202 `{data: {expires_in, retry_after}}`. Те же лимиты, что у `/auth/send-otp`.
 - `POST /admin/verify` public — `{phone, code}` → 200 `{data: {token, name, phone, role: "admin"|"moderator"}}` только если пользователь уже есть, роль `admin` или `moderator`, статус `active`. Иначе 403, учётка не создаётся.
-- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, заявки клиентов (`requests`), счета и журнал для него пустые. Коллекции деска обрезаны 50 строками (категории — 100), свежие сверху; у KYC, жалоб и лидов первыми идут ждущие решения; полное число строк каждой коллекции отдаётся аддитивным `data.totals` (для модератора у скрытых коллекций 0) — панель по нему показывает плашку «Показаны N из M» и честно помечает пустые состояния внутри показанных строк.
-- `GET /admin/actions` — журнал действий администраторов (`auth:sanctum`, роль панели, **только admin**: модератору 403). Фильтры: `action`, `actor_id`, `target_type`, `from`, `to` (ISO-даты), `page` (20 на страницу) → `{data: [{id, actor_id, actor_name, action, target_type, target_id, meta, created_at}], links, meta}`. `action`: `user.block`, `user.unblock`, `category.toggle`, `order.cancel`, `kyc.approve`, `kyc.reject`, `kyc.revoke`, `report.resolve`, `report.dismiss`, `lead.contacted`, `request.contacted`; `target_type`: `user`, `category`, `order`, `verification`, `report`, `lead`, `request`. Журнал append-only: строка пишется при каждом действии админа — и в JSON-деске, и в Filament; `meta` — детали (`from`/`to`, `status`, `reason`, `active`). Запись переживает удаление аккаунта админа: `actor_id` становится null, `actor_name` сохраняется.
+- `GET /admin/me`, `POST /admin/logout` → 204, `GET /admin/desk` — `auth:sanctum`, роль панели и ability токена `panel`. Токен приложения (`api`) на этих маршрутах — 403. Модератор видит заказы и жалобы без телефонов; пользователи, KYC, лиды, заявки клиентов (`requests`), счета и журнал для него пустые. Коллекции деска обрезаны 50 строками (категории — 100), свежие сверху; у KYC, жалоб и лидов первыми идут ждущие решения; полное число строк каждой коллекции отдаётся аддитивным `data.totals` (для модератора у скрытых коллекций 0) — панель по нему показывает плашку «Показаны N из M» и честно помечает пустые состояния внутри показанных строк. `stats.ordersToday` — все заказы, созданные сегодня. «Сегодня» и даты строк считаются по `ADMIN_TIMEZONE` (по умолчанию `Asia/Dushanbe`), БД остаётся в UTC.
+- `GET /admin/users` (только admin) и `GET /admin/orders` (admin и moderator) — поиск по всей базе: `q` (до 100 символов) и `page`, 50 строк на страницу → `{data: [строка деска], meta: {current_page, last_page, per_page, total}}`. Пользователи ищутся по имени, телефону и городу; заказы — по заголовку, имени клиента, категории и городу, а у admin ещё и по телефону клиента. Модератору поиск по телефону не работает.
+- `GET /admin/verifications/{verificationId}/photos` (только admin) → `{data: {front, selfie, expires_in: 300}}`: подписанные ссылки на `private_kyc` на 5 минут. `null` — файла нет или хранилище недоступно. Ответ не кэшируется.
+- `GET /admin/actions` — журнал действий администраторов (`auth:sanctum`, роль панели, **только admin**: модератору 403). Фильтры: `action`, `actor_id`, `target_type`, `from`, `to` (ISO-даты по `ADMIN_TIMEZONE`; дата без времени в `to` включает весь день), `page` (20 на страницу) → `{data: [{id, actor_id, actor_name, action, target_type, target_id, meta, created_at}], links, meta}`. `action`: `user.block`, `user.unblock`, `category.create`, `category.update`, `category.delete`, `category.toggle`, `order.cancel`, `kyc.approve`, `kyc.reject`, `kyc.revoke`, `report.resolve`, `report.dismiss`, `lead.contacted`, `request.contacted`; `target_type`: `user`, `category`, `order`, `verification`, `report`, `lead`, `request`. Журнал append-only: строка пишется при каждом действии админа — и в JSON-деске, и в Filament; `meta` — детали (`from`/`to`, `status`, `reason`, `active`; у `category.update` — изменённые поля, «было → стало»). Запись переживает удаление аккаунта админа: `actor_id` становится null, `actor_name` сохраняется.
 - Запись только у `admin`: `POST /admin/users/{userId}/block`, `POST /admin/users/{userId}/unblock`, `PATCH /admin/categories/{categoryId}`, `POST /admin/orders/{orderId}/cancel`, `POST /admin/verifications/{verificationId}/approve`, `POST /admin/verifications/{verificationId}/reject`, `POST /admin/reports/{reportId}/resolve`, `POST /admin/reports/{reportId}/dismiss`, `POST /admin/leads/{leadId}/contacted`, `POST /admin/requests/{requestId}/contacted`. Модератор на этих маршрутах получает 403.
 
-Фото паспорта в этот JSON не входят.
+Самих фото паспорта в JSON нет, только временные ссылки.
 
 ### Матрица паритета двух админок (Filament `/admin` ↔ Next desk)
 
@@ -155,22 +157,23 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 | Операция | Filament | Next desk | Кто может |
 |---|---|---|---|
 | Вход | OTP-форма Filament (`Login`) | `POST /admin/login` (логин и пароль), токен `panel` в httpOnly-cookie | только существующий active `admin`/`moderator` |
-| Пользователи: просмотр | список+карточка | список в `GET /admin/desk` | admin; moderator — пусто |
-| Пользователи: block/unblock | правка статуса через Edit | отдельные действия block/unblock | admin |
-| Категории | полный CRUD (создание/правка/удаление) | только вкл/выкл активности (`toggleCategory`) | admin |
-| Заказы: просмотр | список+карточка с откликами; телефон клиента/адрес — только admin (колонки скрыты от moderator) | список без телефонов для moderator | moderator — чтение без ПДн телефонов |
+| Пользователи: просмотр | список+карточка | список в `GET /admin/desk`, поиск по всем в `GET /admin/users` | admin; moderator — пусто |
+| Пользователи: block/unblock | действия в таблице; операторов админки и себя блокировать нельзя | отдельные действия, тот же запрет | admin |
+| Категории | полный CRUD; удалить нельзя, если есть подкатегории или заказы | только вкл/выкл активности (`toggleCategory`) | admin |
+| Заказы: просмотр | список+карточка с откликами; телефон клиента/адрес — только admin (колонки скрыты от moderator) | список без телефонов, поиск по всем в `GET /admin/orders` | moderator — чтение без ПДн телефонов |
 | Заказы: отмена | действие cancel (visible+guard admin) | `POST /admin/orders/{id}/cancel` | admin |
-| KYC: просмотр фото | да, `private_kyc` через `temporaryUrl(+5 min)` | **нет** (фото в JSON не входят) | admin |
-| KYC: approve/reject | да, с причиной отказа | да, вслепую (без фото!) — осмысленное решение принимать в Filament | admin |
+| KYC: просмотр фото | да, `private_kyc` через `temporaryUrl(+5 min)` | да, `GET /admin/verifications/{verificationId}/photos` (+5 мин) | admin |
+| KYC: approve/reject | да, с причиной отказа | да, с причиной отказа | admin |
 | KYC: revoke одобренной | да (`revoke`) | нет | admin |
 | Жалобы: просмотр | очередь | список | moderator — чтение |
 | Жалобы: resolve/dismiss | да (visible+guard admin, повторное решение запрещено) | да | admin |
 | Лиды мастеров | список+«связались» | список+«связались» | admin |
+| Заявки клиентов с сайта | — | список+«связались» | admin |
 | Счета пополнений | список+карточка | список | admin; moderator — пусто |
 | Журнал кошелька | список+карточка | список | admin; moderator — пусто |
 | Журнал действий админа | — | `GET /admin/actions` + раздел «Журнал действий» | admin |
 
-Известные осознанные асимметрии: отзыв одобренного KYC и CRUD категорий/пользователей — только Filament; desk-решение по KYC не показывает фото (решение должно приниматься после просмотра в Filament). Токен приложения (`ability: api`) ни одну поверхность не открывает.
+Известные осознанные асимметрии: отзыв одобренного KYC и CRUD категорий, правка имени и города пользователя — только Filament; заявки клиентов и журнал действий — только Next desk. Токен приложения (`ability: api`) ни одну поверхность не открывает.
 
 ## Demo-режим (web/flutter, пока бэкенд не поднят)
 

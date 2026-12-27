@@ -1,0 +1,109 @@
+import { useEffect, useState } from "react";
+import { matchesQuery } from "./search";
+
+export const LIST_PER_PAGE = 50;
+const SEARCH_DELAY_MS = 300;
+
+interface Loaded<T> {
+  key: string;
+  rows: T[];
+  total: number;
+  lastPage: number;
+  failed: boolean;
+}
+
+export interface DeskList<T> {
+  rows: T[];
+  query: string;
+  setQuery: (query: string) => void;
+  page: number;
+  lastPage: number;
+  setPage: (page: number) => void;
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
+}
+
+/**
+ * Список с поиском по всей базе. Первую страницу без запроса уже отдал стол
+ * (`latest`), за остальным ходим на сервер. Пока ответа нет, показываем
+ * совпадения среди загруженных строк.
+ */
+export function useDeskList<T>(
+  resource: "users" | "orders",
+  latest: T[],
+  total: number | undefined,
+  searchText: (row: T) => Array<string | null | undefined>,
+): DeskList<T> {
+  const [query, setQueryState] = useState("");
+  const [page, setPage] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
+
+  const term = query.trim();
+  const remote = term !== "" || page > 1;
+  const params = new URLSearchParams({ page: String(page) });
+  if (term) params.set("q", term);
+  const search = params.toString();
+  const key = `${search}|${attempt}`;
+
+  useEffect(() => {
+    if (!remote) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const next = await fetchPage<T>(`/api/desk/${resource}?${search}`, controller.signal);
+      if (controller.signal.aborted) return;
+      setLoaded({ key, ...next });
+    }, SEARCH_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+    // latest меняется после каждого действия: найденные строки тоже надо обновить.
+  }, [remote, resource, search, key, latest]);
+
+  const current = loaded !== null && loaded.key === key ? loaded : null;
+  const setQuery = (next: string) => {
+    setQueryState(next);
+    setPage(1);
+  };
+  const retry = () => setAttempt((value) => value + 1);
+  const base = { query, setQuery, page, setPage, retry };
+
+  if (!remote) {
+    const lastPage = Math.max(1, Math.ceil((total ?? latest.length) / LIST_PER_PAGE));
+    return { ...base, rows: latest, lastPage, loading: false, failed: false };
+  }
+  if (current && !current.failed) {
+    return { ...base, rows: current.rows, lastPage: current.lastPage, loading: false, failed: false };
+  }
+  return {
+    ...base,
+    rows: page === 1 ? latest.filter((row) => matchesQuery(searchText(row), term)) : [],
+    lastPage: Math.max(page, loaded?.lastPage ?? page),
+    loading: current === null,
+    failed: current !== null,
+  };
+}
+
+async function fetchPage<T>(url: string, signal: AbortSignal): Promise<Omit<Loaded<T>, "key">> {
+  const failure = { rows: [], total: 0, lastPage: 1, failed: true };
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal });
+    if (response.status === 401) {
+      window.location.replace("/login");
+      return failure;
+    }
+    if (!response.ok) return failure;
+    const payload = (await response.json()) as { data?: T[]; meta?: { last_page?: number; total?: number } };
+    if (!Array.isArray(payload.data)) return failure;
+    return {
+      rows: payload.data,
+      total: payload.meta?.total ?? payload.data.length,
+      lastPage: payload.meta?.last_page ?? 1,
+      failed: false,
+    };
+  } catch {
+    return failure;
+  }
+}

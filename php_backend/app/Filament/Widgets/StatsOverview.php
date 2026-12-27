@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Widgets;
 
 use App\Enums\InvoiceStatus;
-use App\Enums\OrderStatus;
 use App\Enums\ReportStatus;
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\OrderResource;
@@ -17,6 +16,7 @@ use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Support\Admin\AdminTime;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -39,6 +39,7 @@ class StatsOverview extends StatsOverviewWidget
     protected function getStats(): array
     {
         $isAdmin = AdminAccess::isAdmin();
+        [$todayStart, $todayEnd] = AdminTime::today();
 
         $stats = [];
 
@@ -55,12 +56,12 @@ class StatsOverview extends StatsOverviewWidget
         }
 
         $ordersToday = Order::query()
-            ->where('status', OrderStatus::Published)
-            ->whereDate('created_at', today())
+            ->where('created_at', '>=', $todayStart)
+            ->where('created_at', '<', $todayEnd)
             ->count();
 
         $stats[] = Stat::make('Заказы за сегодня', (string) $ordersToday)
-            ->description('Опубликованные сегодня')
+            ->description('Все созданные сегодня')
             ->icon('heroicon-o-clipboard-document-list')
             ->color('primary')
             ->url(OrderResource::getUrl('index'));
@@ -68,7 +69,8 @@ class StatsOverview extends StatsOverviewWidget
         if ($isAdmin) {
             $topupsToday = (float) PaymentInvoice::query()
                 ->where('status', InvoiceStatus::Paid)
-                ->whereDate('paid_at', today())
+                ->where('paid_at', '>=', $todayStart)
+                ->where('paid_at', '<', $todayEnd)
                 ->sum('amount_tjs');
 
             $stats[] = Stat::make('Пополнения за сегодня', number_format($topupsToday, 2).' TJS')

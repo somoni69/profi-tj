@@ -121,6 +121,44 @@ export function SearchBox({
   );
 }
 
+export function ListStatus({ loading, failed, onRetry }: { loading: boolean; failed: boolean; onRetry: () => void }) {
+  if (loading) return <p role="status" className="mb-4 text-sm text-muted">Ищем по всей базе…</p>;
+  if (!failed) return null;
+  return (
+    <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-danger-text">
+      <span>Поиск по всей базе не сработал. Показаны только совпадения среди последних строк.</span>
+      <Button tone="ghost" onClick={onRetry}>Повторить</Button>
+    </div>
+  );
+}
+
+export function Pager({
+  page,
+  lastPage,
+  loading,
+  onPage,
+}: {
+  page: number;
+  lastPage: number;
+  loading: boolean;
+  onPage: (page: number) => void;
+}) {
+  if (lastPage <= 1) return null;
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-muted">Стр. {page} из {lastPage}</p>
+      <div className="flex gap-2">
+        <Button tone="ghost" ariaLabel="Предыдущая страница" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>
+          Назад
+        </Button>
+        <Button tone="ghost" ariaLabel="Следующая страница" disabled={page >= lastPage || loading} onClick={() => onPage(page + 1)}>
+          Вперёд
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function PageHeader({ title, hint }: { title: string; hint: string }) {
   return (
     <header className="mb-6">

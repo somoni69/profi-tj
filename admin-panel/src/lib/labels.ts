@@ -72,6 +72,9 @@ export const reasonLabel = {
 export const adminActionLabels: Record<AdminActionCode, string> = {
   "user.block": "Блокировка пользователя",
   "user.unblock": "Разблокировка пользователя",
+  "category.create": "Создание категории",
+  "category.update": "Правка категории",
+  "category.delete": "Удаление категории",
   "category.toggle": "Включение/выключение категории",
   "order.cancel": "Отмена заказа",
   "kyc.approve": "Проверено",
@@ -96,6 +99,9 @@ export const adminTargetLabels: Record<AdminActionTargetType, string> = {
 export const adminActionCodes = [
   "user.block",
   "user.unblock",
+  "category.create",
+  "category.update",
+  "category.delete",
   "category.toggle",
   "order.cancel",
   "kyc.approve",
@@ -135,6 +141,15 @@ export const adminMetaLabels: Record<string, string> = {
   status: "статус",
   reason: "причина",
   active: "активна",
+  is_active: "активна",
+  name_ru: "название",
+  name_tg: "название (тадж.)",
+  slug: "адрес",
+  lead_price_tjs: "цена отклика",
+  contact_open_price_tjs: "цена контакта",
+  sort_order: "порядок",
+  parent_id: "раздел изменён",
+  icon_svg: "иконка изменена",
 };
 
 /** Значения статусов в `meta` — те же слова, что и в остальных разделах панели. */

@@ -9,7 +9,9 @@ use App\Filament\Resources\CategoryResource\Pages;
 use App\Filament\Support\AdminAccess;
 use App\Filament\Support\Concerns\RequiresAdminRole;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Orders\Models\Order;
 use App\Support\Admin\AdminActionLog;
+use Filament\Actions;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -151,26 +153,46 @@ class CategoryResource extends Resource
                     ->label('Активность'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()
-                    // Журнал: активность категории меняется и через форму
-                    // редактирования — пишем только если флаг реально изменился.
-                    ->after(function (Category $record): void {
-                        $changes = $record->getChanges();
-
-                        if (! array_key_exists('is_active', $changes)) {
-                            return;
-                        }
-
-                        app(AdminActionLog::class)->record(AdminAccess::user(), 'category.toggle', 'category', $record->id, [
-                            'active' => (bool) $changes['is_active']['new'],
-                        ]);
-                    }),
+                // Правка открывается отдельной страницей, журнал пишет EditCategory.
+                Tables\Actions\EditAction::make(),
                 static::toggleAction(),
-                Tables\Actions\DeleteAction::make()
-                    ->visible(fn (Category $record): bool => $record->children()->doesntExist())
-                    ->modalDescription('Категории с подкатегориями удалить нельзя — сначала перенесите детей.'),
+                static::configureDelete(Tables\Actions\DeleteAction::make()),
             ])
             ->defaultSort('sort_order');
+    }
+
+    /**
+     * Удаление из таблицы и со страницы правки: одни и те же запреты и журнал.
+     */
+    public static function configureDelete(
+        Tables\Actions\DeleteAction|Actions\DeleteAction $action,
+    ): Tables\Actions\DeleteAction|Actions\DeleteAction {
+        return $action
+            ->visible(fn (Category $record): bool => $record->children()->doesntExist())
+            ->modalDescription('Категории с подкатегориями удалить нельзя — сначала перенесите детей.')
+            ->before(function (Category $record, $action): void {
+                // orders.category_id без каскада: удаление упало бы с ошибкой 500.
+                if (Order::query()->where('category_id', $record->id)->doesntExist()) {
+                    return;
+                }
+
+                Notification::make()
+                    ->danger()
+                    ->title('Категорию нельзя удалить')
+                    ->body('В ней есть заказы. Выключите её, чтобы скрыть из каталога.')
+                    ->send();
+
+                $action->cancel();
+            })
+            ->after(function (Category $record): void {
+                if ($record->exists) {
+                    return;
+                }
+
+                app(AdminActionLog::class)->record(AdminAccess::user(), 'category.delete', 'category', $record->id, [
+                    'name_ru' => $record->name_ru,
+                ]);
+            });
     }
 
     /**

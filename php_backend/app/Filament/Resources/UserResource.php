@@ -188,6 +188,17 @@ class UserResource extends Resource
             ->defaultSort('created_at', 'desc');
     }
 
+    /**
+     * То же правило, что в JSON-деске (guardMutableUser): операторов
+     * админки, включая самого себя, отсюда не блокируют.
+     */
+    protected static function canBlock(User $record): bool
+    {
+        return $record->status === UserStatus::Active
+            && $record->role?->canAccessPanel() !== true
+            && ! $record->is(AdminAccess::user());
+    }
+
     public static function blockAction(): Tables\Actions\Action
     {
         return Tables\Actions\Action::make('block')
@@ -197,8 +208,18 @@ class UserResource extends Resource
             ->requiresConfirmation()
             ->modalHeading('Заблокировать пользователя?')
             ->modalDescription('Пользователь потеряет доступ к приложению и админке.')
-            ->visible(fn (User $record): bool => $record->status === UserStatus::Active)
+            ->visible(fn (User $record): bool => static::canBlock($record))
             ->action(function (User $record): void {
+                if (! static::canBlock($record)) {
+                    Notification::make()
+                        ->danger()
+                        ->title('Этого пользователя нельзя заблокировать')
+                        ->body('Оператора админки и самого себя блокировать нельзя.')
+                        ->send();
+
+                    return;
+                }
+
                 $from = $record->status?->value ?? UserStatus::Active->value;
 
                 $record->update(['status' => UserStatus::Blocked]);

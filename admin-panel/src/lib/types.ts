@@ -108,6 +108,9 @@ export interface LedgerRow {
 export type AdminActionCode =
   | "user.block"
   | "user.unblock"
+  | "category.create"
+  | "category.update"
+  | "category.delete"
   | "category.toggle"
   | "order.cancel"
   | "kyc.approve"

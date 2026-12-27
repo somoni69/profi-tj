@@ -83,6 +83,13 @@ export function isAllowedDeskAction(method: "POST" | "PATCH", path: string[]): b
   return POST_ACTIONS[resource]?.includes(action) ?? false;
 }
 
+/** Чтение помимо самого стола: поиск по всей базе и фото паспорта. */
+export function isAllowedDeskRead(path: string[]): boolean {
+  if (path.length === 1) return path[0] === "users" || path[0] === "orders";
+  const [resource, id, action] = path;
+  return path.length === 3 && resource === "verifications" && UUID_PATTERN.test(id) && action === "photos";
+}
+
 export function apiBase(): string | null {
   const url = process.env.API_URL?.trim().replace(/\/$/, "");
   return url ? url : null;
@@ -149,6 +156,7 @@ export async function passthrough(response: Response, stripToken = false): Promi
     status: response.status,
     headers: {
       "Content-Type": response.headers.get("Content-Type") ?? "application/json",
+      "Cache-Control": "no-store",
       ...(response.headers.get("Retry-After")
         ? { "Retry-After": response.headers.get("Retry-After") as string }
         : {}),

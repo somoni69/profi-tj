@@ -153,7 +153,7 @@ describe("mutate", () => {
     await loadDesk();
     const { result } = renderHook(() => useAdminNotice());
 
-    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => adminActions.block("u1", "Далер"));
     await vi.waitFor(() => expect(result.current?.tone).toBe("success"));
 
     expect(result.current?.text).toContain("Далер");
@@ -171,7 +171,7 @@ describe("mutate", () => {
     await loadDesk();
     const { result } = renderHook(() => useAdminNotice());
 
-    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => adminActions.block("u1", "Далер"));
     await vi.waitFor(() => expect(result.current?.tone).toBe("error"));
 
     expect(result.current?.text).toBe("Пользователь уже не активен.");
@@ -188,7 +188,7 @@ describe("mutate", () => {
     await loadDesk();
     const { result } = renderHook(() => useAdminNotice());
 
-    await vi.waitFor(() => adminActions.block("u1"));
+    await vi.waitFor(() => adminActions.block("u1", "Далер"));
     await vi.waitFor(() => expect(result.current?.tone).toBe("error"));
 
     expect(result.current?.text).toContain("не сохранено");
@@ -211,11 +211,11 @@ describe("mutate", () => {
     await loadDesk();
     const { result } = renderHook(() => useAdminPending());
 
-    adminActions.block("u1");
+    adminActions.block("u1", "Далер");
     await vi.waitFor(() => expect(result.current.has("users:u1")).toBe(true));
 
-    adminActions.block("u1");
-    adminActions.block("u1");
+    adminActions.block("u1", "Далер");
+    adminActions.block("u1", "Далер");
 
     const postCalls = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST");
     expect(postCalls).toHaveLength(1);

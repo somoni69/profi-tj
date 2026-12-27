@@ -6,15 +6,18 @@ namespace App\Providers\Filament;
 
 use App\Filament\Auth\Login;
 use App\Filament\Http\Middleware\SetAdminLocale;
+use App\Support\Admin\AdminTime;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Navigation\NavigationGroup;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -25,6 +28,15 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Даты в таблицах и карточках — по часам операторов, а не в UTC.
+     */
+    public function boot(): void
+    {
+        TextColumn::configureUsing(fn (TextColumn $column) => $column->timezone(AdminTime::zone()));
+        TextEntry::configureUsing(fn (TextEntry $entry) => $entry->timezone(AdminTime::zone()));
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel

@@ -3,20 +3,26 @@
 import { useState } from "react";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
+import { PassportPhotos } from "./passport-photos";
 import { toneForKyc } from "./view-tones";
 import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
-function KycDecision({ id }: { id: string }) {
+
+function KycDecision({ id, name }: { id: string; name: string }) {
+  const [seen, setSeen] = useState(false);
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const busy = useAdminPending().has(`verifications:${id}`);
 
   return (
-    <div className="flex w-full flex-col items-stretch gap-2 md:items-end">
+    <div className="flex w-full flex-col items-stretch gap-2">
+      <PassportPhotos id={id} name={name} onSeen={() => setSeen(true)} />
       <Button
         disabled={busy}
         onClick={() => {
-          // Фото здесь не видно: одобрение вслепую выдаёт галочку «Проверено».
-          if (window.confirm("Фото паспорта здесь не показываются. Вы уже проверили их в Filament?")) {
+          const question = seen
+            ? `Одобрить «${name}»? В профиле появится «Проверено».`
+            : "Вы не посмотрели оба фото. Всё равно одобрить? В профиле появится «Проверено».";
+          if (window.confirm(question)) {
             adminActions.approveKyc(id);
           }
         }}
@@ -27,6 +33,7 @@ function KycDecision({ id }: { id: string }) {
         Причина отказа
         <input
           value={reason}
+          maxLength={500}
           onChange={(event) => {
             setReason(event.target.value);
             setMissing(false);
@@ -59,7 +66,7 @@ export function VerificationsView() {
   const status = useAdminStatus();
   return (
     <>
-      <PageHeader title="Проверка" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
+      <PageHeader title="Проверка" hint="Откройте фото, сверьте паспорт с селфи и примите решение. Ссылка на фото живёт 5 минут." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
       <TruncationNotice shown={verifications.length} total={totals?.verifications} />
       <Panel>
@@ -90,7 +97,7 @@ export function VerificationsView() {
                 </Td>
                 <Td label="Решение">
                   {canWrite && row.status === "pending" ? (
-                    <KycDecision id={row.id} />
+                    <KycDecision id={row.id} name={row.userName || "Мастер"} />
                   ) : (
                     <span className="text-muted">Решение принято</span>
                   )}

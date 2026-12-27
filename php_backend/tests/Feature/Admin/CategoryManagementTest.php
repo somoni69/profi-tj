@@ -7,6 +7,8 @@ use App\Filament\Resources\CategoryResource\Pages\EditCategory;
 use App\Filament\Resources\CategoryResource\Pages\ListCategories;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Orders\Models\Order;
+use App\Support\Admin\AdminAction;
 use Livewire\Livewire;
 
 /*
@@ -93,4 +95,52 @@ it('hides delete for categories with children', function () {
     Livewire::test(ListCategories::class)
         ->assertTableActionHidden('delete', $parent)
         ->assertTableActionVisible('delete', $leaf);
+});
+
+it('hides delete on the edit page of a category with children', function () {
+    $parent = Category::factory()->create();
+    Category::factory()->create(['parent_id' => $parent->id]);
+
+    Livewire::test(EditCategory::class, ['record' => $parent->id])
+        ->assertActionHidden('delete');
+});
+
+it('refuses to delete a category with orders', function () {
+    $category = Category::factory()->create();
+    Order::factory()->create(['category_id' => $category->id]);
+
+    Livewire::test(ListCategories::class)
+        ->callTableAction('delete', $category)
+        ->assertNotified('Категорию нельзя удалить');
+
+    expect($category->fresh())->not->toBeNull()
+        ->and(AdminAction::query()->count())->toBe(0);
+});
+
+it('journals category creation, changes and deletion', function () {
+    Livewire::test(CreateCategory::class)
+        ->fillForm([
+            'name_ru' => 'Новая',
+            'name_tg' => 'Нав',
+            'slug' => 'novaya',
+            'lead_price_tjs' => '5.00',
+            'contact_open_price_tjs' => '10.00',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $category = Category::query()->where('slug', 'novaya')->sole();
+
+    Livewire::test(EditCategory::class, ['record' => $category->id])
+        ->fillForm(['lead_price_tjs' => '7.00', 'is_active' => false])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    Livewire::test(ListCategories::class)->callTableAction('delete', $category);
+
+    $rows = AdminAction::query()->where('target_id', $category->id)->get()->keyBy('action');
+
+    expect($rows->keys()->sort()->values()->all())->toBe(['category.create', 'category.delete', 'category.update'])
+        ->and($rows['category.update']->meta)->toEqual(['lead_price_tjs' => '5.00 → 7.00', 'is_active' => 'да → нет'])
+        ->and($rows['category.delete']->meta)->toBe(['name_ru' => 'Новая']);
 });

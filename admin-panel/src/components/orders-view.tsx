@@ -1,25 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import { matchesQuery } from "@/lib/search";
+import { useDeskList } from "@/lib/desk-list";
 import { orderStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForOrder } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th, TruncationNotice } from "./ui";
+import type { OrderRow } from "@/lib/types";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+const searchText = (row: OrderRow) => [row.title, row.clientName, row.city, row.category];
+
 export function OrdersView() {
   const { orders, totals } = useAdminData();
-  const truncated = (totals?.orders ?? 0) > orders.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
-  const [query, setQuery] = useState("");
-  const rows = orders.filter((row) => matchesQuery([row.title, row.clientName, row.city, row.category], query));
+  const list = useDeskList("orders", orders, totals?.orders, searchText);
+  const rows = list.rows;
   return (
     <>
       <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
-      <SearchBox label="Найти заказ, клиента или город" value={query} onChange={setQuery} />
+      <SearchBox label="Найти заказ, клиента или город" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={orders.length} total={totals?.orders} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -37,7 +39,7 @@ export function OrdersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={8}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Заказов не нашли. Измените запрос."}</Td>
+                <Td label="Результат" colSpan={8}>{list.loading ? "Ищем…" : "Заказов не нашли. Измените запрос."}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
@@ -51,7 +53,7 @@ export function OrdersView() {
                 <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && (row.status === "published" || row.status === "in_progress") ? (
-                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => { if (window.confirm(`Отменить заказ «${row.title}»? Вернуть его будет нельзя.`)) adminActions.cancelOrder(row.id); }}>Отменить</Button>
+                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => { if (window.confirm(`Отменить заказ «${row.title}»? Вернуть его будет нельзя.`)) adminActions.cancelOrder(row.id, row.title); }}>Отменить</Button>
                   ) : (
                     <span className="text-muted">—</span>
                   )}
@@ -61,6 +63,7 @@ export function OrdersView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

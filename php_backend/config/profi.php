@@ -12,6 +12,10 @@ declare(strict_types=1);
 
 return [
 
+    // Часовой пояс операторов: «сегодня», даты и журнал в обеих админках.
+    // Само приложение и БД остаются в UTC.
+    'admin_timezone' => env('ADMIN_TIMEZONE', 'Asia/Dushanbe'),
+
     'otp' => [
         'ttl' => (int) env('OTP_TTL', 300),
         'resend_seconds' => (int) env('OTP_RESEND_SECONDS', 60),

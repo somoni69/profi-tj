@@ -10,6 +10,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Verification\Models\PassportVerification;
 use Filament\Facades\Filament;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 /*
@@ -23,7 +24,7 @@ beforeEach(function () {
     PassportVerification::factory()->count(3)->create();
     PassportVerification::factory()->create(['status' => 'approved']);
 
-    // 2 опубликованных сегодня + 1 вчера + 1 отменённый сегодня.
+    // Сегодня созданы 3 заказа (отменённый тоже считается) + 1 вчера.
     Order::factory()->count(2)->create(['status' => 'published']);
     Order::factory()->create(['status' => 'published', 'created_at' => now()->subDay()]);
     Order::factory()->create(['status' => 'cancelled']);
@@ -50,7 +51,7 @@ it('computes dashboard stats correctly', function () {
     })->call($widget);
 
     expect($stats[0]->getValue())->toBe('3')      // pending KYC
-        ->and($stats[1]->getValue())->toBe('2')   // заказы за сегодня
+        ->and($stats[1]->getValue())->toBe('3')   // заказы за сегодня
         ->and($stats[2]->getValue())->toBe('120.00 TJS') // пополнения за сегодня
         ->and($stats[3]->getValue())->toBe('4');  // открытые жалобы
 });
@@ -75,4 +76,25 @@ it('lists latest KYC applications in the dashboard table widget', function () {
         ->assertOk()
         ->assertCanSeeTableRecords([$latest])
         ->assertSee($latest->user->name);
+});
+
+it('counts today by Dushanbe time and matches the JSON desk', function () {
+    Order::query()->delete();
+
+    // 20:30 UTC 27-го — в Душанбе уже 01:30 28-го.
+    $this->travelTo('2026-12-27 20:30:00');
+
+    Order::factory()->create(['created_at' => '2026-12-27 18:59:00']); // 23:59 27-го
+    Order::factory()->create(['created_at' => '2026-12-27 19:01:00']); // 00:01 28-го
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    $stats = (fn (): array => $this->getStats())->call(new StatsOverview);
+    expect($stats[1]->getValue())->toBe('1');
+
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $this->getJson('/api/v1/admin/desk')
+        ->assertOk()
+        ->assertJsonPath('data.stats.ordersToday', 1)
+        ->assertJsonPath('data.orders.0.createdOn', '2026-12-28');
 });

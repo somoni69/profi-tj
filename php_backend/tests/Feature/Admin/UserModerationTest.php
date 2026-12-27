@@ -75,3 +75,13 @@ it('searches users by phone', function () {
         ->assertCanSeeTableRecords([$target])
         ->assertCanNotSeeTableRecords([$other]);
 });
+
+it('never blocks a panel operator or the current admin', function () {
+    $moderator = User::factory()->create(['role' => 'moderator']);
+    $otherAdmin = User::factory()->admin()->create();
+
+    Livewire::test(ListUsers::class)
+        ->assertTableActionHidden('block', $this->admin)
+        ->assertTableActionHidden('block', $otherAdmin)
+        ->assertTableActionHidden('block', $moderator);
+});

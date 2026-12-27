@@ -1,25 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import { matchesQuery } from "@/lib/search";
+import { useDeskList } from "@/lib/desk-list";
 import { roleLabel, userStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForUser } from "./view-tones";
-import { Badge, Button, DeskState, PageHeader, Panel, SearchBox, Table, Td, Th, TruncationNotice } from "./ui";
+import type { AdminUser } from "@/lib/types";
+import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+
+const searchText = (user: AdminUser) => [user.name, user.phone, user.city, user.role];
+
 export function UsersView() {
   const { users, totals } = useAdminData();
-  const truncated = (totals?.users ?? 0) > users.length;
   const canWrite = useAdminRole() === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
-  const [query, setQuery] = useState("");
-  const rows = users.filter((user) => matchesQuery([user.name, user.phone, user.city, user.role], query));
+  const list = useDeskList("users", users, totals?.users, searchText);
+  const rows = list.rows;
   return (
     <>
       <PageHeader title="Пользователи" hint="Блокировка снимает доступ к API. Админа заблокировать из этой таблицы нельзя." />
-      <SearchBox label="Найти по имени, телефону или городу" value={query} onChange={setQuery} />
+      <SearchBox label="Найти по имени, телефону или городу" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <TruncationNotice shown={users.length} total={totals?.users} />
+      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
       <Panel>
         <Table>
           <thead>
@@ -35,7 +37,7 @@ export function UsersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках не нашли. Измените запрос." : "Никого не нашли. Измените запрос."}</Td>
+                <Td label="Результат" colSpan={6}>{list.loading ? "Ищем…" : "Никого не нашли. Измените запрос."}</Td>
               </tr>
             ) : null}
             {rows.map((user) => (
@@ -52,9 +54,9 @@ export function UsersView() {
                   {!canWrite || user.panel || user.status === "deleted" ? (
                     <span className="text-muted">{user.isAdmin ? "Администратор" : user.panel ? "Модератор" : "—"}</span>
                   ) : user.status === "active" ? (
-                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => { if (window.confirm(`Заблокировать «${user.name}»? Доступ к приложению закроется сразу.`)) adminActions.block(user.id); }}>Заблокировать</Button>
+                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => { if (window.confirm(`Заблокировать «${user.name}»? Доступ к приложению закроется сразу.`)) adminActions.block(user.id, user.name || undefined); }}>Заблокировать</Button>
                   ) : (
-                    <Button tone="ghost" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id)}>Разблокировать</Button>
+                    <Button tone="ghost" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id, user.name || undefined)}>Разблокировать</Button>
                   )}
                 </Td>
               </tr>
@@ -62,6 +64,7 @@ export function UsersView() {
           </tbody>
         </Table>
       </Panel>
+      <Pager page={list.page} lastPage={list.lastPage} loading={list.loading} onPage={list.setPage} />
       </DeskState>
     </>
   );

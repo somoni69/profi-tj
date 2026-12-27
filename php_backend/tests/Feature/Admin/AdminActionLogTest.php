@@ -10,6 +10,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminAction;
 use App\Support\Admin\AdminActionLog;
+use App\Support\Admin\AdminTime;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -221,7 +222,7 @@ it('filters the journal by action and by date', function (): void {
         ->and($byAction->json('data.0.action'))->toBe('user.block')
         ->and($byAction->json('meta.total'))->toBe(1);
 
-    $byDate = $this->getJson('/api/v1/admin/actions?from='.now()->subDays(2)->toDateString())->assertOk();
+    $byDate = $this->getJson('/api/v1/admin/actions?from='.now(AdminTime::zone())->subDays(2)->toDateString())->assertOk();
 
     expect($byDate->json('data'))->toHaveCount(1)
         ->and($byDate->json('data.0.action'))->toBe('user.unblock');
@@ -262,4 +263,23 @@ it('returns meta as a json object', function (): void {
 
     expect($response->json('data.0.meta'))->toBe(['from' => 'active', 'to' => 'blocked'])
         ->and($response->getContent())->toContain('"meta":{"from":"active","to":"blocked"}');
+});
+
+it('includes the whole last day of the date filter in Dushanbe time', function (): void {
+    $admin = User::factory()->admin()->create();
+
+    Sanctum::actingAs($admin, ['panel']);
+
+    // 27-е по Душанбе: с 26.12 19:00 до 27.12 19:00 UTC.
+    foreach (['before' => '2026-12-26 18:59:59', 'first' => '2026-12-26 19:00:00', 'last' => '2026-12-27 18:59:59', 'after' => '2026-12-27 19:00:00'] as $id => $moment) {
+        $this->travelTo($moment);
+        app(AdminActionLog::class)->record($admin, 'user.block', 'user', $id);
+    }
+
+    $this->travelBack();
+
+    $response = $this->getJson('/api/v1/admin/actions?from=2026-12-27&to=2026-12-27')->assertOk();
+
+    expect(array_column($response->json('data'), 'target_id'))->toBe(['last', 'first'])
+        ->and($response->json('data.0.created_at'))->toBe('2026-12-27T23:59:59+05:00');
 });

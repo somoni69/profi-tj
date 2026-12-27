@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Support\Admin\AdminAction;
+use App\Support\Admin\AdminTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -43,8 +44,8 @@ class AdminActionController
             ->when(filled($filters['action'] ?? null), fn ($query) => $query->where('action', $filters['action']))
             ->when(filled($filters['actor_id'] ?? null), fn ($query) => $query->where('actor_id', $filters['actor_id']))
             ->when(filled($filters['target_type'] ?? null), fn ($query) => $query->where('target_type', $filters['target_type']))
-            ->when(filled($filters['from'] ?? null), fn ($query) => $query->where('created_at', '>=', $filters['from']))
-            ->when(filled($filters['to'] ?? null), fn ($query) => $query->where('created_at', '<=', $filters['to']))
+            ->when(filled($filters['from'] ?? null), fn ($query) => $query->where('created_at', '>=', AdminTime::bound($filters['from'])))
+            ->when(filled($filters['to'] ?? null), fn ($query) => $query->where('created_at', '<=', AdminTime::bound($filters['to'], endOfDay: true)))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(20)
@@ -59,7 +60,7 @@ class AdminActionController
                 'target_type' => $row->target_type,
                 'target_id' => $row->target_id,
                 'meta' => $row->meta,
-                'created_at' => $row->created_at?->toIso8601String(),
+                'created_at' => AdminTime::iso($row->created_at),
             ])
             ->all();
 
