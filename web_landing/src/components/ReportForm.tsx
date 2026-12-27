@@ -128,7 +128,7 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
   const submitting = state.kind === "submitting";
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Форма жалобы">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Форма жалобы">
       <Select
         label="Что жалоба"
         required

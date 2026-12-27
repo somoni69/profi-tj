@@ -6,6 +6,7 @@ export { OrdersView } from "./orders-view";
 export { VerificationsView } from "./verifications-view";
 export { ReportsView } from "./reports-view";
 export { LeadsView } from "./leads-view";
+export { RequestsView } from "./requests-view";
 export { InvoicesView } from "./invoices-view";
 export { LedgerView } from "./ledger-view";
 export { JournalView } from "./journal-view";

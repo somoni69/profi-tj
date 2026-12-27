@@ -304,11 +304,11 @@ export default async function SpecialistProfilePage({
               Хотите заказать у мастера {profile.name}?
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
-              {telegramUrl ? (
+              Напишите, что нужно сделать. Мы свяжемся с мастером и позвоним вам.
+              {telegramUrl && (
                 <>
                   {" "}
-                  Напишите нам в Telegram: поможем связаться с проверенным усто уже сейчас.{" "}
+                  Или напишите в{" "}
                   <a
                     href={telegramUrl}
                     target="_blank"
@@ -319,16 +319,14 @@ export default async function SpecialistProfilePage({
                   </a>
                   .
                 </>
-              ) : (
-                <> Следите за обновлениями: мы скоро откроемся.</>
               )}
             </p>
             <div className="mt-5 flex flex-col gap-2">
               {profile.city?.slug && serviceCategories[0] && (
                 <ButtonLink
-                  href={categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}
+                  href={`${categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}#request`}
                 >
-                  Другие мастера
+                  Оставить заявку
                 </ButtonLink>
               )}
               <ButtonLink href="/master" variant="accent">

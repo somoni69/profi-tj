@@ -17,6 +17,7 @@ async function load(role: "admin" | "moderator") {
     ],
     reports: [],
     leads: [lead("1"), lead("2")],
+    requests: [{ id: "r1", phone: "+992901234567", description: "Течёт кран", city: "Душанбе", category: "Сантехники", status: "new", createdOn: "2026-12-23" }],
     invoices: [],
     ledger: [],
     totals: { leads: 70 },
@@ -35,6 +36,7 @@ describe("DashboardView", () => {
     await load("admin");
     render(<DashboardView />);
 
+    expect(within(screen.getByRole("region", { name: "Заявки клиентов" })).getByText("Течёт кран")).toBeInTheDocument();
     const passports = screen.getByRole("region", { name: "Паспорта" });
     expect(within(passports).getByText("Фаррух")).toBeInTheDocument();
     expect(within(passports).queryByText("Уже проверен")).not.toBeInTheDocument();
@@ -47,6 +49,7 @@ describe("DashboardView", () => {
 
     expect(screen.getByRole("region", { name: "Жалобы" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Паспорта" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Заявки клиентов" })).not.toBeInTheDocument();
     expect(screen.queryByText("Пополнения")).not.toBeInTheDocument();
   });
 });

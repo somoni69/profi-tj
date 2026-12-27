@@ -20,6 +20,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Очереди",
     items: [
+      { href: "/requests", label: "Заявки", icon: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5" },
       { href: "/verifications", label: "Паспорта", icon: "M6 3h12v18H6zM12 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6M9 17h6" },
       { href: "/reports", label: "Жалобы", icon: "M5 21V4M5 4h12l-2 4 2 4H5" },
       { href: "/leads", label: "Лиды", icon: "M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M3 20c0-3 3-5 6-5s6 2 6 5M18 8v6M15 11h6" },

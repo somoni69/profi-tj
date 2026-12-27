@@ -242,4 +242,7 @@ export const adminActions = {
     const name = data.leads.find((row) => row.id === id)?.name ?? "Мастер";
     void mutate(`leads:${id}`, `/api/desk/leads/${id}/contacted`, "POST", {}, `С ${name} связались.`);
   },
+  contactRequest(id: string) {
+    void mutate(`requests:${id}`, `/api/desk/requests/${id}/contacted`, "POST", {}, "Заявка отмечена: с клиентом связались.");
+  },
 };

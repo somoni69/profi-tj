@@ -12,6 +12,7 @@ const POST_ACTIONS: Record<string, readonly string[]> = {
   verifications: ["approve", "reject"],
   reports: ["resolve", "dismiss"],
   leads: ["contacted"],
+  requests: ["contacted"],
 };
 
 const REQUEST_TIMEOUT_MS = 15_000;

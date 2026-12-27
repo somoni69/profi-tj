@@ -74,6 +74,17 @@ export interface LeadRow {
   createdOn: string;
 }
 
+/** Заявка заказчика с сайта: телефон не подтверждён, разбирает администратор. */
+export interface ClientRequestRow {
+  id: string;
+  phone: string;
+  description: string;
+  city: string;
+  category: string;
+  status: LeadStatus;
+  createdOn: string;
+}
+
 export interface InvoiceRow {
   id: string;
   userName: string;
@@ -104,7 +115,8 @@ export type AdminActionCode =
   | "kyc.revoke"
   | "report.resolve"
   | "report.dismiss"
-  | "lead.contacted";
+  | "lead.contacted"
+  | "request.contacted";
 
 export type AdminActionTargetType =
   | "user"
@@ -112,7 +124,8 @@ export type AdminActionTargetType =
   | "order"
   | "verification"
   | "report"
-  | "lead";
+  | "lead"
+  | "request";
 
 export interface AdminActionRow {
   id: string;
@@ -135,6 +148,8 @@ export interface AdminData {
   verifications: KycRow[];
   reports: ReportRow[];
   leads: LeadRow[];
+  /** Необязательно: бэкенд до этой версии ключ не присылает. */
+  requests?: ClientRequestRow[];
   invoices: InvoiceRow[];
   ledger: LedgerRow[];
 }

@@ -1,17 +1,25 @@
 import type { AdminData, DeskStats } from "./types";
 
 /**
- * Сколько новых лидов. Сервер отдаёт последние N строк, новые — первыми:
+ * Сколько новых строк в очереди. Сервер отдаёт последние N строк, новые — первыми:
  * если все показанные новые, а всего строк больше, честно пишем «N+».
  */
+function freshCount(rows: { status: string }[], total = 0): string | number {
+  const fresh = rows.filter((row) => row.status === "new").length;
+  return total > rows.length && fresh > 0 && fresh === rows.length ? `${fresh}+` : fresh;
+}
+
 export function newLeadsCount(data: AdminData): string | number {
-  const fresh = data.leads.filter((lead) => lead.status === "new").length;
-  const truncated = (data.totals?.leads ?? 0) > data.leads.length;
-  return truncated && fresh > 0 && fresh === data.leads.length ? `${fresh}+` : fresh;
+  return freshCount(data.leads, data.totals?.leads);
+}
+
+export function newRequestsCount(data: AdminData): string | number {
+  return freshCount(data.requests ?? [], data.totals?.requests);
 }
 
 export function queueCounts(data: AdminData, stats: DeskStats): Partial<Record<string, string | number>> {
   return {
+    "/requests": newRequestsCount(data),
     "/verifications": stats.pendingKyc,
     "/reports": stats.openReports,
     "/leads": newLeadsCount(data),

@@ -186,6 +186,14 @@ export interface MasterLead {
   comment?: string;
 }
 
+/** Заявка заказчика с сайта. */
+export interface ClientRequest {
+  phone: string; // +992XXXXXXXXX
+  city_slug: string;
+  category_slug: string;
+  description: string;
+}
+
 export type LeadSubmitStatus = "submitted" | "not_launched" | "error";
 
 export interface LeadSubmitResult {

@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import ClientRequestForm from "@/components/ClientRequestForm";
 import DemoNotice from "@/components/DemoNotice";
 import { ROOM_BY_CATEGORY } from "@/components/house/rooms";
 import SpecialistCard from "@/components/SpecialistCard";
 import TruncationNotice from "@/components/TruncationNotice";
-import { ButtonLink } from "@/components/ui/Button";
 import { getCategoryPageSpecialists } from "@/lib/api";
 import {
   CITIES,
@@ -53,21 +53,6 @@ export async function generateMetadata({
   return buildSeoMetadata({ ...resolved, siteUrl: getSiteUrl() });
 }
 
-const ORDER_STEPS = [
-  {
-    title: "Опишите задачу",
-    text: "Что нужно сделать, район и удобное время. Например: «Починить стиральную машину, Сино, сегодня вечером».",
-  },
-  {
-    title: "Получите отклики",
-    text: "Мастера этой категории в вашем городе получат заявку и предложат цену и сроки.",
-  },
-  {
-    title: "Выберите усто",
-    text: "Сравните рейтинги, отзывы и бейдж «Паспорт проверен», затем договоритесь с лучшим.",
-  },
-];
-
 export default async function CategoryCityPage({ params }: { params: Promise<PageParams> }) {
   const resolved = resolve(await params);
   if (!resolved) notFound();
@@ -93,7 +78,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
     : ROOT_CATEGORIES.filter((root) => root.slug !== category.slug);
   const otherCities = CITIES.filter((other) => other.slug !== city.slug);
 
-  const Room = ROOM_BY_CATEGORY[(parent ?? category).slug];
+  const Room = ROOM_BY_CATEGORY[category.slug] ?? ROOM_BY_CATEGORY[(parent ?? category).slug];
 
   const serviceName = `${category.name.ru} в ${city.nameIn.ru}`;
 
@@ -104,7 +89,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 sm:px-6">
         <Breadcrumbs
           items={[
             { label: "Главная", href: "/" },
@@ -131,13 +116,45 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
           )}
           </div>
           {Room && (
-            <div className="border-8 border-navy">
+            <div className="border-8 border-navy max-lg:hidden">
               <Room citySlug={city.slug} />
             </div>
           )}
         </header>
 
-        <section aria-labelledby="specialists-heading" className="mt-12 pb-16 sm:pb-24">
+        <section
+          id="request"
+          aria-labelledby="request-heading"
+          className="mt-12 grid scroll-mt-20 items-center gap-8 rounded-3xl bg-sky p-4 sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-12"
+        >
+          <div className="max-lg:px-1 max-lg:pt-3">
+            <h2
+              id="request-heading"
+              className="text-balance text-3xl font-bold leading-[1.05] tracking-[-0.035em] text-navy sm:text-5xl"
+            >
+              Расскажите, что нужно
+            </h2>
+            <p className="mt-4 max-w-md text-lg leading-relaxed text-navy">
+              {category.name.ru}, {city.name.ru}. Подберём мастера и позвоним вам.
+            </p>
+            {telegramUrl && (
+              <p className="mt-3 text-navy">
+                Удобнее писать?{" "}
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-primary underline"
+                >
+                  Telegram Profi TJ
+                </a>
+              </p>
+            )}
+          </div>
+          <ClientRequestForm citySlug={city.slug} categorySlug={category.slug} />
+        </section>
+
+        <section aria-labelledby="specialists-heading" className="mt-16">
           <h2 id="specialists-heading" className="text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
             Анкеты мастеров
           </h2>
@@ -150,74 +167,20 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-start gap-5 rounded-3xl bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-                <p className="max-w-xl leading-relaxed text-navy">
-                  В {city.nameIn.ru} пока нет анкет в категории «{category.name.ru}». Сервис
-                  запускается. Вы мастер? Оставьте анкету и станьте первым.
-                </p>
-                <ButtonLink href="/master" className="shrink-0">
-                  Оставить анкету мастера
-                </ButtonLink>
-              </div>
+              <p className="max-w-2xl leading-relaxed text-muted">
+                Анкет в категории «{category.name.ru}» в {city.nameIn.ru} пока нет: сервис
+                запускается. Вы мастер?{" "}
+                <Link href="/master" className="font-semibold text-primary underline">
+                  Оставьте анкету
+                </Link>{" "}
+                и станьте первым.
+              </p>
             )}
             {specialistsResult.truncated && (
               <TruncationNotice truncation={specialistsResult.truncated} />
             )}
           </div>
         </section>
-      </div>
-
-      <section aria-labelledby="how-to-order" className="bg-surface">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <h2 id="how-to-order" className="text-balance text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
-            Как оставить заявку в {city.nameIn.ru}
-          </h2>
-          <ol className="flex flex-col gap-3">
-            {ORDER_STEPS.map((step) => (
-              <li key={step.title} className="rounded-2xl bg-white p-6">
-                <h3 className="text-lg font-semibold tracking-tight text-navy">{step.title}</h3>
-                <p className="mt-1.5 leading-relaxed text-muted">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24">
-        <section className="rounded-3xl bg-navy p-6 text-white sm:p-10">
-          <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
-            Нужен мастер «{category.name.ru}» в {city.nameIn.ru}?
-          </h2>
-          <p className="mt-3 max-w-2xl leading-relaxed text-white/70">
-            Приём заявок откроется вместе с запуском сервиса и мобильного приложения Profi TJ.
-            {telegramUrl ? (
-              <>
-                {" "}
-                Напишите нам в Telegram: поможем найти проверенного усто уже сейчас.{" "}
-                <a
-                  href={telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-white underline"
-                >
-                  Telegram Profi TJ
-                </a>
-                .
-              </>
-            ) : (
-              <> Следите за обновлениями: мы скоро откроемся.</>
-            )}
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <ButtonLink href="/master" variant="light">
-              Я мастер: хочу получать заказы
-            </ButtonLink>
-            <ButtonLink href="/#categories" variant="ghost">
-              Другие категории
-            </ButtonLink>
-          </div>
-        </section>
-
         <section aria-labelledby="related-categories" className="mt-16 border-t border-line pt-8">
           <h2 id="related-categories" className="text-xl font-semibold tracking-tight text-navy">
             Смежные услуги в {city.nameIn.ru}

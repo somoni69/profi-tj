@@ -340,10 +340,13 @@ export function WindowRoom({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-/** Какая комната иллюстрирует направление каталога. */
+/** Какая комната иллюстрирует услугу или всё направление каталога. */
 export const ROOM_BY_CATEGORY: Record<string, (props: RoomProps) => React.JSX.Element> = {
   "santehnika-i-elektrika": Bathroom,
   "remont-bytovoy-tehniki": Kitchen,
+  elektriki: WindowRoom,
+  konditsionery: LivingRoom,
+  "televizory-i-melkaya-tehnika": LivingRoom,
   klining: WindowRoom,
   "usto-na-chas": RepairRoom,
   "repetitory-i-avtoinstruktory": KidsRoom,

@@ -72,6 +72,7 @@ it('returns 404 for a non-uuid id on the admin routes', function (string $method
     'resolve report' => ['POST', '/api/v1/admin/reports/not-a-uuid/resolve'],
     'dismiss report' => ['POST', '/api/v1/admin/reports/not-a-uuid/dismiss'],
     'contact lead' => ['POST', '/api/v1/admin/leads/not-a-uuid/contacted'],
+    'contact client request' => ['POST', '/api/v1/admin/requests/not-a-uuid/contacted'],
 ]);
 
 it('still returns 404 for a well-formed but unknown uuid', function (): void {

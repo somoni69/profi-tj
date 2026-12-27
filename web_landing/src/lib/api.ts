@@ -17,6 +17,7 @@ import type {
   ApiResult,
   Category,
   City,
+  ClientRequest,
   LeadSubmitResult,
   MasterLead,
   Paginated,
@@ -252,7 +253,23 @@ export async function getSpecialist(  id: string,
  * Если он не задан или некорректен, заголовок с IP не уходит вовсе.
  * Коды 422/429 пробрасываются как есть (вместе с Retry-After).
  */
-export async function submitLead(lead: MasterLead, clientIp?: string): Promise<LeadSubmitResult> {
+export function submitLead(lead: MasterLead, clientIp?: string): Promise<LeadSubmitResult> {
+  return postForm("/leads", lead, clientIp);
+}
+
+/** Заявка заказчика (POST /api/v1/requests, api-contract.md §Orders). */
+export function submitClientRequest(
+  clientRequest: ClientRequest,
+  clientIp?: string,
+): Promise<LeadSubmitResult> {
+  return postForm("/requests", clientRequest, clientIp);
+}
+
+async function postForm(
+  path: string,
+  payload: unknown,
+  clientIp?: string,
+): Promise<LeadSubmitResult> {
   const base = getApiBaseUrl();
   if (!base) {
     return { status: "not_launched" };
@@ -266,10 +283,10 @@ export async function submitLead(lead: MasterLead, clientIp?: string): Promise<L
       headers["X-Forwarded-For"] = clientIp as string;
     }
 
-    const response = await fetch(`${base}/api/v1/leads`, {
+    const response = await fetch(`${base}/api/v1${path}`, {
       method: "POST",
       headers,
-      body: JSON.stringify(lead),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -280,7 +297,7 @@ export async function submitLead(lead: MasterLead, clientIp?: string): Promise<L
       // могут быть стектрейс, SQL и пути (аудит W-M3).
       const message =
         status === 422 || status === 429
-          ? (body?.message ?? "Проверьте поля анкеты")
+          ? (body?.message ?? "Проверьте поля формы")
           : "Сервис временно недоступен. Попробуйте позже.";
       return {
         status: "error",

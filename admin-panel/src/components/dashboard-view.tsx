@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { orderStatusLabel, reasonLabel } from "@/lib/labels";
-import { newLeadsCount } from "@/lib/queues";
+import { newLeadsCount, newRequestsCount } from "@/lib/queues";
 import { loadDesk, useAdminData, useAdminRole, useAdminStats, useAdminStatus } from "@/lib/store";
 import { Badge, DeskState, PageHeader } from "./ui";
 import { toneForOrder } from "./view-tones";
@@ -90,6 +90,10 @@ export function DashboardView() {
     .filter((row) => row.status === "new")
     .slice(0, PREVIEW)
     .map((row) => ({ id: row.id, title: row.name, meta: `Оставлен ${row.createdOn}` }));
+  const requests = (data.requests ?? [])
+    .filter((row) => row.status === "new")
+    .slice(0, PREVIEW)
+    .map((row) => ({ id: row.id, title: row.description, meta: `${row.category} · ${row.city} · ${row.createdOn}` }));
   const orders = data.orders.slice(0, RECENT_ORDERS);
 
   return (
@@ -97,7 +101,10 @@ export function DashboardView() {
       <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
-        <div className={`grid gap-4 ${isAdmin ? "lg:grid-cols-3" : "max-w-xl"}`}>
+        <div className={`grid gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-4" : "max-w-xl"}`}>
+          {isAdmin ? (
+            <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
+          ) : null}
           {isAdmin ? (
             <QueueCard href="/verifications" title="Паспорта" count={stats.pendingKyc} rows={passports} empty="Все паспорта проверены." />
           ) : null}

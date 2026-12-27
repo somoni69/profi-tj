@@ -5,10 +5,14 @@ declare(strict_types=1);
 // Маршруты модуля Orders.
 // Загружаются OrdersServiceProvider с префиксом api/v1 и middleware 'api'.
 
+use App\Modules\Orders\Http\Controllers\ClientRequestController;
 use App\Modules\Orders\Http\Controllers\OrderActionController;
 use App\Modules\Orders\Http\Controllers\OrderBidController;
 use App\Modules\Orders\Http\Controllers\OrderController;
 use Illuminate\Support\Facades\Route;
+
+// Public (Guest Mode): заявка заказчика с сайта, лимиты — в контроллере.
+Route::post('requests', [ClientRequestController::class, 'store']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     // Статические сегменты раньше {order}.

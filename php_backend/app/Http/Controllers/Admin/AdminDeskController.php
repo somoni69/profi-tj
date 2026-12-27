@@ -13,6 +13,8 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
+use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Models\Report;
@@ -55,6 +57,7 @@ class AdminDeskController
             'verifications' => 0,
             'reports' => 0,
             'leads' => 0,
+            'requests' => 0,
             'invoices' => 0,
             'ledger' => 0,
         ];
@@ -79,6 +82,7 @@ class AdminDeskController
                 'verifications' => $admin ? $this->verifications() : [],
                 'reports' => $this->reports(),
                 'leads' => $admin ? $this->leads() : [],
+                'requests' => $admin ? $this->clientRequests() : [],
                 'invoices' => $admin ? $this->invoices() : [],
                 'ledger' => $admin ? $this->ledger() : [],
                 'totals' => $this->totals,
@@ -188,6 +192,21 @@ class AdminDeskController
         $lead->update(['status' => 'contacted']);
 
         $this->actions->record($this->actor($request), 'lead.contacted', 'lead', $lead->id, [
+            'status' => 'contacted',
+        ]);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    public function contactRequest(Request $request, ClientRequest $clientRequest): JsonResponse
+    {
+        if ($clientRequest->status !== 'new') {
+            throw ValidationException::withMessages(['request' => 'Заявка уже обработана.']);
+        }
+
+        $clientRequest->update(['status' => 'contacted']);
+
+        $this->actions->record($this->actor($request), 'request.contacted', 'request', $clientRequest->id, [
             'status' => 'contacted',
         ]);
 
@@ -386,6 +405,34 @@ class AdminDeskController
                 'category' => $lead->category_slug,
                 'status' => $lead->status,
                 'createdOn' => $lead->created_at?->toDateString() ?? '',
+            ])
+            ->all();
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function clientRequests(): array
+    {
+        $query = ClientRequest::query()
+            ->orderByRaw("CASE WHEN status = 'new' THEN 0 ELSE 1 END")
+            ->latest();
+
+        $this->totals['requests'] = (clone $query)->count();
+
+        $rows = $query->limit(50)->get();
+        $categories = Category::query()->whereIn('slug', $rows->pluck('category_slug'))->pluck('name_ru', 'slug');
+        $cities = City::query()->whereIn('slug', $rows->pluck('city_slug'))->pluck('name_ru', 'slug');
+
+        return $rows
+            ->map(fn (ClientRequest $row): array => [
+                'id' => $row->id,
+                'phone' => $row->phone,
+                'description' => $row->description,
+                'city' => $cities[$row->city_slug] ?? $row->city_slug,
+                'category' => $categories[$row->category_slug] ?? $row->category_slug,
+                'status' => $row->status,
+                'createdOn' => $row->created_at?->toDateString() ?? '',
             ])
             ->all();
     }

@@ -37,6 +37,7 @@ Route::prefix('admin')->group(function (): void {
             Route::post('reports/{report}/resolve', [AdminDeskController::class, 'resolveReport'])->whereUuid('report');
             Route::post('reports/{report}/dismiss', [AdminDeskController::class, 'dismissReport'])->whereUuid('report');
             Route::post('leads/{lead}/contacted', [AdminDeskController::class, 'contactLead'])->whereUuid('lead');
+            Route::post('requests/{clientRequest}/contacted', [AdminDeskController::class, 'contactRequest'])->whereUuid('clientRequest');
         });
     });
 });

@@ -1,7 +1,7 @@
 /** Валидация формы предрегистрации мастера (клиент + route handler). */
 
 import { findCategory, findCity } from "./catalog";
-import type { MasterLead } from "./types";
+import type { ClientRequest, MasterLead } from "./types";
 
 export interface MasterLeadInput {
   name: string;
@@ -132,4 +132,48 @@ export function masterLeadFromPayload(payload: unknown): MasterLead | null {
   });
 
   return lead;
+}
+
+export const MAX_REQUEST_DESCRIPTION = 1000;
+
+export type ClientRequestErrors = Partial<Record<"description" | "phone", string>>;
+
+export function validateClientRequest(input: {
+  description: string;
+  phone: string;
+}): ClientRequestErrors {
+  const errors: ClientRequestErrors = {};
+  const length = input.description.trim().length;
+  if (length < 5) {
+    errors.description = "Опишите в двух словах, что нужно";
+  } else if (length > MAX_REQUEST_DESCRIPTION) {
+    errors.description = `Слишком длинно (максимум ${MAX_REQUEST_DESCRIPTION} символов)`;
+  }
+  if (!normalizePhone(input.phone)) {
+    errors.phone = "Введите номер в формате +992 XX XXX XX XX (9 цифр)";
+  }
+  return errors;
+}
+
+/** Заявка заказчика из произвольного payload: только проверенные поля либо null. */
+export function clientRequestFromPayload(payload: unknown): ClientRequest | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const { phone, city_slug, category_slug, description } = payload as Record<string, unknown>;
+  if (
+    typeof phone !== "string" ||
+    typeof city_slug !== "string" ||
+    typeof category_slug !== "string" ||
+    typeof description !== "string" ||
+    !findCity(city_slug) ||
+    !findCategory(category_slug) ||
+    Object.keys(validateClientRequest({ description, phone })).length > 0
+  ) {
+    return null;
+  }
+  return {
+    phone: normalizePhone(phone)!,
+    city_slug,
+    category_slug,
+    description: description.trim(),
+  };
 }

@@ -138,7 +138,7 @@ export default function MasterLeadForm() {
   const submitting = state.kind === "submitting";
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Анкета мастера">
+    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Анкета мастера">
       <Input
         label="Ваше имя"
         required

@@ -80,6 +80,7 @@ export const adminActionLabels: Record<AdminActionCode, string> = {
   "report.resolve": "Жалоба решена",
   "report.dismiss": "Жалоба отклонена",
   "lead.contacted": "Связь с лидом",
+  "request.contacted": "Связь с клиентом",
 };
 
 export const adminTargetLabels: Record<AdminActionTargetType, string> = {
@@ -89,6 +90,7 @@ export const adminTargetLabels: Record<AdminActionTargetType, string> = {
   verification: "Проверка паспорта",
   report: "Жалоба",
   lead: "Лид",
+  request: "Заявка клиента",
 };
 
 export const adminActionCodes = [
@@ -102,6 +104,7 @@ export const adminActionCodes = [
   "report.resolve",
   "report.dismiss",
   "lead.contacted",
+  "request.contacted",
 ] as const satisfies readonly AdminActionCode[];
 
 export const adminTargetTypes = [
@@ -111,6 +114,7 @@ export const adminTargetTypes = [
   "verification",
   "report",
   "lead",
+  "request",
 ] as const satisfies readonly AdminActionTargetType[];
 
 /** Неизвестный код показываем как есть — журнал не должен молчать о новом действии. */

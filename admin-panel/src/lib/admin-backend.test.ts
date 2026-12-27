@@ -23,6 +23,7 @@ describe("isAllowedDeskAction", () => {
       ["POST", ["reports", UUID, "resolve"]],
       ["POST", ["reports", UUID, "dismiss"]],
       ["POST", ["leads", UUID, "contacted"]],
+      ["POST", ["requests", UUID, "contacted"]],
       ["PATCH", ["categories", UUID]],
     ];
     for (const [method, path] of allowed) {

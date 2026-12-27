@@ -25,6 +25,7 @@ it('creates all core tables', function (string $table) {
     'orders',
     'order_attachments',
     'order_bids',
+    'client_requests',
     'wallets',
     'wallet_transactions',
     'payment_invoices',
