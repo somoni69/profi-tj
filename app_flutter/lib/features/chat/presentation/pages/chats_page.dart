@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
@@ -64,7 +65,21 @@ class _ChatsList extends StatelessWidget {
     return BlocBuilder<ChatListCubit, ChatListState>(
       builder: (context, state) {
         // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-        return AppStateSwitcher(child: _content(context, state));
+        return BlocListener<ChatListCubit, ChatListState>(
+          // Сбой обновления или догрузки при уже показанных чатах — снекбаром,
+          // иначе ошибку показывает ErrorView.
+          listenWhen: (previous, current) =>
+              current.error != null &&
+              current.error != previous.error &&
+              current.threads.isNotEmpty,
+          listener: (context, state) {
+            final failure = state.error;
+            if (failure != null) {
+              showAppSnackBar(context, failure.localized(context.l10n));
+            }
+          },
+          child: AppStateSwitcher(child: _content(context, state)),
+        );
       },
     );
   }
@@ -74,8 +89,14 @@ class _ChatsList extends StatelessWidget {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
-    if (state.loading) return const LoadingView(key: ValueKey('chats-loading'));
-    if (state.error != null) {
+    // Скелетон — только когда показать нечего: обновление не должно
+    // выбрасывать список, прокрутку и RefreshIndicator.
+    if (state.loading && state.threads.isEmpty) {
+      return const LoadingView(key: ValueKey('chats-loading'));
+    }
+    // Экран ошибки — только когда показать нечего: иначе сбой обновления или
+    // догрузки выбрасывал бы уже загруженные чаты.
+    if (state.error != null && state.threads.isEmpty) {
       return ErrorView(
         key: const ValueKey('chats-error'),
         failure: state.error!,

@@ -83,14 +83,20 @@ class WalletCubit extends Cubit<WalletState> {
   /// кошелёк дважды.
   final IdempotencyKeyStore _idempotency = IdempotencyKeyStore();
 
+  /// Номер последней загрузки: ответ, начатый до более новой [load],
+  /// устарел и не должен менять список.
+  int _generation = 0;
+
   Future<void> load() async {
-    emit(state.copyWith(loading: true));
+    final generation = ++_generation;
+    // Догрузка в полёте отброшена вместе со старым поколением: снимаем её флаг.
+    emit(state.copyWith(loading: true, loadingMoreTransactions: false));
     try {
       final wallet = await _repository.wallet();
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, wallet: wallet));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
@@ -101,15 +107,17 @@ class WalletCubit extends Cubit<WalletState> {
     final wallet = state.wallet;
     if (wallet == null ||
         !wallet.transactionsHasMore ||
+        state.loading ||
         state.loadingMoreTransactions) {
       return;
     }
+    final generation = _generation;
     emit(state.copyWith(loadingMoreTransactions: true));
     try {
       final next = await _repository.wallet(
         page: wallet.transactionsCurrentPage + 1,
       );
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(
         state.copyWith(
           loadingMoreTransactions: false,
@@ -123,7 +131,7 @@ class WalletCubit extends Cubit<WalletState> {
         ),
       );
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(
         state.copyWith(loadingMoreTransactions: false, loadMoreError: failure),
       );

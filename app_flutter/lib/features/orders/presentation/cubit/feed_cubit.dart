@@ -100,11 +100,17 @@ class FeedCubit extends Cubit<FeedState> {
   final OrdersRepository _repository;
   final CatalogRepository _catalog;
 
+  /// Номер последней загрузки: ответ, начатый до более новой [load],
+  /// устарел и не должен менять список.
+  int _generation = 0;
+
   Future<void> load() async {
+    final generation = ++_generation;
     // Каталог уже на экране: обновление ленты и повтор после отклика
     // не должны заново тянуть города и категории.
     final reuseCatalog = state.categories.isNotEmpty && state.cities.isNotEmpty;
-    emit(state.copyWith(loading: true));
+    // Догрузка в полёте отброшена вместе со старым поколением: снимаем её флаг.
+    emit(state.copyWith(loading: true, loadingMore: false));
     try {
       // Future.wait, а не await по очереди: иначе ранний сбой ленты, пока
       // ждём каталог, уходил бы в зону как необработанный.
@@ -122,7 +128,7 @@ class FeedCubit extends Cubit<FeedState> {
       final categories = results[0] as List<Category>;
       final cities = results[1] as List<City>;
       final result = results[2] as Page<Order>;
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loading: false,
         categories: categories,
@@ -132,13 +138,14 @@ class FeedCubit extends Cubit<FeedState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
+    final generation = _generation;
     emit(state.copyWith(loadingMore: true));
     try {
       final result = await _repository.feed(
@@ -147,7 +154,7 @@ class FeedCubit extends Cubit<FeedState> {
         districtId: state.districtId,
         page: state.page + 1,
       );
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loadingMore: false,
         orders: [...state.orders, ...result.items],
@@ -155,7 +162,7 @@ class FeedCubit extends Cubit<FeedState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
@@ -167,11 +174,16 @@ class FeedCubit extends Cubit<FeedState> {
   }) async {
     // Вызывающая сторона передаёт полный срез фильтров: смена города сбрасывает
     // район (districtId: null), «Все районы» тоже null — поэтому берём напрямую.
+    final unchanged = categoryId == state.categoryId &&
+        cityId == state.cityId &&
+        districtId == state.districtId;
+    if (unchanged) return load();
+    // Заказы прежнего фильтра не переносим: иначе до ответа (или при сбое)
+    // они выглядели бы как результат нового.
     emit(FeedState(
       loading: true,
       categories: state.categories,
       cities: state.cities,
-      orders: state.orders,
       categoryId: categoryId,
       cityId: cityId,
       districtId: districtId,
