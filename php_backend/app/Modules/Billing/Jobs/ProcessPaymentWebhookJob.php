@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing\Jobs;
 
 use App\Modules\Billing\Services\PaymentService;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -31,7 +32,10 @@ class ProcessPaymentWebhookJob implements ShouldQueue
 
     public int $timeout = 30;
 
-    public function __construct(public string $eventId) {}
+    public function __construct(public string $eventId)
+    {
+        $this->onQueue(QueueName::HIGH);
+    }
 
     public function handle(PaymentService $payments): void
     {

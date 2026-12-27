@@ -7,6 +7,7 @@ namespace App\Modules\Orders\Jobs;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Services\Push\PushDeliveryRegistry;
 use App\Support\Contracts\PushNotifierInterface;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -44,7 +45,9 @@ class SendPushJob implements ShouldQueue
         public string $body,
         public array $data = [],
         public ?string $dedupeKey = null,
-    ) {}
+    ) {
+        $this->onQueue(QueueName::LOW);
+    }
 
     public function handle(PushNotifierInterface $notifier, PushDeliveryRegistry $registry): void
     {
