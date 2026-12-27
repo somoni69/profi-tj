@@ -268,7 +268,7 @@ it('shows only moderation sections in the moderator navigation', function (): vo
         ->assertSee('Заказы')
         ->assertDontSee('Ledger (операции)')
         ->assertDontSee('Инвойсы')
-        ->assertDontSee('KYC-заявки')
+        ->assertDontSee('/admin/passport-verifications')
         ->assertDontSee('Предрегистрации');
 });
 
@@ -280,5 +280,5 @@ it('hides kyc and finance stats from a moderator', function (): void {
         ->assertSee('Заказы за сегодня')
         ->assertSee('Открытые жалобы')
         ->assertDontSee('Пополнения за сегодня')
-        ->assertDontSee('Новые KYC-заявки');
+        ->assertDontSee('Новые заявки на проверку');
 });

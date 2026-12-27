@@ -40,11 +40,11 @@ class PassportVerificationResource extends Resource
 
     protected static ?string $navigationGroup = 'Верификация';
 
-    protected static ?string $navigationLabel = 'KYC-заявки';
+    protected static ?string $navigationLabel = 'Проверка';
 
-    protected static ?string $modelLabel = 'KYC-заявка';
+    protected static ?string $modelLabel = 'заявка на проверку';
 
-    protected static ?string $pluralModelLabel = 'KYC-заявки';
+    protected static ?string $pluralModelLabel = 'Проверка';
 
     protected static ?int $navigationSort = 1;
 
@@ -102,7 +102,7 @@ class PassportVerificationResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (VerificationStatus $state): string => match ($state) {
                         VerificationStatus::Pending => 'На проверке',
-                        VerificationStatus::Approved => 'Одобрена',
+                        VerificationStatus::Approved => 'Проверено',
                         VerificationStatus::Rejected => 'Отклонена',
                     })
                     ->color(fn (VerificationStatus $state): string => match ($state) {
@@ -145,7 +145,7 @@ class PassportVerificationResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (VerificationStatus $state): string => match ($state) {
                         VerificationStatus::Pending => 'На проверке',
-                        VerificationStatus::Approved => 'Одобрена',
+                        VerificationStatus::Approved => 'Проверено',
                         VerificationStatus::Rejected => 'Отклонена',
                     })
                     ->color(fn (VerificationStatus $state): string => match ($state) {
@@ -172,7 +172,7 @@ class PassportVerificationResource extends Resource
                     ->label('Статус')
                     ->options([
                         VerificationStatus::Pending->value => 'На проверке',
-                        VerificationStatus::Approved->value => 'Одобрена',
+                        VerificationStatus::Approved->value => 'Проверено',
                         VerificationStatus::Rejected->value => 'Отклонена',
                     ])
                     ->default(VerificationStatus::Pending->value),
@@ -208,8 +208,8 @@ class PassportVerificationResource extends Resource
             ->icon('heroicon-o-check-badge')
             ->color('success')
             ->requiresConfirmation()
-            ->modalHeading('Одобрить проверку паспорта?')
-            ->modalDescription('Мастер получит бейдж «Паспорт проверен» и пуш-уведомление.')
+            ->modalHeading('Одобрить проверку?')
+            ->modalDescription('Мастер получит бейдж «Проверено» и пуш-уведомление.')
             ->action(function (PassportVerification $record): void {
                 if (PassportDecision::approve($record)) {
                     // Журнал действий админа: только после успешного решения.
@@ -217,8 +217,8 @@ class PassportVerificationResource extends Resource
 
                     Notification::make()
                         ->success()
-                        ->title('Заявка одобрена')
-                        ->body('Бейдж «Паспорт проверен» выдан, пуш отправлен.')
+                        ->title('Проверено')
+                        ->body('Бейдж «Проверено» выдан, пуш отправлен.')
                         ->send();
                 } else {
                     Notification::make()
@@ -298,7 +298,7 @@ class PassportVerificationResource extends Resource
             ->icon('heroicon-o-shield-exclamation')
             ->color('warning')
             ->visible(fn (PassportVerification $record): bool => $record->status === VerificationStatus::Approved)
-            ->modalHeading('Отозвать бейдж «Паспорт проверен»?')
+            ->modalHeading('Отозвать бейдж «Проверено»?')
             ->modalDescription('Бейдж будет снят, мастер сможет подать заявку повторно.')
             ->modalSubmitActionLabel('Отозвать')
             ->form([
@@ -323,7 +323,7 @@ class PassportVerificationResource extends Resource
                 } else {
                     Notification::make()
                         ->danger()
-                        ->title('Заявка не в статусе «Одобрена»')
+                        ->title('Заявка не в статусе «Проверено»')
                         ->send();
                 }
             });

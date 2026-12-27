@@ -47,8 +47,8 @@ class StatsOverview extends StatsOverviewWidget
                 ->where('status', VerificationStatus::Pending)
                 ->count();
 
-            $stats[] = Stat::make('Новые KYC-заявки', (string) $pendingKyc)
-                ->description('Ожидают проверки паспорта')
+            $stats[] = Stat::make('Новые заявки на проверку', (string) $pendingKyc)
+                ->description('Ожидают проверки')
                 ->icon('heroicon-o-identification')
                 ->color('warning')
                 ->url(PassportVerificationResource::getUrl('index'));

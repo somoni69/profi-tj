@@ -31,7 +31,7 @@ export const orderStatusLabel: Record<OrderStatus, string> = {
 
 export const kycStatusLabel: Record<KycStatus, string> = {
   pending: "На проверке",
-  approved: "Паспорт проверен",
+  approved: "Проверено",
   rejected: "Отклонён",
 };
 
@@ -74,8 +74,8 @@ export const adminActionLabels: Record<AdminActionCode, string> = {
   "user.unblock": "Разблокировка пользователя",
   "category.toggle": "Включение/выключение категории",
   "order.cancel": "Отмена заказа",
-  "kyc.approve": "Паспорт подтверждён",
-  "kyc.reject": "Паспорт отклонён",
+  "kyc.approve": "Проверено",
+  "kyc.reject": "Проверка отклонена",
   "kyc.revoke": "Бейдж отозван",
   "report.resolve": "Жалоба решена",
   "report.dismiss": "Жалоба отклонена",
@@ -87,7 +87,7 @@ export const adminTargetLabels: Record<AdminActionTargetType, string> = {
   user: "Пользователь",
   category: "Категория",
   order: "Заказ",
-  verification: "Проверка паспорта",
+  verification: "Проверка",
   report: "Жалоба",
   lead: "Лид",
   request: "Заявка клиента",

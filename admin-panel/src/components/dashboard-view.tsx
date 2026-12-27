@@ -106,7 +106,7 @@ export function DashboardView() {
             <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
           ) : null}
           {isAdmin ? (
-            <QueueCard href="/verifications" title="Паспорта" count={stats.pendingKyc} rows={passports} empty="Все паспорта проверены." />
+            <QueueCard href="/verifications" title="Проверка" count={stats.pendingKyc} rows={passports} empty="Всё проверено." />
           ) : null}
           <QueueCard href="/reports" title="Жалобы" count={stats.openReports} rows={reports} empty="Открытых жалоб нет." />
           {isAdmin ? (

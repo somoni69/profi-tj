@@ -37,7 +37,7 @@ describe("DashboardView", () => {
     render(<DashboardView />);
 
     expect(within(screen.getByRole("region", { name: "Заявки клиентов" })).getByText("Течёт кран")).toBeInTheDocument();
-    const passports = screen.getByRole("region", { name: "Паспорта" });
+    const passports = screen.getByRole("region", { name: "Проверка" });
     expect(within(passports).getByText("Фаррух")).toBeInTheDocument();
     expect(within(passports).queryByText("Уже проверен")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Лиды" })).getByText("2+")).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("DashboardView", () => {
     render(<DashboardView />);
 
     expect(screen.getByRole("region", { name: "Жалобы" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Паспорта" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Проверка" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Заявки клиентов" })).not.toBeInTheDocument();
     expect(screen.queryByText("Пополнения")).not.toBeInTheDocument();
   });

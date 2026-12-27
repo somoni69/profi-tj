@@ -90,7 +90,7 @@ export function JournalView() {
       <>
         <PageHeader
           title="Журнал действий"
-          hint="Кто и что менял в панели: блокировки, отмены, проверки паспорта."
+          hint="Кто и что менял в панели: блокировки, отмены, проверки мастеров."
         />
         <div role="alert" className="rounded-2xl bg-white px-4 py-8 text-center ring-1 ring-line">
           <p className="text-sm font-semibold text-navy">Нет доступа</p>
@@ -110,7 +110,7 @@ export function JournalView() {
     <>
       <PageHeader
         title="Журнал действий"
-        hint="Кто и что менял в панели: блокировки, отмены, проверки паспорта. Только чтение."
+        hint="Кто и что менял в панели: блокировки, отмены, проверки мастеров. Только чтение."
       />
 
       <div className="mb-4 grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-line sm:grid-cols-2 xl:grid-cols-5">

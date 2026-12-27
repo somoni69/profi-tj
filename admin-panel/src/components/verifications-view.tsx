@@ -15,7 +15,7 @@ function KycDecision({ id }: { id: string }) {
       <Button
         disabled={busy}
         onClick={() => {
-          // Фото здесь не видно: одобрение вслепую выдаёт бейдж «Паспорт проверен».
+          // Фото здесь не видно: одобрение вслепую выдаёт галочку «Проверено».
           if (window.confirm("Фото паспорта здесь не показываются. Вы уже проверили их в Filament?")) {
             adminActions.approveKyc(id);
           }
@@ -59,7 +59,7 @@ export function VerificationsView() {
   const status = useAdminStatus();
   return (
     <>
-      <PageHeader title="Паспорта" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
+      <PageHeader title="Проверка" hint="Фото паспорта в этой панели не показываются: они только во временной ссылке Filament на 5 минут." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
       <TruncationNotice shown={verifications.length} total={totals?.verifications} />
       <Panel>

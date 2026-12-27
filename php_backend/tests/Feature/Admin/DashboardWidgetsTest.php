@@ -58,14 +58,14 @@ it('computes dashboard stats correctly', function () {
 it('renders the stats widget on the dashboard', function () {
     Livewire::test(StatsOverview::class)
         ->assertOk()
-        ->assertSee('Новые KYC-заявки')
+        ->assertSee('Новые заявки на проверку')
         ->assertSee('Заказы за сегодня')
         ->assertSee('120.00 TJS')
         ->assertSee('Открытые жалобы');
 
     $this->get('/admin')
         ->assertOk()
-        ->assertSee('Последние KYC-заявки');
+        ->assertSee('Последние заявки на проверку');
 });
 
 it('lists latest KYC applications in the dashboard table widget', function () {

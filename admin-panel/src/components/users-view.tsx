@@ -42,7 +42,7 @@ export function UsersView() {
               <tr key={user.id}>
                 <Td label="Имя">
                   {user.name}
-                  {user.verified ? <span className="ml-2"><Badge tone="success">Паспорт проверен</Badge></span> : null}
+                  {user.verified ? <span className="ml-2"><Badge tone="success">Проверено</Badge></span> : null}
                 </Td>
                 <Td label="Телефон">{user.phone}</Td>
                 <Td label="Роль">{roleLabel[user.role]}</Td>

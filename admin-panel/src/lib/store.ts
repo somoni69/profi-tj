@@ -242,7 +242,7 @@ export const adminActions = {
   },
   approveKyc(id: string) {
     const name = data.verifications.find((row) => row.id === id)?.userName ?? "Мастер";
-    void mutate(`verifications:${id}`, `/api/desk/verifications/${id}/approve`, "POST", {}, `${name}: паспорт проверен.`);
+    void mutate(`verifications:${id}`, `/api/desk/verifications/${id}/approve`, "POST", {}, `${name}: проверено.`);
   },
   rejectKyc(id: string, reason: string) {
     const trimmed = reason.trim();

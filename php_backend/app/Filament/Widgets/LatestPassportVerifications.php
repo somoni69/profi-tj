@@ -25,7 +25,7 @@ class LatestPassportVerifications extends TableWidget
 
     protected int|string|array $columnSpan = 'full';
 
-    protected static ?string $heading = 'Последние KYC-заявки';
+    protected static ?string $heading = 'Последние заявки на проверку';
 
     public static function canView(): bool
     {
@@ -50,7 +50,7 @@ class LatestPassportVerifications extends TableWidget
                     ->badge()
                     ->formatStateUsing(fn (VerificationStatus $state): string => match ($state) {
                         VerificationStatus::Pending => 'На проверке',
-                        VerificationStatus::Approved => 'Одобрена',
+                        VerificationStatus::Approved => 'Проверено',
                         VerificationStatus::Rejected => 'Отклонена',
                     })
                     ->color(fn (VerificationStatus $state): string => match ($state) {
