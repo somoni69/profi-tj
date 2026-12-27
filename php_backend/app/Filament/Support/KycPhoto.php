@@ -12,7 +12,7 @@ use Throwable;
 /**
  * Безопасный доступ к KYC-фото из диска private_kyc.
  *
- * Прод (s3/R2): temporaryUrl(+5 min) — требование Указа РТ №23310.
+ * Прод (s3): temporaryUrl(+5 min) — требование Указа РТ №23310.
  * local/testing: temporaryUrl бросает исключение → fallback на Storage::url,
  * если и он недоступен — заглушка «фото недоступно».
  *

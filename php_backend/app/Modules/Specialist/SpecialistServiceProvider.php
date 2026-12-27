@@ -45,7 +45,7 @@ class SpecialistServiceProvider extends ServiceProvider
         Event::listen(AccountDeleted::class, AnonymizeSpecialistOnAccountDeleted::class);
 
         // Загрузка портфолио — до 10 фото по 5 МБ за запрос. Свой потолок:
-        // общий лимит API (60/мин) допускал бы сотни мегабайт в R2 на аккаунт.
+        // общий лимит API (60/мин) допускал бы сотни мегабайт в хранилище на аккаунт.
         RateLimiter::for('portfolio-upload', fn (Request $request): Limit => Limit::perMinute(
             (int) config('profi.rate_limits.portfolio_upload_per_minute', 10)
         )->by($request->user()?->id ?: $request->ip()));

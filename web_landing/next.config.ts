@@ -36,7 +36,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // Аватары/портфолио с R2/API (аудит L21). Открытый hostname "**" превращал
+  // Аватары/портфолио с API (аудит L21). Открытый hostname "**" превращал
   // /_next/image в чужой прокси — разрешаем только свои домены из env.
   images: {
     remotePatterns: mediaHosts().map((hostname) => ({

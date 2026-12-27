@@ -112,7 +112,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 | `POST /specialist/portfolio` | 10/мин | пользователь |
 | `POST /verification/passport` | 5/мин | пользователь |
 
-Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в R2 на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
+Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в хранилище на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
 
 Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
 

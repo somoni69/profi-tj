@@ -60,17 +60,19 @@ return [
             'report' => false,
         ],
 
-        // Публичные фото: аватарки, портфолио, фото проблем заказов (Cloudflare R2).
+        // Фото заказов, портфолио и чата (Railway Bucket). Бакет закрытый,
+        // поэтому ссылка ведёт на GET /media/{ключ} (MediaController), а он
+        // перенаправляет на временную подписанную ссылку.
         'public_media' => [
             'driver' => 's3',
-            'key' => env('R2_ACCESS_KEY_ID'),
-            'secret' => env('R2_SECRET_ACCESS_KEY'),
-            'region' => env('R2_REGION', 'auto'),
-            'bucket' => env('R2_PUBLIC_MEDIA_BUCKET', 'public-media'),
-            'url' => env('R2_PUBLIC_MEDIA_URL'),
-            'endpoint' => env('R2_ENDPOINT'),
-            'use_path_style_endpoint' => true,
-            'visibility' => 'public',
+            'key' => env('MEDIA_ACCESS_KEY_ID'),
+            'secret' => env('MEDIA_SECRET_ACCESS_KEY'),
+            'region' => env('STORAGE_REGION', 'auto'),
+            'bucket' => env('MEDIA_BUCKET', ''),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/media',
+            'endpoint' => env('STORAGE_ENDPOINT'),
+            'use_path_style_endpoint' => env('STORAGE_PATH_STYLE', false),
+            'visibility' => 'private',
             'throw' => false,
             'report' => false,
         ],
@@ -79,12 +81,12 @@ return [
         // temporaryUrl($path, now()->addMinutes(5)) из админки.
         'private_kyc' => [
             'driver' => 's3',
-            'key' => env('R2_ACCESS_KEY_ID'),
-            'secret' => env('R2_SECRET_ACCESS_KEY'),
-            'region' => env('R2_REGION', 'auto'),
-            'bucket' => env('R2_PRIVATE_KYC_BUCKET', 'private-kyc'),
-            'endpoint' => env('R2_ENDPOINT'),
-            'use_path_style_endpoint' => true,
+            'key' => env('KYC_ACCESS_KEY_ID'),
+            'secret' => env('KYC_SECRET_ACCESS_KEY'),
+            'region' => env('STORAGE_REGION', 'auto'),
+            'bucket' => env('KYC_BUCKET', ''),
+            'endpoint' => env('STORAGE_ENDPOINT'),
+            'use_path_style_endpoint' => env('STORAGE_PATH_STYLE', false),
             'visibility' => 'private',
             'throw' => false,
             'report' => false,

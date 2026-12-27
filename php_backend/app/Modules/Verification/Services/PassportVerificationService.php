@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * KYC-верификация паспорта (wave-2, агент H).
  *
- * Фото хранятся ТОЛЬКО в диске private_kyc (S3/R2). Решение approve/reject
+ * Фото хранятся ТОЛЬКО в диске private_kyc (S3). Решение approve/reject
  * принимает админка (Filament, агент E); здесь — подача и статус.
  */
 class PassportVerificationService

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MediaController;
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SecurityHeaders;
 use App\Modules\Auth\Models\User;
@@ -43,6 +44,12 @@ class AppServiceProvider extends ServiceProvider
         // Laravel отдаёт свой /up (bootstrap/app.php → withRouting(health: '/up')) —
         // не дублируем его: /up проверяет «процесс отвечает», /health — зависимости.
         Route::get('/health', HealthController::class)
+            ->middleware([RequestId::class, SecurityHeaders::class]);
+
+        // Фото из закрытого бакета. Вне группы 'api': на странице их десятки,
+        // общий лимит API они съедать не должны.
+        Route::get('/media/{key}', MediaController::class)
+            ->where('key', MediaController::KEY_PATTERN)
             ->middleware([RequestId::class, SecurityHeaders::class]);
 
         // Глобальный лимит API (аудит B-H6). Лимит 'api' вешается на всю

@@ -12,7 +12,7 @@
 6. **Модульный монолит**: кросс-модульные обращения только через `Contracts/` интерфейсы, DTO (`spatie/laravel-data`) и события. Прямые запросы в чужие таблицы запрещены (свой модуль — свои модели). Разрешённые исключения (ревизия 10.12.2026, рефакторинг не делается): модель `Auth\Models\User` как общая identity во всех модулях; Eloquent-связи по FK (`User→City/Order/OrderBid/SpecialistProfile`, `Chat→Order`, `Review→Order`, `OrderBid→WalletTransaction`, `SpecialistService→Category`); exists/uuid-валидации чужих справочников в FormRequest (`Orders` → `Catalog`). Всё остальное между модулями — только контракты/DTO/события; новые прямые импорты чужих сервисных моделей не добавлять.
 7. **Локализация ru/tg** с первого дня: `name_ru`/`name_tg`, ARB `ru`/`tg` во Flutter.
 8. **Guest Mode**: каталог, анкеты, черновик заказа — без авторизации. Телефон только при публикации/отклике. Обязательны `DELETE /api/v1/auth/account` и `POST /api/v1/reports`.
-9. **KYC-фото** только в диск `private_kyc` (S3/R2), доступ через `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`.
+9. **KYC-фото** только в диск `private_kyc` (S3), доступ через `temporaryUrl(..., +5 min)`. Публичные фото — `public_media`.
 10. **Не делать git-коммиты** без явной просьбы пользователя. Не трогать `.env` чужих проектов.
 
 ## Инструменты (Windows, Git Bash)

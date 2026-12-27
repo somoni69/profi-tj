@@ -35,7 +35,7 @@ return [
     'rate_limits' => [
         // Общий лимит API на пользователя/IP (лимитер 'api' в AppServiceProvider).
         'api_per_minute' => (int) env('API_RATE_LIMIT', 60),
-        // GET /health: отдельный лимит на IP (проверка ходит в БД, кэш и R2).
+        // GET /health: отдельный лимит на IP (проверка ходит в БД, кэш и хранилище).
         'health_per_minute' => (int) env('HEALTH_RATE_LIMIT', 60),
         'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),
         'orders_per_minute' => (int) env('ORDERS_RATE_LIMIT', 10),
@@ -45,7 +45,7 @@ return [
         // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
         'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),
         // Загрузка файлов (портфолио, фото паспорта): дорогой запрос — файлы
-        // уходят в R2, строки пишутся в БД. Без своего потолка общий лимит
+        // уходят в хранилище, строки пишутся в БД. Без своего потолка общий лимит
         // API (60/мин) допускал бы десятки мегабайт в минуту на аккаунт.
         'portfolio_upload_per_minute' => (int) env('PORTFOLIO_UPLOAD_RATE_LIMIT', 10),
         'verification_upload_per_minute' => (int) env('VERIFICATION_UPLOAD_RATE_LIMIT', 5),

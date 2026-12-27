@@ -9,7 +9,7 @@
 - PHP 8.4, Laravel 12, Octane на FrankenPHP
 - Filament 3 (`/admin`), Sanctum, spatie/laravel-data
 - PostgreSQL + PostGIS и Redis в бою, SQLite `:memory:` в тестах
-- Cloudflare R2 для файлов
+- Railway Buckets (S3) для файлов
 - Pest 3, Pint
 
 ## Установка и тесты
@@ -120,7 +120,7 @@ app/
 | Группа | Переменные | Если не задать |
 |---|---|---|
 | Коды входа | `TELEGRAM_GATEWAY_TOKEN`, `OSONSMS_LOGIN`, `OSONSMS_PASSWORD` | код не доставляется, войти по телефону нельзя |
-| Файлы | `R2_*` | фото и паспорта не сохраняются |
+| Файлы | `STORAGE_*`, `MEDIA_*`, `KYC_*` | фото и паспорта не сохраняются |
 | Оплата | `PAYMENTS_MODE`, `SMARTPAY_*`, `ALIF_*`, `DCNEXT_*`, `ESKHATA_*` | пополнение отвечает 503 |
 | Push | `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID`, `FCM_CREDENTIALS_BASE64` | уведомления только пишутся в лог |
 | CORS | `WEB_LANDING_URL` | разрешён только `https://profi.tj` и локальный адрес |

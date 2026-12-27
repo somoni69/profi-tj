@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * KYC-проверка паспорта. Фото только в диске private_kyc (S3/R2),
+ * KYC-проверка паспорта. Фото только в диске private_kyc (S3),
  * доступ из админки через temporaryUrl(+5 min).
  */
 class PassportVerification extends Model
