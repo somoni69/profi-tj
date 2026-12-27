@@ -159,7 +159,6 @@ export default function MasterLeadForm() {
         value={values.phone}
         onChange={(event) => set("phone", formatPhoneInput(event.target.value))}
         error={errors.phone}
-        hint="Формат: +992 XX XXX XX XX"
         placeholder="+992 90 123 45 67"
         autoComplete="tel"
       />
@@ -210,14 +209,14 @@ export default function MasterLeadForm() {
         placeholder="Например, 5"
       />
       <Textarea
-        label="Комментарий"
+        label="О себе (необязательно)"
         name="comment"
         value={values.comment}
         onChange={(event) => set("comment", event.target.value)}
         error={errors.comment}
-        hint="Необязательно: расскажите о себе, инструментах, районах выезда (до 500 символов)"
+        placeholder="Инструменты, районы выезда"
         maxLength={500}
-        rows={4}
+        rows={2}
       />
       {/* Honeypot: скрытое поле, которое заполняют только боты. */}
       <div className="hidden" aria-hidden="true">
