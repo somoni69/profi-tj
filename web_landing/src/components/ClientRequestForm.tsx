@@ -63,7 +63,7 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
 
   if (result?.status === "submitted") {
     return (
-      <div role="status" className="rounded-2xl bg-white p-6 sm:p-8">
+      <div role="status">
         <h3 className="text-2xl font-bold tracking-tight text-success-text">Заявка у нас</h3>
         <p className="mt-2 leading-relaxed text-navy">
           Подберём мастера и позвоним вам на {phone.trim()}. Если номер с ошибкой, отправьте заявку
@@ -79,7 +79,7 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
       onSubmit={handleSubmit}
       noValidate
       aria-label="Заявка на мастера"
-      className="flex flex-col gap-4 rounded-2xl bg-white p-5 sm:p-7"
+      className="flex flex-col gap-4"
     >
       <Textarea
         label="Что нужно"
@@ -125,7 +125,7 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
 
       {/* Ошибка отправки не стирает форму: человек не должен печатать заново. */}
       {result && (
-        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
+        <p role="alert" className="text-sm font-medium leading-relaxed text-red-700">
           {result.status === "not_launched"
             ? "Приём заявок ещё не открыт, заявка не сохранена."
             : `Заявка не отправлена. ${result.message ?? "Попробуйте ещё раз."}`}

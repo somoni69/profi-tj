@@ -40,7 +40,7 @@ export default async function ReportPage({ searchParams }: ReportPageProps) {
         жалобу рассматривает администрация сервиса.
       </p>
 
-      <div className="mt-8 rounded-3xl border border-line bg-white p-6 sm:p-8">
+      <div className="mt-8">
         <ReportForm initialType={type} initialId={id} />
       </div>
 

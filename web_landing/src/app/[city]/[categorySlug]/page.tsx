@@ -125,9 +125,9 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
         <section
           id="request"
           aria-labelledby="request-heading"
-          className="mt-12 grid scroll-mt-24 items-center gap-8 rounded-3xl bg-sky p-4 sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-12"
+          className="mt-12 grid scroll-mt-24 items-center gap-8 rounded-3xl bg-sky p-5 sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-12"
         >
-          <div className="max-lg:px-1 max-lg:pt-3">
+          <div>
             <h2
               id="request-heading"
               className="text-balance text-3xl font-bold leading-[1.05] tracking-[-0.035em] text-navy sm:text-5xl"
