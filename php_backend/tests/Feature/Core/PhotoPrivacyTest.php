@@ -16,7 +16,9 @@ use Tests\Feature\Specialist\Support\CreatesMasters;
 
 function photoWithCoordinates(): UploadedFile
 {
-    $plain = (string) file_get_contents((string) UploadedFile::fake()->image('a.jpg', 30, 30)->getRealPath());
+    // Переменная держит временный файл: без неё он удалится до чтения.
+    $source = UploadedFile::fake()->image('a.jpg', 30, 30);
+    $plain = (string) file_get_contents((string) $source->getRealPath());
     $body = "Exif\0\0GPS-SECRET";
 
     return UploadedFile::fake()->createWithContent(
