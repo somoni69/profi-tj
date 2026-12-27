@@ -8,6 +8,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MediaController;
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustedSiteClient;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Review;
@@ -61,8 +62,17 @@ class AppServiceProvider extends ServiceProvider
         // Значение читается из конфига В МОМЕНТ ЗАПРОСА (внутри замыкания),
         // поэтому лимит настраивается без правки кода и без перезапуска
         // приложения, а в тестах поднимается через phpunit.xml.
-        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(
-            (int) config('profi.rate_limits.api_per_minute', 60)
-        )->by($request->user('sanctum')?->id ?: $request->ip()));
+        RateLimiter::for('api', function (Request $request): Limit {
+            $userId = $request->user('sanctum')?->id;
+
+            // Сервер сайта собирает страницы за всех гостей сразу: 60 запросов
+            // в минуту на его адрес роняли бы сборку.
+            if ($userId === null && $request->attributes->get(TrustedSiteClient::SERVER_ATTRIBUTE) === true) {
+                return Limit::perMinute((int) config('profi.rate_limits.site_per_minute', 600))->by('site-server');
+            }
+
+            return Limit::perMinute((int) config('profi.rate_limits.api_per_minute', 60))
+                ->by($userId ?: $request->ip());
+        });
     }
 }

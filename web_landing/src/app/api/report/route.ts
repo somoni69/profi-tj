@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getApiBaseUrl, getTrustedClientIp, isValidIp } from "@/lib/config";
+import { getApiBaseUrl, getTrustedClientIp, isValidIp, siteServerHeaders } from "@/lib/config";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { reportFromPayload } from "@/lib/report";
 
@@ -108,6 +108,7 @@ export async function POST(request: Request) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
+    ...siteServerHeaders(clientIp),
   };
   if (isValidIp(clientIp)) {
     headers["X-Forwarded-For"] = clientIp as string;

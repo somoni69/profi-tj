@@ -114,7 +114,9 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в хранилище на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
 
-Пределы настраиваются переменными `API_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `OTP_GLOBAL_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
+Пределы настраиваются переменными `API_RATE_LIMIT`, `SITE_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `OTP_GLOBAL_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `WALLET_TOPUP_RATE_LIMIT`, `WEBHOOKS_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `VERIFICATION_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
+
+IP гостя сайта: серверы `web_landing` и `admin-panel` шлют `X-Profi-Site-Key` (общий секрет `SITE_API_KEY`) и `X-Profi-Client-Ip`. При верном ключе лимиты считаются по этому IP; ключ без IP — запрос самого сервера сайта, у него общий лимит `SITE_RATE_LIMIT` (600/мин). Без ключа или с неверным ключом оба заголовка не действуют.
 
 Важно про IP: `bootstrap/app.php` доверяет только непосредственному подключению, а `$request->ip()` берёт **последний** недоверенный элемент цепочки `X-Forwarded-For`. Клиентский `X-Forwarded-For` нельзя пересылать в API: прокси лендинга такого заголовка не форвардит, а критичные лимиты продублированы по номеру/телефону. Поведение зафиксировано тестом `php_backend/tests/Feature/Core/ClientIpResolutionTest.php`.
 

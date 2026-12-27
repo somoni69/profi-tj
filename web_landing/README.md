@@ -64,7 +64,8 @@ php artisan catalog:export ../web_landing/src/lib/__tests__/fixtures/backend-cat
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Адрес Laravel без `/api/v1`. В бою обязательна |
 | `NEXT_PUBLIC_SITE_URL` | Канонический домен для SEO, по умолчанию `https://profi.tj` |
-| `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок платформы с IP посетителя, на Vercel `x-vercel-forwarded-for`. Без него суточные лимиты бэкенда по IP общие на всех посетителей |
+| `NEXT_PUBLIC_TRUSTED_IP_HEADER` | Заголовок платформы с IP посетителя, на Vercel `x-vercel-forwarded-for`. Без него и без `SITE_API_KEY` суточные лимиты бэкенда по IP общие на всех посетителей |
+| `SITE_API_KEY` | Общий секрет с бэкендом, та же строка, что в Railway. По нему бэкенд верит IP посетителя. Секретная, без `NEXT_PUBLIC_` |
 | `NEXT_PUBLIC_MEDIA_URL` | Домен хранилища с фото. Без него картинки с этого домена не показываются |
 | `NEXT_PUBLIC_TELEGRAM_URL` | Ссылка на Telegram, только `https://t.me/...` |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Общий счётчик лимитов для всех серверов Vercel. Без них у каждого сервера свой. Токен секретный |

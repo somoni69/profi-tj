@@ -39,9 +39,17 @@ return [
         ],
     ],
 
+    'site' => [
+        // Общий секрет с серверами сайта и панели (App\Http\Middleware\TrustedSiteClient).
+        // Пусто — IP гостя от них не принимается.
+        'api_key' => env('SITE_API_KEY'),
+    ],
+
     'rate_limits' => [
         // Общий лимит API на пользователя/IP (лимитер 'api' в AppServiceProvider).
         'api_per_minute' => (int) env('API_RATE_LIMIT', 60),
+        // Сервер сайта с верным SITE_API_KEY, когда он ходит сам, без гостя.
+        'site_per_minute' => (int) env('SITE_RATE_LIMIT', 600),
         // GET /health: отдельный лимит на IP (проверка ходит в БД, кэш и хранилище).
         'health_per_minute' => (int) env('HEALTH_RATE_LIMIT', 60),
         'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),

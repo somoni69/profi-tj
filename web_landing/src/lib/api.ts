@@ -11,7 +11,7 @@
  */
 
 import { cache } from "react";
-import { getApiBaseUrl, isAllowedMediaUrl, isUuid, isValidIp } from "./config";
+import { getApiBaseUrl, isAllowedMediaUrl, isUuid, isValidIp, siteServerHeaders } from "./config";
 import { getDemoSpecialist, getDemoSpecialists } from "./demo-data";
 import { UI_LOCALE } from "./i18n";
 import type {
@@ -57,6 +57,7 @@ async function requestBody<T>(path: string, init?: RequestInit, locale: string =
     headers: {
       Accept: "application/json",
       "Accept-Language": locale,
+      ...siteServerHeaders(),
       ...(init?.headers ?? {}),
     },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -284,6 +285,7 @@ async function postForm(
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...siteServerHeaders(clientIp),
     };
     if (isValidIp(clientIp)) {
       headers["X-Forwarded-For"] = clientIp as string;

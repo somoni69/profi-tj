@@ -5,6 +5,7 @@ use App\Http\Middleware\RequestId;
 use App\Http\Middleware\ResolveSanctumUser;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetApiLocale;
+use App\Http\Middleware\TrustedSiteClient;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -58,6 +59,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->prependToGroup('api', SetApiLocale::class);
         $middleware->prependToGroup('api', ResolveSanctumUser::class);
+        // IP гостя от сервера сайта — до 'throttle:api', иначе лимит уже
+        // посчитан по адресу Vercel.
+        $middleware->prependToGroup('api', TrustedSiteClient::class);
         // RequestId — последним prepend'ом, чтобы оказаться первым в группе:
         // id должен попасть в контекст логов раньше остальных middleware.
         $middleware->prependToGroup('api', RequestId::class);

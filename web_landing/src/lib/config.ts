@@ -92,6 +92,20 @@ export function isValidIp(value: string | null | undefined): boolean {
 }
 
 /**
+ * Заголовки для бэкенда от сервера сайта. По общему секрету SITE_API_KEY он
+ * верит IP гостя; без секрета все гости делили бы лимит адреса Vercel.
+ * В браузере переменной нет, и заголовки не уходят.
+ */
+export function siteServerHeaders(clientIp?: string | null): Record<string, string> {
+  const key = process.env.SITE_API_KEY?.trim();
+  if (!key) return {};
+  return {
+    "X-Profi-Site-Key": key,
+    ...(isValidIp(clientIp) ? { "X-Profi-Client-Ip": clientIp as string } : {}),
+  };
+}
+
+/**
  * IP клиента — только из заголовка, заданного оператором платформы.
  * Без NEXT_PUBLIC_TRUSTED_IP_HEADER IP не передаём вовсе: бэкенд всё равно
  * ограничивает по своему ключу и по номеру телефона.

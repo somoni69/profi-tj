@@ -124,6 +124,13 @@ export async function backend(path: string, init: RequestInit = {}, clientIp?: s
   if (init.body) headers.set("Content-Type", "application/json");
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (clientIp) headers.set("X-Forwarded-For", clientIp);
+  // По общему секрету бэкенд верит IP оператора: иначе попытки входа всех
+  // считались бы на один адрес Vercel.
+  const siteKey = process.env.SITE_API_KEY?.trim();
+  if (siteKey) {
+    headers.set("X-Profi-Site-Key", siteKey);
+    if (clientIp) headers.set("X-Profi-Client-Ip", clientIp);
+  }
 
   try {
     return await fetch(`${base}${path}`, {

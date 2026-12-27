@@ -170,6 +170,31 @@ describe("POST /api/leads", () => {
     await POST(request);
     const [, init] = fetchMock.mock.calls[0];
     expect(init.headers["X-Forwarded-For"]).toBe("203.0.113.10");
+    // Секрет не задан: заголовков доверия нет.
+    expect(init.headers["X-Profi-Site-Key"]).toBeUndefined();
+    expect(init.headers["X-Profi-Client-Ip"]).toBeUndefined();
+  });
+
+  it("с SITE_API_KEY называет бэкенду IP гостя", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    vi.stubEnv("NEXT_PUBLIC_TRUSTED_IP_HEADER", "x-vercel-forwarded-for");
+    vi.stubEnv("SITE_API_KEY", "test-site-key");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: "lead-1" } }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    await POST(
+      new Request("http://localhost/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Vercel-Forwarded-For": "203.0.113.44" },
+        body: JSON.stringify(VALID_LEAD),
+      }),
+    );
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.headers["X-Profi-Site-Key"]).toBe("test-site-key");
+    expect(init.headers["X-Profi-Client-Ip"]).toBe("203.0.113.44");
   });
 
   it("шестая заявка без IP упирается в общий лимит и не идёт в бэкенд", async () => {
