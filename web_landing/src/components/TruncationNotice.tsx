@@ -15,7 +15,7 @@ export default function TruncationNotice({ truncation }: { truncation: Paginatio
       className="mt-4 rounded-xl border border-amber-200 bg-accent-light px-4 py-3 text-sm text-navy"
     >
       Показаны первые {shown} из {total} анкет — полный список не помещается в одну выборку.
-      Уточните запрос (город, услуга) или посмотрите все анкеты в приложении Profi TJ.
+      Уточните запрос (город, услуга).
     </p>
   );
 }

@@ -338,7 +338,6 @@ export default async function SpecialistProfilePage({
             </div>
             <p className="mt-4 text-xs leading-relaxed text-muted">
               Profi TJ: информационная площадка для поиска мастеров. Работы выполняет сам мастер.
-              Контакты мастера открываются после обмена в приложении.
             </p>
           </aside>
         </div>

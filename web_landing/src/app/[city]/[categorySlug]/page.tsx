@@ -106,8 +106,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
             {serviceName}
           </h1>
           <p className="mt-4 max-w-2xl text-pretty text-lg leading-relaxed text-muted">
-            Сравнивайте рейтинги, отзывы по завершённым заказам и проверку паспорта. Для вас
-            всё бесплатно: и поиск, и заявка.
+            Опишите задачу: подберём мастера и позвоним. Заявка бесплатная.
           </p>
           {city.districts.length > 0 && (
             <p className="mt-3 text-sm text-muted">
@@ -135,7 +134,7 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
               Расскажите, что нужно
             </h2>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-navy">
-              {category.name.ru}, {city.name.ru}. Подберём мастера и позвоним вам.
+              {category.name.ru}, {city.name.ru}
             </p>
             {telegramUrl && (
               <p className="mt-3 text-navy">

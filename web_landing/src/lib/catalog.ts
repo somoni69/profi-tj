@@ -328,6 +328,14 @@ export function leadPriceFrom(category: CatalogCategory): number {
   return Math.min(...category.children.map(leadPriceFrom));
 }
 
+/** Доплата к цене отклика за открытие контактов (TajikistanCatalogSeeder: lead + 5). */
+const CONTACT_SURCHARGE_TJS = 5;
+
+/** Сколько мастер платит, когда клиент открыл его контакты или выбрал его, TJS. */
+export function contactPrice(category: CatalogCategory): number {
+  return Number(category.leadPriceTjs) + CONTACT_SURCHARGE_TJS;
+}
+
 export function findCity(slug: string): CatalogCity | undefined {
   return CITIES.find((city) => city.slug === slug);
 }

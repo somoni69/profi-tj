@@ -27,8 +27,8 @@ export default function Header() {
   const pillRef = useRef<HTMLSpanElement>(null);
 
   const links = [
-    { id: "categories", label: t.nav.categories },
     { id: "how-it-works", label: t.nav.howItWorks },
+    { id: "categories", label: t.nav.categories },
   ];
   const current = pathname === "/" ? section : null;
   const marked = hovered ?? current;
