@@ -72,8 +72,9 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeJsonLd(getSiteUrl(), FAQ)) }}
       />
 
-      <section className="bg-sky">
-        <div className={`${WRAP} pt-10 sm:pt-14`}>
+      {/* Небо заходит под плавающую шапку (её высота — 5rem). */}
+      <section className="-mt-20 bg-sky pt-20">
+        <div className={`${WRAP} pt-8 sm:pt-12`}>
           <h1 className="text-[2.75rem] font-extrabold leading-[0.95] tracking-[-0.045em] text-navy sm:text-7xl lg:text-[7.25rem]">
             Что-то сломалось?
             <br />
@@ -90,7 +91,7 @@ export default function HomePage() {
         <House />
       </section>
 
-      <section id="categories" className="scroll-mt-16">
+      <section id="categories" className="scroll-mt-4">
         <div className={`${WRAP} py-20 sm:py-28`}>
           <h2 className={`${HEADING} max-w-4xl text-navy`}>Чиним, моем, собираем и учим</h2>
           <div className="mt-12 sm:mt-16">
@@ -99,7 +100,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-16 border-t border-line">
+      <section id="how-it-works" className="scroll-mt-4 border-t border-line">
         <div className={`${WRAP} py-20 sm:py-28`}>
           <h2 className={`${HEADING} text-navy`}>Как это работает</h2>
           <div className="mt-12 sm:mt-20">
@@ -127,7 +128,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="cities" className="scroll-mt-16">
+      <section id="cities" className="scroll-mt-4">
         <div className={`${WRAP} py-20 sm:py-28`}>
           <h2 className={`${HEADING} max-w-3xl text-navy`}>По обе стороны перевала</h2>
           <div className="mt-10 lg:mt-4">

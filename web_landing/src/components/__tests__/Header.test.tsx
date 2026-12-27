@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Header from "@/components/Header";
 
 describe("Header: мобильное меню", () => {
@@ -48,5 +48,39 @@ describe("Header: мобильное меню", () => {
     await user.click(link as Element);
 
     expect(screen.queryByRole("navigation", { name: "Мобильная навигация" })).toBeNull();
+  });
+
+  it("пока меню открыто, страница под ним не прокручивается", async () => {
+    const user = userEvent.setup();
+    render(<Header />);
+
+    await user.click(screen.getByRole("button", { name: "Открыть меню" }));
+    expect(document.documentElement.style.overflow).toBe("hidden");
+
+    await user.keyboard("{Escape}");
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+});
+
+describe("Header: плавающая шапка", () => {
+  it("на страницу мастеров ведёт одна ссылка, без повтора в меню", () => {
+    render(<Header />);
+    const toMasters = screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "/master");
+    expect(toMasters).toHaveLength(1);
+  });
+
+  it("при прокрутке собирается в остров и возвращается обратно", () => {
+    const { container } = render(<Header />);
+    const bar = container.querySelector("header > div");
+    expect(bar).toHaveClass("border-transparent");
+
+    vi.stubGlobal("scrollY", 300);
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("border-navy", "bg-white");
+
+    vi.stubGlobal("scrollY", 0);
+    fireEvent.scroll(window);
+    expect(bar).toHaveClass("border-transparent");
+    vi.unstubAllGlobals();
   });
 });

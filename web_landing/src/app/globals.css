@@ -161,3 +161,18 @@ body {
     conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) bottom / calc(var(--tooth) * 2)
       var(--tooth) repeat-x;
 }
+
+/* Полноэкранное меню на телефоне раскрывается от кнопки. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu-in {
+    animation: menu-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+@keyframes menu-in {
+  from {
+    clip-path: circle(0 at calc(100% - 2.5rem) 2.5rem);
+  }
+  to {
+    clip-path: circle(150vmax at calc(100% - 2.5rem) 2.5rem);
+  }
+}
