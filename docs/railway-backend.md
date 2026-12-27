@@ -85,7 +85,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 **Выкатка: `queue-worker` первым.** Старый воркер слушает только `default`. Если новый `api-core` поднимется раньше, SMS с кодами, зачисления и push лягут в `high` и `low` и будут ждать нового воркера. Они не теряются, но код живёт 5 минут и может устареть.
 
-1. Выкатить `queue-worker`. В логе должны быть `high,default,low`. Новый воркер совместим со старым API.
+1. Выкатить `queue-worker`. Проверить во вкладке Console сервиса: `ps -o pid,args | grep queue:work` показывает `--queue=high,default,low`. В логе имён очередей нет. Новый воркер совместим со старым API.
 2. Затем `api-core` и `scheduler`.
 
 Если на сервисах включён автодеплой из `main`, один пуш запускает все три сразу и порядок не гарантирован. Тогда либо сначала запушить только `docker/start-worker.sh` и дождаться воркера, либо на время выключить автодеплой у `api-core` и `scheduler`.
@@ -319,7 +319,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 
 - `api-core`: в логах нет ошибки migrate, далее FrankenPHP слушает порт. `GET /up` стабильно `200`. `GET /api/v1/catalog/cities` отдаёт города после сида.
 - `api-core`, диагностика зависимостей: `GET /health` (вне `/api/v1`, без троттлинга) → `200 {"data":{"status":"ok","checks":{"database":"ok","cache":"ok","storage":"ok","queue":"ok"}}}`. `status: "degraded"` с кодом 503 = упала БД или кэш; `status: "degraded"` с кодом 200 и `storage: "fail"` = недоступен R2 (сервис при этом работает, но файлы не сохраняются). Детали падения — в логах по `request_id` из ответа.
-- `queue-worker`: в логах строка, что воркер обрабатывает очереди `high,default,low` через `redis`. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
+- `queue-worker`: в логах `backends ready`, а `ps -o pid,args | grep queue:work` во вкладке Console показывает `--queue=high,default,low`. Строки с именами очередей в логах нет. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
 - `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
 - Filament: `GET /admin` отдаёт страницу входа, не 500 и не 419. Отправка формы входа не должна отвечать `419 Page Expired`.
 
