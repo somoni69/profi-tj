@@ -1,7 +1,7 @@
 import { ButtonLink } from "@/components/ui/Button";
 import { RepairRoom } from "@/components/house/rooms";
 import { ROOT_CATEGORIES } from "@/lib/catalog";
-import Link from "next/link";
+import CityLink from "@/components/CityLink";
 
 export default function NotFound() {
   return (
@@ -16,12 +16,12 @@ export default function NotFound() {
       <ul className="mt-6 flex flex-wrap gap-2">
         {ROOT_CATEGORIES.map((category) => (
           <li key={category.slug}>
-            <Link
-              href={`/dushanbe/${category.slug}`}
+            <CityLink
+              slug={category.slug}
               className="inline-block rounded-lg border border-line px-3.5 py-2 text-sm text-navy hover:border-primary hover:text-primary"
             >
               {category.name.ru}
-            </Link>
+            </CityLink>
           </li>
         ))}
       </ul>

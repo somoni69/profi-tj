@@ -1,12 +1,11 @@
 import { INK, RED, Room, Spot, WATER } from "./Spot";
 
 interface RoomProps {
+  /** Без города вещи ведут в выбранный в шапке. */
   citySlug?: string;
 }
 
-const to = (city: string, slug: string) => `/${city}/${slug}`;
-
-export function Bathroom({ citySlug = "dushanbe" }: RoomProps) {
+export function Bathroom({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#ffffff"
@@ -34,7 +33,8 @@ export function Bathroom({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "zamena-smesiteley-i-trub")}
+        slug="zamena-smesiteley-i-trub"
+        citySlug={citySlug}
         label="Кран течёт"
         service="Замена смесителей и труб"
         box={[92, 98, 90, 172]}
@@ -49,7 +49,8 @@ export function Bathroom({ citySlug = "dushanbe" }: RoomProps) {
         <path d="M174 182V228Q174 236 178 240V268" stroke={WATER} strokeWidth="7" />
       </Spot>
       <Spot
-        href={to(citySlug, "ustanovka-vodonagrevateley")}
+        slug="ustanovka-vodonagrevateley"
+        citySlug={citySlug}
         label="Нет горячей воды"
         service="Установка водонагревателей"
         box={[296, 22, 80, 122]}
@@ -65,7 +66,7 @@ export function Bathroom({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-export function LivingRoom({ citySlug = "dushanbe" }: RoomProps) {
+export function LivingRoom({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#eceff2"
@@ -93,7 +94,8 @@ export function LivingRoom({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "konditsionery")}
+        slug="konditsionery"
+        citySlug={citySlug}
         label="Не холодит"
         service="Кондиционеры"
         box={[24, 28, 144, 88]}
@@ -105,7 +107,8 @@ export function LivingRoom({ citySlug = "dushanbe" }: RoomProps) {
         <path className="puff" d="M56 90Q50 96 56 102M96 90Q90 96 96 102M136 90Q130 96 136 102" stroke="#8f979f" />
       </Spot>
       <Spot
-        href={to(citySlug, "televizory-i-melkaya-tehnika")}
+        slug="televizory-i-melkaya-tehnika"
+        citySlug={citySlug}
         label="Нет картинки"
         service="Телевизоры и мелкая техника"
         box={[298, 116, 114, 90]}
@@ -121,7 +124,7 @@ export function LivingRoom({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-export function Kitchen({ citySlug = "dushanbe" }: RoomProps) {
+export function Kitchen({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#ffffff"
@@ -147,7 +150,8 @@ export function Kitchen({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "holodilniki")}
+        slug="holodilniki"
+        citySlug={citySlug}
         label="Не морозит"
         service="Холодильники"
         box={[32, 58, 94, 208]}
@@ -160,7 +164,8 @@ export function Kitchen({ citySlug = "dushanbe" }: RoomProps) {
         <path className="drip" d="M62 262Q56 270 62 274Q68 270 62 262Z" fill={WATER} strokeWidth="2" />
       </Spot>
       <Spot
-        href={to(citySlug, "stiralnye-mashiny")}
+        slug="stiralnye-mashiny"
+        citySlug={citySlug}
         label="Не отжимает"
         service="Стиральные машины"
         box={[144, 164, 114, 102]}
@@ -179,7 +184,7 @@ export function Kitchen({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-export function KidsRoom({ citySlug = "dushanbe" }: RoomProps) {
+export function KidsRoom({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#eceff2"
@@ -208,7 +213,8 @@ export function KidsRoom({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "matematika")}
+        slug="matematika"
+        citySlug={citySlug}
         label="Алгебра не идёт"
         service="Репетитор по математике"
         box={[26, 26, 192, 96]}
@@ -221,7 +227,8 @@ export function KidsRoom({ citySlug = "dushanbe" }: RoomProps) {
         </g>
       </Spot>
       <Spot
-        href={to(citySlug, "angliyskiy-yazyk")}
+        slug="angliyskiy-yazyk"
+        citySlug={citySlug}
         label="Знает только hello"
         service="Репетитор по английскому языку"
         box={[320, 74, 66, 80]}
@@ -236,7 +243,7 @@ export function KidsRoom({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-export function RepairRoom({ citySlug = "dushanbe" }: RoomProps) {
+export function RepairRoom({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#ffffff"
@@ -254,7 +261,8 @@ export function RepairRoom({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "naveshka-polok-i-karnizov")}
+        slug="naveshka-polok-i-karnizov"
+        citySlug={citySlug}
         label="Полка упала"
         service="Навеска полок и карнизов"
         box={[30, 52, 160, 172]}
@@ -270,7 +278,8 @@ export function RepairRoom({ citySlug = "dushanbe" }: RoomProps) {
         <path className="fall" d="M112 178L142 200L132 213L102 191Z" fill="#fff" />
       </Spot>
       <Spot
-        href={to(citySlug, "sborka-mebeli")}
+        slug="sborka-mebeli"
+        citySlug={citySlug}
         label="Шкаф не собран"
         service="Сборка мебели"
         box={[268, 76, 134, 190]}
@@ -288,7 +297,7 @@ export function RepairRoom({ citySlug = "dushanbe" }: RoomProps) {
   );
 }
 
-export function WindowRoom({ citySlug = "dushanbe" }: RoomProps) {
+export function WindowRoom({ citySlug }: RoomProps) {
   return (
     <Room
       wall="#eceff2"
@@ -309,7 +318,8 @@ export function WindowRoom({ citySlug = "dushanbe" }: RoomProps) {
       }
     >
       <Spot
-        href={to(citySlug, "moyka-okon")}
+        slug="moyka-okon"
+        citySlug={citySlug}
         label="Не мыли с Навруза"
         service="Мойка окон"
         box={[36, 30, 212, 168]}
@@ -324,7 +334,8 @@ export function WindowRoom({ citySlug = "dushanbe" }: RoomProps) {
         <path d="M40 184H244" stroke="#fff" strokeWidth="5" />
       </Spot>
       <Spot
-        href={to(citySlug, "elektriki")}
+        slug="elektriki"
+        citySlug={citySlug}
         label="Искрит"
         service="Электрики"
         box={[334, 148, 64, 88]}

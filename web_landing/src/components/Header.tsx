@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import CityPicker from "@/components/CityPicker";
 import { ButtonLink } from "@/components/ui/Button";
 import Logo from "@/components/Logo";
 import { getDictionary } from "@/lib/i18n";
 
 /** Секции главной, за которыми следит меню. */
-const SECTIONS = ["categories", "how-it-works", "cities"] as const;
+const SECTIONS = ["categories", "how-it-works"] as const;
 
 /**
  * Плавающая шапка. Наверху страницы сливается с фоном, при прокрутке
@@ -28,7 +29,6 @@ export default function Header() {
   const links = [
     { id: "categories", label: t.nav.categories },
     { id: "how-it-works", label: t.nav.howItWorks },
-    { id: "cities", label: t.nav.cities },
   ];
   const current = pathname === "/" ? section : null;
   const marked = hovered ?? current;
@@ -76,7 +76,7 @@ export default function Header() {
     };
     // Меню закрывается само, если экран стал широким: иначе страница осталась бы
     // без прокрутки, а кнопка закрытия уже скрыта.
-    const wide = window.matchMedia?.("(min-width: 48rem)");
+    const wide = window.matchMedia?.("(min-width: 64rem)");
     const onWide = () => setOpen(false);
     document.addEventListener("keydown", onKeyDown);
     wide?.addEventListener("change", onWide);
@@ -93,12 +93,13 @@ export default function Header() {
   return (
     <header className="pointer-events-none sticky top-0 z-40 h-20 px-2 pt-2 sm:px-4 sm:pt-3">
       <div
-        className={`pointer-events-auto mx-auto flex h-16 items-center justify-between gap-4 rounded-2xl border-[3px] transition-[max-width,padding,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${
+        className={`pointer-events-auto mx-auto flex h-16 items-center justify-between gap-2 rounded-2xl sm:gap-4 border-[3px] transition-[max-width,padding,background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${
           island
             ? "max-w-[58rem] border-navy pl-3 pr-2 sm:pl-4 bg-white shadow-[0_18px_40px_-22px_rgb(23_25_29/0.55)]"
             : "max-w-[78rem] border-transparent px-[5px]"
         }`}
       >
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <Link
           href="/"
           className="shrink-0 rounded-lg"
@@ -107,11 +108,13 @@ export default function Header() {
         >
           <Logo className="h-9 w-auto" />
         </Link>
+        <CityPicker />
+        </div>
 
         <nav
           ref={navRef}
           aria-label="Основная навигация"
-          className="relative hidden items-center md:flex"
+          className="relative hidden shrink-0 items-center lg:flex"
           onMouseLeave={() => setHovered(null)}
         >
           <span
@@ -128,7 +131,7 @@ export default function Header() {
               onMouseEnter={() => setHovered(link.id)}
               onFocus={() => setHovered(link.id)}
               onBlur={() => setHovered(null)}
-              className={`relative rounded-xl px-4 py-2.5 text-[0.95rem] font-semibold transition-colors duration-200 ${
+              className={`relative whitespace-nowrap rounded-xl px-4 py-2.5 text-[0.95rem] font-semibold transition-colors duration-200 ${
                 marked === link.id ? "text-white" : "text-navy"
               }`}
             >
@@ -137,8 +140,8 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="hidden md:block">
-          <ButtonLink href="/master" variant="accent" className="group h-11">
+        <div className="ml-auto hidden shrink-0 md:block lg:ml-0">
+          <ButtonLink href="/master" variant="accent" className="group h-11 whitespace-nowrap">
             {t.common.becomeMaster}
             <svg
               aria-hidden="true"
@@ -157,7 +160,7 @@ export default function Header() {
 
         <button
           type="button"
-          className="relative h-11 w-11 rounded-xl bg-navy text-white md:hidden"
+          className="relative h-11 w-11 shrink-0 rounded-xl bg-navy text-white lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? "Закрыть меню" : "Открыть меню"}
@@ -178,7 +181,7 @@ export default function Header() {
         <nav
           id="mobile-menu"
           aria-label="Мобильная навигация"
-          className="menu-in pointer-events-auto fixed inset-0 -z-10 overflow-y-auto bg-navy px-5 pb-8 pt-28 text-white md:hidden"
+          className="menu-in pointer-events-auto fixed inset-0 -z-10 overflow-y-auto bg-navy px-5 pb-8 pt-28 text-white lg:hidden"
         >
           {/* Любая ссылка меню, включая кнопку «Стать мастером», закрывает его. */}
           <ul

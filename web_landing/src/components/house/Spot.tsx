@@ -1,4 +1,4 @@
-import Link from "next/link";
+import CityLink from "@/components/CityLink";
 import type { ReactNode, SVGProps } from "react";
 
 export const INK = "var(--color-navy)";
@@ -19,7 +19,9 @@ export const ROOM_W = 420;
 export const ROOM_H = 300;
 
 interface SpotProps {
-  href: string;
+  /** Slug услуги. */
+  slug: string;
+  citySlug?: string;
   /** Жалоба жильца: видна на рисунке. */
   label: string;
   /** Название услуги: для скринридера и подсказки. */
@@ -36,11 +38,12 @@ interface SpotProps {
 const pct = (value: number) => `${value * 100}%`;
 
 /** Сломанная вещь: сам предмет — ссылка на услугу. Рисуется в координатах комнаты. */
-export function Spot({ href, label, service, box, at, end = false, children }: SpotProps) {
+export function Spot({ slug, citySlug, label, service, box, at, end = false, children }: SpotProps) {
   const [x, y, w, h] = box;
   return (
-    <Link
-      href={href}
+    <CityLink
+      slug={slug}
+      citySlug={citySlug}
       title={service}
       aria-label={`${label}: ${service}`}
       className="spot absolute z-10 block rounded-lg"
@@ -63,7 +66,7 @@ export function Spot({ href, label, service, box, at, end = false, children }: S
       >
         {label}
       </span>
-    </Link>
+    </CityLink>
   );
 }
 

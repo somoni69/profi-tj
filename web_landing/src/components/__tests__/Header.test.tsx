@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import Header from "@/components/Header";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 describe("Header: мобильное меню", () => {
   it("закрытое меню отсутствует в DOM — ссылки не попадают в порядок табуляции", () => {
     render(<Header />);
@@ -63,6 +68,11 @@ describe("Header: мобильное меню", () => {
 });
 
 describe("Header: плавающая шапка", () => {
+  it("выбор города виден и без открытия меню", () => {
+    render(<Header />);
+    expect(screen.getByLabelText("Город")).toHaveValue("dushanbe");
+  });
+
   it("на страницу мастеров ведёт одна ссылка, без повтора в меню", () => {
     render(<Header />);
     const toMasters = screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "/master");

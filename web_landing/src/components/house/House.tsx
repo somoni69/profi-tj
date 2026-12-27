@@ -1,4 +1,4 @@
-import Link from "next/link";
+import CityLink from "@/components/CityLink";
 import { INK, LINE, RED } from "./Spot";
 import { Bathroom, KidsRoom, Kitchen, LivingRoom, RepairRoom, WindowRoom } from "./rooms";
 
@@ -61,10 +61,11 @@ function Tree() {
   );
 }
 
-function LearnerCar({ citySlug }: { citySlug: string }) {
+function LearnerCar({ citySlug }: { citySlug?: string }) {
   return (
-    <Link
-      href={`/${citySlug}/avtoinstruktory`}
+    <CityLink
+      slug="avtoinstruktory"
+      citySlug={citySlug}
       title="Автоинструкторы"
       aria-label="Учусь водить: автоинструкторы"
       className="spot absolute bottom-6 right-6 block h-[7.5rem] w-60 rounded-lg sm:right-16"
@@ -85,7 +86,7 @@ function LearnerCar({ citySlug }: { citySlug: string }) {
       <span className="spot-label" style={{ left: "-6%", top: "-4%" }}>
         Учусь водить
       </span>
-    </Link>
+    </CityLink>
   );
 }
 
@@ -93,7 +94,7 @@ function LearnerCar({ citySlug }: { citySlug: string }) {
  * Дом в разрезе — навигация по услугам. Всё серое, красное только то, что
  * сломалось: на это и нажимают. На телефоне дом становится башней в одну комнату.
  */
-export default function House({ citySlug = "dushanbe" }: { citySlug?: string }) {
+export default function House({ citySlug }: { citySlug?: string }) {
   return (
     <div className="relative isolate">
       <div className="absolute inset-0 -z-10 overflow-hidden bg-[linear-gradient(transparent_12rem,#b4c0ca_12rem)] sm:bg-[linear-gradient(transparent_28rem,#b4c0ca_28rem)]">

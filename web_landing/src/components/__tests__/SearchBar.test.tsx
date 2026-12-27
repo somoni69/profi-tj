@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SearchBar from "@/components/SearchBar";
+import { resetCity, setCity } from "@/lib/use-city";
 
 const pushMock = vi.fn();
 
@@ -10,6 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 beforeEach(() => {
+  resetCity();
   pushMock.mockClear();
 });
 
@@ -35,10 +37,10 @@ describe("SearchBar: автокомплит услуг", () => {
     expect(pushMock).toHaveBeenCalledWith("/dushanbe/matematika");
   });
 
-  it("учитывает выбранный город", async () => {
+  it("ищет в городе, выбранном в шапке", async () => {
+    setCity("khujand");
     const user = userEvent.setup();
     render(<SearchBar />);
-    await user.selectOptions(screen.getByLabelText("Город"), "khujand");
     await user.type(screen.getByRole("combobox", { name: "Найти услугу" }), "уборка квартиры");
     await user.click(await screen.findByRole("option", { name: /Уборка квартир/ }));
     expect(pushMock).toHaveBeenCalledWith("/khujand/uborka-kvartir");
@@ -67,6 +69,5 @@ describe("SearchBar: автокомплит услуг", () => {
   it("доступность: у инпута есть label, у списка — role listbox", () => {
     render(<SearchBar />);
     expect(screen.getByLabelText("Найти услугу")).toBeInTheDocument();
-    expect(screen.getByLabelText("Город")).toBeInTheDocument();
   });
 });

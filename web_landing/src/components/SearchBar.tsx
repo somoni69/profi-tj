@@ -3,24 +3,20 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
-import { CITIES, searchServices } from "@/lib/catalog";
+import { searchServices } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
+import { useCity } from "@/lib/use-city";
 
-interface SearchBarProps {
-  defaultCitySlug?: string;
-}
-
-/** Поисковая строка с автокомплитом услуг (фильтрует подкатегории каталога). */
-export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarProps) {
+/** Поисковая строка с автокомплитом услуг (фильтрует подкатегории каталога). Город — из шапки. */
+export default function SearchBar() {
   const t = getDictionary();
   const router = useRouter();
+  const citySlug = useCity();
   const listboxId = useId();
   const inputId = useId();
-  const cityId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState("");
-  const [citySlug, setCitySlug] = useState(defaultCitySlug);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [hint, setHint] = useState<string | null>(null);
@@ -71,24 +67,6 @@ export default function SearchBar({ defaultCitySlug = "dushanbe" }: SearchBarPro
           }
         }}
       >
-        <div className="border-b border-line sm:w-40 sm:border-b-0 sm:border-r">
-          <label htmlFor={cityId} className="sr-only">
-            Город
-          </label>
-          <select
-            id={cityId}
-            value={citySlug}
-            onChange={(event) => setCitySlug(event.target.value)}
-            className="w-full cursor-pointer rounded-xl bg-white px-3 py-3 text-lg font-semibold text-navy"
-          >
-            {CITIES.map((city) => (
-              <option key={city.slug} value={city.slug}>
-                {city.name.ru}
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className="relative flex-1">
           <label htmlFor={inputId} className="sr-only">
             {t.common.search}
