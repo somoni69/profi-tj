@@ -60,6 +60,7 @@ class User extends Authenticatable implements FilamentUser
     protected $hidden = [
         'fcm_token',
         'password',
+        'remember_token',
     ];
 
     /**

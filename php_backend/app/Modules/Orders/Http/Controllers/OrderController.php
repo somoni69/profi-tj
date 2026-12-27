@@ -6,6 +6,7 @@ namespace App\Modules\Orders\Http\Controllers;
 
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
+use App\Enums\UserStatus;
 use App\Modules\Orders\Http\Requests\StoreOrderRequest;
 use App\Modules\Orders\Http\Resources\OrderCardResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
@@ -13,6 +14,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
+use App\Modules\Reviews\Contracts\ReviewFeed;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use App\Support\Geo\GeoMatching;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +30,7 @@ class OrderController
         private readonly OrderService $orders,
         private readonly GeoMatching $geo,
         private readonly IdempotencyStore $idempotency,
+        private readonly ReviewFeed $reviews,
     ) {}
 
     /**
@@ -141,6 +144,8 @@ class OrderController
         $query = Order::query()
             ->where('status', OrderStatus::Published)
             ->where('client_id', '!=', $user->id)
+            // Заблокированные и удалённые клиенты в ленту не попадают.
+            ->whereHas('client', fn ($client) => $client->where('status', UserStatus::Active))
             ->whereIn('category_id', $this->orders->matchingCategoryIds($user->id))
             ->with(['category', 'city', 'district', 'client']);
 
@@ -183,7 +188,11 @@ class OrderController
                 $order->bids->map(fn (OrderBid $bid) => $bid->specialist?->specialistProfile)->filter()
             );
 
-            return (new OrderResource($order, ownerView: true))->response();
+            return (new OrderResource(
+                $order,
+                ownerView: true,
+                hasReview: $this->reviews->existsForOrder($order->id),
+            ))->response();
         }
 
         abort_unless($user->is_specialist_activated, 403, 'Нет доступа к этому заказу.');
@@ -198,6 +207,7 @@ class OrderController
         // из ленты (опубликован и подходит по услугам мастера).
         $inFeed = $bid === null
             && $order->status === OrderStatus::Published
+            && $order->client?->status === UserStatus::Active
             && in_array($order->category_id, $this->orders->matchingCategoryIds($user->id), true);
 
         abort_unless($bid !== null || $inFeed, 404, 'Заказ не найден.');

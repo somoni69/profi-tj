@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -20,6 +22,7 @@ use Throwable;
  *
  * Эндпоинт вне группы 'api': без сессии и без глобального лимита — мониторинг
  * не должен съедать квоту API и не должен зависеть от хранилища сессий.
+ * Свой лимит на IP — в самом контроллере.
  * Laravel отдаёт свой /up (bootstrap/app.php → withRouting(health: '/up')) —
  * он проверяет только «процесс отвечает», /health дополнительно проверяет
  * зависимости.
@@ -34,13 +37,22 @@ class HealthController extends Controller
 
     /**
      * Зависимости, без которых сервис не может работать: их падение означает
-     * «degraded» (503). Остальные проверки тоже выполняются, но статус
-     * остаётся «ok» — сбой хранилища или очереди не мешает отдавать каталог.
+     * «degraded» (503).
      */
     private const CRITICAL_CHECKS = ['database', 'cache'];
 
-    public function __invoke(): JsonResponse
+    /**
+     * Сбой виден в статусе («degraded»), но код остаётся 200: каталог и
+     * заказы без хранилища работают, перезапуск контейнера его не починит.
+     */
+    private const DEGRADING_CHECKS = ['storage'];
+
+    public function __invoke(Request $request): JsonResponse
     {
+        if ($this->tooManyRequests($request)) {
+            return response()->json(['message' => 'Слишком много запросов.'], 429, ['Retry-After' => '60']);
+        }
+
         $checks = [
             'database' => $this->probe('database', $this->checkDatabase(...)),
             'cache' => $this->probe('cache', $this->checkCache(...)),
@@ -48,22 +60,36 @@ class HealthController extends Controller
             'queue' => $this->probe('queue', $this->checkQueue(...)),
         ];
 
-        $degraded = false;
-
-        foreach (self::CRITICAL_CHECKS as $critical) {
-            if (($checks[$critical] ?? 'ok') === 'fail') {
-                $degraded = true;
-
-                break;
-            }
-        }
+        $failed = array_keys($checks, 'fail', true);
+        $critical = array_intersect($failed, self::CRITICAL_CHECKS) !== [];
+        $degraded = $critical || array_intersect($failed, self::DEGRADING_CHECKS) !== [];
 
         return response()->json([
             'data' => [
                 'status' => $degraded ? 'degraded' : 'ok',
                 'checks' => $checks,
             ],
-        ], $degraded ? 503 : 200);
+        ], $critical ? 503 : 200);
+    }
+
+    /**
+     * Лимит на IP. Не middleware throttle: счётчик живёт в кэше, и при его
+     * падении эндпоинт отвечал бы 500 вместо отчёта «cache: fail».
+     */
+    private function tooManyRequests(Request $request): bool
+    {
+        return (bool) rescue(function () use ($request): bool {
+            $key = 'health:'.$request->ip();
+            $max = (int) config('profi.rate_limits.health_per_minute', 60);
+
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                return true;
+            }
+
+            RateLimiter::hit($key, 60);
+
+            return false;
+        }, false, false);
     }
 
     /**
@@ -146,12 +172,16 @@ class HealthController extends Controller
             $disk = Storage::disk(self::MEDIA_DISK);
         } else {
             $config['throw'] = true;
+            // Короткие таймауты и без ретраев: зависшее хранилище не должно
+            // держать воркер и мониторинг десятками секунд.
+            $config['http'] = ['connect_timeout' => 2, 'timeout' => 3];
+            $config['retries'] = 0;
 
             $disk = Storage::build($config);
         }
 
         // Read-only проба: ключ заведомо отсутствующий, файлы не создаются.
-        $disk->exists('health-check/'.Str::random(24).'.tmp');
+        $disk->fileExists('health-check/'.Str::random(24).'.tmp');
     }
 
     /**

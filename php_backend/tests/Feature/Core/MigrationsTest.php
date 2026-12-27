@@ -42,6 +42,7 @@ it('has no email column on users; password exists only for panel operators', fun
     expect(Schema::hasColumn('users', 'email'))->toBeFalse()
         ->and(Schema::hasColumn('users', 'login'))->toBeTrue()
         ->and(Schema::hasColumn('users', 'password'))->toBeTrue()
+        ->and(Schema::hasColumn('users', 'remember_token'))->toBeTrue()
         ->and(Schema::hasColumn('users', 'phone'))->toBeTrue()
         ->and(Schema::hasColumn('users', 'deleted_at'))->toBeTrue();
 });

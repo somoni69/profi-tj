@@ -332,8 +332,27 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     try {
       await _repository.leaveReview(orderId, rating: rating, comment: comment);
       if (isClosed) return false;
-      emit(state.copyWith(busy: false));
+      emit(
+        state.copyWith(
+          busy: false,
+          order: state.order?.copyWith(hasReview: true),
+        ),
+      );
       return true;
+    } on ValidationFailure catch (failure) {
+      if (isClosed) return false;
+      // Ошибка по полю order — отзыв на этот заказ больше не принимается
+      // (чаще всего уже оставлен): кнопку убираем.
+      emit(
+        state.copyWith(
+          busy: false,
+          order: failure.errors.containsKey('order')
+              ? state.order?.copyWith(hasReview: true)
+              : null,
+          actionError: failure,
+        ),
+      );
+      return false;
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));

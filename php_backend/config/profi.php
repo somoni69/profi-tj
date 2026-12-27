@@ -35,6 +35,8 @@ return [
     'rate_limits' => [
         // Общий лимит API на пользователя/IP (лимитер 'api' в AppServiceProvider).
         'api_per_minute' => (int) env('API_RATE_LIMIT', 60),
+        // GET /health: отдельный лимит на IP (проверка ходит в БД, кэш и R2).
+        'health_per_minute' => (int) env('HEALTH_RATE_LIMIT', 60),
         'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),
         'orders_per_minute' => (int) env('ORDERS_RATE_LIMIT', 10),
         'chat_messages_per_minute' => (int) env('CHAT_MESSAGES_RATE_LIMIT', 20),

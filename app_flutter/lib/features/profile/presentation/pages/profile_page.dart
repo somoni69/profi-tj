@@ -174,13 +174,14 @@ class ProfilePage extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/profile/edit'),
                   ),
-                ListTile(
-                  key: const Key('verification_tile'),
-                  leading: const Icon(Icons.verified_user_outlined),
-                  title: Text(l10n.verificationTitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/verification'),
-                ),
+                if (user.activeRole == UserRole.specialist)
+                  ListTile(
+                    key: const Key('verification_tile'),
+                    leading: const Icon(Icons.verified_user_outlined),
+                    title: Text(l10n.verificationTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/verification'),
+                  ),
                 ListTile(
                   key: const Key('settings_tile'),
                   leading: const Icon(Icons.settings_outlined),

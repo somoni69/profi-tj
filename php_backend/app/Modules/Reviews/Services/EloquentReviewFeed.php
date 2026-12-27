@@ -9,6 +9,11 @@ use App\Modules\Reviews\Models\Review;
 
 class EloquentReviewFeed implements ReviewFeed
 {
+    public function existsForOrder(string $orderId): bool
+    {
+        return Review::query()->where('order_id', $orderId)->exists();
+    }
+
     public function latestForSpecialist(string $specialistId, int $limit = 10): array
     {
         return Review::query()

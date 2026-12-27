@@ -6,6 +6,7 @@ namespace App\Modules\Orders\Services;
 
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
+use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\DTOs\BidCharge;
@@ -25,7 +26,9 @@ use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Support\Geo\GeoMatching;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Бизнес-ядро заказов: публикация, платные отклики, выбор мастера,
@@ -53,7 +56,36 @@ class OrderService
      */
     public function create(User $client, array $attributes, array $photos = []): Order
     {
-        $order = DB::transaction(function () use ($client, $attributes, $photos): Order {
+        /** @var list<string> $storedKeys */
+        $storedKeys = [];
+
+        try {
+            $order = $this->persistOrder($client, $attributes, $photos, $storedKeys);
+        } catch (Throwable $e) {
+            // Заказ откатился: уже загруженные файлы не должны остаться сиротами.
+            if ($storedKeys !== []) {
+                rescue(function () use ($storedKeys): void {
+                    Storage::disk('public_media')->delete($storedKeys);
+                });
+            }
+
+            throw $e;
+        }
+
+        // После коммита: job матчинга увидит заказ в БД.
+        event(new OrderPublished($order));
+
+        return $order;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<int, UploadedFile>  $photos
+     * @param  list<string>  $storedKeys  ключи записанных файлов (для очистки при сбое)
+     */
+    private function persistOrder(User $client, array $attributes, array $photos, array &$storedKeys): Order
+    {
+        return DB::transaction(function () use ($client, $attributes, $photos, &$storedKeys): Order {
             $order = Order::query()->create([
                 'client_id' => $client->id,
                 'category_id' => $attributes['category_id'],
@@ -71,9 +103,20 @@ class OrderService
             ]);
 
             foreach ($photos as $index => $photo) {
+                $key = $photo->store("orders/{$order->id}", 'public_media');
+
+                // Диск настроен с throw = false: сбой записи приходит как false.
+                if ($key === false) {
+                    throw ValidationException::withMessages([
+                        'photos' => 'Не удалось сохранить фото. Попробуйте ещё раз.',
+                    ]);
+                }
+
+                $storedKeys[] = $key;
+
                 OrderAttachment::query()->create([
                     'order_id' => $order->id,
-                    's3_key' => $photo->store("orders/{$order->id}", 'public_media'),
+                    's3_key' => $key,
                     'sort_order' => $index,
                 ]);
             }
@@ -87,11 +130,6 @@ class OrderService
 
             return $order;
         });
-
-        // После коммита: job матчинга увидит заказ в БД.
-        event(new OrderPublished($order));
-
-        return $order;
     }
 
     /**
@@ -237,11 +275,10 @@ class OrderService
                 throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
             }
 
-            if ($lockedBid->status !== BidStatus::ContactsExchanged) {
-                if ($bid->specialist === null) {
-                    throw ValidationException::withMessages(['bid_id' => 'Мастер отклика не найден.']);
-                }
+            // Заблокированного или удалённого мастера выбрать нельзя.
+            $this->assertSpecialistAvailable($bid);
 
+            if ($lockedBid->status !== BidStatus::ContactsExchanged) {
                 $this->chargeContactOpen($locked, $lockedBid);
             }
 
@@ -367,9 +404,7 @@ class OrderService
                 throw ValidationException::withMessages(['bid_id' => 'По этому отклику нельзя открыть контакты.']);
             }
 
-            if ($lockedBid->specialist === null) {
-                throw ValidationException::withMessages(['bid_id' => 'Мастер отклика не найден.']);
-            }
+            $this->assertSpecialistAvailable($lockedBid);
 
             $this->chargeContactOpen($locked, $lockedBid);
 
@@ -463,7 +498,19 @@ class OrderService
             }
         }, 3);
 
-        return $order->refresh();
+        $order->refresh();
+
+        if ($order->chosen_specialist_id !== null) {
+            $this->notifyMasters(
+                $order,
+                [$order->chosen_specialist_id],
+                'order_completed',
+                ['Заказ выполнен', "Клиент отметил заказ «{$order->title}» выполненным."],
+                ['Фармоиш иҷро шуд', "Фармоишдиҳанда фармоиши «{$order->title}»-ро иҷрошуда қайд кард."],
+            );
+        }
+
+        return $order;
     }
 
     /**
@@ -521,7 +568,10 @@ class OrderService
             throw ValidationException::withMessages(['order' => 'Этот заказ уже нельзя отменить.']);
         }
 
-        DB::transaction(function () use ($order, $from): void {
+        /** @var list<string> $recipientIds */
+        $recipientIds = [];
+
+        DB::transaction(function () use ($order, $from, &$recipientIds): void {
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
@@ -530,6 +580,16 @@ class OrderService
             }
 
             $locked->forceFill(['status' => OrderStatus::Cancelled])->save();
+
+            // Адресаты пуша: все откликнувшиеся и выбранный мастер.
+            $recipientIds = OrderBid::query()
+                ->where('order_id', $locked->id)
+                ->pluck('specialist_id')
+                ->push($locked->chosen_specialist_id)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
 
             $refundable = OrderBid::query()
                 ->where('order_id', $locked->id)
@@ -554,7 +614,52 @@ class OrderService
             }
         }, 3);
 
-        return $order->refresh();
+        $order->refresh();
+
+        $this->notifyMasters(
+            $order,
+            $recipientIds,
+            'order_cancelled',
+            ['Заказ отменён', "Заказ «{$order->title}» отменён."],
+            ['Фармоиш бекор шуд', "Фармоиши «{$order->title}» бекор карда шуд."],
+        );
+
+        return $order;
+    }
+
+    /**
+     * Пуш мастерам по заказу: через очередь, после коммита. Заблокированным и
+     * удалённым не шлём. Best-effort: статус уже сменён и деньги возвращены,
+     * сбой уведомления не должен превращаться в 500.
+     *
+     * @param  list<string>  $specialistIds
+     * @param  array{0: string, 1: string}  $ru  заголовок и текст
+     * @param  array{0: string, 1: string}  $tg  заголовок и текст
+     */
+    private function notifyMasters(Order $order, array $specialistIds, string $type, array $ru, array $tg): void
+    {
+        if ($specialistIds === []) {
+            return;
+        }
+
+        rescue(function () use ($order, $specialistIds, $type, $ru, $tg): void {
+            $masters = User::query()
+                ->whereIn('id', $specialistIds)
+                ->where('status', UserStatus::Active)
+                ->get();
+
+            foreach ($masters as $master) {
+                [$title, $body] = ($master->locale ?? 'ru') === 'tg' ? $tg : $ru;
+
+                SendPushJob::dispatch(
+                    $master,
+                    $title,
+                    $body,
+                    ['type' => $type, 'order_id' => $order->id],
+                    "order:{$order->id}:{$type}:{$master->id}",
+                )->afterCommit();
+            }
+        });
     }
 
     /**
@@ -589,6 +694,12 @@ class OrderService
             throw ValidationException::withMessages(['order' => 'Нельзя откликнуться на собственный заказ.']);
         }
 
+        // Заказ заблокированного или удалённого клиента скрыт из ленты:
+        // платный отклик на него тоже не принимаем.
+        if ($order->client?->status !== UserStatus::Active) {
+            throw ValidationException::withMessages(['order' => 'Заказ не принимает отклики.']);
+        }
+
         // Заказ вне категорий услуг мастера не виден в его ленте и не открывается
         // в GET /orders/{id}, но отклик на него раньше списывал деньги вслепую (B-L6).
         // Проверяем ДО списания средств — внутри той же транзакции, что и заказ.
@@ -605,6 +716,13 @@ class OrderService
 
         if ($exists) {
             throw ValidationException::withMessages(['bid' => 'Вы уже откликнулись на этот заказ.']);
+        }
+    }
+
+    private function assertSpecialistAvailable(OrderBid $bid): void
+    {
+        if ($bid->specialist?->status !== UserStatus::Active) {
+            throw ValidationException::withMessages(['bid_id' => 'Этот мастер сейчас недоступен.']);
         }
     }
 

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/router/navigation.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
@@ -149,7 +150,10 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           );
         } else if (state.publishedOrder != null) {
           showAppSnackBar(context, l10n.orderPublished);
-          context.go('/order/${state.publishedOrder!.id}');
+          leaveTo(
+            GoRouter.of(context),
+            '/order/${state.publishedOrder!.id}',
+          );
         } else if (state.validationError) {
           showAppSnackBar(context, l10n.fillRequiredFields);
         } else if (state.error != null) {

@@ -101,7 +101,11 @@ extension FailureMessage on Failure {
                   ? message.trim()
                   : null) ??
               l10n.errorValidation,
-        RateLimitFailure() => l10n.errorRateLimit,
+        RateLimitFailure(:final retryAfterSeconds) => switch (retryAfterSeconds) {
+          <= 60 => l10n.errorRateLimit,
+          < 3600 => l10n.errorRateLimitMinutes((retryAfterSeconds + 59) ~/ 60),
+          _ => l10n.errorRateLimitHours((retryAfterSeconds + 3599) ~/ 3600),
+        },
         NotFoundFailure() => l10n.errorNotFound,
         ChatNotOpenFailure() => l10n.chatOpensAfterBid,
         ForbiddenFailure(:final message) =>

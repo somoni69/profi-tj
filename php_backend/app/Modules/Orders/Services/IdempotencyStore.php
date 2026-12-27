@@ -145,6 +145,20 @@ class IdempotencyStore
             $this->assertSameFingerprint($existing, $operation, $payload, $fingerprint);
 
             return new IdempotentCall(true, $existing->http_status, $existing->response_body ?? []);
+        } catch (ValidationException $exception) {
+            // Та же гонка, но проигравший дождался блокировки и упал на
+            // бизнес-проверке («вы уже откликнулись»): транзакция откатилась,
+            // а запись победителя уже есть — это повтор. Нет записи — ошибка
+            // настоящая.
+            $existing = $this->findExisting($user, $key, $operation);
+
+            if ($existing === null) {
+                throw $exception;
+            }
+
+            $this->assertSameFingerprint($existing, $operation, $payload, $fingerprint);
+
+            return new IdempotentCall(true, $existing->http_status, $existing->response_body ?? []);
         }
     }
 

@@ -359,6 +359,7 @@ class DemoStore {
       clientName: currentUser?.name,
       createdAt: DateTime.now(),
     );
+    _replaceOrder(order.copyWith(hasReview: true));
     specialists = [
       for (final s in specialists)
         if (s.card.id == specialistId)

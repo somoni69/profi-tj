@@ -129,6 +129,10 @@ class AppL10nTg extends AppL10n {
   String get otpInvalid => 'Рамзи нодуруст';
 
   @override
+  String get otpExpired =>
+      'Мӯҳлати рамз гузашт. Рамзи нав дархост кунед.';
+
+  @override
   String get verifyCode => 'Тасдиқ кардан';
 
   @override
@@ -431,6 +435,10 @@ class AppL10nTg extends AppL10n {
   @override
   String get cancelOrderConfirm =>
       'Фармоиш бекор шавад? Посухҳои ҷавобнадода ба устоҳо баргардонида мешаванд.';
+
+  @override
+  String get cancelOrderInProgressConfirm =>
+      'Барои ин фармоиш усто аллакай интихоб шудааст. Ба ҳар ҳол бекор мекунед?';
 
   @override
   String get orderCancelled => 'Фармоиш бекор шуд';
@@ -869,6 +877,16 @@ class AppL10nTg extends AppL10n {
   @override
   String get errorRateLimit =>
       'Дархостҳо аз ҳад зиёд. Як дақиқа интизор шавед.';
+
+  @override
+  String errorRateLimitMinutes(int minutes) {
+    return 'Дархостҳо аз ҳад зиёд. Пас аз $minutes дақиқа такрор кунед.';
+  }
+
+  @override
+  String errorRateLimitHours(int hours) {
+    return 'Маҳдудияти дархостҳо тамом шуд. Пас аз $hours соат такрор кунед.';
+  }
 
   @override
   String get errorValidation => 'Маълумоти воридшударо санҷед';
