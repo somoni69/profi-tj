@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Button from "@/components/ui/Button";
-import Input, { Textarea } from "@/components/ui/Input";
+import Input, { Select, Textarea } from "@/components/ui/Input";
 import { getTelegramUrl } from "@/lib/config";
 import type { LeadSubmitResult } from "@/lib/types";
 import {
@@ -16,22 +16,45 @@ import {
 
 interface ClientRequestFormProps {
   citySlug: string;
-  categorySlug: string;
+  /** Услуга страницы. Без неё форма показывает список `services`. */
+  categorySlug?: string;
+  services?: { label: string; options: { slug: string; name: string }[] }[];
+  /** Угадывает услугу по описанию, пока человек не выбрал её сам. */
+  suggest?: (description: string) => string | undefined;
 }
 
-/** Заявка заказчика: два поля. Город и услуга уже известны из страницы. */
-export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequestFormProps) {
+type FormErrors = ClientRequestErrors & { category?: string };
+
+/** Заявка заказчика: описание и телефон. Город и услуга известны из страницы либо выбираются. */
+export default function ClientRequestForm({
+  citySlug,
+  categorySlug,
+  services = [],
+  suggest,
+}: ClientRequestFormProps) {
   const [description, setDescription] = useState("");
   const [phone, setPhone] = useState("+992 ");
   const [trap, setTrap] = useState("");
-  const [errors, setErrors] = useState<ClientRequestErrors>({});
+  const [picked, setPicked] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<LeadSubmitResult | null>(null);
   const telegramUrl = getTelegramUrl();
+  const guessed = picked === null ? suggest?.(description) : undefined;
+  const category = categorySlug ?? picked ?? guessed ?? "";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const nextErrors = validateClientRequest({ description, phone });
+    const { description: descriptionError, phone: phoneError } = validateClientRequest({
+      description,
+      phone,
+    });
+    // Порядок как на экране: фокус уходит на первое поле с ошибкой.
+    const nextErrors: FormErrors = {
+      ...(descriptionError && { description: descriptionError }),
+      ...(!category && { category: "Выберите услугу" }),
+      ...(phoneError && { phone: phoneError }),
+    };
     setErrors(nextErrors);
     const firstInvalid = Object.keys(nextErrors)[0];
     if (firstInvalid) {
@@ -48,7 +71,7 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
         body: JSON.stringify({
           phone: normalizePhone(phone),
           city_slug: citySlug,
-          category_slug: categorySlug,
+          category_slug: category,
           description: description.trim(),
           trap_field: trap,
         }),
@@ -90,11 +113,36 @@ export default function ClientRequestForm({ citySlug, categorySlug }: ClientRequ
         value={description}
         onChange={(event) => {
           setDescription(event.target.value);
-          setErrors((prev) => ({ ...prev, description: undefined }));
+          setErrors((prev) => ({ ...prev, description: undefined, category: undefined }));
         }}
         error={errors.description}
         placeholder="Своими словами: что, где и когда удобно"
       />
+      {!categorySlug && (
+        <Select
+          label="Услуга"
+          required
+          name="category"
+          value={category}
+          onChange={(event) => {
+            setPicked(event.target.value);
+            setErrors((prev) => ({ ...prev, category: undefined }));
+          }}
+          error={errors.category}
+          hint={guessed ? "Подобрали по описанию. Можно изменить." : undefined}
+        >
+          <option value="">Выберите услугу</option>
+          {services.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.options.map((option) => (
+                <option key={option.slug} value={option.slug}>
+                  {option.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </Select>
+      )}
       <Input
         label="Телефон"
         required

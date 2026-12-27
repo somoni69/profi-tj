@@ -92,7 +92,8 @@ function LearnerCar({ citySlug }: { citySlug?: string }) {
 
 /**
  * Дом в разрезе — навигация по услугам. Всё серое, красное только то, что
- * сломалось: на это и нажимают. На телефоне дом становится башней в одну комнату.
+ * сломалось: на это и нажимают. На телефоне комнаты листаются вбок, край
+ * следующей всегда виден.
  */
 export default function House({ citySlug }: { citySlug?: string }) {
   return (
@@ -100,9 +101,9 @@ export default function House({ citySlug }: { citySlug?: string }) {
       <div className="absolute inset-0 -z-10 overflow-hidden bg-[linear-gradient(transparent_12rem,#b4c0ca_12rem)] sm:bg-[linear-gradient(transparent_28rem,#b4c0ca_28rem)]">
         <Mountains />
       </div>
-      <div className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-10">
+      <div className="mx-auto max-w-7xl pt-10 sm:px-6">
         <Roof />
-        <div className="grid gap-2 border-8 border-b-0 border-navy bg-navy sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto border-navy bg-navy px-4 py-2 [scrollbar-width:none] max-sm:*:w-[84%] max-sm:*:shrink-0 max-sm:*:snap-start sm:grid sm:grid-cols-2 sm:overflow-visible sm:border-8 sm:border-b-0 sm:p-0 lg:grid-cols-3">
           <Bathroom citySlug={citySlug} />
           <LivingRoom citySlug={citySlug} />
           <KidsRoom citySlug={citySlug} />

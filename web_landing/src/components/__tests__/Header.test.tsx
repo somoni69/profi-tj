@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import Header from "@/components/Header";
 
+const nav = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => nav.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -71,6 +72,20 @@ describe("Header: плавающая шапка", () => {
   it("выбор города виден и без открытия меню", () => {
     render(<Header />);
     expect(screen.getByRole("button", { name: "Город: Душанбе" })).toBeInTheDocument();
+  });
+
+  it("«Оставить заявку» ведёт к форме страницы, где человек уже находится", () => {
+    const { unmount } = render(<Header />);
+    expect(screen.getByRole("link", { name: "Оставить заявку" })).toHaveAttribute("href", "/#request");
+    unmount();
+
+    nav.pathname = "/khujand/elektriki";
+    render(<Header />);
+    expect(screen.getByRole("link", { name: "Оставить заявку" })).toHaveAttribute(
+      "href",
+      "/khujand/elektriki#request",
+    );
+    nav.pathname = "/";
   });
 
   it("на страницу мастеров ведёт одна ссылка, без повтора в меню", () => {

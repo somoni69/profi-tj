@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { findCategory, findCity } from "@/lib/catalog";
 import { DEMO_SPECIALISTS, getDemoSpecialists } from "@/lib/demo-data";
 import {
+  buildCityJsonLd,
+  buildCityMetadata,
   buildHomeJsonLd,
   buildJsonLd,
   buildSeoDescription,
@@ -15,6 +17,7 @@ import {
   serializeJsonLd,
   specialistPagePath,
 } from "@/lib/seo";
+import { serviceFaq } from "@/lib/service-content";
 
 const SITE = "https://profi.tj";
 const city = findCity("dushanbe")!;
@@ -23,24 +26,30 @@ const category = findCategory("santekhniki")!;
 describe("SEO metadata builder: /dushanbe/santekhniki", () => {
   it("строит точный title", () => {
     expect(buildSeoTitle(city, category)).toBe(
-      "Сантехники в Душанбе — проверенные мастера с отзывами | Profi TJ",
+      "Сантехники в Душанбе — бесплатная заявка | Profi TJ",
     );
   });
 
-  it("description содержит услугу, город, бейдж и цену отклика", () => {
+  it("title называет услугу так, как её ищут", () => {
+    expect(buildSeoTitle(city, findCategory("holodilniki")!)).toContain("Ремонт холодильников в Душанбе");
+    expect(buildSeoTitle(city, findCategory("matematika")!)).toContain("Репетиторы по математике в Душанбе");
+  });
+
+  it("description называет услугу, город и задачи, без цены отклика для мастеров", () => {
     const description = buildSeoDescription(city, category);
     expect(description).toContain("Сантехники в Душанбе");
-    expect(description).toContain("Проверено");
-    expect(description).toContain("от 5 сомони");
+    expect(description).toContain("течёт кран");
+    expect(description).not.toMatch(/сомони|undefined/);
     expect(description.length).toBeLessThan(300);
   });
 
-  it("для корневой категории цена отклика — минимум подкатегорий, не 0 (W2)", () => {
-    // klining: подкатегории 4/6/4/6/7 сомони → минимум 4.
-    const root = findCategory("klining")!;
-    const description = buildSeoDescription(city, root);
-    expect(description).toContain("от 4 сомони");
-    expect(description).not.toContain("от 0 сомони");
+  it("не обещает проверенных мастеров и отзывы: их может ещё не быть", () => {
+    const text = buildSeoTitle(city, category) + buildSeoDescription(city, category);
+    expect(text).not.toMatch(/проверенн|отзыв/i);
+  });
+
+  it("у направления в description перечислены его услуги", () => {
+    expect(buildSeoDescription(city, findCategory("klining")!)).toContain("уборка квартир");
   });
 
   it("canonical и OpenGraph указывают на страницу города×категории", () => {
@@ -50,7 +59,7 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
     expect(meta.openGraph.locale).toBe("ru_RU");
     expect(meta.openGraph.siteName).toBe("Profi TJ");
     expect(meta.title).toBe(buildSeoTitle(city, category));
-    expect(meta.twitter.card).toBe("summary");
+    expect(meta.twitter.card).toBe("summary_large_image");
     expect(meta.twitter.images).toEqual([`${SITE}/brand/og_image.png`]);
   });
 
@@ -87,7 +96,7 @@ describe("SEO metadata builder: статические страницы (гла�
       siteUrl: SITE,
     });
     expect(meta.openGraph.images).toEqual([
-      { url: `${SITE}/brand/og_image.png`, width: 1024, height: 1024, alt: "Profi TJ" },
+      { url: `${SITE}/brand/og_image.png`, width: 1200, height: 630, alt: "Profi TJ" },
     ]);
     expect(meta.openGraph.url).toBe(`${SITE}/`);
     expect(meta.alternates.canonical).toBe(`${SITE}/`);
@@ -126,30 +135,38 @@ describe("SEO metadata builder: статические страницы (гла�
   });
 });
 
-describe("JSON-LD: ProfessionalService + ItemList + BreadcrumbList", () => {
+describe("JSON-LD: Service + ItemList + BreadcrumbList + FAQPage", () => {
   const specialists = getDemoSpecialists({ citySlug: "dushanbe", categorySlug: "santekhniki" });
-  const blocks = buildJsonLd({ city, category, specialists, siteUrl: SITE });
+  const faq = serviceFaq(city, category);
+  const blocks = buildJsonLd({ city, category, specialists, faq, siteUrl: SITE });
 
-  it("возвращает три блока нужных типов", () => {
+  it("возвращает блоки нужных типов", () => {
     expect(blocks.map((block) => block["@type"])).toEqual([
-      "ProfessionalService",
+      "Service",
       "ItemList",
       "BreadcrumbList",
+      "FAQPage",
     ]);
     for (const block of blocks) {
       expect(block["@context"]).toBe("https://schema.org");
     }
   });
 
-  it("ProfessionalService описывает услугу, город, адрес и гео (M23)", () => {
+  it("Service описывает услугу и город без выдуманного адреса", () => {
     const service = blocks[0];
     expect(service.name).toBe("Сантехники в Душанбе");
     expect(service.serviceType).toBe("Сантехники");
     expect(service.url).toBe(`${SITE}/dushanbe/santekhniki`);
     expect(service.areaServed).toEqual({ "@type": "City", name: "Душанбе" });
-    expect(service.address).toMatchObject({ "@type": "PostalAddress", addressLocality: "Душанбе", addressCountry: "TJ" });
-    expect(service.geo).toMatchObject({ "@type": "GeoCoordinates", latitude: 38.5598 });
     expect(service.provider).toMatchObject({ "@type": "Organization", name: "Profi TJ" });
+    expect(service.address).toBeUndefined();
+    expect(service.geo).toBeUndefined();
+  });
+
+  it("FAQPage повторяет вопросы страницы", () => {
+    const questions = blocks[3].mainEntity as { name: string }[];
+    expect(questions.map((question) => question.name)).toEqual(faq.map((item) => item.q));
+    expect(questions[0].name).toBe("Как вызвать сантехника в Душанбе?");
   });
 
   it("ItemList перечисляет анкеты с позициями и рейтингом", () => {
@@ -170,41 +187,57 @@ describe("JSON-LD: ProfessionalService + ItemList + BreadcrumbList", () => {
     });
   });
 
-  it("BreadcrumbList: Главная → корневая категория → текущая страница", () => {
+  it("BreadcrumbList: Главная → город → корневая категория → текущая страница", () => {
     const crumbs = blocks[2].itemListElement as {
       position: number;
       name: string;
       item: string;
     }[];
-    expect(crumbs).toHaveLength(3);
+    expect(crumbs).toHaveLength(4);
     expect(crumbs[0]).toMatchObject({ position: 1, name: "Главная", item: SITE });
-    expect(crumbs[1]).toMatchObject({
-      position: 2,
+    expect(crumbs[1]).toMatchObject({ position: 2, name: "Душанбе", item: `${SITE}/dushanbe` });
+    expect(crumbs[2]).toMatchObject({
+      position: 3,
       name: "Сантехника и электрика",
       item: `${SITE}/dushanbe/santehnika-i-elektrika`,
     });
-    expect(crumbs[2]).toMatchObject({
-      position: 3,
+    expect(crumbs[3]).toMatchObject({
+      position: 4,
       name: "Сантехники в Душанбе",
       item: `${SITE}/dushanbe/santekhniki`,
     });
   });
 
-  it("для корневой категории крошки из двух уровней", () => {
+  it("для корневой категории крошки из трёх уровней, пустого ItemList нет", () => {
     const rootBlocks = buildJsonLd({
       city,
       category: findCategory("klining")!,
       specialists: [],
+      faq,
       siteUrl: SITE,
     });
-    expect((rootBlocks[2].itemListElement as unknown[]).length).toBe(2);
-    expect(rootBlocks[1].numberOfItems).toBe(0);
+    expect(rootBlocks.map((block) => block["@type"])).toEqual(["Service", "BreadcrumbList", "FAQPage"]);
+    expect((rootBlocks[1].itemListElement as unknown[]).length).toBe(3);
   });
 
   it("serializeJsonLd экранирует «<» (защита от закрытия script-тега)", () => {
     const serialized = serializeJsonLd({ evil: "</script><script>alert(1)</script>" });
     expect(serialized).not.toContain("</script>");
     expect(JSON.parse(serialized).evil).toBe("</script><script>alert(1)</script>");
+  });
+});
+
+describe("SEO страницы города", () => {
+  it("canonical, название и ссылки на все услуги города", () => {
+    const khujand = findCity("khujand")!;
+    const meta = buildCityMetadata(khujand, SITE);
+    expect(meta.title).toContain("Мастера в Худжанде");
+    expect(meta.alternates.canonical).toBe(`${SITE}/khujand`);
+
+    const blocks = buildCityJsonLd({ city: khujand, faq: [], siteUrl: SITE });
+    const { itemListElement } = blocks[0].hasOfferCatalog as { itemListElement: unknown[] };
+    expect(itemListElement).toHaveLength(25);
+    expect(JSON.stringify(itemListElement)).toContain(`${SITE}/khujand/santekhniki`);
   });
 });
 

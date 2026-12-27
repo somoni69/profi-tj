@@ -6,15 +6,17 @@ import { CITIES, findCategory, findCity } from "@/lib/catalog";
 import { setCity, useCity } from "@/lib/use-city";
 
 /**
- * Выбор города в шапке. На странице услуги сразу открывает ту же услугу в
- * новом городе, на остальных меняет город всех ссылок и поиска.
+ * Выбор города в шапке. На странице города или услуги сразу открывает такую же
+ * страницу нового города, на остальных меняет город всех ссылок и поиска.
  */
 export default function CityPicker() {
   const router = useRouter();
   const [, pathCity = "", pathCategory = ""] = (usePathname() ?? "").split("/");
   const saved = useCity();
-  const onServicePage = Boolean(findCity(pathCity) && findCategory(pathCategory));
-  const city = onServicePage ? pathCity : saved;
+  const onCityPage = Boolean(
+    findCity(pathCity) && (pathCategory === "" || findCategory(pathCategory)),
+  );
+  const city = onCityPage ? pathCity : saved;
   const cityIndex = CITIES.findIndex((item) => item.slug === city);
 
   const listId = useId();
@@ -23,10 +25,10 @@ export default function CityPicker() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
 
-  // Пришли по ссылке на услугу другого города — дальше ходим по нему же.
+  // Пришли по ссылке на страницу другого города — дальше ходим по нему же.
   useEffect(() => {
-    if (onServicePage) setCity(pathCity);
-  }, [onServicePage, pathCity]);
+    if (onCityPage) setCity(pathCity);
+  }, [onCityPage, pathCity]);
 
   // Фокус живёт на списке: стрелки и Escape работают сразу после открытия.
   useEffect(() => {
@@ -47,7 +49,9 @@ export default function CityPicker() {
     const { slug } = CITIES[index];
     close();
     setCity(slug);
-    if (onServicePage && slug !== pathCity) router.push(`/${slug}/${pathCategory}`);
+    if (onCityPage && slug !== pathCity) {
+      router.push(pathCategory ? `/${slug}/${pathCategory}` : `/${slug}`);
+    }
   }
 
   function handleListKey(event: React.KeyboardEvent) {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import CityLink from "@/components/CityLink";
 import CurrentYear from "@/components/CurrentYear";
 import Logo from "@/components/Logo";
-import { ROOT_CATEGORIES } from "@/lib/catalog";
+import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
 import { getApiBaseUrl } from "@/lib/config";
 import { getDictionary } from "@/lib/i18n";
 
@@ -64,7 +64,22 @@ export default function Footer() {
             </ul>
           </nav>
 
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm text-white/70">
+          <nav aria-label="Города" className="mt-8">
+            <ul className="flex flex-wrap gap-x-6 text-white/70">
+              {CITIES.map((city) => (
+                <li key={city.slug}>
+                  <Link
+                    href={`/${city.slug}`}
+                    className="flex min-h-11 items-center transition-colors hover:text-white"
+                  >
+                    Мастера в {city.nameIn.ru}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm text-white/70">
             <Logo variant="dark" className="h-10 w-auto" />
             <p>
               © <CurrentYear /> Profi TJ. Душанбе · Таджикистан

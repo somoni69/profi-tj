@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import CityPicker from "@/components/CityPicker";
 import { ButtonLink } from "@/components/ui/Button";
 import Logo from "@/components/Logo";
+import { findCity } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 
 /** Секции главной, за которыми следит меню. */
-const SECTIONS = ["categories", "how-it-works"] as const;
+const SECTIONS = ["how-it-works", "request", "categories"] as const;
 
 /**
  * Плавающая шапка. Наверху страницы сливается с фоном, при прокрутке
@@ -27,8 +28,14 @@ export default function Header() {
   const pillRef = useRef<HTMLSpanElement>(null);
 
   const links = [
-    { id: "how-it-works", label: t.nav.howItWorks },
-    { id: "categories", label: t.nav.categories },
+    { id: "how-it-works", label: t.nav.howItWorks, href: "/#how-it-works" },
+    // На страницах города и услуги форма своя: там город и услуга уже известны.
+    {
+      id: "request",
+      label: t.common.leaveRequest,
+      href: findCity(pathname?.split("/")[1] ?? "") ? `${pathname}#request` : "/#request",
+    },
+    { id: "categories", label: t.nav.categories, href: "/#categories" },
   ];
   const current = pathname === "/" ? section : null;
   const marked = hovered ?? current;
@@ -122,7 +129,7 @@ export default function Header() {
           {links.map((link) => (
             <Link
               key={link.id}
-              href={`/#${link.id}`}
+              href={link.href}
               data-section={link.id}
               aria-current={current === link.id ? "location" : undefined}
               onMouseEnter={() => setHovered(link.id)}
@@ -194,7 +201,7 @@ export default function Header() {
             {links.map((link) => (
               <li key={link.id}>
                 <Link
-                  href={`/#${link.id}`}
+                  href={link.href}
                   className="block py-3 text-[2.5rem] font-bold leading-none tracking-[-0.035em]"
                 >
                   {link.label}

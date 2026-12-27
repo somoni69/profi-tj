@@ -14,7 +14,7 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
           <li key={item.label} className="flex items-center gap-2">
             {index > 0 && <span aria-hidden="true">/</span>}
             {item.href ? (
-              <Link href={item.href} className="transition-colors hover:text-primary">
+              <Link href={item.href} className="py-1.5 transition-colors hover:text-primary">
                 {item.label}
               </Link>
             ) : (

@@ -1,22 +1,27 @@
 import type { Metadata } from "next";
+import Faq from "@/components/Faq";
 import MasterScene from "@/components/MasterScene";
 import Peephole from "@/components/Peephole";
+import QuickLinks from "@/components/QuickLinks";
+import RequestSection from "@/components/RequestSection";
 import RequestTalk from "@/components/RequestTalk";
 import SearchBar from "@/components/SearchBar";
 import ServiceDirectory from "@/components/ServiceDirectory";
+import ServiceRequestForm from "@/components/ServiceRequestForm";
 import House from "@/components/house/House";
 import { ButtonLink } from "@/components/ui/Button";
-import { ROOT_CATEGORIES } from "@/lib/catalog";
+import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
 import { buildHomeJsonLd, buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
+import type { FaqItem } from "@/lib/service-content";
 
 export const metadata: Metadata = buildStaticMetadata({
-  title: "Profi TJ — проверенные мастера в Душанбе и по всему Таджикистану",
+  title: "Мастера и репетиторы в Душанбе и по всему Таджикистану | Profi TJ",
   description:
-    "Сантехники, электрики, ремонт техники и кондиционеров, клининг, «Усто на час», репетиторы и автоинструкторы. Опишите задачу: подберём мастера и позвоним. Душанбе, Худжанд, Бохтар, Куляб.",
+    "Сантехники, электрики, ремонт техники и кондиционеров, уборка, «Усто на час», репетиторы и автоинструкторы. Опишите задачу: подберём мастера и позвоним. Заявка бесплатная.",
   path: "/",
   siteUrl: getSiteUrl(),
-  ogTitle: "Profi TJ — проверенные мастера в Таджикистане",
+  ogTitle: "Что-то сломалось? Есть Profi TJ",
   ogDescription:
     "Опишите, что случилось: подберём мастера и позвоним вам. Заявка бесплатная.",
 });
@@ -36,7 +41,19 @@ const TRUST = [
   },
 ];
 
-const FAQ = [
+const FAQ: FaqItem[] = [
+  {
+    q: "Что такое Profi TJ?",
+    a: "Сервис поиска мастеров в Таджикистане. Вы описываете задачу, мы подбираем мастера и звоним вам. Работу выполняет сам мастер.",
+  },
+  {
+    q: "Каких мастеров можно найти?",
+    a: "Сантехников, электриков, мастеров по ремонту бытовой техники и кондиционеров, уборщиков, «усто на час», репетиторов и автоинструкторов.",
+  },
+  {
+    q: "В каких городах вы работаете?",
+    a: `${CITIES.map((city) => city.name.ru).join(", ")}. Город выбирается в шапке сайта.`,
+  },
   {
     q: "Сколько стоит заявка?",
     a: "Нисколько. Вы платите только за работу, прямо мастеру.",
@@ -44,6 +61,10 @@ const FAQ = [
   {
     q: "Сколько стоит работа?",
     a: "Цену называет мастер, когда узнает задачу. Соглашаться или нет, решаете вы.",
+  },
+  {
+    q: "Нужно ли регистрироваться?",
+    a: "Нет. Для заявки на сайте нужны только описание задачи и телефон.",
   },
   {
     q: "Все ли мастера проверены?",
@@ -76,7 +97,10 @@ export default function HomePage() {
             Есть Profi<span className="text-primary">.tj</span>
           </h1>
           <div className="mt-7 grid items-center gap-6 lg:mt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
-            <SearchBar />
+            <div className="flex min-w-0 flex-col gap-3">
+              <SearchBar />
+              <QuickLinks />
+            </div>
             <p className="max-w-md text-pretty text-lg leading-snug text-navy">
               Напишите, что случилось, или нажмите на сломанную вещь в доме. Подберём мастера и
               позвоним вам.
@@ -86,7 +110,7 @@ export default function HomePage() {
         <House />
       </section>
 
-      <section id="how-it-works" className="scroll-mt-4">
+      <section id="how-it-works" className="scroll-mt-6">
         <div className={`${WRAP} py-16 sm:py-24`}>
           <h2 className={`${HEADING} text-navy`}>Одна заявка, один звонок</h2>
           <div className="mt-10 sm:mt-14">
@@ -95,7 +119,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="categories" className="scroll-mt-4 border-t border-line">
+      <RequestSection
+        title="Расскажите, что случилось"
+        text={<p>Без регистрации и бесплатно. Подберём мастера и позвоним.</p>}
+      >
+        <ServiceRequestForm />
+      </RequestSection>
+
+      <section id="categories" className="scroll-mt-6">
         <div className={`${WRAP} py-16 sm:py-24`}>
           <h2 className={`${HEADING} max-w-4xl text-navy`}>Чиним, моем, собираем и учим</h2>
           <div className="mt-10 sm:mt-14">
@@ -145,19 +176,10 @@ export default function HomePage() {
       </section>
 
       <section
-        className={`${WRAP} grid gap-x-12 gap-y-6 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]`}
+        className={`${WRAP} grid gap-x-12 gap-y-8 pb-10 pt-16 sm:pb-14 sm:pt-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}
       >
-        <h2 className="text-3xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-4xl">
-          Частые вопросы
-        </h2>
-        <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          {FAQ.map((item) => (
-            <div key={item.q}>
-              <dt className="font-bold leading-snug text-navy">{item.q}</dt>
-              <dd className="mt-1 text-[0.95rem] leading-snug text-muted">{item.a}</dd>
-            </div>
-          ))}
-        </dl>
+        <h2 className={`${HEADING} text-navy`}>Частые вопросы</h2>
+        <Faq items={FAQ} />
       </section>
     </>
   );

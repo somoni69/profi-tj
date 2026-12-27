@@ -15,7 +15,8 @@ export default function Logo({
       height={386}
       className={className}
       unoptimized
-      priority
+      // Тёмный логотип стоит в подвале: заранее грузим только тот, что в шапке.
+      priority={variant === "light"}
     />
   );
 }

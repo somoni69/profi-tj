@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getSpecialists } from "@/lib/api";
 import { CITIES, allCategories } from "@/lib/catalog";
 import { getSiteUrl, isUuid } from "@/lib/config";
-import { categoryPagePath, specialistPagePath } from "@/lib/seo";
+import { categoryPagePath, cityPagePath, specialistPagePath } from "@/lib/seo";
 
 // Sitemap пересобирается раз в час вместе с ISR-страницами (аудит W-M6):
 // иначе новые мастера попадают в карту только при редеплое.
@@ -18,6 +18,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${siteUrl}/privacy`, changeFrequency: "yearly", priority: 0.2 },
   ];
+
+  const cityPages: MetadataRoute.Sitemap = CITIES.map((city) => ({
+    url: `${siteUrl}${cityPagePath(city.slug)}`,
+    changeFrequency: "weekly" as const,
+    priority: 0.9,
+  }));
 
   const categoryPages: MetadataRoute.Sitemap = CITIES.flatMap((city) =>
     allCategories().map((category) => ({
@@ -50,5 +56,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     specialistPages = [];
   }
 
-  return [...staticPages, ...categoryPages, ...specialistPages];
+  return [...staticPages, ...cityPages, ...categoryPages, ...specialistPages];
 }

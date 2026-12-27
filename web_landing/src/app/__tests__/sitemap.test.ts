@@ -17,6 +17,7 @@ describe("sitemap (аудит H4/M24)", () => {
     expect(urls.some((url) => url.includes("/specialists/"))).toBe(false);
     expect(urls.some((url) => url.endsWith("/master"))).toBe(false);
     expect(urls.some((url) => url.includes("/dushanbe/klining"))).toBe(true);
+    expect(urls.filter((url) => /\/khujand$/.test(url))).toHaveLength(1);
     const entries = await sitemap();
     expect(entries.every((entry) => entry.lastModified === undefined)).toBe(true);
   });

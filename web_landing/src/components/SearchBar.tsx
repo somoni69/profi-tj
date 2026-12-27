@@ -60,14 +60,14 @@ export default function SearchBar() {
         onSubmit={handleSubmit}
         role="search"
         aria-label="Поиск услуг Profi TJ"
-        className="flex flex-col gap-1.5 rounded-2xl border-[3px] border-navy bg-white p-1.5 sm:flex-row sm:items-center"
+        className="flex items-center gap-1.5 rounded-2xl border-[3px] border-navy bg-white p-1.5"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
             setOpen(false);
           }
         }}
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor={inputId} className="sr-only">
             {t.common.search}
           </label>
@@ -99,7 +99,7 @@ export default function SearchBar() {
               id={listboxId}
               role="listbox"
               aria-label="Подходящие услуги"
-              className="absolute left-0 right-0 top-full z-30 mt-3 max-h-72 overflow-auto rounded-xl border border-line bg-white py-1 shadow-lg"
+              className="absolute left-0 right-0 top-full z-30 mt-3 max-h-72 max-sm:-right-14 overflow-auto rounded-xl border border-line bg-white py-1 shadow-lg"
             >
               {suggestions.map((suggestion, index) => (
                 <li
@@ -124,8 +124,20 @@ export default function SearchBar() {
           )}
         </div>
 
-        <Button type="submit" size="lg" className="shrink-0">
-          {t.common.search}
+        <Button type="submit" size="lg" className="shrink-0 max-sm:h-12 max-sm:w-12 max-sm:px-0">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            className="h-5 w-5 sm:hidden"
+          >
+            <circle cx="8.5" cy="8.5" r="5.5" />
+            <path d="M13 13l4.500 4.500" />
+          </svg>
+          <span className="max-sm:sr-only">{t.common.search}</span>
         </Button>
       </form>
       {hint && (

@@ -24,6 +24,54 @@
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Плавный переход к разделам; при смене страниц Next отключает его сам. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Плитки поднимаются, когда доезжают до экрана. Без поддержки
+   animation-timeline они просто стоят на месте: скрытого текста не бывает. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0.35;
+    transform: translateY(2.5rem);
+  }
+}
+
+/* Частые вопросы: ответ раскрывается, а не выскакивает. */
+.faq summary {
+  list-style: none;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq {
+    interpolate-size: allow-keywords;
+  }
+  .faq::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      content-visibility 260ms allow-discrete;
+  }
+  .faq[open]::details-content {
+    height: auto;
+  }
+}
+
 html {
   scrollbar-gutter: stable;
   scrollbar-color: #c6c9ce transparent;

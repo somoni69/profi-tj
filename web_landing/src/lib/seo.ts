@@ -1,18 +1,19 @@
 /** SEO: метаданные и JSON-LD (Schema.org) для страниц /[city]/[categorySlug]. */
 
 import type { CatalogCategory, CatalogCity } from "./catalog";
-import { findCategory, findCategoryWithParent, findCity, leadPriceFrom } from "./catalog";
-import { isAllowedMediaUrl, isUuid } from "./config";
+import { CITIES, ROOT_CATEGORIES, findCategory, findCategoryWithParent, findCity } from "./catalog";
+import { getTelegramUrl, isAllowedMediaUrl, isUuid } from "./config";
 import { OG_ALTERNATE_LOCALES, OG_LOCALE } from "./i18n";
 import { ordersLabel, ratingLabel, reviewsLabel } from "./labels";
+import { serviceContent, serviceHeading, type FaqItem } from "./service-content";
 import type { SpecialistCard, SpecialistProfile } from "./types";
 
 export const SITE_NAME = "Profi TJ";
 
 /** Общее OG-изображение сайта (public/brand/og_image.png). */
 export const OG_IMAGE_PATH = "/brand/og_image.png";
-export const OG_IMAGE_WIDTH = 1024;
-export const OG_IMAGE_HEIGHT = 1024;
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
 
 /** Описание OG-изображения (используется и в alt, и в подписи). */
 export function ogImage(siteUrl: string): {
@@ -38,15 +39,24 @@ export function categoryPagePath(citySlug: string, categorySlug: string): string
   return `/${citySlug}/${categorySlug}`;
 }
 
-export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): string {
-  return `${category.name.ru} в ${city.nameIn.ru} — проверенные мастера с отзывами | ${SITE_NAME}`;
+export function cityPagePath(citySlug: string): string {
+  return `/${citySlug}`;
 }
 
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** Без «проверенные мастера с отзывами»: проверены не все, а отзывов может ещё не быть. */
+export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): string {
+  return `${serviceHeading(city, category)} — бесплатная заявка | ${SITE_NAME}`;
+}
+
+/** Цены отклика здесь нет: её платит мастер, а страницу читает заказчик. */
 export function buildSeoDescription(city: CatalogCity, category: CatalogCategory): string {
-  const lead = leadPriceFrom(category);
+  const { jobs } = serviceContent(category);
+  const topics = jobs.length > 0 ? jobs : category.children.map((child) => child.name.ru);
   return (
-    `${category.name.ru} в ${city.nameIn.ru}: мастера с галочкой «Проверено», ` +
-    `рейтинги и отзывы по заказам. Отклик мастера от ${lead} сомони.`
+    `${serviceHeading(city, category)}: ${topics.slice(0, 3).map(lowerFirst).join(", ")}. ` +
+    "Опишите задачу: подберём мастера и позвоним. Заявка бесплатная."
   );
 }
 
@@ -67,7 +77,7 @@ export interface SeoMetadata {
     type: "website" | "profile";
   };
   twitter: {
-    card: "summary";
+    card: "summary_large_image";
     title: string;
     description: string;
     images: string[];
@@ -76,7 +86,7 @@ export interface SeoMetadata {
 
 function twitterCard(title: string, description: string, imageUrl: string): SeoMetadata["twitter"] {
   return {
-    card: "summary",
+    card: "summary_large_image",
     title,
     description,
     images: [imageUrl],
@@ -158,34 +168,85 @@ export function buildStaticMetadata(params: {
   };
 }
 
+export function buildCityMetadata(city: CatalogCity, siteUrl: string): SeoMetadata {
+  return buildStaticMetadata({
+    title: `Мастера в ${city.nameIn.ru}: ремонт, уборка, репетиторы | ${SITE_NAME}`,
+    description: `Сантехники, электрики, ремонт техники и кондиционеров, уборка, сборка мебели, репетиторы в ${city.nameIn.ru}. Опишите задачу: подберём мастера и позвоним. Заявка бесплатная.`,
+    path: cityPagePath(city.slug),
+    siteUrl,
+  });
+}
+
+/** Узел организации: остальные блоки ссылаются на него по @id. */
+const organizationRef = (siteUrl: string) => ({
+  "@type": "Organization",
+  "@id": `${siteUrl}/#organization`,
+  name: SITE_NAME,
+  url: siteUrl,
+});
+
+function breadcrumbs(crumbs: { name: string; item: string }[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((crumb, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: crumb.name,
+      item: crumb.item,
+    })),
+  };
+}
+
+function faqPage(faq: FaqItem[]): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  };
+}
+
 export interface JsonLdParams {
   city: CatalogCity;
   category: CatalogCategory;
   specialists: SpecialistCard[];
+  faq: FaqItem[];
   siteUrl: string;
 }
 
-/** JSON-LD: Service + ItemList анкет + BreadcrumbList. */
+/** JSON-LD: Service + BreadcrumbList + FAQPage, а при живых анкетах ещё ItemList. */
 export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
-  const { city, category, specialists, siteUrl } = params;
+  const { city, category, specialists, faq, siteUrl } = params;
   const url = `${siteUrl}${categoryPagePath(city.slug, category.slug)}`;
-  const serviceName = `${category.name.ru} в ${city.nameIn.ru}`;
+  const serviceName = serviceHeading(city, category);
+  const { jobs } = serviceContent(category);
 
-  // ProfessionalService + address/geo (аудит M23): Google показывает
-  // локальный блок только для LocalBusiness-типов с адресом и координатами.
-  const service = {
+  // Service, а не LocalBusiness: у площадки нет офиса в каждом городе, а адрес и
+  // координаты несуществующей точки поисковики считают обманом.
+  const service: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": "ProfessionalService",
+    "@type": "Service",
     name: serviceName,
     serviceType: category.name.ru,
+    description: buildSeoDescription(city, category),
     url,
-    address: { "@type": "PostalAddress", addressLocality: city.name.ru, addressCountry: "TJ" },
-    geo: { "@type": "GeoCoordinates", latitude: city.centerLat, longitude: city.centerLng },
     areaServed: { "@type": "City", name: city.name.ru },
-    image: `${siteUrl}${OG_IMAGE_PATH}`,
-    inLanguage: "ru-RU",
-    provider: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
+    provider: organizationRef(siteUrl),
   };
+  if (jobs.length > 0) {
+    service.hasOfferCatalog = {
+      "@type": "OfferCatalog",
+      name: "С чем обращаются",
+      itemListElement: jobs.map((job) => ({
+        "@type": "Offer",
+        itemOffered: { "@type": "Service", name: job },
+      })),
+    };
+  }
 
   const itemList = {
     "@context": "https://schema.org",
@@ -222,7 +283,10 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
   };
 
   const withParent = findCategoryWithParent(category.slug);
-  const crumbs: { name: string; item: string }[] = [{ name: "Главная", item: siteUrl }];
+  const crumbs = [
+    { name: "Главная", item: siteUrl },
+    { name: city.name.ru, item: `${siteUrl}${cityPagePath(city.slug)}` },
+  ];
   if (withParent?.parent) {
     crumbs.push({
       name: withParent.parent.name.ru,
@@ -231,51 +295,75 @@ export function buildJsonLd(params: JsonLdParams): Record<string, unknown>[] {
   }
   crumbs.push({ name: serviceName, item: url });
 
-  const breadcrumbList = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((crumb, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.item,
-    })),
-  };
-
-  return [service, itemList, breadcrumbList];
+  return [
+    service,
+    ...(specialists.length > 0 ? [itemList] : []),
+    breadcrumbs(crumbs),
+    faqPage(faq),
+  ];
 }
 
-/** JSON-LD главной: организация, сайт и FAQ. Поисковой строки с URL нет, SearchAction не объявляем. */
-export function buildHomeJsonLd(
-  siteUrl: string,
-  faq: { q: string; a: string }[],
-): Record<string, unknown>[] {
+/** JSON-LD страницы города: каталог услуг, крошки и вопросы. */
+export function buildCityJsonLd(params: {
+  city: CatalogCity;
+  faq: FaqItem[];
+  siteUrl: string;
+}): Record<string, unknown>[] {
+  const { city, faq, siteUrl } = params;
+  const url = `${siteUrl}${cityPagePath(city.slug)}`;
   return [
     {
       "@context": "https://schema.org",
-      "@type": "Organization",
-      name: SITE_NAME,
-      url: siteUrl,
+      "@type": "Service",
+      name: `Мастера в ${city.nameIn.ru}`,
+      serviceType: "Подбор мастеров",
+      url,
+      areaServed: { "@type": "City", name: city.name.ru },
+      provider: organizationRef(siteUrl),
+      hasOfferCatalog: {
+        "@type": "OfferCatalog",
+        name: `Услуги в ${city.nameIn.ru}`,
+        itemListElement: ROOT_CATEGORIES.flatMap((root) => root.children).map((category) => ({
+          "@type": "Offer",
+          itemOffered: {
+            "@type": "Service",
+            name: serviceHeading(city, category),
+            url: `${siteUrl}${categoryPagePath(city.slug, category.slug)}`,
+          },
+        })),
+      },
+    },
+    breadcrumbs([
+      { name: "Главная", item: siteUrl },
+      { name: city.name.ru, item: url },
+    ]),
+    faqPage(faq),
+  ];
+}
+
+/** JSON-LD главной: организация, сайт и FAQ. Поисковой строки с URL нет, SearchAction не объявляем. */
+export function buildHomeJsonLd(siteUrl: string, faq: FaqItem[]): Record<string, unknown>[] {
+  const telegramUrl = getTelegramUrl();
+  return [
+    {
+      "@context": "https://schema.org",
+      ...organizationRef(siteUrl),
+      description:
+        "Сервис поиска мастеров и репетиторов в Таджикистане. Человек описывает задачу, Profi TJ подбирает мастера и звонит. Заявка бесплатная.",
       logo: `${siteUrl}/brand/icon_512x512.png`,
-      areaServed: { "@type": "Country", name: "Таджикистан" },
+      areaServed: CITIES.map((city) => ({ "@type": "City", name: city.name.ru })),
+      ...(telegramUrl && { sameAs: [telegramUrl] }),
     },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
+      "@id": `${siteUrl}/#website`,
       name: SITE_NAME,
       url: siteUrl,
       inLanguage: "ru-RU",
-      publisher: { "@type": "Organization", name: SITE_NAME, url: siteUrl },
+      publisher: { "@id": `${siteUrl}/#organization` },
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: faq.map((item) => ({
-        "@type": "Question",
-        name: item.q,
-        acceptedAnswer: { "@type": "Answer", text: item.a },
-      })),
-    },
+    faqPage(faq),
   ];
 }
 
@@ -409,16 +497,5 @@ export function buildSpecialistJsonLd(params: {
   }
   crumbs.push({ name: profile.name, item: url });
 
-  const breadcrumbList = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: crumbs.map((crumb, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.item,
-    })),
-  };
-
-  return [person, breadcrumbList];
+  return [person, breadcrumbs(crumbs)];
 }

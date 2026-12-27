@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { CITIES, allCategories, findCity } from "@/lib/catalog";
+import { buildLlmsTxt } from "@/lib/llms";
+import { cityFaq, serviceContent, serviceFaq, serviceHeading } from "@/lib/service-content";
+
+const SITE = "https://profi.tj";
+
+describe("тексты услуг", () => {
+  it.each(allCategories().map((category) => [category.slug, category] as const))(
+    "%s: есть свой текст, а у услуги ещё и список задач",
+    (_slug, category) => {
+      const content = serviceContent(category);
+      expect(content.ask).not.toContain("«");
+      expect(content.tell.length).toBeGreaterThan(20);
+      expect(content.jobs).toHaveLength(category.children.length > 0 ? 0 : 5);
+    },
+  );
+
+  it("заголовки услуг в городе не повторяются", () => {
+    const headings = allCategories().map((category) => serviceHeading(CITIES[0], category));
+    expect(new Set(headings).size).toBe(headings.length);
+  });
+
+  it("новая категория без текста не роняет страницу", () => {
+    const category = { ...allCategories()[1], slug: "novaya", name: { ru: "Новая", tg: "Нав" } };
+    expect(serviceHeading(CITIES[0], category)).toBe("Новая в Душанбе");
+    expect(serviceFaq(CITIES[0], category)).toHaveLength(4);
+  });
+
+  it("вопросы города склоняют его название", () => {
+    expect(cityFaq(findCity("kulob")!)[0].q).toBe("Как найти мастера в Кулябе?");
+  });
+});
+
+describe("/llms.txt", () => {
+  const text = buildLlmsTxt(SITE);
+
+  it("начинается с названия и описания, содержит все города и услуги", () => {
+    expect(text.startsWith("# Profi TJ\n\n> ")).toBe(true);
+    for (const city of CITIES) expect(text).toContain(`(${SITE}/${city.slug})`);
+    for (const category of allCategories().filter((item) => item.children.length === 0)) {
+      expect(text).toContain(`(${SITE}/dushanbe/${category.slug})`);
+    }
+  });
+
+  it("честно говорит о проверке и не раскрывает телефоны", () => {
+    expect(text).toContain("Проверены не все мастера");
+    expect(text).not.toMatch(/\+992\d/);
+    expect(text).not.toContain("undefined");
+  });
+});

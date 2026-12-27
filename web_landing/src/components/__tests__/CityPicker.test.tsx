@@ -36,6 +36,17 @@ describe("CityPicker", () => {
     expect(nav.push).not.toHaveBeenCalled();
   });
 
+  it("на странице города открывает страницу нового города", async () => {
+    nav.pathname = "/kulob";
+    render(<CityPicker />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Город: Куляб" }));
+    await user.click(screen.getByRole("option", { name: "Бохтар" }));
+
+    expect(nav.push).toHaveBeenCalledWith("/bokhtar");
+  });
+
   it("на странице услуги открывает ту же услугу в новом городе", async () => {
     nav.pathname = "/kulob/elektriki";
     render(<CityPicker />);

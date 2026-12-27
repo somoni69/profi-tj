@@ -319,15 +319,6 @@ export function allCategories(): CatalogCategory[] {
   return ROOT_CATEGORIES.flatMap((root) => [root, ...root.children]);
 }
 
-/**
- * Цена отклика ниши. У корня своей цены нет (бэкенд отдаёт 0.00, заказ
- * публикуется только в подкатегории) — показываем минимум подкатегорий.
- */
-export function leadPriceFrom(category: CatalogCategory): number {
-  if (category.children.length === 0) return Number(category.leadPriceTjs);
-  return Math.min(...category.children.map(leadPriceFrom));
-}
-
 /** Доплата к цене отклика за открытие контактов (TajikistanCatalogSeeder: lead + 5). */
 const CONTACT_SURCHARGE_TJS = 5;
 

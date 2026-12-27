@@ -3,6 +3,7 @@ import { Onest } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { getSiteUrl } from "@/lib/config";
+import { OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from "@/lib/seo";
 import "./globals.css";
 
 const onest = Onest({
@@ -23,21 +24,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   applicationName: "Profi TJ",
   title: {
-    default: "Profi TJ — проверенные мастера в Таджикистане",
+    default: "Profi TJ — мастера и репетиторы в Таджикистане",
     template: "%s",
   },
   description:
-    "Найдите проверенного мастера в Душанбе, Худжанде и других городах Таджикистана: сантехники, электрики, ремонт техники, клининг, репетиторы. Галочка «Проверено», рейтинги и отзывы.",
-  keywords: [
-    "мастера Таджикистан",
-    "сантехник Душанбе",
-    "электрик Худжанд",
-    "ремонт техники",
-    "клининг",
-    "репетитор",
-    "усто",
-    "проверенные мастера",
-  ],
+    "Мастера в Душанбе, Худжанде и других городах Таджикистана: сантехники, электрики, ремонт техники, уборка, репетиторы. Опишите задачу: подберём мастера и позвоним.",
   authors: [{ name: "Profi TJ" }],
   creator: "Profi TJ",
   formatDetection: { telephone: false },
@@ -45,14 +36,12 @@ export const metadata: Metadata = {
     siteName: "Profi TJ",
     locale: "ru_RU",
     type: "website",
-    images: [{ url: "/brand/og_image.png", width: 1024, height: 1024, alt: "Profi TJ" }],
+    images: [{ url: "/brand/og_image.png", width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, alt: "Profi TJ" }],
   },
   twitter: {
-    // Картинка квадратная 1024×1024: summary, а не обрезанный large image.
-    card: "summary",
-    title: "Profi TJ — проверенные мастера в Таджикистане",
-    description:
-      "Оставьте заявку, и проверенные мастера сами откликнутся и предложат цену. Выбор по рейтингу и отзывам.",
+    card: "summary_large_image",
+    title: "Что-то сломалось? Есть Profi TJ",
+    description: "Опишите, что случилось: подберём мастера и позвоним вам. Заявка бесплатная.",
     images: ["/brand/og_image.png"],
   },
   icons: {
@@ -71,7 +60,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru" className={onest.variable}>
+    <html lang="ru" className={onest.variable} data-scroll-behavior="smooth">
       <body className="font-sans antialiased text-navy bg-white">
         <a
           href="#main"

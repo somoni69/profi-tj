@@ -22,7 +22,7 @@ export default function RequestTalk() {
   return (
     <ol className="flex flex-col gap-9 lg:gap-10">
       <li className={STEP}>
-        <Note title="Вы пишете, что случилось">Два поля: что нужно и телефон.</Note>
+        <Note title="Вы пишете, что случилось">Хватит пары слов и телефона.</Note>
         <p className={OURS}>Кондиционер гудит и не холодит. Лучше вечером.</p>
       </li>
 
