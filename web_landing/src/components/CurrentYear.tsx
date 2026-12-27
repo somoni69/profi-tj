@@ -19,10 +19,13 @@ function subscribeToNothing(): () => void {
   return () => {};
 }
 
+/** Сайт выходит под 2027 год: раньше него не показываем, дальше год идёт сам. */
+const FIRST_YEAR = 2027;
+
 export default function CurrentYear() {
   const year = useSyncExternalStore(
     subscribeToNothing,
-    () => String(new Date().getFullYear()),
+    () => String(Math.max(FIRST_YEAR, new Date().getFullYear())),
     () => "",
   );
 

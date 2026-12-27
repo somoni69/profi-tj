@@ -30,4 +30,16 @@ describe("Footer: динамический год", () => {
     expect(screen.getByText(/©\s*2027 Profi TJ/)).toBeInTheDocument();
     expect(screen.queryByText(/©\s*2026 Profi TJ/)).not.toBeInTheDocument();
   });
+
+  it("до 2027 года показывает 2027, а позже год идёт сам", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-27T09:00:00Z"));
+    const { unmount } = render(<Footer />);
+    expect(screen.getByText("© 2027 Profi TJ. Душанбе · Таджикистан")).toBeInTheDocument();
+    unmount();
+
+    vi.setSystemTime(new Date("2028-06-01T09:00:00Z"));
+    render(<Footer />);
+    expect(screen.getByText("© 2028 Profi TJ. Душанбе · Таджикистан")).toBeInTheDocument();
+  });
 });

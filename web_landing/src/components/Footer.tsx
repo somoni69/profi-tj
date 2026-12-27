@@ -63,8 +63,7 @@ export default function Footer() {
         </nav>
       </div>
       <div className="border-t border-line mx-auto max-w-7xl px-4 py-5 text-sm text-muted sm:px-6">
-        © <CurrentYear /> Profi TJ. Душанбе · Худжанд · Таджикистан. Цены в
-        сомони (TJS).
+        © <CurrentYear /> Profi TJ. Душанбе · Таджикистан
       </div>
     </footer>
   );
