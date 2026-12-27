@@ -16,7 +16,7 @@ export default function RequestSection({
       aria-labelledby="request-heading"
       className="bg-primary text-white"
     >
-      <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2 lg:items-center">
+      <div className="mx-auto grid max-w-7xl gap-x-16 gap-y-8 px-4 pb-16 pt-24 sm:px-6 sm:pb-24 lg:grid-cols-2 lg:items-center">
         <div>
           <h2
             id="request-heading"
