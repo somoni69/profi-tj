@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import 'liquid_glass_sheet.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -16,14 +17,8 @@ class GlassDatePicker {
   }) {
     final l10n = context.l10n;
     var selected = initialDate;
-    return showModalBottomSheet<DateTime>(
+    return showGlassSheet<DateTime>(
       context: context,
-      isScrollControlled: true,
-      // Шторка вкладки открывалась под нижней панелью: последние строки было
-      // не нажать.
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         final scheme = Theme.of(sheetContext).colorScheme;
         return SizedBox(

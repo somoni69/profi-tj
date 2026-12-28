@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'liquid_glass_sheet.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -22,14 +23,8 @@ class GlassOptionPicker {
     required List<GlassOption<T>> options,
     T? selected,
   }) {
-    return showModalBottomSheet<GlassOption<T>>(
+    return showGlassSheet<GlassOption<T>>(
       context: context,
-      isScrollControlled: true,
-      // Шторка вкладки открывалась под нижней панелью: последние строки было
-      // не нажать.
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         final scheme = Theme.of(sheetContext).colorScheme;
         return LiquidGlassSurface(

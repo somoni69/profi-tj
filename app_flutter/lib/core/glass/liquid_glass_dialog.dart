@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../motion/app_motion.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
+import 'modal_tap_guard.dart';
 
 /// Диалог на стекле: мягкий скрим вместо чёрного барьера и размытая панель.
 ///
@@ -16,22 +19,43 @@ Future<T?> showGlassDialog<T>({
   bool barrierDismissible = true,
 }) {
   final light = Theme.of(context).brightness == Brightness.light;
-  return showDialog<T>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    barrierColor: Colors.black.withValues(alpha: light ? 0.25 : 0.45),
-    animationStyle: AnimationStyle(
-      duration: AppMotion.duration(context, AppMotion.standard),
-      reverseDuration: AppMotion.duration(context, AppMotion.fast),
+  final navigator = Navigator.of(context, rootNavigator: true);
+  return navigator.push(
+    _GlassDialogRoute<T>(
+      context: context,
+      themes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierDismissible: barrierDismissible,
+      barrierColor: Colors.black.withValues(alpha: light ? 0.25 : 0.45),
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      animationStyle: AnimationStyle(
+        duration: AppMotion.duration(context, AppMotion.standard),
+        reverseDuration: AppMotion.duration(context, AppMotion.fast),
+      ),
+      builder: (_) => _GlassDialog(builder: builder),
     ),
-    builder: (dialogContext) => _GlassDialog(builder: builder),
   );
+}
+
+class _GlassDialogRoute<T> extends DialogRoute<T> with ModalTapGuard<T> {
+  _GlassDialogRoute({
+    required super.context,
+    required super.builder,
+    super.themes,
+    super.barrierDismissible,
+    super.barrierColor,
+    super.traversalEdgeBehavior,
+    super.animationStyle,
+  });
 }
 
 class _GlassDialog extends StatelessWidget {
   const _GlassDialog({required this.builder});
 
   final WidgetBuilder builder;
+
+  /// Меньше этого кнопки окна налезают на его край: на телефоне, лежащем на
+  /// боку, клавиатура оставляет окну узкую полосу, и его прокручивают.
+  static const double _minHeight = 208;
 
   /// Поле подводит себя к клавиатуре по её последнему кадру, а панель сжимается
   /// чуть дольше: на невысоком экране от поля оставалась полоска.
@@ -69,20 +93,30 @@ class _GlassDialog extends StatelessWidget {
         24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       onEnd: _revealFocusedField,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: animation == null || AppMotion.disabled(context)
-              ? panel
-              : ScaleTransition(
-                  scale: animation.drive(
-                    Tween<double>(
-                      begin: 0.94,
-                      end: 1,
-                    ).chain(CurveTween(curve: AppMotion.enter)),
-                  ),
-                  child: panel,
-                ),
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          primary: false,
+          // Иначе нажатие мимо окна доставалось бы прокрутке, а не фону.
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          child: SizedBox(
+            height: math.max(box.maxHeight, _minHeight),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: animation == null || AppMotion.disabled(context)
+                    ? panel
+                    : ScaleTransition(
+                        scale: animation.drive(
+                          Tween<double>(
+                            begin: 0.94,
+                            end: 1,
+                          ).chain(CurveTween(curve: AppMotion.enter)),
+                        ),
+                        child: panel,
+                      ),
+              ),
+            ),
+          ),
         ),
       ),
     );

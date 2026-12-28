@@ -7,5 +7,6 @@ export 'liquid_glass_fab.dart';
 export 'liquid_glass_insets.dart';
 export 'liquid_glass_option_picker.dart';
 export 'liquid_glass_segmented.dart';
+export 'liquid_glass_sheet.dart';
 export 'liquid_glass_surface.dart';
 export 'liquid_glass_tokens.dart';

@@ -11,6 +11,10 @@ import 'liquid_glass_bottom_bar.dart';
 class LiquidGlassInsets {
   const LiquidGlassInsets._();
 
+  /// Запас в конце экрана, где последней стоит кнопка: сообщение об ошибке
+  /// ложится под неё, а не поверх, и повторить можно сразу.
+  static const double notice = 88;
+
   static double top(BuildContext context) => MediaQuery.paddingOf(context).top;
 
   static double bottom(BuildContext context) =>
