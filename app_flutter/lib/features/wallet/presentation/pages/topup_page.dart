@@ -50,7 +50,9 @@ class _TopupViewState extends State<_TopupView> {
 
   /// Сумма меньше минимума — ошибка у поля, а не исчезающий снекбар.
   bool _belowMinimum(WalletState state) => switch (state.error) {
-    ValidationFailure(:final errors) => errors.isEmpty,
+    // Своя проверка: у отказа сервера есть текст.
+    ValidationFailure(:final errors, :final message) =>
+      errors.isEmpty && message == null,
     _ => false,
   };
 

@@ -37,15 +37,17 @@ class ApiClient {
           if (failure is UnauthorizedFailure ||
               (failure is ForbiddenFailure && failure.accountBlocked)) {
             // Поздний отказ по токену, которого уже нет (вышли и вошли снова),
-            // не должен закрывать новую сессию.
+            // не должен закрывать новую сессию. Запрос без токена — тоже: его
+            // отправил ещё гость, а войти успели, пока шёл ответ.
             final sent = error.requestOptions.headers['Authorization'];
             final current = await tokenStorage.readToken();
             final stale =
-                sent != null &&
                 current != null &&
                 current.isNotEmpty &&
                 sent != 'Bearer $current';
-            if (!stale) events.emitUnauthorized();
+            if (!stale) {
+              events.emitUnauthorized(blocked: failure is ForbiddenFailure);
+            }
           }
           handler.reject(
             DioException(
@@ -67,7 +69,7 @@ class ApiClient {
   static const _uploadResponseTimeout = Duration(seconds: 60);
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      _run(() => _get(path, query));
+      _run(() => _get(path, query), read: true);
 
   /// После простоя первое соединение часто оказывается уже закрытым. Чтение
   /// безопасно повторить один раз; POST, PATCH и DELETE сами не повторяются:
@@ -91,7 +93,7 @@ class ApiClient {
   Future<Map<String, dynamic>> getBody(String path, {Map<String, dynamic>? query}) async {
     try {
       final response = await _get(path, query);
-      final body = _json(response.data);
+      final body = _json(response.data, read: true);
       return body is Map<String, dynamic> ? body : {'data': body};
     } on DioException catch (e) {
       final error = e.error;
@@ -140,10 +142,13 @@ class ApiClient {
             ),
           ));
 
-  Future<dynamic> _run(Future<Response<dynamic>> Function() request) async {
+  Future<dynamic> _run(
+    Future<Response<dynamic>> Function() request, {
+    bool read = false,
+  }) async {
     try {
       final response = await request();
-      return _unwrap(_json(response.data));
+      return _unwrap(_json(response.data, read: read));
     } on DioException catch (e) {
       final error = e.error;
       if (error is Failure) throw error;
@@ -152,9 +157,11 @@ class ApiClient {
   }
 
   /// Страница входа в Wi-Fi и заглушка провайдера отвечают 200 с HTML. Это не
-  /// ответ API: связи с сервером нет.
-  dynamic _json(dynamic body) {
-    if (body is String && body.trim().isNotEmpty) throw const NetworkFailure();
+  /// ответ API: связи с сервером нет. Пустой ответ на чтение — тоже: иначе
+  /// список показался бы пустым, а не незагруженным.
+  dynamic _json(dynamic body, {bool read = false}) {
+    if (_isPage(body)) throw const NetworkFailure();
+    if (read && (body == null || body == '')) throw const NetworkFailure();
     return body;
   }
 
@@ -167,10 +174,21 @@ class ApiClient {
   }
 }
 
+/// Веб-страница вместо JSON.
+bool _isPage(dynamic body) => body is String && body.trim().isNotEmpty;
+
 Failure mapDioException(DioException e) {
   final response = e.response;
   final status = response?.statusCode;
   final body = response?.data;
+  // Отказ с веб-страницей или переадресация — это Wi-Fi или прокси, а не наш
+  // сервер. Верить такому 401 нельзя (он закрыл бы сессию), и 404 тоже (он
+  // значит «уже удалено»).
+  if (status != null &&
+      status < 500 &&
+      (_isPage(body) || status >= 300 && status < 400)) {
+    return const NetworkFailure();
+  }
   String? message;
   if (body is Map<String, dynamic> && body['message'] is String) {
     message = body['message'] as String;

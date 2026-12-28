@@ -19,12 +19,16 @@ import '../../domain/entities.dart';
 
 enum AuthStatus { initializing, guest, authenticated }
 
+/// Почему человек оказался гостем, хотя сам не выходил.
+enum SessionEnd { expired, blocked }
+
 class AuthState extends Equatable {
   const AuthState({
     this.status = AuthStatus.initializing,
     this.user,
     this.pendingRole,
     this.leaving = false,
+    this.ended,
     this.error,
   });
 
@@ -36,6 +40,9 @@ class AuthState extends Equatable {
 
   /// Выход уже начат: сервер отвязывает устройство от аккаунта.
   final bool leaving;
+
+  /// Сессию закрыл сервер. null — вышли сами или ещё не входили.
+  final SessionEnd? ended;
   final Failure? error;
 
   bool get isAuthenticated =>
@@ -64,7 +71,14 @@ class AuthState extends Equatable {
   );
 
   @override
-  List<Object?> get props => [status, user, pendingRole, leaving, error];
+  List<Object?> get props => [
+    status,
+    user,
+    pendingRole,
+    leaving,
+    ended,
+    error,
+  ];
 }
 
 /// Глобальная сессия: guest ↔ authenticated, переключение роли, 401 → logout.
@@ -78,7 +92,7 @@ class AuthCubit extends Cubit<AuthState> {
        _tokenStorage = tokenStorage, // ignore: prefer_initializing_formals
        _prefs = prefs, // ignore: prefer_initializing_formals
        super(const AuthState()) {
-    _unauthorizedSub = events.onUnauthorized.listen((_) => _forceLogout());
+    _unauthorizedSub = events.onUnauthorized.listen(_forceLogout);
   }
 
   static const _userKey = 'auth_user_json';
@@ -86,7 +100,7 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthRepository _repository;
   final TokenStorage _tokenStorage;
   final SharedPreferences _prefs;
-  late final StreamSubscription<void> _unauthorizedSub;
+  late final StreamSubscription<bool> _unauthorizedSub;
 
   /// Растёт при входе, выходе и каждой правке профиля: ответ, запрошенный
   /// раньше, уже устарел и не должен перезаписать свежие данные.
@@ -139,7 +153,7 @@ class AuthCubit extends Cubit<AuthState> {
       unawaited(_registerPushToken());
     } on UnauthorizedFailure {
       if (isClosed || revision != _revision) return;
-      await _clearSession();
+      await _clearSession(ended: state.ended ?? SessionEnd.expired);
     } on Failure {
       // Сеть/сервер недоступны — не разлогиниваем: токен остаётся.
       if (isClosed || state.status != AuthStatus.initializing) return;
@@ -281,24 +295,32 @@ class AuthCubit extends Cubit<AuthState> {
     return null;
   }
 
-  void _forceLogout() {
+  void _forceLogout(bool blocked) {
     _revision++;
     _stale = false;
     _forgetPushToken();
     _tokenStorage.clear();
     _prefs.remove(_userKey);
     _clearOfflineCache();
-    emit(const AuthState(status: AuthStatus.guest));
+    // Гостем уже стали по блокировке — отказ следующему запросу её не отменяет.
+    emit(
+      AuthState(
+        status: AuthStatus.guest,
+        ended: blocked || state.ended == SessionEnd.blocked
+            ? SessionEnd.blocked
+            : SessionEnd.expired,
+      ),
+    );
   }
 
-  Future<void> _clearSession() async {
+  Future<void> _clearSession({SessionEnd? ended}) async {
     _revision++;
     _stale = false;
     _forgetPushToken();
     await _tokenStorage.clear();
     await _prefs.remove(_userKey);
     await _clearOfflineCache();
-    emit(const AuthState(status: AuthStatus.guest));
+    emit(AuthState(status: AuthStatus.guest, ended: ended));
   }
 
   /// Регистрация FCM-токена после входа: сервис глотает все сбои.

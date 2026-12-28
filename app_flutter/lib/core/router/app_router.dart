@@ -33,6 +33,7 @@ import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
 import '../motion/tab_switcher.dart';
 import '../settings/settings_cubit.dart';
+import 'session_gate.dart';
 
 /// Пересчёт redirect при изменении auth/settings.
 class GoRouterRefreshStream extends ChangeNotifier {
@@ -88,6 +89,10 @@ bool _isProtected(String path) {
       path == '/wallet/topup' ||
       path == '/profile/edit';
 }
+
+/// Экран из [_isProtected]: сессия может закончиться, пока он открыт.
+Widget _private(GoRouterState state, Widget page) =>
+    SessionGate(location: state.uri.toString(), child: page);
 
 GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
   return GoRouter(
@@ -218,27 +223,36 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/order/:id',
-        builder: (_, state) => RepositoryProvider<ChatRepository>.value(
-          value: getIt<ChatRepository>(),
-          child: OrderDetailsPage(orderId: state.pathParameters['id']!),
+        builder: (_, state) => _private(
+          state,
+          RepositoryProvider<ChatRepository>.value(
+            value: getIt<ChatRepository>(),
+            child: OrderDetailsPage(orderId: state.pathParameters['id']!),
+          ),
         ),
       ),
       GoRoute(
         path: '/verification',
-        builder: (_, _) => const VerificationPage(),
+        builder: (_, state) => _private(state, const VerificationPage()),
       ),
-      GoRoute(path: '/wallet/topup', builder: (_, _) => const TopupPage()),
+      GoRoute(
+        path: '/wallet/topup',
+        builder: (_, state) => _private(state, const TopupPage()),
+      ),
       GoRoute(
         path: '/chat/:id',
-        builder: (_, state) => ChatPage(
-          chatId: state.pathParameters['id']!,
-          title: state.uri.queryParameters['title'],
+        builder: (_, state) => _private(
+          state,
+          ChatPage(
+            chatId: state.pathParameters['id']!,
+            title: state.uri.queryParameters['title'],
+          ),
         ),
       ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
       GoRoute(
         path: '/profile/edit',
-        builder: (_, _) => const ProfileEditPage(),
+        builder: (_, state) => _private(state, const ProfileEditPage()),
       ),
       GoRoute(
         path: '/report/:type/:id',

@@ -2,10 +2,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/cubit/auth_cubit.dart';
+import '../di/injection.dart';
 import '../errors/failures.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
+import '../router/session_gate.dart';
 
 /// Что появится на месте скелетона: у него та же раскладка, и данные
 /// проявляются на своих местах, а не сдвигают экран.
@@ -373,20 +376,24 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    return _StateMessage(
+    // Сессии нет — повтор закончится тем же, а «Войти» стоит внизу экрана.
+    final retry = SessionGate.expiredOf(context) ? null : onRetry;
+    final message = _StateMessage(
       icon: Icons.cloud_off,
       iconColor: scheme.onErrorContainer,
       background: scheme.errorContainer,
       title: l10n.errorTitle,
       message: failure.localized(l10n),
-      action: onRetry == null
+      action: retry == null
           ? null
           : OutlinedButton.icon(
-              onPressed: onRetry,
+              onPressed: retry,
               icon: const Icon(Icons.refresh),
               label: Text(l10n.retry),
             ),
     );
+    if (onRetry == null || !isSessionFailure(failure)) return message;
+    return RetryAfterLogin(onLogin: onRetry!, child: message);
   }
 }
 
@@ -432,7 +439,11 @@ class LoginRequiredView extends StatelessWidget {
       iconColor: scheme.onPrimaryContainer,
       background: scheme.primaryContainer,
       title: l10n.loginRequiredTitle,
-      message: l10n.loginRequiredMessage,
+      // Человек не выходил сам: говорим, почему снова просим войти.
+      message: switch (getIt<AuthCubit>().state.ended) {
+        final ended? => sessionEndText(l10n, ended),
+        null => l10n.loginRequiredMessage,
+      },
       action: FilledButton(
         onPressed: () => context.push(
           '/auth${returnTo == null ? '' : '?returnTo=${Uri.encodeComponent(returnTo!)}'}',
@@ -636,40 +647,73 @@ class SectionTitle extends StatelessWidget {
 }
 
 /// Сообщение внизу экрана. [success] — действие удалось: зелёная галочка
-/// «отщёлкивается» рядом с текстом.
+/// «отщёлкивается» рядом с текстом. [bottomInset] — высота панели внизу экрана,
+/// которую сообщение не должно закрывать. Нажатие убирает его сразу.
 void showAppSnackBar(
   BuildContext context,
   String message, {
   bool success = false,
+  double bottomInset = 0,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  ScaffoldMessenger.of(context)
+  final messenger = ScaffoldMessenger.of(context);
+  messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
         // Отступы у SnackBar работают только в «плавающем» режиме: с
         // поведением по умолчанию (fixed) Flutter бросает assert.
         behavior: SnackBarBehavior.floating,
         clipBehavior: Clip.none,
-        content: LiquidGlassSurface(
-          sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
-          borderRadius: BorderRadius.circular(16),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              if (success) ...[const _SuccessMark(), const SizedBox(width: 10)],
-              Expanded(
-                child: Text(message, style: TextStyle(color: scheme.onSurface)),
-              ),
-            ],
+        content: GestureDetector(
+          onTap: messenger.hideCurrentSnackBar,
+          child: LiquidGlassSurface(
+            sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
+            borderRadius: BorderRadius.circular(16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                if (success) ...[const _SuccessMark(), const SizedBox(width: 10)],
+                Expanded(
+                  child: Text(message, style: TextStyle(color: scheme.onSurface)),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+}
+
+/// Итог действия, с экрана которого человек мог уйти, не дождавшись ответа.
+///
+/// Берётся до запроса, пока экран на месте; сообщение появляется там, где
+/// человек сейчас. Без этого заказ или документы считали отправленными, хотя
+/// отправка сорвалась.
+class LateNotice {
+  LateNotice.of(BuildContext context)
+    : _navigator = Navigator.of(context, rootNavigator: true);
+
+  final NavigatorState _navigator;
+
+  void done(String message) {
+    if (!_navigator.mounted) return;
+    showAppSnackBar(_navigator.context, message, success: true);
+  }
+
+  void failed(String Function(AppL10n l10n) action, Failure failure) {
+    if (!_navigator.mounted) return;
+    final context = _navigator.context;
+    final l10n = context.l10n;
+    showAppSnackBar(
+      context,
+      l10n.actionNotDone(action(l10n), failure.localized(l10n)),
+    );
+  }
 }
 
 class _SuccessMark extends StatelessWidget {

@@ -9,10 +9,13 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/lost_photos.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../../verification/presentation/pick_photo.dart';
@@ -128,6 +131,35 @@ class _ProfileFormState extends State<_ProfileForm> {
       _baseLng ??= city?.centerLng;
     }
     _savedValues = _values;
+    _restoreAfterKill();
+  }
+
+  /// Приложение закрыли, пока мастер выбирал фото: возвращаем набранное в
+  /// анкету и загружаем снимок, который он выбрал.
+  void _restoreAfterKill() {
+    final lost = getIt<LostPhotos>().take({PhotoTarget.portfolio});
+    if (lost == null) return;
+    final typed = lost.data;
+    if (typed case {
+      'bio': final String bio,
+      'experience': final String experience,
+      'radius': final String radius,
+      'available': final bool available,
+    }) {
+      _bioController.text = bio;
+      _experienceController.text = experience;
+      _radiusController.text = radius;
+      _isAvailable = available;
+      _cityId = typed['city'] as String? ?? _cityId;
+      _baseLat = (typed['lat'] as num?)?.toDouble() ?? _baseLat;
+      _baseLng = (typed['lng'] as num?)?.toDouble() ?? _baseLng;
+    }
+    final path = lost.path;
+    if (path == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ProfileEditCubit>().addPortfolioFrom(() async => path);
+    });
   }
 
   _FormValues get _values => (
@@ -275,7 +307,20 @@ class _ProfileFormState extends State<_ProfileForm> {
       return;
     }
     await context.read<ProfileEditCubit>().addPortfolioFrom(
-      () => pickPhotoOrExplain(context, ImageSource.gallery),
+      () => getIt<LostPhotos>().track(
+        PhotoTarget.portfolio,
+        () => pickPhotoOrExplain(context, ImageSource.gallery),
+        owner: getIt<AuthCubit>().state.user?.id,
+        data: {
+          'bio': _bioController.text,
+          'experience': _experienceController.text,
+          'radius': _radiusController.text,
+          'available': _isAvailable,
+          'city': ?_cityId,
+          'lat': ?_baseLat,
+          'lng': ?_baseLng,
+        },
+      ),
     );
   }
 
@@ -513,7 +558,7 @@ class _ProfileFormState extends State<_ProfileForm> {
               ),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 24 + LiquidGlassInsets.notice),
       ],
     );
     return PopScope(
@@ -690,13 +735,9 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
           ),
           if (_failure != null) ...[
             const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _failure!.localized(l10n),
-                key: const Key('service_error_text'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            ModalFailure(
+              failure: _failure!,
+              textKey: const Key('service_error_text'),
             ),
           ],
         ],

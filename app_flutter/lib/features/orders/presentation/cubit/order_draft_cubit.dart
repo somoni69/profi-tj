@@ -189,10 +189,18 @@ class OrderDraftState extends Equatable {
 /// Черновик заказа (3 шага). Guest может заполнить всё; сохраняется локально.
 class OrderDraftCubit extends Cubit<OrderDraftState> {
   OrderDraftCubit(this._repository, this._authCubit, this._prefs)
-    : super(const OrderDraftState());
+    : super(const OrderDraftState()) {
+    // Конец сессии стирает с телефона данные аккаунта, черновик тоже. Но форма
+    // открыта, и человек продолжает её заполнять: записываем её снова.
+    _sessionEnd = _authCubit.stream
+        .where((auth) => auth.isGuest)
+        .listen((_) => _schedulePersist());
+  }
+
+  late final StreamSubscription<AuthState> _sessionEnd;
 
   static const draftKey = orderDraftPrefsKey;
-  static const maxPhotos = 5;
+  static const maxPhotos = maxOrderPhotos;
 
   /// Потолок `budget_tjs` на сервере.
   static const maxBudget = 99999999.99;
@@ -492,6 +500,11 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     source.photos,
   ]);
 
+  /// Чем кончилась публикация: нужно, когда экран уже закрыт и состояние некому
+  /// показать.
+  ({Order? order, Failure? failure})? get lastPublish => _lastPublish;
+  ({Order? order, Failure? failure})? _lastPublish;
+
   Future<void> publish({
     Set<String>? serviceIds,
     Set<String>? cityIds,
@@ -556,15 +569,18 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       _cancelPersistTimer();
       _persistDirty = false;
       await _prefs.remove(draftKey);
+      _lastPublish = (order: order, failure: null);
       if (isClosed) return;
       // Шаг сохраняем: пока экран уходит, под ним не должен мелькнуть первый.
       emit(OrderDraftState(step: state.step, publishedOrder: order));
     } on FileSystemException {
       // Снимок из черновика система уже удалила: без перехвата кнопка
       // крутилась бы вечно.
+      _lastPublish = (order: null, failure: const PhotoLostFailure());
       if (isClosed) return;
       _emitFieldErrors({OrderDraftField.photos: null});
     } on ValidationFailure catch (failure) {
+      _lastPublish = (order: null, failure: failure);
       if (isClosed) return;
       final errors = _serverFieldErrors(failure);
       if (errors.isEmpty) {
@@ -572,9 +588,15 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       } else {
         _emitFieldErrors(errors);
       }
+    } on UnauthorizedFailure catch (failure) {
+      _lastPublish = (order: null, failure: failure);
+      // Сессия истекла — дальше как у гостя: вход и возврат к этому черновику.
+      if (isClosed) return;
+      emit(state.copyWith(publishing: false, authRequired: true));
     } on Failure catch (failure) {
       // Ключ сохраняется: повтор уйдёт с тем же ключом, backend вернёт тот же
       // заказ, а не создаст второй.
+      _lastPublish = (order: null, failure: failure);
       if (isClosed) return;
       emit(state.copyWith(publishing: false, error: failure));
     }
@@ -596,6 +618,7 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   Future<void> close() async {
     // Грязное состояние дописываем сразу — ждать дебаунс уже некому.
     _flushPersist();
+    await _sessionEnd.cancel();
     return super.close();
   }
 }

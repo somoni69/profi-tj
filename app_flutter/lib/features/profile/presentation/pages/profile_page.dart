@@ -9,6 +9,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -59,7 +60,13 @@ class ProfilePage extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
-                    Text(l10n.guestProfileMessage, textAlign: TextAlign.center),
+                    Text(
+                      switch (state.ended) {
+                        final ended? => sessionEndText(l10n, ended),
+                        null => l10n.guestProfileMessage,
+                      },
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: () => context.push(

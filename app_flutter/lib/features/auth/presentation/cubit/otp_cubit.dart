@@ -98,6 +98,12 @@ class OtpCubit extends Cubit<OtpState> {
   /// До этого момента сервер не пришлёт на номер из состояния новый код.
   DateTime? _codeSentUntil;
 
+  /// Номер, на который просили код, но ответа не дождались: код мог уйти.
+  String? _unconfirmedPhone;
+
+  /// Дольше сервер держит только суточный лимит, а не паузу после отправки.
+  static const _resendPause = 60;
+
   void phoneChanged(String value) =>
       emit(state.copyWith(phoneInput: value, invalidCode: false));
 
@@ -179,6 +185,22 @@ class OtpCubit extends Cubit<OtpState> {
       _startTimer();
     } on RateLimitFailure catch (failure) {
       if (isClosed) return;
+      if (phone == _unconfirmedPhone &&
+          failure.retryAfterSeconds <= _resendPause) {
+        // Прошлый запрос дошёл, потерялся только ответ: код уже в телефоне, и
+        // его нужно куда-то ввести.
+        _unconfirmedPhone = null;
+        emit(
+          state.copyWith(
+            step: OtpStep.code,
+            phone: phone,
+            sending: false,
+            resendSeconds: failure.retryAfterSeconds,
+          ),
+        );
+        _startTimer();
+        return;
+      }
       // 429: ждать столько, сколько сказал сервер в `Retry-After`, а не
       // минуту по умолчанию.
       emit(
@@ -191,6 +213,7 @@ class OtpCubit extends Cubit<OtpState> {
       _startTimer();
     } on Failure catch (failure) {
       if (isClosed) return;
+      if (failure is NetworkFailure) _unconfirmedPhone = phone;
       emit(state.copyWith(sending: false, error: failure));
     } catch (_) {
       if (isClosed) return;

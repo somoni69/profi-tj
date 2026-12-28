@@ -7,6 +7,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
@@ -33,13 +34,8 @@ class BidSheet extends StatelessWidget {
     );
     final navigator = Navigator.of(context, rootNavigator: true);
     try {
-      await showModalBottomSheet<void>(
+      await showGlassSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        // Поверх нижней панели вкладок: навигатор вкладки лежит под ней, и
-        // панель закрывала кнопку отправки.
-        useRootNavigator: true,
         builder: (_) => BidSheet(order: order, cubit: cubit),
       );
       // Шторку смахнули, пока запрос в пути: деньги могли списаться, поэтому
@@ -279,13 +275,9 @@ class _BidSheetViewState extends State<_BidSheetView> {
                 if (state.error != null && !messageMissing)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        state.error!.localized(l10n),
-                        key: const Key('bid_error_text'),
-                        style: TextStyle(color: scheme.error),
-                      ),
+                    child: ModalFailure(
+                      failure: state.error!,
+                      textKey: const Key('bid_error_text'),
                     ),
                   ),
                 SizedBox(

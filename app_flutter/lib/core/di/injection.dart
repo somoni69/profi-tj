@@ -17,6 +17,7 @@ import '../../features/profile/data/repositories/remote_reports_repository.dart'
 import '../../features/profile/domain/reports_repository.dart';
 import '../../features/specialist/data/repositories/remote_specialist_repository.dart';
 import '../../features/specialist/domain/specialist_repository.dart';
+import '../../features/verification/data/kyc_files.dart';
 import '../../features/verification/data/repositories/remote_verification_repository.dart';
 import '../../features/verification/domain/verification_repository.dart';
 import '../../features/wallet/data/repositories/remote_wallet_repository.dart';
@@ -29,6 +30,7 @@ import '../push/push_registration_service.dart';
 import '../push/push_token_provider.dart';
 import '../settings/settings_cubit.dart';
 import '../utils/image_picker_service.dart';
+import '../utils/lost_photos.dart';
 
 final getIt = GetIt.instance;
 
@@ -59,6 +61,8 @@ Future<void> configureDependencies({
   );
   getIt.registerSingleton<LocaleProvider>(LocaleProvider());
   getIt.registerSingleton<ImagePickerService>(DeviceImagePickerService());
+  getIt.registerSingleton<LostPhotos>(LostPhotos(sp));
+  getIt.registerSingleton<KycFiles>(KycFiles(sp));
 
   final settings = SettingsCubit(sp, getIt<LocaleProvider>());
   settings.load();

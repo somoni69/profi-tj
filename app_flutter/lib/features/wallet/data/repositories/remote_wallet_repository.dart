@@ -17,7 +17,7 @@ class RemoteWalletRepository implements WalletRepository {
     // meta истории нужен для догрузки следующих страниц.
     final body = await _api.getBody('/wallet', query: {'page': page});
     final data = jsonMap(body['data'] ?? body);
-    final model = WalletModel.fromJson(data);
+    final model = jsonItem(data, WalletModel.fromJson);
     final envelope = data['transactions'];
     final meta = envelope is Map<String, dynamic>
         ? envelope['meta'] as Map<String, dynamic>?
@@ -44,6 +44,6 @@ class RemoteWalletRepository implements WalletRepository {
       // Тот же ключ с теми же суммой и провайдером вернёт тот же инвойс.
       headers: idempotencyHeaders(idempotencyKey),
     );
-    return TopupInvoiceModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => TopupInvoiceModel.fromJson(json).toEntity());
   }
 }

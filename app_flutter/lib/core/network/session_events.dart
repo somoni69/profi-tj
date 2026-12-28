@@ -2,12 +2,13 @@ import 'dart:async';
 
 /// Шина событий сессии: 401 из ApiClient → logout в AuthCubit.
 class SessionEvents {
-  final _unauthorized = StreamController<void>.broadcast();
+  final _unauthorized = StreamController<bool>.broadcast();
 
-  Stream<void> get onUnauthorized => _unauthorized.stream;
+  /// `true` — аккаунт заблокирован, `false` — сессия истекла.
+  Stream<bool> get onUnauthorized => _unauthorized.stream;
 
-  void emitUnauthorized() {
-    if (!_unauthorized.isClosed) _unauthorized.add(null);
+  void emitUnauthorized({bool blocked = false}) {
+    if (!_unauthorized.isClosed) _unauthorized.add(blocked);
   }
 
   void dispose() => _unauthorized.close();

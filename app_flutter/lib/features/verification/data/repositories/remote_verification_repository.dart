@@ -14,7 +14,7 @@ class RemoteVerificationRepository implements VerificationRepository {
   @override
   Future<VerificationInfo> status() async {
     final data = await _api.get('/verification/status');
-    return VerificationInfoModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => VerificationInfoModel.fromJson(json).toEntity());
   }
 
   @override
@@ -27,6 +27,6 @@ class RemoteVerificationRepository implements VerificationRepository {
       'passport_selfie': await MultipartFile.fromFile(selfiePhotoPath),
     });
     final data = await _api.postMultipart('/verification/passport', form);
-    return VerificationInfoModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => VerificationInfoModel.fromJson(json).toEntity());
   }
 }

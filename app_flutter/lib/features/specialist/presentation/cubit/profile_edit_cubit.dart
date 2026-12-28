@@ -227,7 +227,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
       if (isClosed) return;
       emit(state.copyWith(
         uploadingPhoto: false,
-        error: const UnknownFailure(),
+        error: const PhotoLostFailure(),
       ));
     }
   }

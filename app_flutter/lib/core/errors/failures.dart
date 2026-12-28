@@ -102,6 +102,11 @@ class PhotoPickFailure extends Failure {
   final String code;
 }
 
+/// Снимка больше нет на телефоне: система очистила временную папку.
+class PhotoLostFailure extends Failure {
+  const PhotoLostFailure();
+}
+
 class UnknownFailure extends Failure {
   const UnknownFailure();
 }
@@ -139,6 +144,7 @@ extension FailureMessage on Failure {
               : code.startsWith('photo_access')
               ? l10n.photoAccessDenied
               : l10n.errorPhotoPick,
+        PhotoLostFailure() => l10n.photosLost,
         // Код запроса здесь не нужен: причина известна и не в запросе.
         ServerFailure(otpUnavailable: true) => l10n.errorOtpUnavailable,
         ServerFailure(:final statusCode, :final message, :final requestId) => [

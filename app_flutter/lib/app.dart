@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'core/di/injection.dart';
 import 'core/glass/liquid_glass.dart';
 import 'core/l10n/l10n.dart';
 import 'core/router/app_router.dart';
+import 'core/router/photo_recovery.dart';
 import 'core/settings/settings_cubit.dart';
 import 'core/splash/service_splash.dart';
 import 'core/theme/app_theme.dart';
@@ -29,6 +31,7 @@ class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(restoreLostPhoto(_router));
   }
 
   @override

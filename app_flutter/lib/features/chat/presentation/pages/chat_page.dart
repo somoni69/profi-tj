@@ -12,12 +12,15 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/image_picker_service.dart';
+import '../../../../core/utils/lost_photos.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/utils/secure_screen.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/chat_repository.dart';
+import '../chat_drafts.dart';
 import '../cubit/chat_cubit.dart';
 import '../widgets/photo_status_bar.dart';
 import '../../../../core/widgets/photo_viewer.dart';
@@ -32,24 +35,30 @@ class ChatPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final userId = getIt<AuthCubit>().state.user?.id ?? '';
+    final draft = ChatDrafts.current().of(chatId);
     return BlocProvider(
-      create: (_) => ChatCubit(getIt<ChatRepository>(), chatId, userId)..load(),
-      child: _ChatView(title: title),
+      create: (_) =>
+          ChatCubit(getIt<ChatRepository>(), chatId, userId, draft: draft)
+            ..load(),
+      child: _ChatView(title: title, draft: draft),
     );
   }
 }
 
 class _ChatView extends StatefulWidget {
-  const _ChatView({this.title});
+  const _ChatView({this.title, required this.draft});
 
   final String? title;
+  final ChatDraft draft;
 
   @override
   State<_ChatView> createState() => _ChatViewState();
 }
 
 class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
-  final _controller = TextEditingController();
+  /// Черновик этой переписки: из него поле берёт набранное раньше.
+  late final ChatDraft _draft = widget.draft;
+  late final TextEditingController _controller;
   final _scrollController = ScrollController();
 
   /// id сообщений, которые уже показаны: история при перезагрузке не анимируется.
@@ -97,11 +106,26 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _controller = TextEditingController(text: _draft.restored);
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onScroll);
     SecureScreen.set(true);
     _startPolling();
     _measureInput();
+    _notice;
+    // Сообщение с прошлого экрана легло бы поверх поля ввода.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
+    _draft.open = true;
+    if (_draft.inFlight != null) {
+      // Сообщение с прошлого раза ещё в пути: не дойдёт — вернём его в поле.
+      _awaitingSent = true;
+      _pendingText = _draft.text?.body ?? '';
+    } else {
+      _unsentText = _draft.text?.body;
+      _draft.textInField = true;
+    }
   }
 
   @override
@@ -109,9 +133,25 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     SecureScreen.set(false);
     _poll?.cancel();
+    _draft.typed = _controller.text;
+    _draft.open = false;
+    _reportLater();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  late final LateNotice _notice = LateNotice.of(context);
+
+  /// Ушли, пока сообщение в пути. Не дойдёт — скажем: оно ждёт в переписке.
+  void _reportLater() {
+    final notice = _notice;
+    final draft = _draft;
+    draft.inFlight?.then((_) {
+      // Переписку открыли снова: там об этом скажет сам экран.
+      if (draft.open || draft.text == null && draft.photo == null) return;
+      notice.failed((l10n) => l10n.send, const NetworkFailure());
+    });
   }
 
   @override
@@ -147,7 +187,10 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
       () {
         if (!mounted) return;
         _quietPolls++;
-        context.read<ChatCubit>().refresh();
+        // Без сессии спрашивать нечего: ждём, пока человек войдёт.
+        if (!SessionGate.expiredOf(context)) {
+          context.read<ChatCubit>().refresh();
+        }
         _schedulePoll();
       },
     );
@@ -248,9 +291,14 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     if (cubit.state.sending) return;
     final String? path;
     try {
-      path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+      path = await getIt<LostPhotos>().track(
+        PhotoTarget.chat,
+        () => getIt<ImagePickerService>().pick(ImageSource.gallery),
+        owner: getIt<AuthCubit>().state.user?.id,
+        data: {'id': cubit.chatId, 'title': ?widget.title},
+      );
     } on Failure catch (failure) {
-      if (mounted) showAppSnackBar(context, failure.localized(context.l10n));
+      if (mounted) _showError(failure);
       return;
     }
     if (path == null || !mounted) return;
@@ -267,15 +315,38 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   }
 
   void _retryPhoto() {
+    final cubit = context.read<ChatCubit>();
     _awaitingSent = true;
     _pendingText = '';
-    context.read<ChatCubit>().retryPhoto();
+    _photoCaption = cubit.state.failedPhoto?.body ?? '';
+    cubit.retryPhoto();
+  }
+
+  /// Подпись к фото, которое отправляют повторно. Самого снимка может уже не
+  /// быть: тогда подпись возвращается в поле.
+  String _photoCaption = '';
+
+  /// Ошибку показываем над полем ввода: снекбар поверх него на несколько секунд
+  /// закрывал и поле, и кнопки. Высоту берём после кадра — вместе с ошибкой
+  /// может появиться полоса неотправленного фото.
+  void _showError(Failure failure) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        showAppSnackBar(
+          context,
+          failure.localized(context.l10n),
+          bottomInset: _inputKey.currentContext?.size?.height ?? 0,
+        );
+      })
+      ..ensureVisualUpdate();
   }
 
   /// Вернуть неотправленный текст в поле. Набранное, пока он уходил, не
   /// теряем: ставим следом.
   void _restoreText() {
     if (_pendingText.isEmpty) return;
+    _draft.textInField = true;
     final typed = _controller.text;
     final text = typed.trim().isEmpty ? _pendingText : '$_pendingText\n$typed';
     _controller.value = TextEditingValue(
@@ -488,13 +559,13 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                               _olderInFlight && !state.loadingOlder;
                           _knownCount = state.messages.length;
                           if (state.error != null) {
+                            if (state.error is PhotoLostFailure) {
+                              _pendingText = _photoCaption;
+                            }
                             // Отправка не удалась — возвращаем набранный текст.
                             if (_awaitingSent) _restoreText();
                             _awaitingSent = false;
-                            showAppSnackBar(
-                              context,
-                              state.error!.localized(l10n),
-                            );
+                            _showError(state.error!);
                           }
                           _dropDeliveredText(state);
                           // Собеседник пишет — снова опрашиваем часто.
