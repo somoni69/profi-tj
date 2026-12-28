@@ -200,6 +200,22 @@ void main() {
           .called(1);
     });
 
+    test('remote: с мастером — фильтр по паре «заказ + мастер»', () async {
+      final api = MockApiClient();
+      when(() => api.getBody('/chats', query: any(named: 'query')))
+          .thenAnswer((_) async => _envelope([_thread('chat-7', 'order-2')]));
+
+      await RemoteChatRepository(api)
+          .threadForOrder('order-2', specialistId: 'spec-7');
+
+      verify(
+        () => api.getBody(
+          '/chats',
+          query: {'order_id': 'order-2', 'specialist_id': 'spec-7'},
+        ),
+      ).called(1);
+    });
+
     test('remote: чата ещё нет — null, а не исключение', () async {
       final api = MockApiClient();
       when(() => api.getBody('/chats', query: any(named: 'query')))

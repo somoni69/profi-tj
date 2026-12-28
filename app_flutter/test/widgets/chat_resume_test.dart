@@ -35,8 +35,8 @@ class _CountingChatRepository implements ChatRepository {
       _inner.openWithSpecialist(specialistId);
 
   @override
-  Future<ChatThread?> threadForOrder(String orderId) =>
-      _inner.threadForOrder(orderId);
+  Future<ChatThread?> threadForOrder(String orderId, {String? specialistId}) =>
+      _inner.threadForOrder(orderId, specialistId: specialistId);
 
   @override
   Future<paged.Page<ChatThread>> threads({int page = 1}) =>

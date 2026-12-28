@@ -197,10 +197,14 @@ class EmptyView extends StatelessWidget {
     super.key,
     required this.message,
     this.icon = Icons.inbox_outlined,
+    this.action,
   });
 
   final String message;
   final IconData icon;
+
+  /// Что сделать дальше, если пустой экран — не конец сценария.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +214,7 @@ class EmptyView extends StatelessWidget {
       iconColor: scheme.onSurfaceVariant,
       background: scheme.surfaceContainerHigh,
       message: message,
+      action: action,
     );
   }
 }

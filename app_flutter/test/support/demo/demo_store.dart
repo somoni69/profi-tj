@@ -461,9 +461,12 @@ class DemoStore {
   }
 
   /// Тред по заказу. `null` — чата ещё нет (сервер создаёт его после отклика).
-  ChatThread? threadForOrder(String orderId) {
+  ChatThread? threadForOrder(String orderId, {String? specialistId}) {
     for (final thread in threads) {
-      if (thread.orderId == orderId) return thread;
+      if (thread.orderId == orderId &&
+          (specialistId == null || thread.interlocutorId == specialistId)) {
+        return thread;
+      }
     }
     return null;
   }

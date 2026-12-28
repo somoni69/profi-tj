@@ -51,7 +51,7 @@ class _GatedChatRepository implements ChatRepository {
       throw UnimplementedError();
 
   @override
-  Future<ChatThread?> threadForOrder(String orderId) =>
+  Future<ChatThread?> threadForOrder(String orderId, {String? specialistId}) =>
       throw UnimplementedError();
 
   @override

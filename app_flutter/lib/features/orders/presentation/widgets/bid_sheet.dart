@@ -70,15 +70,18 @@ class _BidSheetView extends StatelessWidget {
             ),
           );
           if (topup == true && context.mounted) {
+            // push, а не go: «назад» с пополнения возвращает к заказу, а не
+            // закрывает приложение.
+            final router = GoRouter.of(context);
             Navigator.of(context).pop();
-            context.go('/wallet/topup');
+            router.push('/wallet/topup');
           }
-        } else if (state.error != null) {
-          showAppSnackBar(context, state.error!.localized(l10n));
         }
       },
       builder: (context, state) {
         final scheme = Theme.of(context).colorScheme;
+        final messageMissing =
+            state.error is ValidationFailure && state.message.trim().isEmpty;
         return LiquidGlassSurface(
           sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurXl),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -89,111 +92,132 @@ class _BidSheetView extends StatelessWidget {
             top: 10,
             bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
+          // С клавиатурой на невысоком экране форма длиннее шторки.
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                l10n.bidTitle,
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                key: const Key('bid_cost_notice'),
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
+                Text(
+                  l10n.bidTitle,
+                  style: Theme.of(context).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.info_outline, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            l10n.bonusFirstNotice,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          // Вторая плата — до отклика, а не сюрпризом после.
-                          if (cubit.order.categoryContactOpenPrice > 0) ...[
+                const SizedBox(height: 12),
+                Container(
+                  key: const Key('bid_cost_notice'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.info_outline, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
+                            ),
                             const SizedBox(height: 2),
                             Text(
-                              l10n.contactOpenCostNotice(
-                                formatMoney(
-                                  cubit.order.categoryContactOpenPrice,
-                                ),
-                              ),
+                              l10n.bonusFirstNotice,
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
+                            // Вторая плата — до отклика, а не сюрпризом после.
+                            if (cubit.order.categoryContactOpenPrice > 0) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.contactOpenCostNotice(
+                                  formatMoney(
+                                    cubit.order.categoryContactOpenPrice,
+                                  ),
+                                ),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('bid_price_field'),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(labelText: l10n.bidPriceLabel),
-                onChanged: (value) => cubit.update(priceInput: value),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const Key('bid_message_field'),
-                maxLines: 3,
-                maxLength: 1000,
-                decoration: InputDecoration(
-                  labelText: l10n.bidMessageLabel,
-                  hintText: l10n.bidMessageHint,
-                  alignLabelWithHint: true,
-                ),
-                onChanged: (value) => cubit.update(message: value),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const Key('bid_submit_button'),
-                  onPressed: state.submitting ? null : () => cubit.submit(),
-                  // Отправка идёт: кнопка меняет состояние, а не прыгает.
-                  child: AppStateSwitcher(
-                    child: state.submitting
-                        ? const SizedBox(
-                            key: ValueKey('busy'),
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.bidSubmit, key: const ValueKey('idle')),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('bid_price_field'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(labelText: l10n.bidPriceLabel),
+                  onChanged: (value) => cubit.update(priceInput: value),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('bid_message_field'),
+                  maxLines: 3,
+                  maxLength: 1000,
+                  decoration: InputDecoration(
+                    labelText: l10n.bidMessageLabel,
+                    hintText: l10n.bidMessageHint,
+                    errorText: messageMissing ? l10n.bidMessageRequired : null,
+                    errorMaxLines: 2,
+                    alignLabelWithHint: true,
+                  ),
+                  onChanged: (value) => cubit.update(message: value),
+                ),
+                const SizedBox(height: 8),
+                // Ошибка — внутри шторки: снекбар рисуется под ней, и отказ
+                // выглядел как не сработавшая кнопка.
+                if (state.error != null && !messageMissing)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        state.error!.localized(l10n),
+                        key: const Key('bid_error_text'),
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const Key('bid_submit_button'),
+                    onPressed: state.submitting ? null : () => cubit.submit(),
+                    // Отправка идёт: кнопка меняет состояние, а не прыгает.
+                    child: AppStateSwitcher(
+                      child: state.submitting
+                          ? const SizedBox(
+                              key: ValueKey('busy'),
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l10n.bidSubmit, key: const ValueKey('idle')),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

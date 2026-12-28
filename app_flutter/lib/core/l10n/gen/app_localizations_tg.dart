@@ -194,8 +194,7 @@ class AppL10nTg extends AppL10n {
   String get categoriesTitle => 'Категорияҳои хизматрасонӣ';
 
   @override
-  String get searchHint =>
-      'Ҷустуҷӯи хизматрасонӣ, масалан «таъмири кондитсионер»';
+  String get searchHint => 'Кадом хизмат лозим аст?';
 
   @override
   String get searchNothingFound => 'Чизе ёфт нашуд';
@@ -281,8 +280,8 @@ class AppL10nTg extends AppL10n {
   String get reportAction => 'Шикоят кардан';
 
   @override
-  String get contactsRequireAuth =>
-      'Тамосҳо пас аз вуруд ва мубодилаи тамос дастрасанд';
+  String get specialistOrderHint =>
+      'Чат пас аз посухи усто ба фармоиши шумо кушода мешавад, рақами телефон — пас аз мубодилаи тамос';
 
   @override
   String get chatOpensAfterBid => 'Чат пас аз посухи усто кушода мешавад';
@@ -389,6 +388,9 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get fillRequiredFields => 'Майдонҳои ҳатмиро пур кунед';
+
+  @override
+  String get orderPageTitle => 'Фармоиш';
 
   @override
   String get myOrdersTitle => 'Фармоишҳои ман';
@@ -517,6 +519,9 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get bidMessageHint => 'Кай омада метавонед, ба нарх чӣ дохил аст…';
+
+  @override
+  String get bidMessageRequired => 'Ба мизоҷ шарҳ нависед';
 
   @override
   String get bidSubmit => 'Фиристодани посух';

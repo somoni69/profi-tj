@@ -17,6 +17,7 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../../chat/domain/chat_repository.dart';
+import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 import '../cubit/specialist_profile_cubit.dart';
 
@@ -79,10 +80,15 @@ class _SpecialistViewState extends State<_SpecialistView> {
     }
   }
 
-  void _call(BuildContext context) {
-    if (!_requireAuth(context)) return;
-    // Телефон скрыт до обмена контактами (контракт).
-    showAppSnackBar(context, context.l10n.contactsRequireAuth);
+  /// Чат и телефон сервер открывает только после отклика, поэтому путь к
+  /// мастеру начинается с заказа. Категорию подставляем, когда она одна.
+  void _createOrder(BuildContext context, SpecialistCard card) {
+    final categories = {for (final s in card.services) s.categoryId};
+    context.push(
+      categories.length == 1
+          ? '/order/create?categoryId=${categories.single}'
+          : '/order/create',
+    );
   }
 
   @override
@@ -334,32 +340,22 @@ class _SpecialistViewState extends State<_SpecialistView> {
                     ),
                   ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: const Key('write_message_button'),
-                        onPressed: () => _writeMessage(context),
-                        icon: const Icon(Icons.chat_bubble_outline),
-                        label: Text(l10n.writeMessage),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _call(context),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        icon: const Icon(Icons.phone_outlined),
-                        label: Text(l10n.callAction),
-                      ),
-                    ),
-                  ],
+                FilledButton.icon(
+                  key: const Key('specialist_create_order_button'),
+                  onPressed: () => _createOrder(context, card),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.createOrder),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('write_message_button'),
+                  onPressed: () => _writeMessage(context),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: Text(l10n.writeMessage),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l10n.contactsRequireAuth,
+                  l10n.specialistOrderHint,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

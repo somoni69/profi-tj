@@ -136,5 +136,31 @@ void main() {
 
       await service.clear();
     });
+
+    test('сброс не дошёл до сервера — следующий вход шлёт токен заново', () async {
+      var offline = false;
+      service = PushRegistrationService(
+        provider: provider,
+        sendToken: (token) async {
+          if (offline) throw StateError('network down');
+          sent.add(token);
+        },
+      );
+      await service.register(); // пользователь A
+      offline = true;
+      await service.clear(); // выход без сети
+      offline = false;
+      await service.register(); // пользователь B в том же запуске
+
+      expect(sent, ['token-1', 'token-1']);
+    });
+
+    test('forget: после конца сессии токен уходит снова', () async {
+      await service.register();
+      service.forget();
+      await service.register();
+
+      expect(sent, ['token-1', 'token-1']);
+    });
   });
 }

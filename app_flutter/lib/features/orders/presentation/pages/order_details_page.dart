@@ -53,16 +53,20 @@ class _OrderDetailsView extends StatelessWidget {
 
   /// Открыть переписку по этому заказу.
   ///
-  /// Тред ищем по заказу, а не по мастеру: у мастера несколько заказов, и
-  /// первый тред в переписке может быть по другому заказу — открывать его
-  /// здесь нельзя. Серверный фильтр `order_id` (api-contract.md §Chat).
-  Future<void> _writeToSpecialist(BuildContext context) async {
+  /// Тред ищем по паре «заказ + мастер». Только по мастеру нельзя: у него
+  /// могут быть другие заказы этого клиента. Только по заказу — тоже: на
+  /// заказ откликаются несколько мастеров, и у каждого свой тред.
+  /// Серверные фильтры `order_id` и `specialist_id` (api-contract.md §Chat).
+  Future<void> _writeToSpecialist(
+    BuildContext context,
+    String specialistId,
+  ) async {
     final l10n = context.l10n;
     try {
       final thread = await dependencyOr<ChatRepository>(
         context,
         getIt<ChatRepository>(),
-      ).threadForOrder(orderId);
+      ).threadForOrder(orderId, specialistId: specialistId);
       if (thread == null) throw const ChatNotOpenFailure();
       if (context.mounted) {
         context.push(
@@ -159,7 +163,7 @@ class _OrderDetailsView extends StatelessWidget {
         return Scaffold(
           extendBodyBehindAppBar: true,
           appBar: LiquidGlassAppBar(
-            title: Text(l10n.myOrdersTitle),
+            title: Text(l10n.orderPageTitle),
             actions: [
               IconButton(
                 key: const Key('report_order_button'),
@@ -196,6 +200,15 @@ class _OrderDetailsView extends StatelessWidget {
                 final order = state.order!;
                 final user = auth.user;
                 final isOwner = user != null && order.clientId == user.id;
+                final address = order.addressText?.trim() ?? '';
+                final area = [
+                  locale == 'tg' && order.cityNameTg.isNotEmpty
+                      ? order.cityNameTg
+                      : order.cityNameRu,
+                  locale == 'tg'
+                      ? (order.districtNameTg ?? order.districtNameRu)
+                      : order.districtNameRu,
+                ].where((s) => s != null && s.isNotEmpty).join(', ');
                 // Смена состояния (спиннер → содержимое) — плавным перекрёстным
                 // затуханием, а не скачком.
                 return AppStateSwitcher(
@@ -256,26 +269,21 @@ class _OrderDetailsView extends StatelessWidget {
                                 const SizedBox(height: 12),
                                 Text(order.description),
                                 const SizedBox(height: 12),
-                                if (order.addressText != null &&
-                                    order.addressText!.isNotEmpty)
+                                // Адрес необязателен, а город есть всегда:
+                                // мастеру важно, куда ехать, до платного
+                                // отклика.
+                                if (address.isNotEmpty || area.isNotEmpty)
                                   ListTile(
+                                    key: const Key('order_location'),
                                     contentPadding: EdgeInsets.zero,
                                     leading: const Icon(Icons.location_on_outlined),
-                                    title: Text(order.addressText!),
-                                    subtitle: Text(
-                                      [
-                                        locale == 'tg'
-                                            ? order.cityNameTg
-                                            : order.cityNameRu,
-                                        locale == 'tg'
-                                            ? (order.districtNameTg ??
-                                                order.districtNameRu)
-                                            : order.districtNameRu,
-                                      ]
-                                          .where((s) =>
-                                              s != null && s.isNotEmpty)
-                                          .join(', '),
+                                    title: Text(
+                                      address.isNotEmpty ? address : area,
                                     ),
+                                    subtitle:
+                                        address.isNotEmpty && area.isNotEmpty
+                                        ? Text(area)
+                                        : null,
                                   ),
                                 if (order.desiredDate != null)
                                   ListTile(
@@ -295,7 +303,7 @@ class _OrderDetailsView extends StatelessWidget {
                                     ),
                                   ),
                                 if (order.attachments.isNotEmpty) ...[
-                                  SectionTitle(l10n.addPhotos),
+                                  SectionTitle(l10n.photoMessage),
                                   SizedBox(
                                     height: 96,
                                     child: ListView.separated(
@@ -317,6 +325,7 @@ class _OrderDetailsView extends StatelessWidget {
                                     ),
                                   ),
                                 ],
+                                if (isOwner) SectionTitle(l10n.orderBidsTitle),
                               ]),
                             ),
                             if (isOwner && state.bids.isNotEmpty)
@@ -343,7 +352,10 @@ class _OrderDetailsView extends StatelessWidget {
                                               : null,
                                       onWrite: bid.specialist == null
                                           ? null
-                                          : () => _writeToSpecialist(context),
+                                          : () => _writeToSpecialist(
+                                              context,
+                                              bid.specialist!.id,
+                                            ),
                                     );
                                   },
                                   childCount: state.bids.length,
@@ -352,7 +364,6 @@ class _OrderDetailsView extends StatelessWidget {
                             SliverList(
                               delegate: SliverChildListDelegate([
                                 if (isOwner) ...[
-                                  SectionTitle(l10n.orderBidsTitle),
                                   if (state.bids.isEmpty)
                                     Text(
                                       l10n.noBidsYet,

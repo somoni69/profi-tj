@@ -92,11 +92,17 @@ class RemoteChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread?> threadForOrder(String orderId) async {
+  Future<ChatThread?> threadForOrder(
+    String orderId, {
+    String? specialistId,
+  }) async {
     // Серверный фильтр order_id внутри participant-scope: тред, в котором
     // текущий пользователь участник. Нет треда — null (штатное состояние
     // до отклика/обмена контактами), а не ошибка.
-    final result = await _threadsQuery({'order_id': orderId});
+    final result = await _threadsQuery({
+      'order_id': orderId,
+      'specialist_id': ?specialistId,
+    });
     if (result.items.isEmpty) return null;
     return result.items.first;
   }

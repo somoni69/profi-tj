@@ -194,7 +194,7 @@ class AppL10nRu extends AppL10n {
   String get categoriesTitle => 'Категории услуг';
 
   @override
-  String get searchHint => 'Поиск услуг, например «починить кондиционер»';
+  String get searchHint => 'Какая услуга нужна?';
 
   @override
   String get searchNothingFound => 'Ничего не найдено';
@@ -284,8 +284,8 @@ class AppL10nRu extends AppL10n {
   String get reportAction => 'Пожаловаться';
 
   @override
-  String get contactsRequireAuth =>
-      'Контакты доступны после входа и обмена контактами';
+  String get specialistOrderHint =>
+      'Чат откроется, когда мастер откликнется на ваш заказ, телефон — после обмена контактами';
 
   @override
   String get chatOpensAfterBid => 'Чат откроется после отклика';
@@ -392,6 +392,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get fillRequiredFields => 'Заполните обязательные поля';
+
+  @override
+  String get orderPageTitle => 'Заказ';
 
   @override
   String get myOrdersTitle => 'Мои заказы';
@@ -521,6 +524,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get bidMessageHint => 'Когда сможете приехать, что входит в цену…';
+
+  @override
+  String get bidMessageRequired => 'Напишите комментарий клиенту';
 
   @override
   String get bidSubmit => 'Отправить отклик';

@@ -46,8 +46,8 @@ class DemoChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread?> threadForOrder(String orderId) async {
+  Future<ChatThread?> threadForOrder(String orderId, {String? specialistId}) async {
     if (_store.currentUser == null) throw const UnauthorizedFailure();
-    return _store.threadForOrder(orderId);
+    return _store.threadForOrder(orderId, specialistId: specialistId);
   }
 }

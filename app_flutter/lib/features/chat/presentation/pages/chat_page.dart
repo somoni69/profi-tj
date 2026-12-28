@@ -108,6 +108,15 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     _startPolling();
   }
 
+  /// Клавиатура сжимает список снизу. Если читали конец переписки, остаёмся в
+  /// конце: иначе сообщение, на которое отвечают, уходит под клавиатуру.
+  @override
+  void didChangeMetrics() {
+    if (!mounted || !_readyForOlder || _olderInFlight) return;
+    // Раскладка ещё прежняя — _nearBottom отвечает про состояние «до».
+    if (_scrollController.hasClients && _nearBottom) _jumpToBottom();
+  }
+
   void _startPolling() {
     _poll?.cancel();
     _poll = Timer.periodic(_pollInterval, (_) {
@@ -363,53 +372,66 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
       body: Stack(
         children: [
           Positioned.fill(
-            child: Column(
-              children: [
-                // Отступ под стеклянную шапку.
-                SizedBox(height: 8 + LiquidGlassInsets.top(context)),
-                Expanded(
-                  child: BlocConsumer<ChatCubit, ChatState>(
-                    listener: (context, state) {
-                      final grew = state.messages.length > _knownCount;
-                      final finishedOlder =
-                          _olderInFlight && !state.loadingOlder;
-                      _knownCount = state.messages.length;
-                      if (state.error != null) {
-                        // Отправка не удалась — возвращаем набранный текст.
-                        if (_awaitingSent && _controller.text.isEmpty) {
-                          _controller.text = _pendingText;
-                        }
-                        _awaitingSent = false;
-                        showAppSnackBar(context, state.error!.localized(l10n));
-                      }
-                      if (finishedOlder) {
-                        _restoreAfterOlder();
-                      } else if (!state.loading && state.error == null) {
-                        if (!_readyForOlder) {
-                          _jumpToBottom();
-                        } else if (grew && _nearBottom) {
-                          _animateToBottom();
-                        }
-                      }
-                      _trackNewMessage(context, state);
-                    },
-                    builder: (context, state) {
-                      // Смена состояния (спиннер → переписка) — плавным затуханием.
-                      return AppStateSwitcher(
-                        child: state.loading
-                            ? const LoadingView(key: ValueKey('chat-loading'))
-                            : state.messages.isEmpty
-                            ? EmptyView(
-                                key: const ValueKey('chat-empty'),
-                                message: l10n.messageHint,
-                                icon: Icons.chat_bubble_outline,
-                              )
-                            : _messagesList(context, state, cubit, locale),
-                      );
-                    },
+            // Builder: высоту шапки в padding добавляет Scaffold, снаружи его
+            // первые сообщения оказывались под шапкой.
+            child: Builder(
+              builder: (context) => Column(
+                children: [
+                  // Отступ под стеклянную шапку.
+                  SizedBox(height: 8 + LiquidGlassInsets.top(context)),
+                  Expanded(
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: BlocConsumer<ChatCubit, ChatState>(
+                        listener: (context, state) {
+                          final grew = state.messages.length > _knownCount;
+                          final finishedOlder =
+                              _olderInFlight && !state.loadingOlder;
+                          _knownCount = state.messages.length;
+                          if (state.error != null) {
+                            // Отправка не удалась — возвращаем набранный текст.
+                            if (_awaitingSent && _controller.text.isEmpty) {
+                              _controller.text = _pendingText;
+                            }
+                            _awaitingSent = false;
+                            showAppSnackBar(
+                              context,
+                              state.error!.localized(l10n),
+                            );
+                          }
+                          if (finishedOlder) {
+                            _restoreAfterOlder();
+                          } else if (!state.loading && state.error == null) {
+                            if (!_readyForOlder) {
+                              _jumpToBottom();
+                            } else if (grew && _nearBottom) {
+                              _animateToBottom();
+                            }
+                          }
+                          _trackNewMessage(context, state);
+                        },
+                        builder: (context, state) {
+                          // Смена состояния (спиннер → переписка) — плавным затуханием.
+                          return AppStateSwitcher(
+                            child: state.loading
+                                ? const LoadingView(
+                                    key: ValueKey('chat-loading'),
+                                  )
+                                : state.messages.isEmpty
+                                ? EmptyView(
+                                    key: const ValueKey('chat-empty'),
+                                    message: l10n.messageHint,
+                                    icon: Icons.chat_bubble_outline,
+                                  )
+                                : _messagesList(context, state, cubit, locale),
+                          );
+                        },
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           // Стеклянная панель ввода поверх переписки.

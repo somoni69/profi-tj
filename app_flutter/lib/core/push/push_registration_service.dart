@@ -45,13 +45,20 @@ class PushRegistrationService {
 
   /// Стереть токен с аккаунта при выходе (null на бэкенде).
   Future<void> clear() async {
+    // До запроса, а не после успеха: если сброс не дошёл до сервера, вход
+    // следующего пользователя обязан отправить токен заново — это же снимет
+    // его с прежнего аккаунта.
+    forget();
     try {
       await _sendToken(null);
-      _lastSent = null;
     } catch (_) {
       // Выход важнее: локальная сессия всё равно очистится.
     }
   }
+
+  /// Забыть, что токен отправлен: сессия закончилась без вызова сервера
+  /// (401, удаление аккаунта).
+  void forget() => _lastSent = null;
 
   Future<void> _send(String token) async {
     if (token == _lastSent) return;

@@ -42,8 +42,12 @@ class CreateOrderPage extends StatelessWidget {
               getIt<AuthCubit>(),
               getIt<SharedPreferences>(),
             )..restore();
-            if (initialCategoryId != null) {
-              cubit.setCategory(initialCategoryId!);
+            final category = initialCategoryId;
+            if (category != null && category.isNotEmpty) {
+              // Черновик мог остановиться дальше на другой категории: новую
+              // показываем на первом шаге, а не подменяем молча.
+              if (cubit.state.categoryId != category) cubit.setStep(0);
+              cubit.setCategory(category);
             }
             return cubit;
           },
@@ -120,7 +124,12 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
   void _next() {
     final cubit = context.read<OrderDraftCubit>();
     final state = cubit.state;
-    if (state.step == 0 && state.categoryId == null) {
+    // Корневая ниша (пришли из поиска) — ещё не услуга: заказ на неё сервер
+    // не примет.
+    final isRoot = context.read<CatalogCubit>().state.categories.any(
+      (c) => c.id == state.categoryId && c.children.isNotEmpty,
+    );
+    if (state.step == 0 && (state.categoryId == null || isRoot)) {
       showAppSnackBar(context, context.l10n.fillRequiredFields);
       return;
     }
@@ -150,10 +159,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           );
         } else if (state.publishedOrder != null) {
           showAppSnackBar(context, l10n.orderPublished);
-          leaveTo(
-            GoRouter.of(context),
-            '/order/${state.publishedOrder!.id}',
-          );
+          leaveTo(GoRouter.of(context), '/order/${state.publishedOrder!.id}');
         } else if (state.validationError) {
           showAppSnackBar(context, l10n.fillRequiredFields);
         } else if (state.error != null) {
@@ -172,93 +178,104 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                     onPressed: () => _setStep(state.step - 1),
                   ),
           ),
-          body: Column(
-            children: [
-              SizedBox(height: LiquidGlassInsets.top(context)),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < 3; i++) ...[
-                      Expanded(
-                        child: Column(
-                          children: [
-                            _stepIcon(context, i, state.step),
-                            const SizedBox(height: 2),
-                            Text(
-                              stepTitles[i],
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: BlocBuilder<CatalogCubit, CatalogState>(
-                  builder: (context, catalog) {
-                    // Смена состояния каталога (спиннер → данные) — плавным
-                    // перекрёстным затуханием, а не скачком.
-                    return AppStateSwitcher(
-                      child: _catalogBody(context, catalog, state),
-                    );
-                  },
-                ),
-              ),
-              SafeArea(
-                top: false,
-                child: LiquidGlassSurface(
-                  sigma: LiquidGlassTokens.sigma(
-                    context,
-                    LiquidGlassTokens.blurMd,
+          // Builder: высоту шапки в padding добавляет Scaffold, и снаружи его
+          // отступ был только на статус-бар — шаги уходили под шапку.
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                SizedBox(height: LiquidGlassInsets.top(context)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
                   ),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20),
-                  ),
-                  showShadow: false,
-                  padding: const EdgeInsets.all(16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      key: Key(
-                        state.step == 2
-                            ? 'publish_order_button'
-                            : 'next_step_button',
-                      ),
-                      onPressed: state.publishing
-                          ? null
-                          : (state.step == 2
-                                ? () =>
-                                      context.read<OrderDraftCubit>().publish()
-                                : _next),
-                      // Публикация меняет содержимое кнопки — перекрёстным
-                      // затуханием, а не мгновенным скачком «текст → спиннер».
-                      child: AppStateSwitcher(
-                        child: state.publishing
-                            ? const SizedBox(
-                                key: ValueKey('publishing'),
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(
-                                state.step == 2 ? l10n.publishOrder : l10n.next,
-                                key: const ValueKey('idle'),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < 3; i++) ...[
+                        Expanded(
+                          child: Column(
+                            children: [
+                              _stepIcon(context, i, state.step),
+                              const SizedBox(height: 2),
+                              Text(
+                                stepTitles[i],
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.labelSmall,
                               ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: BlocBuilder<CatalogCubit, CatalogState>(
+                      builder: (context, catalog) {
+                        // Смена состояния каталога (спиннер → данные) — плавным
+                        // перекрёстным затуханием, а не скачком.
+                        return AppStateSwitcher(
+                          child: _catalogBody(context, catalog, state),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: LiquidGlassSurface(
+                    sigma: LiquidGlassTokens.sigma(
+                      context,
+                      LiquidGlassTokens.blurMd,
+                    ),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                    showShadow: false,
+                    padding: const EdgeInsets.all(16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        key: Key(
+                          state.step == 2
+                              ? 'publish_order_button'
+                              : 'next_step_button',
+                        ),
+                        onPressed: state.publishing
+                            ? null
+                            : (state.step == 2
+                                  ? () => context
+                                        .read<OrderDraftCubit>()
+                                        .publish()
+                                  : _next),
+                        // Публикация меняет содержимое кнопки — перекрёстным
+                        // затуханием, а не мгновенным скачком «текст → спиннер».
+                        child: AppStateSwitcher(
+                          child: state.publishing
+                              ? const SizedBox(
+                                  key: ValueKey('publishing'),
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  state.step == 2
+                                      ? l10n.publishOrder
+                                      : l10n.next,
+                                  key: const ValueKey('idle'),
+                                ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -498,9 +515,9 @@ class _CategoryStep extends StatelessWidget {
           ExpansionTile(
             key: Key('draft_category_${category.id}'),
             title: Text(category.nameFor(locale)),
-            initiallyExpanded: category.children.any(
-              (c) => c.id == state.categoryId,
-            ),
+            initiallyExpanded:
+                category.id == state.categoryId ||
+                category.children.any((c) => c.id == state.categoryId),
             children: [
               for (final sub in category.children)
                 ListTile(

@@ -50,7 +50,9 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
             : Colors.white.withValues(alpha: 0.08),
         borderRadius: radius,
         border: Border.all(
-          color: Colors.white.withValues(alpha: solid ? 0 : (light ? 0.40 : 0.18)),
+          color: Colors.white.withValues(
+            alpha: solid ? 0 : (light ? 0.40 : 0.18),
+          ),
         ),
       ),
       child: LayoutBuilder(
@@ -83,17 +85,32 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
                 children: [
                   for (final segment in segments)
                     Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (segment.value == selected) return;
-                          HapticFeedback.selectionClick();
-                          onChanged(segment.value);
-                        },
-                        child: Center(
-                          child: _SegmentLabel(
-                            selected: segment.value == selected,
-                            child: segment.label,
+                      child: Semantics(
+                        button: true,
+                        inMutuallyExclusiveGroup: true,
+                        selected: segment.value == selected,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            if (segment.value == selected) return;
+                            HapticFeedback.selectionClick();
+                            onChanged(segment.value);
+                          },
+                          child: Center(
+                            // Подпись ужимается под сегмент: на 360 dp и с
+                            // крупным шрифтом она вылезала за край.
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _SegmentLabel(
+                                  selected: segment.value == selected,
+                                  child: segment.label,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -134,7 +151,8 @@ class _SegmentLabel extends StatelessWidget {
     return IconTheme(
       data: IconThemeData(color: color, size: 18),
       child: DefaultTextStyle(
-        style: TextStyle(
+        // От темы: голый TextStyle терял шрифт приложения.
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
           fontSize: 13,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           color: color,

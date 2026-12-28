@@ -190,6 +190,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   void _forceLogout() {
+    _forgetPushToken();
     _tokenStorage.clear();
     _prefs.remove(_userKey);
     _clearOfflineCache();
@@ -197,6 +198,7 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _clearSession() async {
+    _forgetPushToken();
     await _tokenStorage.clear();
     await _prefs.remove(_userKey);
     await _clearOfflineCache();
@@ -213,6 +215,12 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _clearPushToken() async {
     if (getIt.isRegistered<PushRegistrationService>()) {
       await getIt<PushRegistrationService>().clear();
+    }
+  }
+
+  void _forgetPushToken() {
+    if (getIt.isRegistered<PushRegistrationService>()) {
+      getIt<PushRegistrationService>().forget();
     }
   }
 

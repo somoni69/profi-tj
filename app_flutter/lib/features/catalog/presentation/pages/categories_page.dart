@@ -198,13 +198,20 @@ class _CategoriesView extends StatelessWidget {
 }
 
 /// Значок ниши по названию: незнакомая ниша получает общий значок.
+///
+/// Берётся первое совпадение, поэтому порядок важен: «сантех» раньше «техник»
+/// (сан-техник-а), а общий «ремонт» — последним, иначе он забирает и бытовую
+/// технику, и «Мелкий бытовой ремонт».
 IconData _categoryIcon(Category category) {
   final name = category.nameFor('ru').toLowerCase();
   const icons = <String, IconData>{
     'сантех': Icons.plumbing,
     'электр': Icons.electrical_services,
+    'клининг': Icons.cleaning_services_outlined,
     'уборк': Icons.cleaning_services_outlined,
-    'ремонт': Icons.format_paint_outlined,
+    'мелкий': Icons.handyman_outlined,
+    'на час': Icons.handyman_outlined,
+    'компьют': Icons.computer_outlined,
     'мебел': Icons.chair_outlined,
     'техник': Icons.kitchen_outlined,
     'перевоз': Icons.local_shipping_outlined,
@@ -212,7 +219,7 @@ IconData _categoryIcon(Category category) {
     'красот': Icons.content_cut,
     'репетит': Icons.school_outlined,
     'авто': Icons.directions_car_outlined,
-    'компьют': Icons.computer_outlined,
+    'ремонт': Icons.format_paint_outlined,
   };
   for (final entry in icons.entries) {
     if (name.contains(entry.key)) return entry.value;

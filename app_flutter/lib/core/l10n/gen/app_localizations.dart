@@ -442,7 +442,7 @@ abstract class AppL10n {
   /// No description provided for @searchHint.
   ///
   /// In ru, this message translates to:
-  /// **'Поиск услуг, например «починить кондиционер»'**
+  /// **'Какая услуга нужна?'**
   String get searchHint;
 
   /// No description provided for @searchNothingFound.
@@ -577,11 +577,11 @@ abstract class AppL10n {
   /// **'Пожаловаться'**
   String get reportAction;
 
-  /// No description provided for @contactsRequireAuth.
+  /// No description provided for @specialistOrderHint.
   ///
   /// In ru, this message translates to:
-  /// **'Контакты доступны после входа и обмена контактами'**
-  String get contactsRequireAuth;
+  /// **'Чат откроется, когда мастер откликнется на ваш заказ, телефон — после обмена контактами'**
+  String get specialistOrderHint;
 
   /// No description provided for @chatOpensAfterBid.
   ///
@@ -774,6 +774,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Заполните обязательные поля'**
   String get fillRequiredFields;
+
+  /// No description provided for @orderPageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заказ'**
+  String get orderPageTitle;
 
   /// No description provided for @myOrdersTitle.
   ///
@@ -990,6 +996,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Когда сможете приехать, что входит в цену…'**
   String get bidMessageHint;
+
+  /// No description provided for @bidMessageRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напишите комментарий клиенту'**
+  String get bidMessageRequired;
 
   /// No description provided for @bidSubmit.
   ///

@@ -27,9 +27,7 @@ class FeedPage extends StatelessWidget {
     final l10n = context.l10n;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: LiquidGlassAppBar(
-        title: Text(l10n.feedTitle),
-      ),
+      appBar: LiquidGlassAppBar(title: Text(l10n.feedTitle)),
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
         builder: (context, auth) {
@@ -141,30 +139,36 @@ class _FeedView extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Builder(
-                builder: (context) {
-                  // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
-                  return BlocListener<FeedCubit, FeedState>(
-                    // Ошибка догрузки не выбрасывает уже загруженный список:
-                    // сообщаем снекбаром. Ошибка первичной загрузки — снекбаром
-                    // только если список уже есть, иначе её показывает ErrorView.
-                    listenWhen: (previous, current) =>
-                        (current.loadMoreError != null &&
-                            current.loadMoreError != previous.loadMoreError) ||
-                        (current.error != null &&
-                            current.error != previous.error &&
-                            current.orders.isNotEmpty),
-                    listener: (context, state) {
-                      final failure = state.loadMoreError ?? state.error;
-                      if (failure != null) {
-                        showAppSnackBar(context, failure.localized(l10n));
-                      }
-                    },
-                    child: AppStateSwitcher(
-                      child: _content(context, state, cubit),
-                    ),
-                  );
-                },
+              // Отступ под шапку уже взяли фильтры: списку он не нужен.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: Builder(
+                  builder: (context) {
+                    // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
+                    return BlocListener<FeedCubit, FeedState>(
+                      // Ошибка догрузки не выбрасывает уже загруженный список:
+                      // сообщаем снекбаром. Ошибка первичной загрузки — снекбаром
+                      // только если список уже есть, иначе её показывает ErrorView.
+                      listenWhen: (previous, current) =>
+                          (current.loadMoreError != null &&
+                              current.loadMoreError !=
+                                  previous.loadMoreError) ||
+                          (current.error != null &&
+                              current.error != previous.error &&
+                              current.orders.isNotEmpty),
+                      listener: (context, state) {
+                        final failure = state.loadMoreError ?? state.error;
+                        if (failure != null) {
+                          showAppSnackBar(context, failure.localized(l10n));
+                        }
+                      },
+                      child: AppStateSwitcher(
+                        child: _content(context, state, cubit),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],

@@ -29,10 +29,29 @@ class BidCardWidget extends StatelessWidget {
       bid.specialistPhone != null &&
       (bid.status == BidStatus.contactsExchanged || bid.status == BidStatus.accepted);
 
+  Widget _slot(bool stacked, Widget button) => stacked
+      ? SizedBox(width: double.infinity, child: button)
+      : Expanded(child: button);
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final specialist = bid.specialist;
+    final stackButtons = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final chooseButton = onChoose == null
+        ? null
+        : FilledButton(
+            key: Key('choose_bid_${bid.id}'),
+            onPressed: busy ? null : onChoose,
+            child: Text(l10n.chooseSpecialist, textAlign: TextAlign.center),
+          );
+    final writeButton = onWrite == null
+        ? null
+        : OutlinedButton(
+            key: Key('write_bid_${bid.id}'),
+            onPressed: onWrite,
+            child: Text(l10n.writeMessage),
+          );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -55,15 +74,27 @@ class BidCardWidget extends StatelessWidget {
                         specialist?.name ?? '',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      if (specialist != null)
-                        RatingRow(
-                          rating: specialist.ratingAvg,
-                          reviewsCount: specialist.reviewsCount,
+                      // Рейтинг и бейдж переносятся, а не делят строку с
+                      // именем: на 360 dp и крупном шрифте им было тесно.
+                      if (specialist != null) ...[
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            RatingRow(
+                              rating: specialist.ratingAvg,
+                              reviewsCount: specialist.reviewsCount,
+                            ),
+                            if (specialist.isVerifiedPassport)
+                              const PassportBadge(),
+                          ],
                         ),
+                      ],
                     ],
                   ),
                 ),
-                if (specialist?.isVerifiedPassport ?? false) const PassportBadge(),
               ],
             ),
             if (bid.proposedPrice != null) ...[
@@ -142,24 +173,15 @@ class BidCardWidget extends StatelessWidget {
             ],
             if (onChoose != null || onWrite != null) ...[
               const SizedBox(height: 12),
-              Row(
+              // Крупный шрифт: рядом кнопкам тесно, слово рвётся пополам.
+              Flex(
+                direction: stackButtons ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (onChoose != null)
-                    Expanded(
-                      child: FilledButton(
-                        key: Key('choose_bid_${bid.id}'),
-                        onPressed: busy ? null : onChoose,
-                        child: Text(l10n.chooseSpecialist),
-                      ),
-                    ),
-                  if (onChoose != null && onWrite != null) const SizedBox(width: 12),
-                  if (onWrite != null)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: onWrite,
-                        child: Text(l10n.writeMessage),
-                      ),
-                    ),
+                  if (chooseButton != null) _slot(stackButtons, chooseButton),
+                  if (chooseButton != null && writeButton != null)
+                    const SizedBox(width: 12, height: 12),
+                  if (writeButton != null) _slot(stackButtons, writeButton),
                 ],
               ),
             ],

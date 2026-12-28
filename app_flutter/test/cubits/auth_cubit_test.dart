@@ -5,6 +5,8 @@ import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/session_events.dart';
 import 'package:profi_tj/core/network/token_storage.dart';
+import 'package:profi_tj/core/push/push_registration_service.dart';
+import 'package:profi_tj/core/push/push_token_provider.dart';
 import 'package:profi_tj/features/auth/domain/auth_repository.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
@@ -57,6 +59,27 @@ void main() {
       expect(auth.state.status, AuthStatus.guest);
       expect(await getIt<TokenStorage>().readToken(), isNull);
       expect(getIt<SharedPreferences>().getString('auth_user_json'), isNull);
+    });
+
+    test('после 401 вход в том же запуске снова отправляет push-токен', () async {
+      final sent = <String?>[];
+      if (getIt.isRegistered<PushRegistrationService>()) {
+        await getIt.unregister<PushRegistrationService>();
+      }
+      final push = PushRegistrationService(
+        provider: _FixedPushTokenProvider(),
+        sendToken: (token) async => sent.add(token),
+      );
+      getIt.registerSingleton<PushRegistrationService>(push);
+
+      await loginDemo();
+      await Future<void>.delayed(Duration.zero);
+      getIt<SessionEvents>().emitUnauthorized();
+      await Future<void>.delayed(Duration.zero);
+      await loginDemo(phone: '+992900000000');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(sent, ['token-1', 'token-1']);
     });
 
     test('недоступная сеть при bootstrap не стирает токен и сессию', () async {
@@ -304,3 +327,14 @@ void main() {
 }
 
 class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _FixedPushTokenProvider implements PushTokenProvider {
+  @override
+  Future<void> requestPermission() async {}
+
+  @override
+  Future<String?> getToken() async => 'token-1';
+
+  @override
+  Stream<String> get onTokenRefresh => const Stream.empty();
+}

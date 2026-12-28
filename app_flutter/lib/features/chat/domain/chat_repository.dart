@@ -34,5 +34,9 @@ abstract interface class ChatRepository {
   /// Серверный фильтр `GET /chats?order_id=` внутри participant-scope.
   /// `null` — чата ещё нет: сервер создаёт его после отклика/обмена
   /// контактами, поэтому отсутствие треда — штатное состояние, а не ошибка.
-  Future<ChatThread?> threadForOrder(String orderId);
+  ///
+  /// [specialistId] обязателен клиенту: у заказа с несколькими откликами
+  /// отдельный тред на каждого мастера, и без фильтра первым придёт самый
+  /// свежий — сообщение ушло бы не тому человеку.
+  Future<ChatThread?> threadForOrder(String orderId, {String? specialistId});
 }

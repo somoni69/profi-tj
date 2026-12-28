@@ -11,7 +11,10 @@ import '../helpers/harness.dart';
 /// Чат-репозиторий из провайдера: тред по заказу всегда есть.
 class _ProviderChatRepository implements ChatRepository {
   @override
-  Future<ChatThread?> threadForOrder(String orderId) async => ChatThread(
+  Future<ChatThread?> threadForOrder(
+    String orderId, {
+    String? specialistId,
+  }) async => ChatThread(
     id: 'chat-from-provider',
     orderId: orderId,
     orderTitle: 'Заказ',

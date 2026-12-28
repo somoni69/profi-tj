@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/glass/liquid_glass.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
@@ -41,9 +42,7 @@ class _SpecialistsView extends StatelessWidget {
     final l10n = context.l10n;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: LiquidGlassAppBar(
-        title: Text(l10n.specialistsTitle),
-      ),
+      appBar: LiquidGlassAppBar(title: Text(l10n.specialistsTitle)),
       body: BlocListener<SpecialistListCubit, SpecialistListState>(
         // Ошибка догрузки не выбрасывает уже загруженный список: снекбар.
         listenWhen: (previous, current) =>
@@ -106,48 +105,65 @@ class _SpecialistsView extends StatelessWidget {
           ),
         ),
         Expanded(
-          // Переход «пусто ↔ список» — с затуханием. Фильтры живут выше и
-          // в переключении не участвуют, поэтому в дереве всегда ровно одна
-          // строка фильтров.
-          child: AppStateSwitcher(
-            child: isEmpty
-                ? EmptyView(
-                    key: const ValueKey('specialists-empty-view'),
-                    message: l10n.noSpecialists,
-                    icon: Icons.person_search,
-                  )
-                : RevealList(
-                    key: const ValueKey('specialists-list'),
-                    padding: LiquidGlassInsets.content(context),
-                    itemCount:
-                        state.specialists.length + (state.hasMore ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index == state.specialists.length) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: OutlinedButton(
-                            onPressed: state.loadingMore
-                                ? null
-                                : () => context
-                                      .read<SpecialistListCubit>()
-                                      .loadMore(),
-                            child: state.loadingMore
-                                ? const SizedBox(
-                                    height: 18,
-                                    width: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : Text(l10n.loadMore),
-                          ),
-                        );
-                      }
-                      return SpecialistCardWidget(
-                        specialist: state.specialists[index],
-                      );
-                    },
-                  ),
+          // Отступ под шапку уже взяла строка фильтра: без removePadding
+          // список добавлял его второй раз, и под фильтром зияла пустота.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            // Переход «пусто ↔ список» — с затуханием. Фильтры живут выше и
+            // в переключении не участвуют, поэтому в дереве всегда ровно одна
+            // строка фильтров.
+            child: AppStateSwitcher(
+              child: isEmpty
+                  ? EmptyView(
+                      key: const ValueKey('specialists-empty-view'),
+                      message: l10n.noSpecialists,
+                      icon: Icons.person_search,
+                      // Мастеров нет — заказ всё равно можно опубликовать.
+                      action: FilledButton.icon(
+                        key: const Key('specialists_empty_create_order'),
+                        onPressed: () => context.push(
+                          '/order/create?categoryId=${cubit.categoryId ?? ''}',
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.createOrder),
+                      ),
+                    )
+                  : Builder(
+                      key: const ValueKey('specialists-list'),
+                      builder: (context) => RevealList(
+                        padding: LiquidGlassInsets.content(context),
+                        itemCount:
+                            state.specialists.length + (state.hasMore ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == state.specialists.length) {
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton(
+                                onPressed: state.loadingMore
+                                    ? null
+                                    : () => context
+                                          .read<SpecialistListCubit>()
+                                          .loadMore(),
+                                child: state.loadingMore
+                                    ? const SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Text(l10n.loadMore),
+                              ),
+                            );
+                          }
+                          return SpecialistCardWidget(
+                            specialist: state.specialists[index],
+                          );
+                        },
+                      ),
+                    ),
+            ),
           ),
         ),
       ],
