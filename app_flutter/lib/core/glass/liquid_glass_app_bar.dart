@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../a11y/large_text.dart';
+import '../l10n/l10n.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -31,6 +34,7 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
         (automaticallyImplyLeading &&
                 (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
             ? IconButton(
+                tooltip: context.l10n.back,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.maybePop(context),
               )
@@ -66,7 +70,22 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  child: title,
+                  // Как у штатного AppBar: TalkBack называет экран при открытии,
+                  // а крупный шрифт растёт до предела высоты шапки.
+                  child: Semantics(
+                    header: true,
+                    namesRoute: defaultTargetPlatform == TargetPlatform.iOS
+                        ? null
+                        : true,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.34,
+                      child: switch (title) {
+                        Text(data: final data?, style: null) =>
+                          WholeWordsText(data, singleLine: true),
+                        _ => title,
+                      },
+                    ),
+                  ),
                 ),
               ),
               trailing: actions == null

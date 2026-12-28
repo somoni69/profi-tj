@@ -2,10 +2,12 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
 
 /// Карточка заказа в ленте специалиста: бюджет, срочность, район.
@@ -40,7 +42,9 @@ class OrderCardWidget extends StatelessWidget {
     final scheme = theme.colorScheme;
     return PressableScale(
       child: Card(
-        child: InkWell(
+        child: Semantics(
+          button: onTap != null,
+          child: InkWell(
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -51,7 +55,7 @@ class OrderCardWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
+                      child: WholeWordsText(
                         order.title,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -77,7 +81,7 @@ class OrderCardWidget extends StatelessWidget {
                 Text(
                   order.budget == null
                       ? l10n.budgetNegotiable
-                      : l10n.budgetTjs(formatMoney(order.budget!)),
+                      : l10n.budgetTjs(formatSomoni(order.budget!)),
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontSize: 18,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -88,33 +92,45 @@ class OrderCardWidget extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (category.isNotEmpty) Chip(label: Text(category)),
-                    Chip(label: Text(urgencyLabel(l10n, order.urgency))),
+                    if (category.isNotEmpty) LabelChip(category),
+                    LabelChip(urgencyLabel(l10n, order.urgency)),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.location_on_outlined,
-                      size: 16,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        [
-                          city,
-                          district,
-                        ].where((s) => s != null && s.isNotEmpty).join(', '),
+                // Wrap: с крупным шрифтом дата уходит вниз, а не сжимает город.
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              [city, district]
+                                  .where((s) => s != null && s.isNotEmpty)
+                                  .join(', '),
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        formatDate(order.createdAt, locale),
                         style: theme.textTheme.bodySmall,
                       ),
-                    ),
-                    Text(
-                      formatDate(order.createdAt, locale),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (trailing != null) ...[
                   const SizedBox(height: 12),
@@ -123,6 +139,7 @@ class OrderCardWidget extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

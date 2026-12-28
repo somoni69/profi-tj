@@ -4,6 +4,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 /// Диалог смены имени. Закрывается, только когда сервер сохранил имя.
@@ -22,17 +23,6 @@ Future<bool> showDeleteAccountDialog(BuildContext context) async =>
       builder: (_) => const _DeleteAccountDialog(),
     ) ??
     false;
-
-class _BusyIndicator extends StatelessWidget {
-  const _BusyIndicator();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-    width: 20,
-    height: 20,
-    child: CircularProgressIndicator(strokeWidth: 2),
-  );
-}
 
 /// Диалог владеет контроллером: dispose — после анимации закрытия.
 class _EditNameDialog extends StatefulWidget {
@@ -102,7 +92,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
         decoration: InputDecoration(
           labelText: l10n.nameLabel,
           errorText: _error,
-          errorMaxLines: 4,
+          errorMaxLines: 6,
         ),
         onChanged: (_) {
           if (_error != null) setState(() => _error = null);
@@ -117,7 +107,7 @@ class _EditNameDialogState extends State<_EditNameDialog> {
         FilledButton(
           key: const Key('edit_name_save'),
           onPressed: _saving ? null : _submit,
-          child: _saving ? const _BusyIndicator() : Text(l10n.save),
+          child: _saving ? const BusyIndicator() : Text(l10n.save),
         ),
       ],
     );
@@ -172,13 +162,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             Text(l10n.deleteAccountConfirm),
             if (error != null) ...[
               const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  error.localized(l10n),
-                  style: TextStyle(color: scheme.error),
-                ),
-              ),
+              LiveErrorText(error.localized(l10n)),
             ],
           ],
         ),
@@ -197,7 +181,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             ),
             onPressed: _deleting ? null : _delete,
             child: _deleting
-                ? const _BusyIndicator()
+                ? const BusyIndicator()
                 : Text(error == null ? l10n.delete : l10n.retry),
           ),
         ],

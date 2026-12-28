@@ -48,7 +48,7 @@ void main() {
 
     await _requestCode(tester, '+992 +992901234567');
 
-    expect(find.text('Код отправлен на +992901234567'), findsOneWidget);
+    expect(find.text('Код отправлен на +992 90 123 45 67'), findsOneWidget);
   });
 
   testWidgets('поля подсказывают номер и код из SMS', (tester) async {
@@ -67,7 +67,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(
       tester.getSemantics(find.byKey(const Key('code_field'))).label,
-      'Введите код',
+      'Введите код из 4 цифр',
     );
   });
 

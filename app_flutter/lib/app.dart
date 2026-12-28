@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/a11y/large_text.dart';
 import 'core/di/injection.dart';
 import 'core/glass/liquid_glass.dart';
 import 'core/l10n/l10n.dart';
@@ -110,7 +111,9 @@ class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
                 builder: (context, ready) => ServiceSplash(
                   ready: ready,
                   child: LiquidGlassBackdrop(
-                    child: child ?? const SizedBox.shrink(),
+                    child: AppTextScale(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               ),

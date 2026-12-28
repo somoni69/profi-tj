@@ -15,6 +15,18 @@ String formatMoney(num value) {
   return '${negative ? '-' : ''}$units.$fraction';
 }
 
+/// Сумма для человека: «7», «1 500», «12,50» — без копеек, когда их нет.
+/// Слово «сомони» добавляют строки l10n.
+String formatSomoni(num value) {
+  final parts = formatMoney(value).split('.');
+  // Неразрывный пробел: «1 500» не переносится посередине.
+  final units = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+$)'),
+    (_) => '\u00A0',
+  );
+  return parts.last == '00' ? units : '$units,${parts.last}';
+}
+
 double? parseMoney(String? raw) {
   if (raw == null) return null;
   // Пробелы — разделители тысяч в пользовательском вводе ("1 500,50").

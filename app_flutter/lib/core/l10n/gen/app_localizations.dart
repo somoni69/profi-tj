@@ -208,13 +208,13 @@ abstract class AppL10n {
   /// No description provided for @priceFrom.
   ///
   /// In ru, this message translates to:
-  /// **'от {amount} с.'**
+  /// **'от {amount} сомони'**
   String priceFrom(String amount);
 
   /// No description provided for @amountTjs.
   ///
   /// In ru, this message translates to:
-  /// **'{amount} с.'**
+  /// **'{amount} сомони'**
   String amountTjs(String amount);
 
   /// No description provided for @onboardingTitle.
@@ -226,7 +226,7 @@ abstract class AppL10n {
   /// No description provided for @onboardingSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сантехники, электрики, клининг, репетиторы — мастера с проверенным паспортом в вашем городе.'**
+  /// **'Сантехники, электрики, уборка, репетиторы в вашем городе. У мастеров с проверенным паспортом — знак «Проверено».'**
   String get onboardingSubtitle;
 
   /// No description provided for @chooseLanguage.
@@ -274,7 +274,7 @@ abstract class AppL10n {
   /// No description provided for @phoneInvalid.
   ///
   /// In ru, this message translates to:
-  /// **'Введите номер в формате +992XXXXXXXXX'**
+  /// **'Введите номер полностью: +992 и 9 цифр'**
   String get phoneInvalid;
 
   /// No description provided for @sendCode.
@@ -286,7 +286,7 @@ abstract class AppL10n {
   /// No description provided for @otpTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Введите код'**
+  /// **'Введите код из 4 цифр'**
   String get otpTitle;
 
   /// No description provided for @otpSentTo.
@@ -310,43 +310,43 @@ abstract class AppL10n {
   /// No description provided for @verifyCode.
   ///
   /// In ru, this message translates to:
-  /// **'Подтвердить'**
+  /// **'Войти'**
   String get verifyCode;
 
   /// No description provided for @resendCode.
   ///
   /// In ru, this message translates to:
-  /// **'Отправить код повторно через {seconds} с'**
+  /// **'Новый код — через {seconds} сек.'**
   String resendCode(int seconds);
 
   /// No description provided for @resendCodeNow.
   ///
   /// In ru, this message translates to:
-  /// **'Отправить код повторно'**
+  /// **'Отправить код ещё раз'**
   String get resendCodeNow;
 
   /// No description provided for @resendCodeIn.
   ///
   /// In ru, this message translates to:
-  /// **'Отправить код повторно через {time}'**
+  /// **'Новый код — через {time}'**
   String resendCodeIn(String time);
 
   /// No description provided for @authChannelTelegram.
   ///
   /// In ru, this message translates to:
-  /// **'Код отправлен в Telegram'**
+  /// **'Ищите код в приложении Telegram'**
   String get authChannelTelegram;
 
   /// No description provided for @authChannelSms.
   ///
   /// In ru, this message translates to:
-  /// **'Код отправлен по SMS'**
+  /// **'Ищите код в SMS'**
   String get authChannelSms;
 
   /// No description provided for @authHeroTagline.
   ///
   /// In ru, this message translates to:
-  /// **'Мастера с проверенным паспортом — рядом с вами'**
+  /// **'Мастера для дома и учёбы — рядом с вами'**
   String get authHeroTagline;
 
   /// No description provided for @authPhoneSubtitle.
@@ -370,7 +370,7 @@ abstract class AppL10n {
   /// No description provided for @authBenefitFast.
   ///
   /// In ru, this message translates to:
-  /// **'Отклик за минуты'**
+  /// **'Заказ — бесплатно'**
   String get authBenefitFast;
 
   /// No description provided for @changeNumber.
@@ -430,7 +430,7 @@ abstract class AppL10n {
   /// No description provided for @searchNothingFound.
   ///
   /// In ru, this message translates to:
-  /// **'Ничего не найдено'**
+  /// **'Такой услуги не нашли. Попробуйте другое слово'**
   String get searchNothingFound;
 
   /// No description provided for @searchClear.
@@ -448,7 +448,7 @@ abstract class AppL10n {
   /// No description provided for @createOrderHint.
   ///
   /// In ru, this message translates to:
-  /// **'Опишите задачу — мастера откликнутся сами'**
+  /// **'Опишите, что нужно сделать, — мастера откликнутся сами. Для вас это бесплатно'**
   String get createOrderHint;
 
   /// No description provided for @specialistsTitle.
@@ -484,7 +484,7 @@ abstract class AppL10n {
   /// No description provided for @noSpecialists.
   ///
   /// In ru, this message translates to:
-  /// **'В этой категории пока нет мастеров'**
+  /// **'По этой услуге пока нет мастеров'**
   String get noSpecialists;
 
   /// No description provided for @noSpecialistsInCity.
@@ -505,6 +505,12 @@ abstract class AppL10n {
   /// **'Проверено'**
   String get passportVerified;
 
+  /// No description provided for @ratingLabel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Рейтинг {rating} из 5'**
+  String ratingLabel(String rating);
+
   /// No description provided for @reviewsCount.
   ///
   /// In ru, this message translates to:
@@ -514,7 +520,7 @@ abstract class AppL10n {
   /// No description provided for @experienceYears.
   ///
   /// In ru, this message translates to:
-  /// **'{years, plural, one{Опыт {years} год} few{Опыт {years} года} many{Опыт {years} лет} other{Опыт {years} года}}'**
+  /// **'{years, plural, =0{Опыт не указан} one{Опыт {years} год} few{Опыт {years} года} many{Опыт {years} лет} other{Опыт {years} года}}'**
   String experienceYears(int years);
 
   /// No description provided for @aboutSpecialist.
@@ -532,7 +538,7 @@ abstract class AppL10n {
   /// No description provided for @portfolioTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Портфолио'**
+  /// **'Фото работ'**
   String get portfolioTitle;
 
   /// No description provided for @reviewsTitle.
@@ -574,13 +580,13 @@ abstract class AppL10n {
   /// No description provided for @specialistOrderHint.
   ///
   /// In ru, this message translates to:
-  /// **'Чат откроется, когда мастер откликнется на ваш заказ, телефон — после обмена контактами'**
+  /// **'Сначала создайте заказ. Когда мастер откликнется, вы сможете написать ему, а когда выберете его — увидите телефон'**
   String get specialistOrderHint;
 
   /// No description provided for @chatOpensAfterBid.
   ///
   /// In ru, this message translates to:
-  /// **'Чат откроется после отклика'**
+  /// **'Написать можно, когда мастер откликнется на ваш заказ'**
   String get chatOpensAfterBid;
 
   /// No description provided for @availableNow.
@@ -598,7 +604,7 @@ abstract class AppL10n {
   /// No description provided for @completedOrders.
   ///
   /// In ru, this message translates to:
-  /// **'{count, plural, one{Выполнен {count} заказ} few{Выполнено {count} заказа} many{Выполнено {count} заказов} other{Выполнено {count} заказа}}'**
+  /// **'{count, plural, =0{Выполненных заказов пока нет} one{Выполнен {count} заказ} few{Выполнено {count} заказа} many{Выполнено {count} заказов} other{Выполнено {count} заказа}}'**
   String completedOrders(int count);
 
   /// No description provided for @newOrderTitle.
@@ -610,7 +616,7 @@ abstract class AppL10n {
   /// No description provided for @stepCategory.
   ///
   /// In ru, this message translates to:
-  /// **'Категория'**
+  /// **'Услуга'**
   String get stepCategory;
 
   /// No description provided for @stepDetails.
@@ -625,28 +631,34 @@ abstract class AppL10n {
   /// **'Место и время'**
   String get stepPlaceTime;
 
+  /// No description provided for @stepProgress.
+  ///
+  /// In ru, this message translates to:
+  /// **'Шаг {index} из {total}: {title}'**
+  String stepProgress(int index, int total, String title);
+
   /// No description provided for @orderTitleLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Заголовок'**
+  /// **'Что нужно сделать'**
   String get orderTitleLabel;
 
   /// No description provided for @orderTitleHint.
   ///
   /// In ru, this message translates to:
-  /// **'Например: установить кондиционер Gree 12'**
+  /// **'Например: починить кран'**
   String get orderTitleHint;
 
   /// No description provided for @orderDescriptionLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Описание задачи'**
+  /// **'Подробности'**
   String get orderDescriptionLabel;
 
   /// No description provided for @orderDescriptionHint.
   ///
   /// In ru, this message translates to:
-  /// **'Что нужно сделать, детали, материалы…'**
+  /// **'Что случилось, размеры, нужны ли материалы…'**
   String get orderDescriptionHint;
 
   /// No description provided for @orderCategoryRequired.
@@ -658,13 +670,13 @@ abstract class AppL10n {
   /// No description provided for @orderTitleRequired.
   ///
   /// In ru, this message translates to:
-  /// **'Напишите заголовок'**
+  /// **'Напишите, что нужно сделать'**
   String get orderTitleRequired;
 
   /// No description provided for @orderDescriptionRequired.
   ///
   /// In ru, this message translates to:
-  /// **'Опишите задачу'**
+  /// **'Напишите подробности'**
   String get orderDescriptionRequired;
 
   /// No description provided for @orderCityRequired.
@@ -676,7 +688,7 @@ abstract class AppL10n {
   /// No description provided for @addPhotos.
   ///
   /// In ru, this message translates to:
-  /// **'Добавить фото (до 5)'**
+  /// **'Фото (необязательно)'**
   String get addPhotos;
 
   /// No description provided for @addPhoto.
@@ -694,13 +706,13 @@ abstract class AppL10n {
   /// No description provided for @photosLimit.
   ///
   /// In ru, this message translates to:
-  /// **'Максимум 5 фото'**
+  /// **'До 5 фото. Мастер увидит их, когда вы откроете ему контакты'**
   String get photosLimit;
 
   /// No description provided for @photoCompressed.
   ///
   /// In ru, this message translates to:
-  /// **'Фото сжимается до 300 КБ'**
+  /// **'Уменьшаем фото, чтобы заказ ушёл быстрее'**
   String get photoCompressed;
 
   /// No description provided for @photosUnavailable.
@@ -715,6 +727,12 @@ abstract class AppL10n {
   /// **'Открыть фото {index} из {total}'**
   String openPhoto(int index, int total);
 
+  /// No description provided for @photoPosition.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото {index} из {total}'**
+  String photoPosition(int index, int total);
+
   /// No description provided for @photoLoadFailed.
   ///
   /// In ru, this message translates to:
@@ -724,14 +742,20 @@ abstract class AppL10n {
   /// No description provided for @addressLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Адрес'**
+  /// **'Адрес (необязательно)'**
   String get addressLabel;
 
   /// No description provided for @addressHint.
   ///
   /// In ru, this message translates to:
-  /// **'Улица, дом, квартира'**
+  /// **'Улица или ориентир'**
   String get addressHint;
+
+  /// No description provided for @addressNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Адрес увидят все мастера. Номер квартиры сообщите позже, в чате'**
+  String get addressNotice;
 
   /// No description provided for @desiredDateLabel.
   ///
@@ -760,7 +784,7 @@ abstract class AppL10n {
   /// No description provided for @urgencyLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Срочность'**
+  /// **'Когда нужно'**
   String get urgencyLabel;
 
   /// No description provided for @urgencyUrgent.
@@ -778,19 +802,19 @@ abstract class AppL10n {
   /// No description provided for @urgencyFlexible.
   ///
   /// In ru, this message translates to:
-  /// **'Гибкие сроки'**
+  /// **'Не срочно'**
   String get urgencyFlexible;
 
   /// No description provided for @budgetLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Бюджет, сомони'**
+  /// **'Бюджет, сомони (необязательно)'**
   String get budgetLabel;
 
   /// No description provided for @budgetHint.
   ///
   /// In ru, this message translates to:
-  /// **'Например 300 (необязательно)'**
+  /// **'Например, 300'**
   String get budgetHint;
 
   /// No description provided for @orderBudgetInvalid.
@@ -808,19 +832,19 @@ abstract class AppL10n {
   /// No description provided for @publishRequiresAuth.
   ///
   /// In ru, this message translates to:
-  /// **'Для публикации нужен вход'**
+  /// **'Чтобы опубликовать заказ, войдите. Всё, что вы заполнили, сохранится'**
   String get publishRequiresAuth;
 
   /// No description provided for @publishAfterLogin.
   ///
   /// In ru, this message translates to:
-  /// **'Вы вошли. Осталось опубликовать заказ'**
+  /// **'Вы вошли. Нажмите «Опубликовать заказ»'**
   String get publishAfterLogin;
 
   /// No description provided for @orderPublished.
   ///
   /// In ru, this message translates to:
-  /// **'Заказ опубликован! Мастера скоро откликнутся.'**
+  /// **'Заказ опубликован! Отклики мастеров появятся на этом экране'**
   String get orderPublished;
 
   /// No description provided for @orderPageTitle.
@@ -886,8 +910,14 @@ abstract class AppL10n {
   /// No description provided for @noBidsYet.
   ///
   /// In ru, this message translates to:
-  /// **'Откликов пока нет — мастера увидят ваш заказ в ленте'**
+  /// **'Откликов пока нет. Мастера уже видят ваш заказ. Потяните экран вниз, чтобы обновить'**
   String get noBidsYet;
+
+  /// No description provided for @noBidsClosed.
+  ///
+  /// In ru, this message translates to:
+  /// **'На этот заказ никто не откликнулся'**
+  String get noBidsClosed;
 
   /// No description provided for @chooseSpecialist.
   ///
@@ -916,7 +946,7 @@ abstract class AppL10n {
   /// No description provided for @cancelOrderConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Отменить заказ? Неотвеченные отклики будут возвращены мастерам.'**
+  /// **'Мастера больше не увидят этот заказ. Вернуть его нельзя, но можно создать новый. Для вас это бесплатно.'**
   String get cancelOrderConfirm;
 
   /// No description provided for @cancelOrderInProgressConfirm.
@@ -934,7 +964,7 @@ abstract class AppL10n {
   /// No description provided for @specialistChosen.
   ///
   /// In ru, this message translates to:
-  /// **'Мастер выбран! Контакты открыты.'**
+  /// **'Мастер выбран! Теперь можно позвонить или написать ему'**
   String get specialistChosen;
 
   /// No description provided for @openContactsAction.
@@ -958,25 +988,25 @@ abstract class AppL10n {
   /// No description provided for @contactOpenCostNotice.
   ///
   /// In ru, this message translates to:
-  /// **'Если клиент откроет контакты или выберет вас, с вашего баланса спишется {amount} сомони'**
+  /// **'Если клиент откроет контакты или выберет вас, спишется ещё {amount} сомони'**
   String contactOpenCostNotice(String amount);
 
   /// No description provided for @proposedPrice.
   ///
   /// In ru, this message translates to:
-  /// **'Цена: {amount} с.'**
+  /// **'Цена: {amount} сомони'**
   String proposedPrice(String amount);
 
   /// No description provided for @budgetTjs.
   ///
   /// In ru, this message translates to:
-  /// **'Бюджет: {amount} с.'**
+  /// **'Бюджет: {amount} сомони'**
   String budgetTjs(String amount);
 
   /// No description provided for @budgetNegotiable.
   ///
   /// In ru, this message translates to:
-  /// **'Бюджет: договорная'**
+  /// **'Цена договорная'**
   String get budgetNegotiable;
 
   /// No description provided for @completeOrder.
@@ -1009,6 +1039,12 @@ abstract class AppL10n {
   /// **'Оценка'**
   String get reviewRating;
 
+  /// No description provided for @reviewRatingValue.
+  ///
+  /// In ru, this message translates to:
+  /// **'{rating} из 5'**
+  String reviewRatingValue(int rating);
+
   /// No description provided for @reviewComment.
   ///
   /// In ru, this message translates to:
@@ -1030,7 +1066,7 @@ abstract class AppL10n {
   /// No description provided for @noFeedOrdersHint.
   ///
   /// In ru, this message translates to:
-  /// **'Пока нет заказов по вашим услугам. В ленту попадают только заказы тех категорий, что есть в анкете.'**
+  /// **'Пока нет заказов по вашим услугам. Здесь появляются только заказы на услуги из вашей анкеты.'**
   String get noFeedOrdersHint;
 
   /// No description provided for @noFeedOrdersFiltered.
@@ -1060,7 +1096,7 @@ abstract class AppL10n {
   /// No description provided for @filterCategory.
   ///
   /// In ru, this message translates to:
-  /// **'Категория'**
+  /// **'Услуга'**
   String get filterCategory;
 
   /// No description provided for @bidAction.
@@ -1072,7 +1108,7 @@ abstract class AppL10n {
   /// No description provided for @bidActionWithPrice.
   ///
   /// In ru, this message translates to:
-  /// **'Откликнуться за {amount} с.'**
+  /// **'Откликнуться за {amount} сомони'**
   String bidActionWithPrice(String amount);
 
   /// No description provided for @bidAlreadySent.
@@ -1092,6 +1128,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Спишется {amount} сомони за отклик'**
   String bidCostNotice(String amount);
+
+  /// No description provided for @bidRefundNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернутся, если клиент выберет другого мастера или отменит заказ, не открыв контакты'**
+  String get bidRefundNotice;
 
   /// No description provided for @bidCostUnknown.
   ///
@@ -1114,7 +1156,7 @@ abstract class AppL10n {
   /// No description provided for @bidMessageLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Комментарий клиенту'**
+  /// **'Сообщение клиенту'**
   String get bidMessageLabel;
 
   /// No description provided for @bidMessageHint.
@@ -1126,7 +1168,7 @@ abstract class AppL10n {
   /// No description provided for @bidMessageRequired.
   ///
   /// In ru, this message translates to:
-  /// **'Напишите комментарий клиенту'**
+  /// **'Напишите сообщение клиенту'**
   String get bidMessageRequired;
 
   /// No description provided for @bidSubmit.
@@ -1210,7 +1252,7 @@ abstract class AppL10n {
   /// No description provided for @bidStatusRefunded.
   ///
   /// In ru, this message translates to:
-  /// **'Возврат'**
+  /// **'Деньги возвращены'**
   String get bidStatusRefunded;
 
   /// No description provided for @bidHintSent.
@@ -1240,19 +1282,19 @@ abstract class AppL10n {
   /// No description provided for @bidHintRejected.
   ///
   /// In ru, this message translates to:
-  /// **'Клиент выбрал другого мастера. {amount} с. вернутся на баланс через 48 часов после отклика'**
+  /// **'Клиент выбрал другого мастера. Если он не открывал контакты, {amount} сомони вернутся через 48 часов после отклика'**
   String bidHintRejected(String amount);
 
   /// No description provided for @bidHintRefunded.
   ///
   /// In ru, this message translates to:
-  /// **'{amount} с. вернулись на ваш баланс'**
+  /// **'{amount} сомони вернулись на ваш баланс'**
   String bidHintRefunded(String amount);
 
   /// No description provided for @bidPaid.
   ///
   /// In ru, this message translates to:
-  /// **'Списано: {amount} с.'**
+  /// **'Списано: {amount} сомони'**
   String bidPaid(String amount);
 
   /// No description provided for @walletTitle.
@@ -1276,7 +1318,7 @@ abstract class AppL10n {
   /// No description provided for @bonusFirstNotice.
   ///
   /// In ru, this message translates to:
-  /// **'Бонусный баланс списывается первым'**
+  /// **'Если есть бонусы, сначала спишутся они'**
   String get bonusFirstNotice;
 
   /// No description provided for @transactionsTitle.
@@ -1336,7 +1378,7 @@ abstract class AppL10n {
   /// No description provided for @topupAmountLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Сумма, сомони (мин. 10)'**
+  /// **'Сумма, сомони'**
   String get topupAmountLabel;
 
   /// No description provided for @topupProviderLabel.
@@ -1402,7 +1444,7 @@ abstract class AppL10n {
   /// No description provided for @topupUnsafeUrl.
   ///
   /// In ru, this message translates to:
-  /// **'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.'**
+  /// **'Ссылка на оплату выглядит небезопасно, мы её не открыли. Деньги не списаны'**
   String get topupUnsafeUrl;
 
   /// No description provided for @topupLinkOpenFailed.
@@ -1414,31 +1456,31 @@ abstract class AppL10n {
   /// No description provided for @specialistFeedLockedTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сначала пройдите верификацию'**
+  /// **'Сначала проверим ваш паспорт'**
   String get specialistFeedLockedTitle;
 
   /// No description provided for @specialistFeedLockedMessage.
   ///
   /// In ru, this message translates to:
-  /// **'Лента заказов откроется после проверки паспорта модератором. Загрузите фото паспорта и селфи.'**
+  /// **'Лента заказов откроется после проверки. Нужны два фото: паспорт и вы с паспортом в руках.'**
   String get specialistFeedLockedMessage;
 
   /// No description provided for @specialistFeedLockedCta.
   ///
   /// In ru, this message translates to:
-  /// **'Пройти верификацию'**
+  /// **'Отправить фото на проверку'**
   String get specialistFeedLockedCta;
 
   /// No description provided for @verificationTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Проверка'**
+  /// **'Проверка паспорта'**
   String get verificationTitle;
 
   /// No description provided for @verificationIntro.
   ///
   /// In ru, this message translates to:
-  /// **'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Проверено».'**
+  /// **'Нужны два фото: паспорт РТ и вы с паспортом в руках. Их видит только сотрудник, который проверяет. Клиенты увидят в анкете знак «Проверено».'**
   String get verificationIntro;
 
   /// No description provided for @verificationStatusNone.
@@ -1474,13 +1516,13 @@ abstract class AppL10n {
   /// No description provided for @verificationHintPending.
   ///
   /// In ru, this message translates to:
-  /// **'Модератор проверяет фото. Решение появится на этом экране, ничего отправлять не нужно.'**
+  /// **'Мы проверяем фото. Решение появится на этом экране, ничего отправлять не нужно.'**
   String get verificationHintPending;
 
   /// No description provided for @verificationHintApproved.
   ///
   /// In ru, this message translates to:
-  /// **'Клиенты видят в вашей анкете бейдж «Проверено».'**
+  /// **'Клиенты видят в вашей анкете знак «Проверено».'**
   String get verificationHintApproved;
 
   /// No description provided for @verificationHintRejected.
@@ -1498,7 +1540,7 @@ abstract class AppL10n {
   /// No description provided for @selfiePhoto.
   ///
   /// In ru, this message translates to:
-  /// **'Селфи с паспортом'**
+  /// **'Вы с паспортом в руках'**
   String get selfiePhoto;
 
   /// No description provided for @pickFromGallery.
@@ -1534,19 +1576,19 @@ abstract class AppL10n {
   /// No description provided for @verificationSubmitted.
   ///
   /// In ru, this message translates to:
-  /// **'Документы отправлены на проверку'**
+  /// **'Фото отправлены на проверку'**
   String get verificationSubmitted;
 
   /// No description provided for @attachBothPhotos.
   ///
   /// In ru, this message translates to:
-  /// **'Прикрепите оба фото'**
+  /// **'Добавьте оба фото'**
   String get attachBothPhotos;
 
   /// No description provided for @photosLost.
   ///
   /// In ru, this message translates to:
-  /// **'Фото больше нет в памяти телефона. Прикрепите их заново.'**
+  /// **'Фото больше нет в памяти телефона. Добавьте их заново.'**
   String get photosLost;
 
   /// No description provided for @chatsTitle.
@@ -1558,7 +1600,7 @@ abstract class AppL10n {
   /// No description provided for @noChats.
   ///
   /// In ru, this message translates to:
-  /// **'Чатов пока нет'**
+  /// **'Чатов пока нет. Чат появляется после отклика на заказ'**
   String get noChats;
 
   /// No description provided for @chatEmpty.
@@ -1572,6 +1614,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Сообщение…'**
   String get messageHint;
+
+  /// No description provided for @chatMine.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы'**
+  String get chatMine;
 
   /// No description provided for @attachPhoto.
   ///
@@ -1600,7 +1648,7 @@ abstract class AppL10n {
   /// No description provided for @unreadCount.
   ///
   /// In ru, this message translates to:
-  /// **'{count} новых'**
+  /// **'{count, plural, one{{count} новое сообщение} few{{count} новых сообщения} many{{count} новых сообщений} other{{count} новых сообщения}}'**
   String unreadCount(int count);
 
   /// No description provided for @chatsUnread.
@@ -1714,14 +1762,20 @@ abstract class AppL10n {
   /// No description provided for @switchRoleTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Режим работы'**
+  /// **'Кто вы'**
   String get switchRoleTitle;
+
+  /// No description provided for @roleSpecialistOn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Теперь вы мастер. Заказы — на первой вкладке, услуги и цены — в анкете ниже'**
+  String get roleSpecialistOn;
 
   /// No description provided for @becomeSpecialistPromo.
   ///
   /// In ru, this message translates to:
-  /// **'Станьте усто и откликайтесь на заказы в своём городе'**
-  String get becomeSpecialistPromo;
+  /// **'Умеете чинить, убирать или учить? Выберите «{role}» выше и находите заказы. Отклик платный, цену видно заранее'**
+  String becomeSpecialistPromo(String role);
 
   /// No description provided for @editName.
   ///
@@ -1732,7 +1786,7 @@ abstract class AppL10n {
   /// No description provided for @editProfile.
   ///
   /// In ru, this message translates to:
-  /// **'Редактировать анкету'**
+  /// **'Услуги, цены, фото работ'**
   String get editProfile;
 
   /// No description provided for @settingsTitle.
@@ -1750,7 +1804,7 @@ abstract class AppL10n {
   /// No description provided for @themeSetting.
   ///
   /// In ru, this message translates to:
-  /// **'Тема'**
+  /// **'Оформление'**
   String get themeSetting;
 
   /// No description provided for @themeLight.
@@ -1768,7 +1822,7 @@ abstract class AppL10n {
   /// No description provided for @themeSystem.
   ///
   /// In ru, this message translates to:
-  /// **'Как в системе'**
+  /// **'Авто'**
   String get themeSystem;
 
   /// No description provided for @deleteAccount.
@@ -1828,31 +1882,43 @@ abstract class AppL10n {
   /// No description provided for @radiusLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Радиус выезда, км'**
+  /// **'Как далеко выезжаете, км'**
   String get radiusLabel;
 
   /// No description provided for @baseLocationLabel.
   ///
   /// In ru, this message translates to:
-  /// **'Точка выезда'**
+  /// **'Откуда выезжаете'**
   String get baseLocationLabel;
 
   /// No description provided for @baseLocationHint.
   ///
   /// In ru, this message translates to:
-  /// **'По ней заказы рядом находят вас в радиусе выезда'**
+  /// **'От этого места считаем расстояние до заказа'**
   String get baseLocationHint;
+
+  /// No description provided for @baseLocationSet.
+  ///
+  /// In ru, this message translates to:
+  /// **'Место указано'**
+  String get baseLocationSet;
+
+  /// No description provided for @baseLocationAtCity.
+  ///
+  /// In ru, this message translates to:
+  /// **'Центр города: {city}'**
+  String baseLocationAtCity(String city);
 
   /// No description provided for @baseLocationUnset.
   ///
   /// In ru, this message translates to:
-  /// **'Не задана — в подбор по расстоянию вы не попадёте'**
+  /// **'Не указано. Подобрать заказы рядом мы не сможем'**
   String get baseLocationUnset;
 
   /// No description provided for @baseLocationCityCenter.
   ///
   /// In ru, this message translates to:
-  /// **'Центр города'**
+  /// **'Взять центр города'**
   String get baseLocationCityCenter;
 
   /// No description provided for @baseLocationNoCity.
@@ -1864,7 +1930,7 @@ abstract class AppL10n {
   /// No description provided for @baseLocationNoCenter.
   ///
   /// In ru, this message translates to:
-  /// **'У этого города нет координат центра'**
+  /// **'Для этого города центр пока не задан'**
   String get baseLocationNoCenter;
 
   /// No description provided for @availabilityLabel.
@@ -1872,6 +1938,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Принимаю заказы'**
   String get availabilityLabel;
+
+  /// No description provided for @availabilityHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выключите, если сейчас заняты: клиенты увидят «Не принимает заказы»'**
+  String get availabilityHint;
 
   /// No description provided for @cityLabel.
   ///
@@ -1894,13 +1966,13 @@ abstract class AppL10n {
   /// No description provided for @allServicesAdded.
   ///
   /// In ru, this message translates to:
-  /// **'Все категории уже добавлены'**
+  /// **'Все услуги уже добавлены'**
   String get allServicesAdded;
 
   /// No description provided for @serviceCategoryOff.
   ///
   /// In ru, this message translates to:
-  /// **'Категория отключена'**
+  /// **'Услуга отключена'**
   String get serviceCategoryOff;
 
   /// No description provided for @addService.
@@ -1918,13 +1990,13 @@ abstract class AppL10n {
   /// No description provided for @deleteServiceConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Удалить услугу «{name}»? Заказы этой категории перестанут приходить в ленту.'**
+  /// **'Удалить услугу «{name}»? Заказы на неё перестанут приходить в ленту.'**
   String deleteServiceConfirm(String name);
 
   /// No description provided for @serviceCategory.
   ///
   /// In ru, this message translates to:
-  /// **'Категория'**
+  /// **'Услуга'**
   String get serviceCategory;
 
   /// No description provided for @servicePriceFrom.
@@ -1936,7 +2008,7 @@ abstract class AppL10n {
   /// No description provided for @servicePriceInvalid.
   ///
   /// In ru, this message translates to:
-  /// **'Укажите цену больше нуля'**
+  /// **'Укажите цену цифрами, больше нуля'**
   String get servicePriceInvalid;
 
   /// No description provided for @servicePriceUnit.
@@ -1972,7 +2044,7 @@ abstract class AppL10n {
   /// No description provided for @myPortfolio.
   ///
   /// In ru, this message translates to:
-  /// **'Моё портфолио'**
+  /// **'Фото моих работ'**
   String get myPortfolio;
 
   /// No description provided for @noPortfolioHint.
@@ -1984,13 +2056,13 @@ abstract class AppL10n {
   /// No description provided for @portfolioLimit.
   ///
   /// In ru, this message translates to:
-  /// **'В портфолио уже 10 фото. Удалите одно, чтобы добавить новое.'**
+  /// **'Уже 10 фото. Удалите одно, чтобы добавить новое.'**
   String get portfolioLimit;
 
   /// No description provided for @deletePhotoConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Удалить это фото из портфолио?'**
+  /// **'Удалить это фото из анкеты?'**
   String get deletePhotoConfirm;
 
   /// No description provided for @profileSaved.
@@ -2032,13 +2104,13 @@ abstract class AppL10n {
   /// No description provided for @guestProfileTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Вы в гостевом режиме'**
+  /// **'Вы ещё не вошли'**
   String get guestProfileTitle;
 
   /// No description provided for @guestProfileMessage.
   ///
   /// In ru, this message translates to:
-  /// **'Войдите, чтобы создавать заказы, откликаться и общаться с мастерами.'**
+  /// **'Войдите по номеру телефона, чтобы публиковать заказы и писать мастерам. Пароль не нужен.'**
   String get guestProfileMessage;
 
   /// No description provided for @reportTitle.
@@ -2092,13 +2164,13 @@ abstract class AppL10n {
   /// No description provided for @reportSubmitted.
   ///
   /// In ru, this message translates to:
-  /// **'Жалоба отправлена. Модератор проверит её.'**
+  /// **'Жалоба отправлена. Мы её проверим.'**
   String get reportSubmitted;
 
   /// No description provided for @errorNetwork.
   ///
   /// In ru, this message translates to:
-  /// **'Нет соединения с сервером'**
+  /// **'Нет связи. Проверьте интернет'**
   String get errorNetwork;
 
   /// No description provided for @errorInsufficientBalance.
@@ -2110,19 +2182,19 @@ abstract class AppL10n {
   /// No description provided for @errorRateLimit.
   ///
   /// In ru, this message translates to:
-  /// **'Слишком много запросов. Подождите минуту.'**
+  /// **'Слишком много попыток. Подождите минуту.'**
   String get errorRateLimit;
 
   /// No description provided for @errorRateLimitMinutes.
   ///
   /// In ru, this message translates to:
-  /// **'Слишком много запросов. Повторите через {minutes} мин.'**
+  /// **'Слишком много попыток. Повторите через {minutes} мин.'**
   String errorRateLimitMinutes(int minutes);
 
   /// No description provided for @errorRateLimitHours.
   ///
   /// In ru, this message translates to:
-  /// **'Лимит запросов исчерпан. Повторите через {hours} ч.'**
+  /// **'Слишком много попыток. Повторите через {hours} ч.'**
   String errorRateLimitHours(int hours);
 
   /// No description provided for @errorValidation.
@@ -2134,19 +2206,19 @@ abstract class AppL10n {
   /// No description provided for @errorNotFound.
   ///
   /// In ru, this message translates to:
-  /// **'Не найдено'**
+  /// **'Здесь ничего нет. Возможно, это уже удалили'**
   String get errorNotFound;
 
   /// No description provided for @errorUnauthorized.
   ///
   /// In ru, this message translates to:
-  /// **'Сессия истекла. Войдите снова.'**
+  /// **'Вход больше не действует. Войдите снова.'**
   String get errorUnauthorized;
 
   /// No description provided for @errorUnknown.
   ///
   /// In ru, this message translates to:
-  /// **'Неизвестная ошибка'**
+  /// **'Не получилось. Попробуйте ещё раз'**
   String get errorUnknown;
 
   /// No description provided for @errorServer.
@@ -2164,7 +2236,7 @@ abstract class AppL10n {
   /// No description provided for @errorForbidden.
   ///
   /// In ru, this message translates to:
-  /// **'Доступ запрещён'**
+  /// **'Это действие вам недоступно'**
   String get errorForbidden;
 
   /// No description provided for @errorAccountBlocked.
@@ -2182,7 +2254,7 @@ abstract class AppL10n {
   /// No description provided for @errorConflict.
   ///
   /// In ru, this message translates to:
-  /// **'Действие уже выполнено. Обновите экран.'**
+  /// **'Это уже сделано. Обновите экран.'**
   String get errorConflict;
 
   /// No description provided for @errorRequestId.

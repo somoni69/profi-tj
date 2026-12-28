@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/context_dependency.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
@@ -164,7 +165,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          WholeWordsText(
                             card.name,
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(fontWeight: FontWeight.w700),
@@ -186,7 +187,10 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (card.isVerifiedPassport) const PassportBadge(),
-                    Chip(
+                    LabelChip(
+                      card.isAvailable
+                          ? l10n.availableNow
+                          : l10n.notAvailable,
                       // Значок доступности меняется плавно — индикация состояния.
                       avatar: AppStateSwitcher(
                         child: Icon(
@@ -198,20 +202,9 @@ class _SpecialistViewState extends State<_SpecialistView> {
                           color: card.isAvailable ? scheme.tertiary : null,
                         ),
                       ),
-                      label: Text(
-                        card.isAvailable
-                            ? l10n.availableNow
-                            : l10n.notAvailable,
-                      ),
                     ),
-                    Chip(
-                      label: Text(l10n.experienceYears(card.experienceYears)),
-                    ),
-                    Chip(
-                      label: Text(
-                        l10n.completedOrders(card.completedOrdersCount),
-                      ),
-                    ),
+                    LabelChip(l10n.experienceYears(card.experienceYears)),
+                    LabelChip(l10n.completedOrders(card.completedOrdersCount)),
                   ],
                 ),
                 if (card.bio.trim().isNotEmpty) ...[
@@ -223,12 +216,14 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   future: _categories,
                   builder: (context, snapshot) {
                     final flat = flattenCategories(snapshot.data ?? const []);
+                    // Крупный шрифт: цена справа рвала название услуги.
+                    final largeText = context.largeText;
                     return Column(
                       children: [
                         for (final service in card.services)
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            title: Text(
+                            title: WholeWordsText(
                               flat
                                       .where((c) => c.id == service.categoryId)
                                       .firstOrNull
@@ -238,10 +233,15 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                   '…',
                             ),
                             subtitle: Text(
-                              priceUnitLabel(l10n, service.priceUnit),
+                              largeText
+                                  ? '${l10n.priceFrom(formatSomoni(service.priceFrom))}'
+                                        ' ${priceUnitLabel(l10n, service.priceUnit)}'
+                                  : priceUnitLabel(l10n, service.priceUnit),
                             ),
-                            trailing: Text(
-                              l10n.priceFrom(formatMoney(service.priceFrom)),
+                            trailing: largeText
+                                ? null
+                                : Text(
+                              l10n.priceFrom(formatSomoni(service.priceFrom)),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -307,7 +307,12 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                             color: scheme.secondary,
                                           ),
                                           const SizedBox(width: 4),
-                                          Text('${review.rating}'),
+                                          Text(
+                                            '${review.rating}',
+                                            semanticsLabel: l10n.ratingLabel(
+                                              '${review.rating}',
+                                            ),
+                                          ),
                                           const SizedBox(width: 12),
                                           Expanded(child: Text(
                                             review.clientName ?? '',
@@ -353,11 +358,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                               .read<SpecialistProfileCubit>()
                               .loadMoreReviews(),
                       child: state.loadingReviews
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const BusyIndicator(size: 18)
                           : Text(l10n.loadMore),
                     ),
                   ),

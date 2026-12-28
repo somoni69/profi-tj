@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../a11y/large_text.dart';
 import '../errors/failures.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
@@ -78,7 +79,12 @@ class _LoadingViewState extends State<LoadingView>
   }
 
   @override
-  Widget build(BuildContext context) => Align(
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    // Полоски скелетона TalkBack не видит: экран казался пустым.
+    label: context.l10n.loading,
+    liveRegion: true,
+    child: Align(
     // Прижат к верху: в переходе на список он съезжал в середину экрана.
     alignment: Alignment.topCenter,
     child: FadeTransition(
@@ -95,6 +101,7 @@ class _LoadingViewState extends State<LoadingView>
         // Рисуется один раз: пульсирует слой целиком, а не каждая полоска.
         child: RepaintBoundary(child: _Skeleton(widget.shape)),
       ),
+    ),
     ),
   );
 }
@@ -330,7 +337,11 @@ class _StateMessage extends StatelessWidget {
     this.title,
     required this.message,
     this.action,
+    this.announce = false,
   });
+
+  /// Сказать о состоянии вслух, как только оно появилось.
+  final bool announce;
 
   final IconData icon;
   final Color iconColor;
@@ -342,10 +353,15 @@ class _StateMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final insets = MediaQuery.paddingOf(context);
     return Center(
       child: SingleChildScrollView(
         primary: false,
-        padding: const EdgeInsets.all(24),
+        // Крупный шрифт: содержимое выше экрана, и его края прятались под
+        // шапкой и нижней панелью.
+        padding: context.largeText
+            ? EdgeInsets.fromLTRB(24, 24 + insets.top, 24, 24 + insets.bottom)
+            : const EdgeInsets.all(24),
         child: FadeSlideIn(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -360,19 +376,28 @@ class _StateMessage extends StatelessWidget {
                 child: Icon(icon, size: 36, color: iconColor),
               ),
               const SizedBox(height: 16),
-              if (title != null) ...[
-                Text(
-                  title!,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-              ],
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              Semantics(
+                container: true,
+                liveRegion: announce,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (title != null) ...[
+                      WholeWordsText(
+                        title!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (action != null) ...[const SizedBox(height: 20), action!],
@@ -398,6 +423,7 @@ class ErrorView extends StatelessWidget {
       icon: Icons.cloud_off,
       iconColor: scheme.onErrorContainer,
       background: scheme.errorContainer,
+      announce: true,
       title: l10n.errorTitle,
       message: failure.localized(l10n),
       action: onRetry == null
@@ -464,6 +490,104 @@ class LoginRequiredView extends StatelessWidget {
   }
 }
 
+/// Ожидание внутри кнопки или строки. Подпись кнопки в это время спрятана, и
+/// без своей TalkBack читал пустую кнопку.
+class BusyIndicator extends StatelessWidget {
+  const BusyIndicator({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      semanticsLabel: context.l10n.loading,
+    ),
+  );
+}
+
+/// Чип с подписью. Штатный держит её в одной строке и обрезает: крупным
+/// шрифтом от «Принимает заказы» оставалось «Принимает». Тогда рисуем такой же
+/// сами, с переносом.
+class LabelChip extends StatelessWidget {
+  const LabelChip(this.label, {super.key, this.avatar});
+
+  final String label;
+  final Widget? avatar;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.largeText) return Chip(avatar: avatar, label: Text(label));
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: ShapeDecoration(
+        color: theme.chipTheme.backgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: theme.chipTheme.side ?? BorderSide.none,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (avatar != null) ...[avatar!, const SizedBox(width: 8)],
+          Flexible(
+            child: WholeWordsText(label, style: theme.chipTheme.labelStyle),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ошибка под формой: TalkBack говорит о ней сразу, а не когда до неё дойдут.
+class LiveErrorText extends StatelessWidget {
+  const LiveErrorText(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Text(
+      message,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
+  );
+}
+
+/// Крестик на снимке: виден на любом фото, нажимается зоной 48.
+class PhotoRemoveButton extends StatelessWidget {
+  const PhotoRemoveButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    iconSize: 18,
+    icon: const Icon(Icons.close),
+    style: IconButton.styleFrom(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      minimumSize: const Size.square(32),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    onPressed: onPressed,
+  );
+}
+
+/// Буквы и портреты — украшение: имя всегда написано рядом, и TalkBack читал
+/// «ФР» перед каждым «Фирдавс Раҳимов».
 class InitialsAvatar extends StatelessWidget {
   const InitialsAvatar({super.key, required this.name, this.radius = 24});
 
@@ -476,15 +600,17 @@ class InitialsAvatar extends StatelessWidget {
         ? '?'
         : name.trim().split(RegExp(r'\s+')).take(2).map((w) => w[0]).join();
     final scheme = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: scheme.primaryContainer,
-      child: Text(
-        initials.toUpperCase(),
-        style: TextStyle(
-          color: scheme.onPrimaryContainer,
-          fontWeight: FontWeight.w700,
-          fontSize: radius * 0.7,
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: scheme.primaryContainer,
+        child: Text(
+          initials.toUpperCase(),
+          style: TextStyle(
+            color: scheme.onPrimaryContainer,
+            fontWeight: FontWeight.w700,
+            fontSize: radius * 0.7,
+          ),
         ),
       ),
     );
@@ -504,7 +630,8 @@ class AppAvatar extends StatelessWidget {
       return InitialsAvatar(name: name, radius: radius);
     }
     final cachePx = _cachePixels(context, radius * 2);
-    return ClipOval(
+    return ExcludeSemantics(
+      child: ClipOval(
       child: CachedNetworkImage(
         imageUrl: url!,
         width: radius * 2,
@@ -514,6 +641,7 @@ class AppAvatar extends StatelessWidget {
         maxWidthDiskCache: cachePx,
         placeholder: (_, _) => InitialsAvatar(name: name, radius: radius),
         errorWidget: (_, _, _) => InitialsAvatar(name: name, radius: radius),
+      ),
       ),
     );
   }
@@ -587,11 +715,13 @@ class PassportBadge extends StatelessWidget {
             color: scheme.onTertiaryContainer,
           ),
           const SizedBox(width: 4),
-          Text(
-            context.l10n.passportVerified,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: scheme.onTertiaryContainer,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              context.l10n.passportVerified,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onTertiaryContainer,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -620,11 +750,15 @@ class RatingRow extends StatelessWidget {
         color: Theme.of(context).colorScheme.secondary,
       ),
       const SizedBox(width: 4),
-      Text(
-        rating.toStringAsFixed(1),
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(width: 6),
+      // Отзывов нет — «0.0» читалось бы как худшая оценка.
+      if (reviewsCount > 0) ...[
+        Text(
+          rating.toStringAsFixed(1),
+          semanticsLabel: context.l10n.ratingLabel(rating.toStringAsFixed(1)),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(width: 6),
+      ],
       // Flexible: на 320 dp с крупным шрифтом строка вылезала за карточку.
       Flexible(
         child: Text(
@@ -648,7 +782,14 @@ class SectionTitle extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          // Заголовок для TalkBack: по ним перескакивают между разделами.
+          child: Semantics(
+            header: true,
+            child: WholeWordsText(
+              title,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
         ),
         ?trailing,
       ],

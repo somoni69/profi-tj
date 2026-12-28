@@ -117,14 +117,14 @@ void main() {
       expect(between, greaterThan(5));
 
       await tester.pumpAndSettle();
-      expect(
-        pill(tester).left,
-        moreOrLessEquals(tab(tester, 3).left + 2, epsilon: 0.01),
-      );
+      // Зоны нажатия шире нарисованного: до края капсулы (6) и по 48 соседям.
       expect(
         pill(tester).right,
-        moreOrLessEquals(tab(tester, 3).right - 2, epsilon: 0.01),
+        moreOrLessEquals(tab(tester, 3).right - 8, epsilon: 0.01),
       );
+      expect(pill(tester).width, moreOrLessEquals(start.width, epsilon: 0.01));
+      expect(tab(tester, 0).width, 48);
+      expect(tab(tester, 0).height, greaterThanOrEqualTo(48));
       expect(find.text('Профиль'), findsOneWidget);
       expect(find.text('Поиск'), findsNothing);
     });
@@ -148,7 +148,7 @@ void main() {
         }
       }
       await tester.pumpAndSettle();
-      expect(pill(tester).left, tab(tester, 0).left + 2);
+      expect(pill(tester).left, tab(tester, 0).left + 8);
       expect(find.text('Поиск'), findsOneWidget);
       expect(tester.hasRunningAnimations, isFalse);
     });
@@ -161,7 +161,10 @@ void main() {
       await tester.pumpWidget(wrapWithGlass(const _BarHost()));
       await tester.tap(find.byKey(const Key('nav_tab_2')));
       await tester.pump();
-      expect(pill(tester).left, tab(tester, 2).left + 2);
+      expect(
+        pill(tester).left,
+        moreOrLessEquals(tab(tester, 2).left, epsilon: 0.01),
+      );
       expect(find.text('Поиск'), findsNothing);
       expect(tester.hasRunningAnimations, isFalse);
     });
@@ -736,7 +739,7 @@ void main() {
           child: LiquidGlassSegmentedControl<int>(
             segments: [
               for (var i = 0; i < 3; i++)
-                LiquidGlassSegment(value: i, label: Text('с$i')),
+                LiquidGlassSegment(value: i, title: 'с$i'),
             ],
             selected: selected,
             onChanged: (_) {},

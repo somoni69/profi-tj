@@ -6,6 +6,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/errors/failures.dart';
 import '../../../core/glass/liquid_glass.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/widgets/common_widgets.dart';
 import '../../auth/domain/entities.dart';
 import '../../auth/presentation/cubit/auth_cubit.dart';
 import '../../orders/presentation/widgets/refresh_on_return.dart';
@@ -112,11 +113,7 @@ class _SwitchRoleDialogState extends State<_SwitchRoleDialog> {
               key: const Key('notification_switch_role'),
               onPressed: busy ? null : _switch,
               child: busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const BusyIndicator()
                   : Text(l10n.notificationSwitchRole),
             ),
           ],

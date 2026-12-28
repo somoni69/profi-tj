@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:profi_tj/core/a11y/large_text.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/l10n/l10n.dart';
 import 'package:profi_tj/core/motion/app_motion.dart';
@@ -140,8 +141,8 @@ void main() {
         find.byWidgetPredicate(
           (w) =>
               w is ListTile &&
-              w.title is Text &&
-              (w.title! as Text).data == 'Сантехника и электрика',
+              w.title is WholeWordsText &&
+              (w.title! as WholeWordsText).data == 'Сантехника и электрика',
         ),
         findsOneWidget,
       );

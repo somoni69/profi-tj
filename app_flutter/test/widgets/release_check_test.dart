@@ -294,7 +294,7 @@ void main() {
       final category = tester.getRect(
         find.descendant(
           of: find.byKey(const Key('feed_category_filter')),
-          matching: find.text('Категория'),
+          matching: find.text('Услуга'),
         ),
       );
       expect(category.top - header.bottom, greaterThanOrEqualTo(6));
@@ -479,7 +479,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('code_field')), '2222');
     await tester.pumpAndSettle();
     expect(find.text('Неверный код'), findsOneWidget);
-    expectAboveKeyboard('Подтвердить');
+    expectAboveKeyboard('Войти');
   });
 
   testWidgets('поле чата — одна сплошная капсула, без прямоугольника внутри', (

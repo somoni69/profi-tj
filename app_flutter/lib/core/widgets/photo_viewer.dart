@@ -81,9 +81,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   children: [
                     IconButton(
                       key: const Key('photo_viewer_close'),
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).closeButtonTooltip,
+                      tooltip: context.l10n.close,
                       style: IconButton.styleFrom(
                         backgroundColor: Colors.black54,
                         foregroundColor: Colors.white,
@@ -104,6 +102,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
                         ),
                         child: Text(
                           '${_index + 1} / $total',
+                          semanticsLabel: context.l10n.photoPosition(
+                            _index + 1,
+                            total,
+                          ),
                           key: const Key('photo_viewer_counter'),
                           style: const TextStyle(color: Colors.white),
                         ),
@@ -201,8 +203,11 @@ class _ZoomablePhotoState extends State<_ZoomablePhoto> {
       imageUrl: source,
       fit: BoxFit.contain,
       memCacheWidth: 2048,
-      placeholder: (_, _) => const Center(
-        child: CircularProgressIndicator(color: Colors.white),
+      placeholder: (context, _) => Center(
+        child: CircularProgressIndicator(
+          color: Colors.white,
+          semanticsLabel: context.l10n.loading,
+        ),
       ),
       errorWidget: (context, _, _) =>
           _failed(context, onRetry: () => setState(() => _attempt++)),

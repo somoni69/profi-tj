@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/utils/phone_launcher.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
 
@@ -62,10 +64,18 @@ class BidCardWidget extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            InkWell(
+            Semantics(
+              // Отдельная остановка: иначе кнопкой становилась вся карточка
+              // вместе с ценой и текстом отклика.
+              container: true,
+              button: onOpenProfile != null,
+              child: InkWell(
               key: Key('bid_profile_${bid.id}'),
               onTap: onOpenProfile,
               borderRadius: BorderRadius.circular(12),
+              // Не ниже 48: по строке мастера попадают пальцем.
+              child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: Row(
               children: [
                 AppAvatar(
@@ -78,7 +88,7 @@ class BidCardWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      WholeWordsText(
                         specialist?.name ?? '',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
@@ -111,19 +121,30 @@ class BidCardWidget extends StatelessWidget {
                   ),
               ],
               ),
-            ),
-            if (bid.proposedPrice != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.proposedPrice(formatMoney(bid.proposedPrice!)),
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
-            ],
-            const SizedBox(height: 4),
-            Text(bid.message),
+            ),
+            ),
+            // Своя остановка TalkBack: иначе цену и текст он читал раньше имени.
+            Semantics(
+              container: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (bid.proposedPrice != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.proposedPrice(formatSomoni(bid.proposedPrice!)),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(bid.message),
+                ],
+              ),
+            ),
             const SizedBox(height: 8),
             // Wrap: на 320 dp статус и дата в одну строку не помещаются.
             SizedBox(
@@ -143,14 +164,17 @@ class BidCardWidget extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     children: [...previous, ?current],
                   ),
-                  child: Chip(
+                  child: LabelChip(
+                    bidStatusLabel(l10n, bid.status),
                     key: ValueKey(bid.status),
-                    label: Text(bidStatusLabel(l10n, bid.status)),
                   ),
                 ),
-                Text(
-                  formatDate(bid.createdAt, Localizations.localeOf(context).languageCode),
-                  style: Theme.of(context).textTheme.bodySmall,
+                Semantics(
+                  container: true,
+                  child: Text(
+                    formatDate(bid.createdAt, Localizations.localeOf(context).languageCode),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),
@@ -188,9 +212,12 @@ class BidCardWidget extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                l10n.openContactsHint,
-                style: Theme.of(context).textTheme.bodySmall,
+              Semantics(
+                container: true,
+                child: Text(
+                  l10n.openContactsHint,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ],
             if (onChoose != null || onWrite != null) ...[
@@ -233,20 +260,27 @@ class PhoneRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final number = Row(
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 18;
+    final pretty = PhoneValidator.pretty(phone);
+    final number = Semantics(
+      container: true,
+      child: Row(
       children: [
         const Icon(Icons.phone_outlined, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            phone,
+            // Рядом с кнопкой номер с пробелами не помещается в строку.
+            stacked ? pretty : phone,
             key: phoneKey,
+            semanticsLabel: pretty,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
+      ),
     );
-    if (MediaQuery.textScalerOf(context).scale(16) > 18) {
+    if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [number, const SizedBox(height: 8), button],

@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -319,7 +320,19 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: Row(
+                  // Для TalkBack — одна фраза «Шаг 2 из 3: Описание» вместо
+                  // трёх слов без объяснения; о новом шаге говорит сам.
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    label: l10n.stepProgress(
+                      state.step + 1,
+                      3,
+                      stepTitles[state.step],
+                    ),
+                    excludeSemantics: true,
+                    child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (var i = 0; i < 3; i++) ...[
                         Expanded(
@@ -327,7 +340,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                             children: [
                               _stepIcon(context, i, state.step),
                               const SizedBox(height: 2),
-                              Text(
+                              WholeWordsText(
                                 stepTitles[i],
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.labelSmall,
@@ -337,6 +350,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                         ),
                       ],
                     ],
+                  ),
                   ),
                 ),
                 Expanded(
@@ -389,14 +403,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                         // затуханием, а не мгновенным скачком «текст → спиннер».
                         child: AppStateSwitcher(
                           child: state.publishing
-                              ? const SizedBox(
-                                  key: ValueKey('publishing'),
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
+                              ? const BusyIndicator(key: ValueKey('publishing'))
                               : Text(
                                   state.step == 2
                                       ? l10n.publishOrder
@@ -482,7 +489,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
       key: ValueKey('step_icon_${index}_${done ? 'done' : 'todo'}'),
       color: done
           ? Theme.of(context).colorScheme.primary
-          : Theme.of(context).disabledColor,
+          : Theme.of(context).colorScheme.onSurfaceVariant,
       size: 20,
     );
 
@@ -674,16 +681,14 @@ class _FieldError extends StatelessWidget {
     final text = _fieldErrorText(context.l10n, state, field);
     if (text == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-        child: Text(
-          text,
-          key: Key('field_error_${field.name}'),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
+    // Вслух о ней уже говорит снекбар: второй раз не объявляем.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Text(
+        text,
+        key: Key('field_error_${field.name}'),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.error,
         ),
       ),
     );
@@ -710,7 +715,8 @@ class _CategoryStep extends StatelessWidget {
         for (final category in categories)
           ExpansionTile(
             key: Key('draft_category_${category.id}'),
-            title: Text(category.nameFor(locale)),
+            internalAddSemanticForOnTap: true,
+            title: WholeWordsText(category.nameFor(locale)),
             initiallyExpanded:
                 category.id == state.categoryId ||
                 category.children.any((c) => c.id == state.categoryId),
@@ -720,14 +726,17 @@ class _CategoryStep extends StatelessWidget {
                   key: Key('draft_subcategory_${sub.id}'),
                   onTap: () =>
                       context.read<OrderDraftCubit>().setCategory(sub.id),
-                  title: Text(sub.nameFor(locale)),
+                  // Выбор для TalkBack; цвета строки прежние.
+                  selected: state.categoryId == sub.id,
+                  selectedColor: Theme.of(context).colorScheme.onSurface,
+                  title: WholeWordsText(sub.nameFor(locale)),
                   trailing: Icon(
                     state.categoryId == sub.id
                         ? Icons.check_circle
                         : Icons.radio_button_unchecked,
                     color: state.categoryId == sub.id
                         ? Theme.of(context).colorScheme.primary
-                        : Theme.of(context).disabledColor,
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
             ],
@@ -771,10 +780,14 @@ class _DetailsStep extends StatelessWidget {
           controller: titleController,
           maxLength: 100,
           decoration: InputDecoration(
-            labelText: l10n.orderTitleLabel,
+            labelText: context.largeText ? null : l10n.orderTitleLabel,
+            label: fittedLabel(context, l10n.orderTitleLabel),
             hintText: l10n.orderTitleHint,
+            hintMaxLines: 2,
             errorText: _fieldErrorText(l10n, state, OrderDraftField.title),
             errorMaxLines: 3,
+            // Счётчик рядом с ошибкой рвал её слова.
+            counterText: context.largeText ? '' : null,
           ),
           onChanged: (value) => cubit.updateDetails(title: value),
         ),
@@ -786,7 +799,8 @@ class _DetailsStep extends StatelessWidget {
           maxLines: 5,
           maxLength: 2000,
           decoration: InputDecoration(
-            labelText: l10n.orderDescriptionLabel,
+            labelText: context.largeText ? null : l10n.orderDescriptionLabel,
+            label: fittedLabel(context, l10n.orderDescriptionLabel),
             hintText: l10n.orderDescriptionHint,
             alignLabelWithHint: true,
             errorText: _fieldErrorText(
@@ -795,6 +809,7 @@ class _DetailsStep extends StatelessWidget {
               OrderDraftField.description,
             ),
             errorMaxLines: 3,
+            counterText: context.largeText ? '' : null,
           ),
           onChanged: (value) => cubit.updateDetails(description: value),
         ),
@@ -837,11 +852,8 @@ class _DetailsStep extends StatelessWidget {
                   Positioned(
                     top: 0,
                     right: 0,
-                    child: IconButton(
+                    child: PhotoRemoveButton(
                       tooltip: l10n.deletePhoto,
-                      iconSize: 18,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.cancel),
                       onPressed: () => cubit.removePhoto(path),
                     ),
                   ),
@@ -852,11 +864,7 @@ class _DetailsStep extends StatelessWidget {
                 key: const Key('add_photo_button'),
                 onPressed: pickingPhoto ? null : onAddPhoto,
                 icon: pickingPhoto
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const BusyIndicator(size: 18)
                     : const Icon(Icons.add_a_photo_outlined),
                 label: Text(l10n.addPhoto),
               ),
@@ -939,8 +947,14 @@ class _PlaceStep extends StatelessWidget {
           controller: addressController,
           maxLength: 255,
           decoration: InputDecoration(
-            labelText: l10n.addressLabel,
+            labelText: context.largeText ? null : l10n.addressLabel,
+            label: fittedLabel(context, l10n.addressLabel),
             hintText: l10n.addressHint,
+            hintMaxLines: 2,
+            // Адрес уходит в ленту всем мастерам: человек должен знать это до
+            // того, как напишет номер квартиры.
+            helperText: l10n.addressNotice,
+            helperMaxLines: 5,
             // Предел сервера; счётчик под полем не нужен.
             counterText: '',
             errorText: _fieldErrorText(l10n, state, OrderDraftField.address),
@@ -982,7 +996,7 @@ class _PlaceStep extends StatelessWidget {
             for (final urgency in Urgency.values)
               LiquidGlassSegment(
                 value: urgency,
-                label: Text(urgencyLabel(l10n, urgency)),
+                title: urgencyLabel(l10n, urgency),
               ),
           ],
           selected: state.urgency,
@@ -995,7 +1009,8 @@ class _PlaceStep extends StatelessWidget {
           controller: budgetController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: l10n.budgetLabel,
+            labelText: context.largeText ? null : l10n.budgetLabel,
+            label: fittedLabel(context, l10n.budgetLabel),
             hintText: l10n.budgetHint,
             errorText: _fieldErrorText(l10n, state, OrderDraftField.budget),
             errorMaxLines: 3,

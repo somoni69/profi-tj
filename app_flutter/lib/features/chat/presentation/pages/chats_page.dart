@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -205,61 +206,77 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
                     ? null
                     : () => context.read<ChatListCubit>().loadMore(),
                 child: state.loadingMore
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const BusyIndicator(size: 18)
                     : Text(l10n.loadMore),
               ),
             );
           }
           final thread = state.threads[index];
+          final largeText = context.largeText;
+          final date = thread.lastMessageAt == null
+              ? null
+              : Text(
+                  formatDate(thread.lastMessageAt!, locale),
+                  style: Theme.of(context).textTheme.bodySmall,
+                );
+          final unread = thread.unreadCount == 0
+              ? null
+              : Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
+                    semanticsLabel: l10n.unreadCount(thread.unreadCount),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: scheme.onPrimary),
+                  ),
+                );
+          final preview = Text(
+            chatThreadPreview(thread, l10n),
+            maxLines: largeText ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+          );
           return ListTile(
             key: Key('chat_thread_${thread.id}'),
             leading: AppAvatar(
               name: thread.interlocutorName,
               url: thread.interlocutorAvatarUrl,
             ),
-            title: Text(
-              thread.interlocutorName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              chatThreadPreview(thread, l10n),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (thread.lastMessageAt != null)
-                  Text(
-                    formatDate(thread.lastMessageAt!, locale),
-                    style: Theme.of(context).textTheme.bodySmall,
+            title: largeText
+                ? WholeWordsText(thread.interlocutorName)
+                : Text(
+                    thread.interlocutorName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                if (thread.unreadCount > 0)
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
-                      semanticsLabel: l10n.unreadCount(thread.unreadCount),
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: scheme.onPrimary),
-                    ),
+            // Крупный шрифт: дата справа оставляла имени три буквы в строке.
+            subtitle: largeText
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      preview,
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [?date, ?unread],
+                      ),
+                    ],
+                  )
+                : preview,
+            trailing: largeText
+                ? null
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [?date, ?unread],
                   ),
-              ],
-            ),
             // Вернулись из чата — список снова виден и обновится сам.
             onTap: () => context.push(
               '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',

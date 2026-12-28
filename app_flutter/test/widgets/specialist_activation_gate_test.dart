@@ -43,7 +43,7 @@ void main() {
 
     // Лента заказов закрыта.
     expect(find.byKey(const Key('specialist_activation_cta')), findsOneWidget);
-    expect(find.text('Сначала пройдите верификацию'), findsOneWidget);
+    expect(find.text('Сначала проверим ваш паспорт'), findsOneWidget);
     expect(find.text('Починить стиральную машину Samsung'), findsNothing);
   });
 

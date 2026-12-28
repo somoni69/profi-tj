@@ -10,13 +10,25 @@ class AppColors {
   static const accent = Color(0xFFF59E0B);
   static const success = Color(0xFF16A34A);
   static const navy = Color(0xFF17191D);
-  static const danger = Color(0xFFDC2626);
+  /// Чуть темнее прежнего #DC2626: на сером фоне экрана текст ошибки не
+  /// добирал контраст 4.5.
+  static const danger = Color(0xFFC81E1E);
+
+  /// Рамка поля ввода: 3:1 к фону экрана и к заливке поля. Прежняя совпадала с
+  /// линиями карточек и на солнце пропадала.
+  static const fieldBorder = Color(0xFF7F838B);
+  static const fieldBorderDark = Color(0xFF6B6F78);
 }
 
 /// Палитра та же. Хром рисует Liquid Glass поверх прозрачного каркаса,
 /// поля, списки и карточки остаются сплошными — так текст читается.
 class AppTheme {
   static const String fontFamily = 'Onest';
+
+  static Color fieldBorder(Brightness brightness) =>
+      brightness == Brightness.light
+      ? AppColors.fieldBorder
+      : AppColors.fieldBorderDark;
 
   static ThemeData light() => _build(Brightness.light);
 
@@ -79,11 +91,11 @@ class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radiusField),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderSide: BorderSide(color: fieldBorder(brightness)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radiusField),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderSide: BorderSide(color: fieldBorder(brightness)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radiusField),
@@ -97,6 +109,9 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundBuilder: _claimPress,
           minimumSize: const Size.fromHeight(52),
+          // Подпись серой кнопки тоже читают: почему она не нажимается и что
+          // на ней написано. Штатные 38% давали контраст 2.2.
+          disabledForegroundColor: scheme.onSurfaceVariant,
           elevation: 0,
           shape: StadiumBorder(
             side: BorderSide(
@@ -115,6 +130,7 @@ class AppTheme {
           backgroundBuilder: _claimPress,
           minimumSize: const Size.fromHeight(52),
           foregroundColor: scheme.primary,
+          disabledForegroundColor: scheme.onSurfaceVariant,
           side: BorderSide(color: scheme.outline),
           shape: const StadiumBorder(),
           textStyle: text.labelLarge!.copyWith(
@@ -127,6 +143,7 @@ class AppTheme {
         style: TextButton.styleFrom(
           backgroundBuilder: _claimPress,
           foregroundColor: scheme.primary,
+          disabledForegroundColor: scheme.onSurfaceVariant,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -254,14 +271,14 @@ class AppTheme {
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? scheme.onPrimary
-              : scheme.outline,
+              : scheme.onSurfaceVariant,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? scheme.primary
               : scheme.surfaceContainerHighest,
         ),
-        trackOutlineColor: WidgetStatePropertyAll(scheme.outlineVariant),
+        trackOutlineColor: WidgetStatePropertyAll(fieldBorder(brightness)),
       ),
     );
   }

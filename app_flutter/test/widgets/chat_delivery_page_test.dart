@@ -114,7 +114,7 @@ void main() {
     await setUpChat();
     chat.offline = true;
     await pumpChat(tester);
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
 
     chat.offline = false;
     await tester.tap(find.text('Повторить'));

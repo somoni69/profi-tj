@@ -194,8 +194,8 @@ void main() {
           body: Center(
             child: LiquidGlassSegmentedControl<String>(
               segments: const [
-                LiquidGlassSegment(value: 'a', label: Text('A')),
-                LiquidGlassSegment(value: 'b', label: Text('B')),
+                LiquidGlassSegment(value: 'a', title: 'A'),
+                LiquidGlassSegment(value: 'b', title: 'B'),
               ],
               selected: 'a',
               onChanged: (_) {},
@@ -219,8 +219,8 @@ void main() {
               const LiquidGlassSurface(child: SizedBox(height: 40)),
               LiquidGlassSegmentedControl<String>(
                 segments: const [
-                  LiquidGlassSegment(value: 'a', label: Text('A')),
-                  LiquidGlassSegment(value: 'b', label: Text('B')),
+                  LiquidGlassSegment(value: 'a', title: 'A'),
+                  LiquidGlassSegment(value: 'b', title: 'B'),
                 ],
                 selected: 'a',
                 onChanged: (_) {},
@@ -306,8 +306,8 @@ void main() {
             body: Center(
               child: LiquidGlassSegmentedControl<String>(
                 segments: const [
-                  LiquidGlassSegment(value: 'a', label: Text('A')),
-                  LiquidGlassSegment(value: 'b', label: Text('B')),
+                  LiquidGlassSegment(value: 'a', title: 'A'),
+                  LiquidGlassSegment(value: 'b', title: 'B'),
                 ],
                 selected: 'a',
                 onChanged: (_) {},

@@ -291,8 +291,8 @@ void main() {
       for (var press = 0; press < 2; press++) {
         FocusManager.instance.primaryFocus?.unfocus();
         await _tap(tester, const Key('next_step_button'));
-        expect(find.text('Напишите заголовок'), findsOneWidget);
-        expect(find.text('Опишите задачу'), findsOneWidget);
+        expect(find.text('Напишите, что нужно сделать'), findsOneWidget);
+        expect(find.text('Напишите подробности'), findsOneWidget);
         // Курсор уже в первом поле с ошибкой.
         expect(
           tester
@@ -310,8 +310,8 @@ void main() {
         'Течёт кран',
       );
       await tester.pumpAndSettle();
-      expect(find.text('Напишите заголовок'), findsNothing);
-      expect(find.text('Опишите задачу'), findsOneWidget);
+      expect(find.text('Напишите, что нужно сделать'), findsNothing);
+      expect(find.text('Напишите подробности'), findsOneWidget);
     });
 
     testWidgets('шаг 3: без города публикация каждый раз называет причину', (
@@ -486,7 +486,7 @@ void main() {
       // Вернулись к тому же черновику, и экран говорит, что осталось.
       expect(_location(router), '/order/create');
       expect(
-        find.text('Вы вошли. Осталось опубликовать заказ'),
+        find.text('Вы вошли. Нажмите «Опубликовать заказ»'),
         findsOneWidget,
       );
       await _tap(tester, const Key('publish_order_button'));
@@ -517,7 +517,7 @@ void main() {
       // Вернулись к тому же черновику, и экран говорит, что осталось.
       expect(_location(router), '/order/create');
       expect(
-        find.text('Вы вошли. Осталось опубликовать заказ'),
+        find.text('Вы вошли. Нажмите «Опубликовать заказ»'),
         findsOneWidget,
       );
       await _tap(tester, const Key('publish_order_button'));
@@ -897,13 +897,13 @@ void main() {
       await _setup();
       final router = await _pumpPhone(tester);
       expect(find.textContaining('от 3'), findsNothing);
-      expect(find.textContaining('5.00'), findsNothing);
+      expect(find.textContaining('сомони'), findsNothing);
       await _open(tester, router, '/order/create?categoryId=sub-plumber');
       expect(
         find.byKey(const Key('draft_subcategory_sub-plumber')),
         findsOneWidget,
       );
-      expect(find.textContaining('5.00'), findsNothing);
+      expect(find.textContaining('сомони'), findsNothing);
     });
 
     testWidgets('поиск: регистр, пусто, очистка', (tester) async {
@@ -916,7 +916,7 @@ void main() {
 
       await tester.enterText(find.byKey(field), 'космонавт');
       await tester.pumpAndSettle();
-      expect(find.text('Ничего не найдено'), findsOneWidget);
+      expect(find.text('Такой услуги не нашли. Попробуйте другое слово'), findsOneWidget);
 
       await _tap(tester, const Key('catalog_search_clear'));
       expect(

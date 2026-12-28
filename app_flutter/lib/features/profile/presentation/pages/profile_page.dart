@@ -5,10 +5,12 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/widgets/unread_dot.dart';
 import '../../../auth/domain/entities.dart';
@@ -37,7 +39,15 @@ class ProfilePage extends StatelessWidget {
       appBar: LiquidGlassAppBar(
         title: Text(l10n.profileTitle),
       ),
-      body: BlocConsumer<AuthCubit, AuthState>(
+      body: BlocListener<AuthCubit, AuthState>(
+        bloc: getIt<AuthCubit>(),
+        listenWhen: (previous, current) =>
+            previous.user?.activeRole == UserRole.client &&
+            current.user?.activeRole == UserRole.specialist,
+        // Вкладки сменились молча: первый раз непонятно, где теперь заказы.
+        listener: (context, _) =>
+            showAppSnackBar(context, l10n.roleSpecialistOn, success: true),
+        child: BlocConsumer<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
         listener: (context, state) {
           if (state.error != null) {
@@ -50,7 +60,13 @@ class ProfilePage extends StatelessWidget {
             return Center(
               child: SingleChildScrollView(
                 primary: false,
-                padding: const EdgeInsets.all(24),
+                // Крупный шрифт: «Настройки» прятались под панелью вкладок.
+                padding: context.largeText
+                    ? LiquidGlassInsets.content(
+                        context,
+                        base: const EdgeInsets.all(24),
+                      )
+                    : const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -106,7 +122,7 @@ class ProfilePage extends StatelessWidget {
                           ),
                           if (user.phone != null)
                             Text(
-                              user.phone!,
+                              PhoneValidator.pretty(user.phone!),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                         ],
@@ -127,25 +143,13 @@ class ProfilePage extends StatelessWidget {
                   segments: [
                     LiquidGlassSegment(
                       value: UserRole.client,
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.search),
-                          const SizedBox(width: 4),
-                          Text(l10n.roleClient),
-                        ],
-                      ),
+                      title: l10n.roleClient,
+                      icon: Icons.search,
                     ),
                     LiquidGlassSegment(
                       value: UserRole.specialist,
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.handyman_outlined),
-                          const SizedBox(width: 4),
-                          Text(l10n.roleSpecialist),
-                        ],
-                      ),
+                      title: l10n.roleSpecialist,
+                      icon: Icons.handyman_outlined,
                     ),
                   ],
                   // Выбор виден сразу, при отказе сервера возвращается назад.
@@ -178,7 +182,11 @@ class ProfilePage extends StatelessWidget {
                             color: scheme.onSecondaryContainer,
                           ),
                           const SizedBox(width: 12),
-                          Expanded(child: Text(l10n.becomeSpecialistPromo)),
+                          Expanded(
+                            child: Text(
+                              l10n.becomeSpecialistPromo(l10n.roleSpecialist),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -229,7 +237,7 @@ class ProfilePage extends StatelessWidget {
                   builder: (context, count) => ListTile(
                     key: const Key('notifications_tile'),
                     leading: const Icon(Icons.notifications_outlined),
-                    title: Text(
+                    title: WholeWordsText(
                       l10n.notificationsTitle,
                       semanticsLabel: l10n.notificationsBell(count),
                     ),
@@ -264,11 +272,7 @@ class ProfilePage extends StatelessWidget {
                     side: BorderSide(color: scheme.error),
                   ),
                   icon: state.leaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const BusyIndicator()
                       : const Icon(Icons.logout),
                   label: Text(l10n.logout),
                 ),
@@ -277,6 +281,7 @@ class ProfilePage extends StatelessWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

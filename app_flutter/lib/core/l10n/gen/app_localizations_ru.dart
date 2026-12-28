@@ -66,12 +66,12 @@ class AppL10nRu extends AppL10n {
 
   @override
   String priceFrom(String amount) {
-    return 'от $amount с.';
+    return 'от $amount сомони';
   }
 
   @override
   String amountTjs(String amount) {
-    return '$amount с.';
+    return '$amount сомони';
   }
 
   @override
@@ -79,7 +79,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get onboardingSubtitle =>
-      'Сантехники, электрики, клининг, репетиторы — мастера с проверенным паспортом в вашем городе.';
+      'Сантехники, электрики, уборка, репетиторы в вашем городе. У мастеров с проверенным паспортом — знак «Проверено».';
 
   @override
   String get chooseLanguage => 'Выберите язык';
@@ -103,13 +103,13 @@ class AppL10nRu extends AppL10n {
   String get phoneHint => '+992 XX XXX XX XX';
 
   @override
-  String get phoneInvalid => 'Введите номер в формате +992XXXXXXXXX';
+  String get phoneInvalid => 'Введите номер полностью: +992 и 9 цифр';
 
   @override
   String get sendCode => 'Получить код';
 
   @override
-  String get otpTitle => 'Введите код';
+  String get otpTitle => 'Введите код из 4 цифр';
 
   @override
   String otpSentTo(String phone) {
@@ -123,30 +123,29 @@ class AppL10nRu extends AppL10n {
   String get otpExpired => 'Код истёк. Запросите новый.';
 
   @override
-  String get verifyCode => 'Подтвердить';
+  String get verifyCode => 'Войти';
 
   @override
   String resendCode(int seconds) {
-    return 'Отправить код повторно через $seconds с';
+    return 'Новый код — через $seconds сек.';
   }
 
   @override
-  String get resendCodeNow => 'Отправить код повторно';
+  String get resendCodeNow => 'Отправить код ещё раз';
 
   @override
   String resendCodeIn(String time) {
-    return 'Отправить код повторно через $time';
+    return 'Новый код — через $time';
   }
 
   @override
-  String get authChannelTelegram => 'Код отправлен в Telegram';
+  String get authChannelTelegram => 'Ищите код в приложении Telegram';
 
   @override
-  String get authChannelSms => 'Код отправлен по SMS';
+  String get authChannelSms => 'Ищите код в SMS';
 
   @override
-  String get authHeroTagline =>
-      'Мастера с проверенным паспортом — рядом с вами';
+  String get authHeroTagline => 'Мастера для дома и учёбы — рядом с вами';
 
   @override
   String get authPhoneSubtitle =>
@@ -160,7 +159,7 @@ class AppL10nRu extends AppL10n {
   String get authBenefitNoPrepay => 'Без предоплаты';
 
   @override
-  String get authBenefitFast => 'Отклик за минуты';
+  String get authBenefitFast => 'Заказ — бесплатно';
 
   @override
   String get changeNumber => 'Изменить номер';
@@ -190,7 +189,8 @@ class AppL10nRu extends AppL10n {
   String get searchHint => 'Какая услуга нужна?';
 
   @override
-  String get searchNothingFound => 'Ничего не найдено';
+  String get searchNothingFound =>
+      'Такой услуги не нашли. Попробуйте другое слово';
 
   @override
   String get searchClear => 'Очистить';
@@ -199,7 +199,8 @@ class AppL10nRu extends AppL10n {
   String get createOrder => 'Создать заказ';
 
   @override
-  String get createOrderHint => 'Опишите задачу — мастера откликнутся сами';
+  String get createOrderHint =>
+      'Опишите, что нужно сделать, — мастера откликнутся сами. Для вас это бесплатно';
 
   @override
   String get specialistsTitle => 'Мастера';
@@ -217,7 +218,7 @@ class AppL10nRu extends AppL10n {
   String get applyFilters => 'Применить';
 
   @override
-  String get noSpecialists => 'В этой категории пока нет мастеров';
+  String get noSpecialists => 'По этой услуге пока нет мастеров';
 
   @override
   String get noSpecialistsInCity =>
@@ -228,6 +229,11 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get passportVerified => 'Проверено';
+
+  @override
+  String ratingLabel(String rating) {
+    return 'Рейтинг $rating из 5';
+  }
 
   @override
   String reviewsCount(int count) {
@@ -252,6 +258,7 @@ class AppL10nRu extends AppL10n {
       many: 'Опыт $years лет',
       few: 'Опыт $years года',
       one: 'Опыт $years год',
+      zero: 'Опыт не указан',
     );
     return '$_temp0';
   }
@@ -263,7 +270,7 @@ class AppL10nRu extends AppL10n {
   String get servicesTitle => 'Услуги и цены';
 
   @override
-  String get portfolioTitle => 'Портфолио';
+  String get portfolioTitle => 'Фото работ';
 
   @override
   String get reviewsTitle => 'Отзывы';
@@ -285,10 +292,11 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get specialistOrderHint =>
-      'Чат откроется, когда мастер откликнется на ваш заказ, телефон — после обмена контактами';
+      'Сначала создайте заказ. Когда мастер откликнется, вы сможете написать ему, а когда выберете его — увидите телефон';
 
   @override
-  String get chatOpensAfterBid => 'Чат откроется после отклика';
+  String get chatOpensAfterBid =>
+      'Написать можно, когда мастер откликнется на ваш заказ';
 
   @override
   String get availableNow => 'Принимает заказы';
@@ -305,6 +313,7 @@ class AppL10nRu extends AppL10n {
       many: 'Выполнено $count заказов',
       few: 'Выполнено $count заказа',
       one: 'Выполнен $count заказ',
+      zero: 'Выполненных заказов пока нет',
     );
     return '$_temp0';
   }
@@ -313,7 +322,7 @@ class AppL10nRu extends AppL10n {
   String get newOrderTitle => 'Новый заказ';
 
   @override
-  String get stepCategory => 'Категория';
+  String get stepCategory => 'Услуга';
 
   @override
   String get stepDetails => 'Описание';
@@ -322,31 +331,37 @@ class AppL10nRu extends AppL10n {
   String get stepPlaceTime => 'Место и время';
 
   @override
-  String get orderTitleLabel => 'Заголовок';
+  String stepProgress(int index, int total, String title) {
+    return 'Шаг $index из $total: $title';
+  }
 
   @override
-  String get orderTitleHint => 'Например: установить кондиционер Gree 12';
+  String get orderTitleLabel => 'Что нужно сделать';
 
   @override
-  String get orderDescriptionLabel => 'Описание задачи';
+  String get orderTitleHint => 'Например: починить кран';
 
   @override
-  String get orderDescriptionHint => 'Что нужно сделать, детали, материалы…';
+  String get orderDescriptionLabel => 'Подробности';
+
+  @override
+  String get orderDescriptionHint =>
+      'Что случилось, размеры, нужны ли материалы…';
 
   @override
   String get orderCategoryRequired => 'Выберите услугу';
 
   @override
-  String get orderTitleRequired => 'Напишите заголовок';
+  String get orderTitleRequired => 'Напишите, что нужно сделать';
 
   @override
-  String get orderDescriptionRequired => 'Опишите задачу';
+  String get orderDescriptionRequired => 'Напишите подробности';
 
   @override
   String get orderCityRequired => 'Выберите город';
 
   @override
-  String get addPhotos => 'Добавить фото (до 5)';
+  String get addPhotos => 'Фото (необязательно)';
 
   @override
   String get addPhoto => 'Добавить фото';
@@ -355,10 +370,11 @@ class AppL10nRu extends AppL10n {
   String get deletePhoto => 'Удалить фото';
 
   @override
-  String get photosLimit => 'Максимум 5 фото';
+  String get photosLimit =>
+      'До 5 фото. Мастер увидит их, когда вы откроете ему контакты';
 
   @override
-  String get photoCompressed => 'Фото сжимается до 300 КБ';
+  String get photoCompressed => 'Уменьшаем фото, чтобы заказ ушёл быстрее';
 
   @override
   String get photosUnavailable =>
@@ -370,13 +386,22 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
+  String photoPosition(int index, int total) {
+    return 'Фото $index из $total';
+  }
+
+  @override
   String get photoLoadFailed => 'Фото не загрузилось';
 
   @override
-  String get addressLabel => 'Адрес';
+  String get addressLabel => 'Адрес (необязательно)';
 
   @override
-  String get addressHint => 'Улица, дом, квартира';
+  String get addressHint => 'Улица или ориентир';
+
+  @override
+  String get addressNotice =>
+      'Адрес увидят все мастера. Номер квартиры сообщите позже, в чате';
 
   @override
   String get desiredDateLabel => 'Желаемая дата';
@@ -391,7 +416,7 @@ class AppL10nRu extends AppL10n {
   String get orderDatePast => 'Эта дата уже прошла — выберите другую';
 
   @override
-  String get urgencyLabel => 'Срочность';
+  String get urgencyLabel => 'Когда нужно';
 
   @override
   String get urgencyUrgent => 'Срочно';
@@ -400,13 +425,13 @@ class AppL10nRu extends AppL10n {
   String get urgencyToday => 'Сегодня';
 
   @override
-  String get urgencyFlexible => 'Гибкие сроки';
+  String get urgencyFlexible => 'Не срочно';
 
   @override
-  String get budgetLabel => 'Бюджет, сомони';
+  String get budgetLabel => 'Бюджет, сомони (необязательно)';
 
   @override
-  String get budgetHint => 'Например 300 (необязательно)';
+  String get budgetHint => 'Например, 300';
 
   @override
   String get orderBudgetInvalid => 'Введите сумму цифрами, например 300';
@@ -415,13 +440,15 @@ class AppL10nRu extends AppL10n {
   String get publishOrder => 'Опубликовать заказ';
 
   @override
-  String get publishRequiresAuth => 'Для публикации нужен вход';
+  String get publishRequiresAuth =>
+      'Чтобы опубликовать заказ, войдите. Всё, что вы заполнили, сохранится';
 
   @override
-  String get publishAfterLogin => 'Вы вошли. Осталось опубликовать заказ';
+  String get publishAfterLogin => 'Вы вошли. Нажмите «Опубликовать заказ»';
 
   @override
-  String get orderPublished => 'Заказ опубликован! Мастера скоро откликнутся.';
+  String get orderPublished =>
+      'Заказ опубликован! Отклики мастеров появятся на этом экране';
 
   @override
   String get orderPageTitle => 'Заказ';
@@ -465,7 +492,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get noBidsYet =>
-      'Откликов пока нет — мастера увидят ваш заказ в ленте';
+      'Откликов пока нет. Мастера уже видят ваш заказ. Потяните экран вниз, чтобы обновить';
+
+  @override
+  String get noBidsClosed => 'На этот заказ никто не откликнулся';
 
   @override
   String get chooseSpecialist => 'Выбрать мастера';
@@ -483,7 +513,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get cancelOrderConfirm =>
-      'Отменить заказ? Неотвеченные отклики будут возвращены мастерам.';
+      'Мастера больше не увидят этот заказ. Вернуть его нельзя, но можно создать новый. Для вас это бесплатно.';
 
   @override
   String get cancelOrderInProgressConfirm =>
@@ -493,7 +523,8 @@ class AppL10nRu extends AppL10n {
   String get orderCancelled => 'Заказ отменён';
 
   @override
-  String get specialistChosen => 'Мастер выбран! Контакты открыты.';
+  String get specialistChosen =>
+      'Мастер выбран! Теперь можно позвонить или написать ему';
 
   @override
   String get openContactsAction => 'Открыть контакты';
@@ -507,21 +538,21 @@ class AppL10nRu extends AppL10n {
 
   @override
   String contactOpenCostNotice(String amount) {
-    return 'Если клиент откроет контакты или выберет вас, с вашего баланса спишется $amount сомони';
+    return 'Если клиент откроет контакты или выберет вас, спишется ещё $amount сомони';
   }
 
   @override
   String proposedPrice(String amount) {
-    return 'Цена: $amount с.';
+    return 'Цена: $amount сомони';
   }
 
   @override
   String budgetTjs(String amount) {
-    return 'Бюджет: $amount с.';
+    return 'Бюджет: $amount сомони';
   }
 
   @override
-  String get budgetNegotiable => 'Бюджет: договорная';
+  String get budgetNegotiable => 'Цена договорная';
 
   @override
   String get completeOrder => 'Завершить заказ';
@@ -540,6 +571,11 @@ class AppL10nRu extends AppL10n {
   String get reviewRating => 'Оценка';
 
   @override
+  String reviewRatingValue(int rating) {
+    return '$rating из 5';
+  }
+
+  @override
   String get reviewComment => 'Комментарий';
 
   @override
@@ -550,7 +586,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get noFeedOrdersHint =>
-      'Пока нет заказов по вашим услугам. В ленту попадают только заказы тех категорий, что есть в анкете.';
+      'Пока нет заказов по вашим услугам. Здесь появляются только заказы на услуги из вашей анкеты.';
 
   @override
   String get noFeedOrdersFiltered => 'По этим фильтрам заказов нет';
@@ -565,14 +601,14 @@ class AppL10nRu extends AppL10n {
   String get refresh => 'Обновить';
 
   @override
-  String get filterCategory => 'Категория';
+  String get filterCategory => 'Услуга';
 
   @override
   String get bidAction => 'Откликнуться';
 
   @override
   String bidActionWithPrice(String amount) {
-    return 'Откликнуться за $amount с.';
+    return 'Откликнуться за $amount сомони';
   }
 
   @override
@@ -587,6 +623,10 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
+  String get bidRefundNotice =>
+      'Вернутся, если клиент выберет другого мастера или отменит заказ, не открыв контакты';
+
+  @override
   String get bidCostUnknown =>
       'Не удалось узнать цену отклика. Закройте форму и обновите заказ: без цены отклик не отправится.';
 
@@ -597,13 +637,13 @@ class AppL10nRu extends AppL10n {
   String get bidPriceInvalid => 'Введите цену числом или оставьте поле пустым';
 
   @override
-  String get bidMessageLabel => 'Комментарий клиенту';
+  String get bidMessageLabel => 'Сообщение клиенту';
 
   @override
   String get bidMessageHint => 'Когда сможете приехать, что входит в цену…';
 
   @override
-  String get bidMessageRequired => 'Напишите комментарий клиенту';
+  String get bidMessageRequired => 'Напишите сообщение клиенту';
 
   @override
   String get bidSubmit => 'Отправить отклик';
@@ -647,7 +687,7 @@ class AppL10nRu extends AppL10n {
   String get bidStatusRejected => 'Отклонён';
 
   @override
-  String get bidStatusRefunded => 'Возврат';
+  String get bidStatusRefunded => 'Деньги возвращены';
 
   @override
   String get bidHintSent => 'Клиент ещё не смотрел отклик';
@@ -664,17 +704,17 @@ class AppL10nRu extends AppL10n {
 
   @override
   String bidHintRejected(String amount) {
-    return 'Клиент выбрал другого мастера. $amount с. вернутся на баланс через 48 часов после отклика';
+    return 'Клиент выбрал другого мастера. Если он не открывал контакты, $amount сомони вернутся через 48 часов после отклика';
   }
 
   @override
   String bidHintRefunded(String amount) {
-    return '$amount с. вернулись на ваш баланс';
+    return '$amount сомони вернулись на ваш баланс';
   }
 
   @override
   String bidPaid(String amount) {
-    return 'Списано: $amount с.';
+    return 'Списано: $amount сомони';
   }
 
   @override
@@ -687,7 +727,7 @@ class AppL10nRu extends AppL10n {
   String get bonusBalance => 'Бонусный баланс';
 
   @override
-  String get bonusFirstNotice => 'Бонусный баланс списывается первым';
+  String get bonusFirstNotice => 'Если есть бонусы, сначала спишутся они';
 
   @override
   String get transactionsTitle => 'История операций';
@@ -717,7 +757,7 @@ class AppL10nRu extends AppL10n {
   String get topupTitle => 'Пополнение баланса';
 
   @override
-  String get topupAmountLabel => 'Сумма, сомони (мин. 10)';
+  String get topupAmountLabel => 'Сумма, сомони';
 
   @override
   String get topupProviderLabel => 'Способ оплаты';
@@ -753,27 +793,27 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get topupUnsafeUrl =>
-      'Ссылка на оплату не от платёжного сервиса. Пополнение не открыто.';
+      'Ссылка на оплату выглядит небезопасно, мы её не открыли. Деньги не списаны';
 
   @override
   String get topupLinkOpenFailed => 'Не удалось открыть ссылку на оплату';
 
   @override
-  String get specialistFeedLockedTitle => 'Сначала пройдите верификацию';
+  String get specialistFeedLockedTitle => 'Сначала проверим ваш паспорт';
 
   @override
   String get specialistFeedLockedMessage =>
-      'Лента заказов откроется после проверки паспорта модератором. Загрузите фото паспорта и селфи.';
+      'Лента заказов откроется после проверки. Нужны два фото: паспорт и вы с паспортом в руках.';
 
   @override
-  String get specialistFeedLockedCta => 'Пройти верификацию';
+  String get specialistFeedLockedCta => 'Отправить фото на проверку';
 
   @override
-  String get verificationTitle => 'Проверка';
+  String get verificationTitle => 'Проверка паспорта';
 
   @override
   String get verificationIntro =>
-      'Загрузите фото паспорта РТ и селфи с паспортом. Фото видит только модератор, клиенты получают бейдж «Проверено».';
+      'Нужны два фото: паспорт РТ и вы с паспортом в руках. Их видит только сотрудник, который проверяет. Клиенты увидят в анкете знак «Проверено».';
 
   @override
   String get verificationStatusNone => 'Не отправлено';
@@ -794,11 +834,11 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get verificationHintPending =>
-      'Модератор проверяет фото. Решение появится на этом экране, ничего отправлять не нужно.';
+      'Мы проверяем фото. Решение появится на этом экране, ничего отправлять не нужно.';
 
   @override
   String get verificationHintApproved =>
-      'Клиенты видят в вашей анкете бейдж «Проверено».';
+      'Клиенты видят в вашей анкете знак «Проверено».';
 
   @override
   String get verificationHintRejected =>
@@ -808,7 +848,7 @@ class AppL10nRu extends AppL10n {
   String get passportPhoto => 'Фото паспорта';
 
   @override
-  String get selfiePhoto => 'Селфи с паспортом';
+  String get selfiePhoto => 'Вы с паспортом в руках';
 
   @override
   String get pickFromGallery => 'Из галереи';
@@ -828,26 +868,29 @@ class AppL10nRu extends AppL10n {
   String get submitVerification => 'Отправить на проверку';
 
   @override
-  String get verificationSubmitted => 'Документы отправлены на проверку';
+  String get verificationSubmitted => 'Фото отправлены на проверку';
 
   @override
-  String get attachBothPhotos => 'Прикрепите оба фото';
+  String get attachBothPhotos => 'Добавьте оба фото';
 
   @override
   String get photosLost =>
-      'Фото больше нет в памяти телефона. Прикрепите их заново.';
+      'Фото больше нет в памяти телефона. Добавьте их заново.';
 
   @override
   String get chatsTitle => 'Чаты';
 
   @override
-  String get noChats => 'Чатов пока нет';
+  String get noChats => 'Чатов пока нет. Чат появляется после отклика на заказ';
 
   @override
   String get chatEmpty => 'Сообщений пока нет. Напишите первым.';
 
   @override
   String get messageHint => 'Сообщение…';
+
+  @override
+  String get chatMine => 'Вы';
 
   @override
   String get attachPhoto => 'Прикрепить фото';
@@ -863,7 +906,15 @@ class AppL10nRu extends AppL10n {
 
   @override
   String unreadCount(int count) {
-    return '$count новых';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count новых сообщения',
+      many: '$count новых сообщений',
+      few: '$count новых сообщения',
+      one: '$count новое сообщение',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -934,17 +985,22 @@ class AppL10nRu extends AppL10n {
   String get roleSpecialist => 'Я специалист';
 
   @override
-  String get switchRoleTitle => 'Режим работы';
+  String get switchRoleTitle => 'Кто вы';
 
   @override
-  String get becomeSpecialistPromo =>
-      'Станьте усто и откликайтесь на заказы в своём городе';
+  String get roleSpecialistOn =>
+      'Теперь вы мастер. Заказы — на первой вкладке, услуги и цены — в анкете ниже';
+
+  @override
+  String becomeSpecialistPromo(String role) {
+    return 'Умеете чинить, убирать или учить? Выберите «$role» выше и находите заказы. Отклик платный, цену видно заранее';
+  }
 
   @override
   String get editName => 'Изменить имя';
 
   @override
-  String get editProfile => 'Редактировать анкету';
+  String get editProfile => 'Услуги, цены, фото работ';
 
   @override
   String get settingsTitle => 'Настройки';
@@ -953,7 +1009,7 @@ class AppL10nRu extends AppL10n {
   String get languageSetting => 'Язык';
 
   @override
-  String get themeSetting => 'Тема';
+  String get themeSetting => 'Оформление';
 
   @override
   String get themeLight => 'Светлая';
@@ -962,7 +1018,7 @@ class AppL10nRu extends AppL10n {
   String get themeDark => 'Тёмная';
 
   @override
-  String get themeSystem => 'Как в системе';
+  String get themeSystem => 'Авто';
 
   @override
   String get deleteAccount => 'Удалить аккаунт';
@@ -993,30 +1049,41 @@ class AppL10nRu extends AppL10n {
   String get experienceLabel => 'Опыт, лет';
 
   @override
-  String get radiusLabel => 'Радиус выезда, км';
+  String get radiusLabel => 'Как далеко выезжаете, км';
 
   @override
-  String get baseLocationLabel => 'Точка выезда';
+  String get baseLocationLabel => 'Откуда выезжаете';
 
   @override
-  String get baseLocationHint =>
-      'По ней заказы рядом находят вас в радиусе выезда';
+  String get baseLocationHint => 'От этого места считаем расстояние до заказа';
+
+  @override
+  String get baseLocationSet => 'Место указано';
+
+  @override
+  String baseLocationAtCity(String city) {
+    return 'Центр города: $city';
+  }
 
   @override
   String get baseLocationUnset =>
-      'Не задана — в подбор по расстоянию вы не попадёте';
+      'Не указано. Подобрать заказы рядом мы не сможем';
 
   @override
-  String get baseLocationCityCenter => 'Центр города';
+  String get baseLocationCityCenter => 'Взять центр города';
 
   @override
   String get baseLocationNoCity => 'Сначала выберите город';
 
   @override
-  String get baseLocationNoCenter => 'У этого города нет координат центра';
+  String get baseLocationNoCenter => 'Для этого города центр пока не задан';
 
   @override
   String get availabilityLabel => 'Принимаю заказы';
+
+  @override
+  String get availabilityHint =>
+      'Выключите, если сейчас заняты: клиенты увидят «Не принимает заказы»';
 
   @override
   String get cityLabel => 'Город';
@@ -1029,10 +1096,10 @@ class AppL10nRu extends AppL10n {
       'Услуг пока нет. Добавьте хотя бы одну: без услуг заказы в ленту не приходят.';
 
   @override
-  String get allServicesAdded => 'Все категории уже добавлены';
+  String get allServicesAdded => 'Все услуги уже добавлены';
 
   @override
-  String get serviceCategoryOff => 'Категория отключена';
+  String get serviceCategoryOff => 'Услуга отключена';
 
   @override
   String get addService => 'Добавить услугу';
@@ -1042,17 +1109,17 @@ class AppL10nRu extends AppL10n {
 
   @override
   String deleteServiceConfirm(String name) {
-    return 'Удалить услугу «$name»? Заказы этой категории перестанут приходить в ленту.';
+    return 'Удалить услугу «$name»? Заказы на неё перестанут приходить в ленту.';
   }
 
   @override
-  String get serviceCategory => 'Категория';
+  String get serviceCategory => 'Услуга';
 
   @override
   String get servicePriceFrom => 'Цена от, сомони';
 
   @override
-  String get servicePriceInvalid => 'Укажите цену больше нуля';
+  String get servicePriceInvalid => 'Укажите цену цифрами, больше нуля';
 
   @override
   String get servicePriceUnit => 'За что цена';
@@ -1070,7 +1137,7 @@ class AppL10nRu extends AppL10n {
   String get priceUnitItem => 'за штуку';
 
   @override
-  String get myPortfolio => 'Моё портфолио';
+  String get myPortfolio => 'Фото моих работ';
 
   @override
   String get noPortfolioHint =>
@@ -1078,10 +1145,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get portfolioLimit =>
-      'В портфолио уже 10 фото. Удалите одно, чтобы добавить новое.';
+      'Уже 10 фото. Удалите одно, чтобы добавить новое.';
 
   @override
-  String get deletePhotoConfirm => 'Удалить это фото из портфолио?';
+  String get deletePhotoConfirm => 'Удалить это фото из анкеты?';
 
   @override
   String get profileSaved => 'Анкета сохранена';
@@ -1104,11 +1171,11 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
-  String get guestProfileTitle => 'Вы в гостевом режиме';
+  String get guestProfileTitle => 'Вы ещё не вошли';
 
   @override
   String get guestProfileMessage =>
-      'Войдите, чтобы создавать заказы, откликаться и общаться с мастерами.';
+      'Войдите по номеру телефона, чтобы публиковать заказы и писать мастерам. Пароль не нужен.';
 
   @override
   String get reportTitle => 'Пожаловаться';
@@ -1135,38 +1202,38 @@ class AppL10nRu extends AppL10n {
   String get reportSubmit => 'Отправить жалобу';
 
   @override
-  String get reportSubmitted => 'Жалоба отправлена. Модератор проверит её.';
+  String get reportSubmitted => 'Жалоба отправлена. Мы её проверим.';
 
   @override
-  String get errorNetwork => 'Нет соединения с сервером';
+  String get errorNetwork => 'Нет связи. Проверьте интернет';
 
   @override
   String get errorInsufficientBalance => 'Недостаточно средств на балансе';
 
   @override
-  String get errorRateLimit => 'Слишком много запросов. Подождите минуту.';
+  String get errorRateLimit => 'Слишком много попыток. Подождите минуту.';
 
   @override
   String errorRateLimitMinutes(int minutes) {
-    return 'Слишком много запросов. Повторите через $minutes мин.';
+    return 'Слишком много попыток. Повторите через $minutes мин.';
   }
 
   @override
   String errorRateLimitHours(int hours) {
-    return 'Лимит запросов исчерпан. Повторите через $hours ч.';
+    return 'Слишком много попыток. Повторите через $hours ч.';
   }
 
   @override
   String get errorValidation => 'Проверьте введённые данные';
 
   @override
-  String get errorNotFound => 'Не найдено';
+  String get errorNotFound => 'Здесь ничего нет. Возможно, это уже удалили';
 
   @override
-  String get errorUnauthorized => 'Сессия истекла. Войдите снова.';
+  String get errorUnauthorized => 'Вход больше не действует. Войдите снова.';
 
   @override
-  String get errorUnknown => 'Неизвестная ошибка';
+  String get errorUnknown => 'Не получилось. Попробуйте ещё раз';
 
   @override
   String get errorServer =>
@@ -1177,7 +1244,7 @@ class AppL10nRu extends AppL10n {
       'Сейчас не можем отправить код, вход временно недоступен. Попробуйте позже. Каталог и мастера доступны без входа.';
 
   @override
-  String get errorForbidden => 'Доступ запрещён';
+  String get errorForbidden => 'Это действие вам недоступно';
 
   @override
   String get errorAccountBlocked => 'Аккаунт заблокирован.';
@@ -1187,7 +1254,7 @@ class AppL10nRu extends AppL10n {
       'Не удалось открыть фото. Проверьте доступ к камере и галерее.';
 
   @override
-  String get errorConflict => 'Действие уже выполнено. Обновите экран.';
+  String get errorConflict => 'Это уже сделано. Обновите экран.';
 
   @override
   String errorRequestId(Object code) {

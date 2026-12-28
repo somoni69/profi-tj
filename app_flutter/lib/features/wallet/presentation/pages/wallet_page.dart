@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -131,7 +132,11 @@ class _WalletView extends StatelessWidget {
       const SizedBox(height: 12),
       Row(
         children: [
-          Icon(Icons.info_outline, size: 18, color: scheme.secondary),
+          Icon(
+            Icons.info_outline,
+            size: 18,
+            color: scheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -164,11 +169,7 @@ class _WalletView extends StatelessWidget {
                 ? null
                 : () => context.read<WalletCubit>().loadMoreTransactions(),
             child: state.loadingMoreTransactions
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const BusyIndicator(size: 18)
                 : Text(l10n.loadMore),
           ),
         ),
@@ -195,10 +196,27 @@ class _WalletView extends StatelessWidget {
           final txIndex = index - insertAt;
           if (txIndex < transactions.length) {
             final tx = transactions[txIndex];
+            final sum = '${tx.amount >= 0 ? '+' : ''}${formatSomoni(tx.amount)}';
+            final amount = Text(
+              sum,
+              semanticsLabel: l10n.amountTjs(sum),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: tx.amount < 0
+                    ? scheme.error
+                    // Зелёный success на сером фоне — контраст 2.7.
+                    : scheme.brightness == Brightness.light
+                    ? scheme.onTertiaryContainer
+                    : scheme.tertiary,
+              ),
+            );
+            final largeText = context.largeText;
             return ListTile(
               key: Key('transaction_${tx.id}'),
               contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
+              leading: largeText
+                  ? null
+                  : CircleAvatar(
                 backgroundColor: tx.amount >= 0
                     ? scheme.tertiaryContainer
                     : scheme.errorContainer,
@@ -210,7 +228,7 @@ class _WalletView extends StatelessWidget {
                   size: 20,
                 ),
               ),
-              title: Text(
+              title: WholeWordsText(
                 tx.isContactOpen
                     ? l10n.txContactOpen
                     : transactionTypeLabel(l10n, tx.type),
@@ -224,13 +242,7 @@ class _WalletView extends StatelessWidget {
                   ' • ${formatDateTime(tx.createdAt, locale)}',
                 ].join(),
               ),
-              trailing: Text(
-                '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: tx.amount >= 0 ? scheme.tertiary : scheme.error,
-                ),
-              ),
+              trailing: amount,
             );
           }
           return children[index - transactions.length];
@@ -258,7 +270,11 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final theme = Theme.of(context);
+    // Каждый баланс — своя остановка TalkBack: читались одной фразой.
+    return Semantics(
+      container: true,
+      child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: background,
@@ -269,18 +285,25 @@ class _BalanceCard extends StatelessWidget {
         children: [
           Icon(icon, color: foreground),
           const SizedBox(height: 8),
-          Text(title, style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            title,
+            // В тёмной теме серый на красном и коричневом не читался.
+            style: theme.brightness == Brightness.light
+                ? theme.textTheme.bodySmall
+                : theme.textTheme.bodySmall?.copyWith(color: foreground),
+          ),
           const SizedBox(height: 4),
           // Сумма всегда в одну строку: «12345.5 / 0 с.» читается неверно.
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              context.l10n.amountTjs(formatMoney(amount)),
-              style: Theme.of(context).textTheme.titleLarge
+              context.l10n.amountTjs(formatSomoni(amount)),
+              style: theme.textTheme.titleLarge
                   ?.copyWith(fontWeight: FontWeight.w800, color: foreground),
             ),
           ),
         ],
+      ),
       ),
     );
   }

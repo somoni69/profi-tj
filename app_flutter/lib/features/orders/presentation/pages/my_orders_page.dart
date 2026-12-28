@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -165,30 +166,30 @@ class _MyOrdersListState extends State<_MyOrdersList> {
                     ? null
                     : () => context.read<MyOrdersCubit>().loadMore(),
                 child: state.loadingMore
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const BusyIndicator(size: 18)
                     : Text(l10n.loadMore),
               ),
             );
           }
           final order = state.orders[index];
+          // Крупный шрифт: цена справа сжимала название до обрывков слов.
+          final largeText = context.largeText;
+          final budget = order.budget == null
+              ? null
+              : l10n.amountTjs(formatSomoni(order.budget!));
           final card = Card(
             child: ListTile(
               key: Key('my_order_${order.id}'),
               // Возврат обновит список сам — см. _onRouteChanged.
               onTap: () => context.push('/order/${order.id}'),
-              title: Text(order.title),
+              title: WholeWordsText(order.title),
               subtitle: Text(
                 '${orderStatusLabel(l10n, order.status)}'
                 ' • ${l10n.bidsCount(order.bidsCount)}'
+                '${largeText && budget != null ? ' • $budget' : ''}'
                 ' • ${formatDate(order.createdAt, locale)}',
               ),
-              trailing: order.budget == null
-                  ? null
-                  : Text(l10n.amountTjs(formatMoney(order.budget!))),
+              trailing: largeText || budget == null ? null : Text(budget),
             ),
           );
           return PressableScale(child: card);

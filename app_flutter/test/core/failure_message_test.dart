@@ -78,9 +78,9 @@ void main() {
     );
 
     expect(forbidden, 'Аккаунт заблокирован.');
-    expect(forbiddenGeneric, 'Доступ запрещён');
+    expect(forbiddenGeneric, 'Это действие вам недоступно');
     expect(conflict, 'Заказ уже отменён.');
-    expect(conflictGeneric, 'Действие уже выполнено. Обновите экран.');
+    expect(conflictGeneric, 'Это уже сделано. Обновите экран.');
   });
 
   testWidgets('годы, заказы и отклики склоняются', (tester) async {

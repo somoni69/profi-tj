@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../a11y/large_text.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -57,10 +58,13 @@ class GlassOptionPicker {
                   ),
                 ),
               ),
-              Text(
-                title,
-                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -75,6 +79,8 @@ class GlassOptionPicker {
                       final isSelected = option.value == selected;
                       return ListTile(
                         key: Key('glass_option_$index'),
+                        // Для TalkBack: галочку справа он не читает.
+                        selected: isSelected,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -127,23 +133,28 @@ class GlassPickerField<T> extends StatelessWidget {
     final selectedOption = options.where((o) => o.value == value).firstOrNull;
     final displayText = selectedOption?.label ?? '';
 
+    Future<void> open() async {
+      final picked = await GlassOptionPicker.show<T>(
+        context: context,
+        title: label,
+        options: options,
+        selected: value,
+      );
+      if (picked != null) onChanged?.call(picked.value);
+    }
+
     return Semantics(
+      container: true,
       button: true,
+      enabled: enabled,
       label: label,
       value: displayText,
+      onTap: enabled ? open : null,
+      // Подпись и значение внутри поля те же: TalkBack читал их дважды.
+      excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled
-            ? () async {
-                final picked = await GlassOptionPicker.show<T>(
-                  context: context,
-                  title: label,
-                  options: options,
-                  selected: value,
-                );
-                if (picked != null) onChanged?.call(picked.value);
-              }
-            : null,
+        onTap: enabled ? open : null,
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, enabled: enabled),
           isEmpty: displayText.isEmpty,
@@ -152,7 +163,7 @@ class GlassPickerField<T> extends StatelessWidget {
               Expanded(
                 child: Text(
                   displayText,
-                  maxLines: 1,
+                  maxLines: context.largeText ? 3 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: enabled

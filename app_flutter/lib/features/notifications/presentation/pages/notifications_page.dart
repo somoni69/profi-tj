@@ -264,11 +264,7 @@ class _NotificationsViewState extends State<_NotificationsView> {
           ? null
           : context.read<NotificationsCubit>().loadMore,
       child: state.loadingMore
-          ? const SizedBox(
-              height: 18,
-              width: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const BusyIndicator(size: 18)
           : Text(context.l10n.loadMore),
     ),
   );

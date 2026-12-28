@@ -11,8 +11,10 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/router/navigation.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/legal_links.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/auth_repository.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/otp_cubit.dart';
@@ -244,14 +246,22 @@ class _PhoneStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.authTitle, style: text.headlineSmall),
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(l10n.authTitle, style: text.headlineSmall),
+        ),
         const SizedBox(height: 8),
         Text(
           l10n.authPhoneSubtitle,
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 20),
-        TextField(
+        // Своя граница: без неё поле забирало себе весь текст экрана, и
+        // TalkBack вместо «Номер телефона» читал абзац.
+        Semantics(
+          container: true,
+          child: TextField(
           key: const Key('phone_field'),
           controller: controller,
           keyboardType: TextInputType.phone,
@@ -269,13 +279,11 @@ class _PhoneStep extends StatelessWidget {
           ),
           onChanged: cubit.phoneChanged,
           onSubmitted: (_) => cubit.sendCode(),
+          ),
         ),
         if (state.error != null && !phoneError) ...[
           const SizedBox(height: 8),
-          Text(
-            state.error!.localized(l10n),
-            style: TextStyle(color: scheme.error),
-          ),
+          LiveErrorText(state.error!.localized(l10n)),
         ],
         const SizedBox(height: 20),
         FilledButton(
@@ -283,12 +291,7 @@ class _PhoneStep extends StatelessWidget {
           // Отправка идёт: кнопка меняет состояние, а не прыгает.
           child: AppStateSwitcher(
             child: state.sending
-                ? const SizedBox(
-                    key: ValueKey('busy'),
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const BusyIndicator(key: ValueKey('busy'))
                 : Text(l10n.sendCode, key: const ValueKey('idle')),
           ),
         ),
@@ -321,8 +324,8 @@ class _PhoneStep extends StatelessWidget {
               label: l10n.authBenefitNoPrepay,
             ),
             _TrustChip(
-              icon: Icons.bolt_outlined,
-              color: scheme.secondary,
+              icon: Icons.payments_outlined,
+              color: scheme.onSurfaceVariant,
               label: l10n.authBenefitFast,
             ),
           ],
@@ -420,7 +423,11 @@ class _CodeStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l10n.otpTitle, style: text.headlineSmall),
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(l10n.otpTitle, style: text.headlineSmall),
+        ),
         const SizedBox(height: 8),
         // Wrap, а не Row: с крупным шрифтом кнопка сжимала номер в столбик.
         Wrap(
@@ -428,7 +435,7 @@ class _CodeStep extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              l10n.otpSentTo(state.phone ?? ''),
+              l10n.otpSentTo(PhoneValidator.pretty(state.phone ?? '')),
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
             TextButton(
@@ -471,17 +478,13 @@ class _CodeStep extends StatelessWidget {
         ),
         if (state.invalidCode) ...[
           const SizedBox(height: 8),
-          Text(
+          LiveErrorText(
             state.codeExpired ? l10n.otpExpired : l10n.otpInvalid,
-            style: TextStyle(color: scheme.error),
           ),
         ],
         if (state.error != null) ...[
           const SizedBox(height: 8),
-          Text(
-            state.error!.localized(l10n),
-            style: TextStyle(color: scheme.error),
-          ),
+          LiveErrorText(state.error!.localized(l10n)),
         ],
         const SizedBox(height: 20),
         FilledButton(
@@ -491,12 +494,7 @@ class _CodeStep extends StatelessWidget {
           // Проверка идёт: кнопка меняет состояние, а не прыгает.
           child: AppStateSwitcher(
             child: state.verifying
-                ? const SizedBox(
-                    key: ValueKey('busy'),
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const BusyIndicator(key: ValueKey('busy'))
                 : Text(l10n.verifyCode, key: const ValueKey('idle')),
           ),
         ),
@@ -575,7 +573,9 @@ class _PinInput extends StatelessWidget {
                                     ? scheme.error
                                     : (i <= value.length
                                           ? scheme.primary
-                                          : scheme.outlineVariant),
+                                          : AppTheme.fieldBorder(
+                                              scheme.brightness,
+                                            )),
                                 width: i == value.length && !busy ? 1.8 : 1.2,
                               ),
                             ),

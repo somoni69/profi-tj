@@ -182,6 +182,6 @@ void main() {
     expect(find.byKey(const ValueKey('order-error')), findsNothing);
     expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
     // Сбой не молчит: сообщение сервера показано.
-    expect(find.text('Неизвестная ошибка'), findsOneWidget);
+    expect(find.text('Не получилось. Попробуйте ещё раз'), findsOneWidget);
   });
 }

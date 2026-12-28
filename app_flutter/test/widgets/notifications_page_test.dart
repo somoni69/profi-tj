@@ -178,7 +178,7 @@ void main() {
     feed.markFailure = const NetworkFailure();
     await tester.tap(find.byKey(const Key('notifications_read_all')));
     await tester.pumpAndSettle();
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     expect(dotOf('a'), findsOneWidget);
     expect(unread(), 1);
     await tester.pump(const Duration(seconds: 5));
@@ -330,7 +330,7 @@ void main() {
       final confirm = find.byKey(const Key('notification_switch_role'));
       await tester.tap(confirm);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Сессия истекла'), findsWidgets);
+      expect(find.textContaining('Вход больше не действует'), findsWidgets);
       expect(currentLocation(router), '/notifications');
 
       store.currentUser = user;
