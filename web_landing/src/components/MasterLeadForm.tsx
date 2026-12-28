@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import FormResult from "@/components/FormResult";
 import Button from "@/components/ui/Button";
 import Input, { Select, Textarea } from "@/components/ui/Input";
 import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
 import { getTelegramUrl } from "@/lib/config";
 import { getDictionary } from "@/lib/i18n";
+import { PHONE_HINT } from "@/lib/form-input";
+import { submitForm } from "@/lib/submit-form";
 import type { LeadSubmitResult } from "@/lib/types";
+import { useTypedBeforeLoad } from "@/lib/use-typed-before-load";
 import {
   formatPhoneInput,
   toMasterLead,
@@ -38,6 +42,17 @@ export default function MasterLeadForm() {
   // Honeypot: скрытое поле, которое заполняют только боты.
   const [trap, setTrap] = useState("");
   const telegramUrl = getTelegramUrl();
+  const formRef = useTypedBeforeLoad((value) => {
+    setValues({
+      name: value("name"),
+      phone: formatPhoneInput(value("phone")),
+      city_slug: value("city_slug"),
+      category_slug: value("category_slug"),
+      experience_years: value("experience_years"),
+      comment: value("comment"),
+    });
+    setTrap(value("trap_field"));
+  });
 
   function set<K extends keyof MasterLeadInput>(key: K, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -58,38 +73,25 @@ export default function MasterLeadForm() {
 
     const lead = toMasterLead(values)!;
     setState({ kind: "submitting" });
-    try {
-      const response = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...lead, trap_field: trap }),
-      });
-      const result = (await response.json()) as LeadSubmitResult;
-      setState({ kind: "done", result });
-    } catch {
-      setState({
-        kind: "done",
-        result: { status: "error", message: "Не удалось отправить заявку. Попробуйте ещё раз." },
-      });
-    }
+    setState({ kind: "done", result: await submitForm("/api/leads", { ...lead, trap_field: trap }) });
   }
 
   if (state.kind === "done") {
     const { result } = state;
     if (result.status === "submitted") {
       return (
-        <div role="status" className="rounded-xl border border-green-200 bg-success-light p-6">
+        <FormResult className="rounded-xl border border-green-200 bg-success-light p-6">
           <h3 className="text-lg font-semibold text-success-text">Заявка отправлена!</h3>
           <p className="mt-2 text-sm text-navy">
             Спасибо, {values.name.trim()}! Мы свяжемся с вами по номеру {values.phone.trim()} при
             запуске сервиса.
           </p>
-        </div>
+        </FormResult>
       );
     }
     if (result.status === "not_launched") {
       return (
-        <div role="status" className="rounded-xl border border-amber-200 bg-accent-light p-6">
+        <FormResult className="rounded-xl border border-amber-200 bg-accent-light p-6">
           <h3 className="text-lg font-semibold text-accent-text">
             {telegramUrl ? t.demo.notLaunched : "Сервис ещё не запущен"}
           </h3>
@@ -117,28 +119,25 @@ export default function MasterLeadForm() {
               Вернуться к форме
             </Button>
           </div>
-        </div>
+        </FormResult>
       );
     }
-    return (
-      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6">
-        <h3 className="text-lg font-semibold text-red-700">Не получилось отправить заявку</h3>
-        <p className="mt-2 text-sm text-navy">
-          {result.message ?? "Сервер недоступен."} Попробуйте ещё раз чуть позже.
-        </p>
-        <div className="mt-4">
-          <Button variant="outline" onClick={() => setState({ kind: "editing" })}>
-            Попробовать ещё раз
-          </Button>
-        </div>
-      </div>
-    );
   }
 
   const submitting = state.kind === "submitting";
+  const failure = state.kind === "done" ? state.result : null;
 
   return (
-    <form method="post" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4" aria-label="Анкета мастера">
+    <form
+      ref={formRef}
+      // Пока скрипты не загрузились, браузер отправляет форму сам: ответит обработчик.
+      action="/api/leads"
+      method="post"
+      onSubmit={handleSubmit}
+      noValidate
+      className="flex flex-col gap-4"
+      aria-label="Анкета мастера"
+    >
       <Input
         label="Ваше имя"
         required
@@ -159,6 +158,7 @@ export default function MasterLeadForm() {
         value={values.phone}
         onChange={(event) => set("phone", formatPhoneInput(event.target.value))}
         error={errors.phone}
+        hint={PHONE_HINT}
         placeholder="+992 90 123 45 67"
         autoComplete="tel"
       />
@@ -231,6 +231,24 @@ export default function MasterLeadForm() {
           onChange={(event) => setTrap(event.target.value)}
         />
       </div>
+
+      {/* Ошибка отправки не прячет анкету: всё введённое на месте, кнопка под рукой. */}
+      {failure && (
+        <div role="alert" className="text-sm leading-relaxed text-red-700">
+          <p className="font-semibold">Не получилось отправить заявку</p>
+          <p>
+            {failure.message ?? "Попробуйте ещё раз."}
+            {telegramUrl && (
+              <>
+                {" "}
+                <a href={telegramUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                  Написать в Telegram
+                </a>
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       <Button type="submit" size="lg" disabled={submitting}>
         {submitting ? t.common.sending : "Отправить анкету"}

@@ -84,6 +84,8 @@ describe("MasterLeadForm: честные статусы отправки", () =>
       experience_years: 5,
     });
     expect(await screen.findByText("Заявка отправлена!")).toBeInTheDocument();
+    // Анкета выше экрана телефона: ответ сам попадает на экран.
+    expect(screen.getByRole("status")).toHaveFocus();
   });
 
   it("not_launched без Telegram-ссылки: честный текст, без имитации успеха", async () => {
@@ -128,6 +130,9 @@ describe("MasterLeadForm: честные статусы отправки", () =>
     await user.click(screen.getByRole("button", { name: "Отправить анкету" }));
 
     expect(await screen.findByText("Не получилось отправить заявку")).toBeInTheDocument();
+    // Анкета остаётся на экране: повторить можно той же кнопкой.
+    expect(screen.getByLabelText(/Ваше имя/)).toHaveValue("Далер");
+    expect(screen.getByRole("button", { name: "Отправить анкету" })).toBeEnabled();
     expect(screen.queryByText("Заявка отправлена!")).not.toBeInTheDocument();
   });
 });

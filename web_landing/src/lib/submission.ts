@@ -5,6 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { getTelegramUrl, getTrustedClientIp } from "./config";
+import { formResultPage } from "./form-page";
 import { checkRateLimit } from "./rate-limit";
 import type { LeadSubmitResult } from "./types";
 
@@ -14,20 +15,35 @@ interface SubmissionOptions<T> {
   maxBytes: number;
   /** Приводит тело к проверенному объекту либо возвращает null. */
   parse: (payload: unknown) => T | null;
+  /** Поля обычной HTML-формы (скрипты не загрузились) → тело, которое ждёт `parse`. */
+  fromForm: (fields: Record<string, string>) => unknown;
   submit: (data: T, clientIp?: string) => Promise<LeadSubmitResult>;
   invalidMessage: string;
 }
 
-function fail(message: string, status: number, retryAfter?: string): NextResponse {
-  const response = NextResponse.json({ status: "error", message }, { status });
-  if (retryAfter) response.headers.set("Retry-After", retryAfter);
-  return response;
-}
-
 export async function handleSubmission<T>(
   request: Request,
-  { scope, maxBytes, parse, submit, invalidMessage }: SubmissionOptions<T>,
+  { scope, maxBytes, parse, fromForm, submit, invalidMessage }: SubmissionOptions<T>,
 ): Promise<NextResponse> {
+  const isHtmlForm = (request.headers.get("content-type") ?? "").startsWith(
+    "application/x-www-form-urlencoded",
+  );
+  const reply = (body: LeadSubmitResult, status: number) =>
+    isHtmlForm
+      ? new NextResponse(formResultPage(body, getTelegramUrl()), {
+          status,
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+        })
+      : NextResponse.json(
+          body.status === "not_launched" ? { ...body, telegram_url: getTelegramUrl() } : body,
+          { status },
+        );
+  const fail = (message: string, status: number, retryAfter?: string) => {
+    const response = reply({ status: "error", message }, status);
+    if (retryAfter) response.headers.set("Retry-After", retryAfter);
+    return response;
+  };
+
   const tooLarge = "Заявка слишком большая. Попробуйте сократить текст.";
   if (Number(request.headers.get("content-length") ?? "0") > maxBytes) return fail(tooLarge, 413);
 
@@ -35,7 +51,7 @@ export async function handleSubmission<T>(
   try {
     const raw = await request.text();
     if (raw.length > maxBytes) return fail(tooLarge, 413);
-    payload = JSON.parse(raw);
+    payload = isHtmlForm ? fromForm(Object.fromEntries(new URLSearchParams(raw))) : JSON.parse(raw);
   } catch {
     return fail("Некорректный JSON", 400);
   }
@@ -56,7 +72,7 @@ export async function handleSubmission<T>(
       ? (payload as { trap_field?: unknown }).trap_field
       : undefined;
   if (typeof trap === "string" && trap.trim() !== "") {
-    return NextResponse.json({ status: "submitted" }, { status: 201 });
+    return reply({ status: "submitted" }, 201);
   }
 
   const data = parse(payload);
@@ -66,12 +82,12 @@ export async function handleSubmission<T>(
   const result = await submit(data, getTrustedClientIp(request.headers) ?? undefined);
 
   if (result.status === "not_launched") {
-    return NextResponse.json({ status: "not_launched", telegram_url: getTelegramUrl() });
+    return reply({ status: "not_launched" }, 200);
   }
   if (result.status === "error") {
     // 422/429 пробрасываем как есть, остальное — 502 с фиксированным текстом.
     const status = result.httpStatus === 422 || result.httpStatus === 429 ? result.httpStatus : 502;
     return fail(result.message ?? "Бэкенд недоступен", status, result.retryAfter);
   }
-  return NextResponse.json({ status: "submitted" }, { status: 201 });
+  return reply({ status: "submitted" }, 201);
 }

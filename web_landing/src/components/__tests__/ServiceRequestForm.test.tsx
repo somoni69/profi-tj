@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ServiceRequestForm from "@/components/ServiceRequestForm";
+import { resetCity } from "@/lib/use-city";
 
 const fetchMock = vi.fn();
 
@@ -43,6 +44,10 @@ describe("ServiceRequestForm", () => {
     expect(screen.getByLabelText(/Услуга/)).toHaveValue("melkiy-remont");
   });
 
+  it("на странице города не спрашивает город", () => {
+    expect(screen.queryByLabelText(/Город/)).toBeNull();
+  });
+
   it("без услуги не отправляет и ведёт к списку", async () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Что нужно/), "Помогите пожалуйста");
@@ -52,5 +57,24 @@ describe("ServiceRequestForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Выберите услугу");
     expect(screen.getByLabelText(/Услуга/)).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ServiceRequestForm на главной", () => {
+  it("показывает город и отправляет выбранный", async () => {
+    cleanup();
+    resetCity();
+    render(<ServiceRequestForm />);
+    const user = userEvent.setup();
+    expect(screen.getByLabelText(/Город/)).toHaveValue("dushanbe");
+
+    await user.selectOptions(screen.getByLabelText(/Город/), "khujand");
+    await user.type(screen.getByLabelText(/Что нужно/), "Искрит розетка");
+    await user.type(screen.getByLabelText(/Телефон/), "901234567");
+    await send(user);
+
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).city_slug).toBe("khujand");
+    resetCity();
   });
 });

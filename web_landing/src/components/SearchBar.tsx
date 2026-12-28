@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Button from "@/components/ui/Button";
 import { searchServices } from "@/lib/catalog";
 import { getDictionary } from "@/lib/i18n";
 import { useCity } from "@/lib/use-city";
+import { useTypedBeforeLoad } from "@/lib/use-typed-before-load";
 
 /** Поисковая строка с автокомплитом услуг (фильтрует подкатегории каталога). Город — из шапки. */
 export default function SearchBar() {
@@ -14,12 +15,13 @@ export default function SearchBar() {
   const citySlug = useCity();
   const listboxId = useId();
   const inputId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [hint, setHint] = useState<string | null>(null);
+
+  const formRef = useTypedBeforeLoad((value) => setQuery(value("q")));
 
   const suggestions = useMemo(() => searchServices(query), [query]);
   const showList = open && suggestions.length > 0;
@@ -55,8 +57,9 @@ export default function SearchBar() {
   }
 
   return (
-    <div ref={rootRef} className="w-full">
+    <div className="w-full">
       <form
+        ref={formRef}
         onSubmit={handleSubmit}
         role="search"
         aria-label="Поиск услуг Profi TJ"
@@ -73,6 +76,7 @@ export default function SearchBar() {
           </label>
           <input
             id={inputId}
+            name="q"
             type="text"
             role="combobox"
             aria-expanded={showList}

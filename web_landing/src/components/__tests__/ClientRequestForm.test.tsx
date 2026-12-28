@@ -40,6 +40,7 @@ describe("ClientRequestForm", () => {
     await fillAndSend();
 
     expect(await screen.findByRole("status")).toHaveTextContent("+992 90 123 45 67");
+    expect(screen.getByRole("status")).toHaveFocus();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
       phone: "+992901234567",
       city_slug: "khujand",

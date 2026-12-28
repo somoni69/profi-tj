@@ -36,6 +36,12 @@ describe("ReportForm: клиентская валидация", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("с анкеты мастера технический номер не показываем", () => {
+    render(<ReportForm initialId={REPORTABLE_ID} />);
+    expect(screen.queryByLabelText(/Идентификатор/)).toBeNull();
+    expect(screen.getByText("анкета мастера")).toBeInTheDocument();
+  });
+
   it("логин не требуется: в форме нет полей телефона и пароля", () => {
     render(<ReportForm initialId={REPORTABLE_ID} />);
     expect(screen.queryByLabelText(/Телефон/i)).not.toBeInTheDocument();

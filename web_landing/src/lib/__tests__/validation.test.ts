@@ -40,6 +40,12 @@ describe("телефон +992", () => {
     expect(formatPhoneInput("9012345678999")).toBe("+992 90 123 45 67");
     expect(formatPhoneInput("abc")).toBe("+992 ");
     expect(formatPhoneInput("9")).toBe("+992 9");
+    // Номер целиком вставили в поле, где код уже стоит.
+    expect(formatPhoneInput("+992 +992901234567")).toBe("+992 90 123 45 67");
+    expect(formatPhoneInput("+992 00992 90 123 45 67")).toBe("+992 90 123 45 67");
+    expect(formatPhoneInput("00992901234567")).toBe("+992 90 123 45 67");
+    // Номер, который сам начинается на 99 2, не трогаем.
+    expect(formatPhoneInput("+992 99 290 12 34")).toBe("+992 99 290 12 34");
     expect(formatPhoneInput("901")).toBe("+992 90 1");
   });
 });

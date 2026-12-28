@@ -1,4 +1,5 @@
 import { submitClientRequest } from "@/lib/api";
+import { addNote } from "@/lib/form-input";
 import { handleSubmission } from "@/lib/submission";
 import { clientRequestFromPayload } from "@/lib/validation";
 
@@ -8,6 +9,10 @@ export async function POST(request: Request) {
     scope: "requests",
     maxBytes: 8192,
     parse: clientRequestFromPayload,
+    fromForm: ({ note, ...fields }) => ({
+      ...fields,
+      description: addNote(fields.description ?? "", note),
+    }),
     submit: submitClientRequest,
     invalidMessage: "Проверьте описание и телефон +992",
   });

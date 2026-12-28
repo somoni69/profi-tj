@@ -14,6 +14,10 @@ export async function POST(request: Request) {
     scope: "leads",
     maxBytes: 4096,
     parse: masterLeadFromPayload,
+    fromForm: ({ experience_years, ...fields }) => ({
+      ...fields,
+      ...(experience_years ? { experience_years: Number(experience_years) } : {}),
+    }),
     submit: submitLead,
     invalidMessage: "Проверьте поля анкеты: имя, телефон +992, город, категория, опыт",
   });

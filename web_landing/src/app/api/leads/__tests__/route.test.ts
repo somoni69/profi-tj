@@ -49,6 +49,27 @@ describe("POST /api/leads", () => {
     expect((await response.json()).status).toBe("error");
   });
 
+  it("форма без скриптов: опыт приходит строкой, пустой опыт допустим", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.tj");
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ data: { id: "l1" } }, { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const send = (experience: string) =>
+      POST(
+        new Request("http://localhost/api/leads", {
+          method: "POST",
+          body: new URLSearchParams({ ...VALID_LEAD, experience_years: experience, comment: "" }),
+        }),
+      );
+
+    expect((await send("5")).status).toBe(201);
+    expect((await send("")).status).toBe(201);
+    const sent = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
+    expect(sent[0].experience_years).toBe(5);
+    expect(sent[1]).not.toHaveProperty("experience_years");
+  });
+
   it("битый JSON → 400", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
     const response = await POST(makeRequest("{не json"));

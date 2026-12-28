@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import ClientRequestForm from "@/components/ClientRequestForm";
 import StarIcon from "@/components/StarIcon";
 import DemoNotice from "@/components/DemoNotice";
 import Badge from "@/components/ui/Badge";
@@ -17,6 +18,7 @@ import {
   buildSpecialistMetadata,
   categoryPagePath,
   serializeJsonLd,
+  specialistPagePath,
 } from "@/lib/seo";
 
 interface PageParams {
@@ -105,6 +107,9 @@ export default async function SpecialistProfilePage({
     return category ? [{ service, category }] : [];
   });
 
+  // Заявку можно принять, только если город и услуга мастера есть в каталоге сайта.
+  const canRequest = city !== undefined && serviceCategories.length > 0;
+
   return (
     <>
       <script
@@ -172,6 +177,12 @@ export default async function SpecialistProfilePage({
                 {profile.is_available ? "Принимает заказы" : "Сейчас не принимает заказы"}
               </span>
             </div>
+            {/* На телефоне блок с заявкой стоит под отзывами: до него ещё листать. */}
+            {canRequest && (
+              <ButtonLink href="#request" size="lg" className="mt-5 lg:hidden">
+                Оставить заявку
+              </ButtonLink>
+            )}
           </div>
         </header>
 
@@ -215,8 +226,8 @@ export default async function SpecialistProfilePage({
               })}
             </ul>
             <p className="mt-2 text-xs text-muted">
-              Цены указаны мастером «от» и зависят от объёма работ. Точную стоимость мастер
-              называет в отклике на вашу заявку.
+              Цены указаны мастером «от» и зависят от объёма работ. Точную цену назовём по
+              телефону после вашей заявки.
             </p>
           </section>
         )}
@@ -321,13 +332,7 @@ export default async function SpecialistProfilePage({
               )}
             </p>
             <div className="mt-5 flex flex-col gap-2">
-              {profile.city?.slug && serviceCategories[0] && (
-                <ButtonLink
-                  href={`${categoryPagePath(profile.city.slug, serviceCategories[0].category.slug)}#request`}
-                >
-                  Оставить заявку
-                </ButtonLink>
-              )}
+              {canRequest && <ButtonLink href="#request">Оставить заявку</ButtonLink>}
               <ButtonLink href="/master" variant="accent">
                 Я мастер: хочу получать заказы
               </ButtonLink>
@@ -337,6 +342,43 @@ export default async function SpecialistProfilePage({
             </p>
           </aside>
         </div>
+
+        {canRequest && (
+          <section
+            id="request"
+            aria-labelledby="request-heading"
+            className="mt-12 grid scroll-mt-24 items-center gap-8 rounded-3xl bg-sky p-5 sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-12"
+          >
+            <div>
+              <h2
+                id="request-heading"
+                className="text-balance text-3xl font-bold leading-[1.05] tracking-[-0.035em] text-navy sm:text-5xl"
+              >
+                Расскажите, что нужно
+              </h2>
+              <p className="mt-4 max-w-md text-lg leading-relaxed text-navy">
+                Мастер: {profile.name}, {city.name.ru}
+              </p>
+            </div>
+            {/* Имя мастера уходит вместе с заявкой: иначе администратор не узнает, кого выбрали. */}
+            <ClientRequestForm
+              citySlug={city.slug}
+              categorySlug={
+                serviceCategories.length === 1 ? serviceCategories[0].category.slug : undefined
+              }
+              services={[
+                {
+                  label: "Услуги мастера",
+                  options: serviceCategories.map(({ category }) => ({
+                    slug: category.slug,
+                    name: category.name.ru,
+                  })),
+                },
+              ]}
+              note={`Клиент выбрал мастера: ${profile.name}, анкета ${specialistPagePath(profile.id)}`}
+            />
+          </section>
+        )}
       </div>
     </>
   );
