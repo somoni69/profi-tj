@@ -256,6 +256,7 @@ class HomeShell extends StatelessWidget {
                 ? null
                 : () => context.push('/order/create'),
             actionIcon: Icons.add,
+            actionLabel: l10n.createOrder,
             items: [
               LiquidTabItem(
                 icon: isSpecialist ? Icons.assignment_outlined : Icons.search,

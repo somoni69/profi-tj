@@ -28,10 +28,11 @@ class LiquidGlassSplitBottomBar extends StatefulWidget {
     required this.items,
     this.onActionPressed,
     this.actionIcon = Icons.add,
+    this.actionLabel,
   }) : assert(items.length >= 2, 'Нужно хотя бы две вкладки.');
 
   /// Геометрия плавающей капсулы. Используется и для подъёма контента/FAB.
-  static const double barHeight = 68;
+  static const double barHeight = 64;
   static const double barMargin = 12;
 
   final int selectedIndex;
@@ -39,6 +40,9 @@ class LiquidGlassSplitBottomBar extends StatefulWidget {
   final List<LiquidTabItem> items;
   final VoidCallback? onActionPressed;
   final IconData actionIcon;
+
+  /// Подпись кнопки действия для скринридера.
+  final String? actionLabel;
 
   @override
   State<LiquidGlassSplitBottomBar> createState() =>
@@ -64,6 +68,7 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final reduced = LiquidGlassQuality.reducedOf(context);
     return SafeArea(
       top: false,
       child: Padding(
@@ -81,9 +86,12 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
                 child: LiquidGlassSurface(
                   // Как AppBar: на слабых GPU (reduced) плавающая панель
                   // не blur-ит скролл под собой каждый кадр — только заливка.
-                  sigma: LiquidGlassQuality.reducedOf(context)
-                      ? 0
-                      : LiquidGlassTokens.blurMd,
+                  // Без blur она сплошная: иначе текст списка читается сквозь
+                  // панель и спорит с вкладками.
+                  sigma: reduced ? 0 : LiquidGlassTokens.blurMd,
+                  tint: reduced
+                      ? LiquidGlassTokens.fill(scheme, solid: true)
+                      : null,
                   borderRadius: BorderRadius.circular(
                     LiquidGlassSplitBottomBar.barHeight / 2,
                   ),
@@ -135,10 +143,10 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
                 ),
               ),
               if (widget.onActionPressed != null) ...[
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 _ActionButton(
                   icon: widget.actionIcon,
-                  color: scheme.primary,
+                  label: widget.actionLabel,
                   scale: _actionScale,
                   onPressed: widget.onActionPressed!,
                 ),
@@ -173,58 +181,66 @@ class _TabSlot extends StatelessWidget {
     final duration = AppMotion.duration(context, AppMotion.standard);
     final pillHeight = LiquidGlassSplitBottomBar.barHeight - 14;
     final color = active ? scheme.primary : scheme.onSurfaceVariant;
-    final labelMax = (width - 34).clamp(0.0, double.infinity);
+    // Слот минус внешние поля (4) и иконка (22).
+    final labelMax = (width - 26).clamp(0.0, double.infinity);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.title,
+      excludeSemantics: true,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: AnimatedContainer(
-          duration: duration,
-          curve: AppMotion.enter,
-          clipBehavior: Clip.antiAlias,
-          height: pillHeight,
-          decoration: BoxDecoration(
-            color: active ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(pillHeight / 2),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                active && item.activeIcon != null
-                    ? item.activeIcon!
-                    : item.icon,
-                size: 22,
-                color: color,
-              ),
-              AnimatedSize(
-                duration: duration,
-                curve: AppMotion.enter,
-                alignment: Alignment.centerLeft,
-                child: active
-                    ? ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: labelMax),
-                        child: Padding(
-                          padding: const EdgeInsets.only(left: 6, right: 6),
-                          child: Text(
-                            item.title,
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.fade,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.primary,
-                              letterSpacing: -0.2,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: AppMotion.enter,
+            clipBehavior: Clip.antiAlias,
+            height: pillHeight,
+            decoration: BoxDecoration(
+              color: active ? scheme.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(pillHeight / 2),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  active && item.activeIcon != null
+                      ? item.activeIcon!
+                      : item.icon,
+                  size: 22,
+                  color: color,
+                ),
+                AnimatedSize(
+                  duration: duration,
+                  curve: AppMotion.enter,
+                  alignment: Alignment.centerLeft,
+                  child: active
+                      ? ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: labelMax),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 6, right: 4),
+                            child: Text(
+                              item.title,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.fade,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.primary,
+                                letterSpacing: -0.2,
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -232,40 +248,58 @@ class _TabSlot extends StatelessWidget {
   }
 }
 
+/// Главное действие рядом с панелью: сплошной круг в цвете primary, той же
+/// высоты, что и капсула.
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
-    required this.color,
+    required this.label,
     required this.scale,
     required this.onPressed,
   });
 
   final IconData icon;
-  final Color color;
+  final String? label;
   final AnimationController scale;
   final VoidCallback onPressed;
 
+  void _press() {
+    HapticFeedback.lightImpact();
+    onPressed();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => scale.reverse(),
-      onTapUp: (_) {
-        scale.forward();
-        HapticFeedback.lightImpact();
-        onPressed();
-      },
-      onTapCancel: scale.forward,
-      child: ScaleTransition(
-        scale: scale,
-        child: SizedBox(
-          width: 64,
-          height: 64,
-          child: LiquidGlassSurface(
-            sigma: LiquidGlassQuality.reducedOf(context)
-                ? 0
-                : LiquidGlassTokens.blurMd,
-            borderRadius: BorderRadius.circular(32),
-            child: Center(child: Icon(icon, color: color, size: 26)),
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: _press,
+      child: GestureDetector(
+        key: const Key('nav_action'),
+        onTapDown: (_) => scale.reverse(),
+        onTapUp: (_) {
+          scale.forward();
+          _press();
+        },
+        onTapCancel: scale.forward,
+        child: ScaleTransition(
+          scale: scale,
+          child: Container(
+            width: LiquidGlassSplitBottomBar.barHeight,
+            height: LiquidGlassSplitBottomBar.barHeight,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              shape: BoxShape.circle,
+              // Ободок отделяет кнопку от красных элементов списка под ней.
+              border: Border.all(
+                color: LiquidGlassTokens.fill(scheme, solid: true),
+                width: 3,
+              ),
+              boxShadow: LiquidGlassTokens.depth(scheme.primary),
+            ),
+            child: Icon(icon, color: scheme.onPrimary, size: 28),
           ),
         ),
       ),

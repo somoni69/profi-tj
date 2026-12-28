@@ -41,19 +41,19 @@ class LiquidGlassSurface extends StatelessWidget {
         : borderRadius;
 
     final content = Padding(padding: padding, child: child);
+    final fill = ColoredBox(color: color, child: content);
     // sigma <= 0 — полупрозрачная заливка без blur (дешёвый frosted-вид).
-    final frosted = solid || sigma <= 0
-        ? ColoredBox(color: color, child: content)
-        : ClipRRect(
-            borderRadius: innerRadius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: color),
-                child: content,
-              ),
-            ),
+    final layer = solid || sigma <= 0
+        ? fill
+        : BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+            child: fill,
           );
+    // Обрезка нужна и без blur: иначе заливка выходит прямоугольником за
+    // скругление.
+    final frosted = innerRadius == BorderRadius.zero && identical(layer, fill)
+        ? layer
+        : ClipRRect(borderRadius: innerRadius, child: layer);
 
     if (useRim) {
       return RepaintBoundary(

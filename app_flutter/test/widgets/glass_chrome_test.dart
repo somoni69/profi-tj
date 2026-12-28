@@ -319,4 +319,54 @@ void main() {
     );
     expect(find.byType(BackdropFilter), findsNothing);
   });
+
+  testWidgets('reduced quality: нижняя панель скруглена и непрозрачна', (
+    tester,
+  ) async {
+    var pressed = 0;
+    await tester.pumpWidget(
+      wrapWithGlass(
+        LiquidGlassQuality(
+          reduced: true,
+          child: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: LiquidGlassSplitBottomBar(
+              selectedIndex: 0,
+              onTabSelected: (_) {},
+              onActionPressed: () => pressed++,
+              actionLabel: 'Создать заказ',
+              items: const [
+                LiquidTabItem(icon: Icons.search, title: 'Поиск'),
+                LiquidTabItem(icon: Icons.person_outline, title: 'Профиль'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    // Без blur заливка раньше рисовалась прямоугольником поверх скругления.
+    final clip = find.descendant(
+      of: find.byType(LiquidGlassSurface),
+      matching: find.byType(ClipRRect),
+    );
+    expect(clip, findsOneWidget);
+    expect(
+      tester.widget<ClipRRect>(clip).borderRadius,
+      isNot(BorderRadius.zero),
+    );
+    final fill = tester.widget<ColoredBox>(
+      find.descendant(of: clip, matching: find.byType(ColoredBox)).first,
+    );
+    expect(fill.color.a, 1);
+
+    // У вкладок без видимой подписи и у «+» есть имя для скринридера.
+    expect(find.bySemanticsLabel('Профиль'), findsOneWidget);
+    expect(find.bySemanticsLabel('Создать заказ'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_action')));
+    await tester.pumpAndSettle();
+    expect(pressed, 1);
+  });
 }
