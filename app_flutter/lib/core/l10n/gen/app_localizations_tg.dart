@@ -129,8 +129,7 @@ class AppL10nTg extends AppL10n {
   String get otpInvalid => 'Рамзи нодуруст';
 
   @override
-  String get otpExpired =>
-      'Мӯҳлати рамз гузашт. Рамзи нав дархост кунед.';
+  String get otpExpired => 'Мӯҳлати рамз гузашт. Рамзи нав дархост кунед.';
 
   @override
   String get verifyCode => 'Тасдиқ кардан';
@@ -142,6 +141,11 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get resendCodeNow => 'Рамзро дубора фиристодан';
+
+  @override
+  String resendCodeIn(String time) {
+    return 'Фиристодани такрории рамз пас аз $time';
+  }
 
   @override
   String get authChannelTelegram => 'Рамз ба Telegram фиристода шуд';
@@ -156,6 +160,10 @@ class AppL10nTg extends AppL10n {
   @override
   String get authPhoneSubtitle =>
       'Рақамро ворид кунед — рамзи тасдиқро ба Telegram ё SMS мефиристем.';
+
+  @override
+  String get authPrivacyNotice =>
+      'Бо гирифтани рамз шумо бо сиёсати махфият розӣ мешавед';
 
   @override
   String get authBenefitNoPrepay => 'Бидуни пешпардохт';
@@ -701,6 +709,9 @@ class AppL10nTg extends AppL10n {
   String get noChats => 'Ҳоло чат нест';
 
   @override
+  String get chatEmpty => 'Ҳоло паём нест. Аввалин шуда нависед.';
+
+  @override
   String get messageHint => 'Паём…';
 
   @override
@@ -708,6 +719,12 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get photoMessage => 'Акс';
+
+  @override
+  String get photoSending => 'Акс фиристода мешавад…';
+
+  @override
+  String get photoNotSent => 'Акс фиристода нашуд';
 
   @override
   String unreadCount(int count) {
@@ -762,13 +779,22 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Ҳисоб ва маълумоти шахсӣ бебозгашт нест карда мешаванд. Идома диҳем?';
+      'Телефон, ном ва акси шиноснома нест мешаванд, паёмҳо ва посухҳо пок мешаванд, фармоишҳои фаъол бекор мешаванд. Пули дар ҳисоб буда аз байн меравад. Ҳисобро барқарор кардан мумкин нест.';
 
   @override
   String get accountDeleted => 'Ҳисоб нест шуд';
 
   @override
+  String get privacyPolicy => 'Сиёсати махфият';
+
+  @override
+  String get linkOpenFailed => 'Пайванд кушода нашуд';
+
+  @override
   String get nameLabel => 'Ном';
+
+  @override
+  String get nameInvalid => 'Номро нависед: аз 2 ҳарф, бе рақами телефон';
 
   @override
   String get bioLabel => 'Дар бораи худ';
@@ -906,10 +932,25 @@ class AppL10nTg extends AppL10n {
   String get errorUnknown => 'Хатогии номаълум';
 
   @override
-  String get errorForbidden => 'Дастгирии рад шудааст';
+  String get errorServer =>
+      'Хидмат муваққатан ҷавоб намедиҳад. Баъдтар кӯшиш кунед.';
 
   @override
-  String get errorConflict => 'Амал иҷро шудааст. Экранро нав кун.';
+  String get errorOtpUnavailable =>
+      'Ҳоло рамзро фиристода наметавонем, вуруд муваққатан дастнорас аст. Баъдтар кӯшиш кунед. Каталог ва устоҳо бе вуруд дастрасанд.';
+
+  @override
+  String get errorForbidden => 'Дастрасӣ манъ аст';
+
+  @override
+  String get errorAccountBlocked => 'Ҳисоб баста шудааст.';
+
+  @override
+  String get errorPhotoPick =>
+      'Акс кушода нашуд. Дастрасӣ ба камера ва галереяро санҷед.';
+
+  @override
+  String get errorConflict => 'Амал иҷро шудааст. Экранро нав кунед.';
 
   @override
   String errorRequestId(Object code) {

@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_image_compress_lite/flutter_image_compress_lite.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../errors/failures.dart';
 
 export 'package:image_picker/image_picker.dart' show ImageSource;
 
@@ -71,7 +74,8 @@ Future<String> compressImageTo300Kb(String sourcePath) async {
 }
 
 abstract interface class ImagePickerService {
-  /// Возвращает путь к сжатому (≤300 КБ) jpeg или null.
+  /// Возвращает путь к сжатому (≤300 КБ) jpeg или null, если выбор отменён.
+  /// Галерея или камера не открылись — [PhotoPickFailure].
   Future<String?> pick(ImageSource source);
 }
 
@@ -82,8 +86,14 @@ class DeviceImagePickerService implements ImagePickerService {
 
   @override
   Future<String?> pick(ImageSource source) async {
-    final file = await _picker.pickImage(source: source, maxWidth: 2400);
-    if (file == null) return null;
-    return compressImageTo300Kb(file.path);
+    try {
+      final file = await _picker.pickImage(source: source, maxWidth: 2400);
+      if (file == null) return null;
+      return await compressImageTo300Kb(file.path);
+    } on PlatformException catch (e) {
+      // Двойной тап: галерея уже открывается, это не ошибка.
+      if (e.code == 'already_active') return null;
+      throw const PhotoPickFailure();
+    }
   }
 }

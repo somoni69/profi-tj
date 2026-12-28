@@ -50,6 +50,8 @@ class ReportCubit extends Cubit<ReportState> {
       emit(state.copyWith(reason: reason, comment: comment));
 
   Future<void> submit() async {
+    // Второй тап отправил бы вторую жалобу и потратил суточный лимит.
+    if (state.submitting || state.submitted) return;
     emit(state.copyWith(submitting: true));
     try {
       await _repository.submit(

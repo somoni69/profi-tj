@@ -6,56 +6,23 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
-import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/settings/settings_cubit.dart';
+import '../../../../core/utils/legal_links.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../widgets/account_dialogs.dart';
 
 /// Настройки: язык ru/tg, тема, удаление аккаунта, выход.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   Future<void> _deleteAccount(BuildContext context) async {
-    final l10n = context.l10n;
-    final confirmed = await showGlassDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final scheme = Theme.of(dialogContext).colorScheme;
-        return AlertDialog(
-          insetPadding: EdgeInsets.zero,
-          title: Text(l10n.deleteAccount),
-          content: Text(l10n.deleteAccountConfirm),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            OutlinedButton(
-              key: const Key('confirm_delete_account'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.error,
-                side: BorderSide(color: scheme.error),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(l10n.delete),
-            ),
-          ],
-        );
-      },
-    );
-    if (confirmed == true && context.mounted) {
-      final ok = await getIt<AuthCubit>().deleteAccount();
-      if (!context.mounted) return;
-      if (ok) {
-        showAppSnackBar(context, l10n.accountDeleted);
-        context.go('/home/main');
-      } else {
-        final failure = getIt<AuthCubit>().state.error;
-        showAppSnackBar(context, failure?.localized(l10n) ?? l10n.errorUnknown);
-      }
-    }
+    final deleted = await showDeleteAccountDialog(context);
+    if (!deleted || !context.mounted) return;
+    showAppSnackBar(context, context.l10n.accountDeleted);
+    context.go('/home/main');
   }
 
   @override
@@ -125,7 +92,15 @@ class SettingsPage extends StatelessWidget {
                 selected: state.themeMode,
                 onChanged: settings.setThemeMode,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              ListTile(
+                key: const Key('privacy_policy_tile'),
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: Text(l10n.privacyPolicy),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => openPrivacyPolicy(context),
+              ),
+              const SizedBox(height: 16),
               BlocBuilder<AuthCubit, AuthState>(
                 bloc: getIt<AuthCubit>(),
                 builder: (context, auth) {
@@ -136,17 +111,31 @@ class SettingsPage extends StatelessWidget {
                       children: [
                         OutlinedButton.icon(
                           key: const Key('settings_logout_button'),
-                          onPressed: () async {
-                            await getIt<AuthCubit>().logout();
-                            if (context.mounted) context.go('/home/main');
-                          },
-                          icon: const Icon(Icons.logout),
+                          onPressed: auth.leaving
+                              ? null
+                              : () async {
+                                  await getIt<AuthCubit>().logout();
+                                  if (context.mounted) {
+                                    context.go('/home/main');
+                                  }
+                                },
+                          icon: auth.leaving
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.logout),
                           label: Text(l10n.logout),
                         ),
                         const SizedBox(height: 12),
                         TextButton.icon(
                           key: const Key('delete_account_button'),
-                          onPressed: () => _deleteAccount(context),
+                          onPressed: auth.leaving
+                              ? null
+                              : () => _deleteAccount(context),
                           style: TextButton.styleFrom(
                             foregroundColor: Theme.of(context)
                                 .colorScheme

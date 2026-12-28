@@ -343,6 +343,12 @@ abstract class AppL10n {
   /// **'Отправить код повторно'**
   String get resendCodeNow;
 
+  /// No description provided for @resendCodeIn.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправить код повторно через {time}'**
+  String resendCodeIn(String time);
+
   /// No description provided for @authChannelTelegram.
   ///
   /// In ru, this message translates to:
@@ -366,6 +372,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Введите номер — пришлём код подтверждения в Telegram или по SMS.'**
   String get authPhoneSubtitle;
+
+  /// No description provided for @authPrivacyNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Получая код, вы соглашаетесь с политикой конфиденциальности'**
+  String get authPrivacyNotice;
 
   /// No description provided for @authBenefitNoPrepay.
   ///
@@ -1339,6 +1351,12 @@ abstract class AppL10n {
   /// **'Чатов пока нет'**
   String get noChats;
 
+  /// No description provided for @chatEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщений пока нет. Напишите первым.'**
+  String get chatEmpty;
+
   /// No description provided for @messageHint.
   ///
   /// In ru, this message translates to:
@@ -1356,6 +1374,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Фото'**
   String get photoMessage;
+
+  /// No description provided for @photoSending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отправляем фото…'**
+  String get photoSending;
+
+  /// No description provided for @photoNotSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото не отправлено'**
+  String get photoNotSent;
 
   /// No description provided for @unreadCount.
   ///
@@ -1456,7 +1486,7 @@ abstract class AppL10n {
   /// No description provided for @deleteAccountConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Аккаунт и персональные данные будут удалены безвозвратно. Продолжить?'**
+  /// **'Телефон, имя и фото паспорта удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.'**
   String get deleteAccountConfirm;
 
   /// No description provided for @accountDeleted.
@@ -1465,11 +1495,29 @@ abstract class AppL10n {
   /// **'Аккаунт удалён'**
   String get accountDeleted;
 
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In ru, this message translates to:
+  /// **'Политика конфиденциальности'**
+  String get privacyPolicy;
+
+  /// No description provided for @linkOpenFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть ссылку'**
+  String get linkOpenFailed;
+
   /// No description provided for @nameLabel.
   ///
   /// In ru, this message translates to:
   /// **'Имя'**
   String get nameLabel;
+
+  /// No description provided for @nameInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите имя: от 2 букв, без номера телефона'**
+  String get nameInvalid;
 
   /// No description provided for @bioLabel.
   ///
@@ -1723,11 +1771,35 @@ abstract class AppL10n {
   /// **'Неизвестная ошибка'**
   String get errorUnknown;
 
+  /// No description provided for @errorServer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервис временно не отвечает. Попробуйте чуть позже.'**
+  String get errorServer;
+
+  /// No description provided for @errorOtpUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас не можем отправить код, вход временно недоступен. Попробуйте позже. Каталог и мастера доступны без входа.'**
+  String get errorOtpUnavailable;
+
   /// No description provided for @errorForbidden.
   ///
   /// In ru, this message translates to:
   /// **'Доступ запрещён'**
   String get errorForbidden;
+
+  /// No description provided for @errorAccountBlocked.
+  ///
+  /// In ru, this message translates to:
+  /// **'Аккаунт заблокирован.'**
+  String get errorAccountBlocked;
+
+  /// No description provided for @errorPhotoPick.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть фото. Проверьте доступ к камере и галерее.'**
+  String get errorPhotoPick;
 
   /// No description provided for @errorConflict.
   ///

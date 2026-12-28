@@ -29,7 +29,12 @@ class OfflineCache {
       final cached = _prefs.getString('$_prefix$key');
       if (cached == null) rethrow;
 
-      final entry = jsonDecode(cached);
+      dynamic entry;
+      try {
+        entry = jsonDecode(cached);
+      } on FormatException {
+        // Запись оборвалась: ниже стираем её и показываем ошибку сети.
+      }
       if (entry is Map<String, dynamic> && entry['at'] is int) {
         final age = DateTime.now().millisecondsSinceEpoch - (entry['at'] as int);
         if (age <= ttl.inMilliseconds) return entry['data'];

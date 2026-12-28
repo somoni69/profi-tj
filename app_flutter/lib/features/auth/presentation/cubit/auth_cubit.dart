@@ -23,11 +23,19 @@ class AuthState extends Equatable {
   const AuthState({
     this.status = AuthStatus.initializing,
     this.user,
+    this.pendingRole,
+    this.leaving = false,
     this.error,
   });
 
   final AuthStatus status;
   final User? user;
+
+  /// Роль, на которую переключаемся: запрос ещё идёт.
+  final UserRole? pendingRole;
+
+  /// Выход уже начат: сервер отвязывает устройство от аккаунта.
+  final bool leaving;
   final Failure? error;
 
   bool get isAuthenticated =>
@@ -40,15 +48,23 @@ class AuthState extends Equatable {
   bool get canBrowseOrderFeed =>
       role != UserRole.specialist || (user?.isSpecialistActivated ?? false);
 
-  AuthState copyWith({AuthStatus? status, User? user, Failure? error}) =>
-      AuthState(
-        status: status ?? this.status,
-        user: user ?? this.user,
-        error: error,
-      );
+  AuthState copyWith({
+    AuthStatus? status,
+    User? user,
+    UserRole? pendingRole,
+    bool? leaving,
+    Failure? error,
+  }) => AuthState(
+    status: status ?? this.status,
+    user: user ?? this.user,
+    // Как и error: живёт, пока его передают явно.
+    pendingRole: pendingRole,
+    leaving: leaving ?? this.leaving,
+    error: error,
+  );
 
   @override
-  List<Object?> get props => [status, user, error];
+  List<Object?> get props => [status, user, pendingRole, leaving, error];
 }
 
 /// Глобальная сессия: guest ↔ authenticated, переключение роли, 401 → logout.
@@ -72,6 +88,20 @@ class AuthCubit extends Cubit<AuthState> {
   final SharedPreferences _prefs;
   late final StreamSubscription<void> _unauthorizedSub;
 
+  /// Растёт при входе, выходе и каждой правке профиля: ответ, запрошенный
+  /// раньше, уже устарел и не должен перезаписать свежие данные.
+  int _revision = 0;
+
+  /// Профиль поднят с устройства, сервер его ещё не подтвердил.
+  bool _stale = false;
+
+  /// Прошлое удаление оборвалось без ответа: сервер мог его выполнить.
+  bool _deleteUnconfirmed = false;
+
+  /// Выход без связи не должен держать человека в аккаунте: сервер ждём
+  /// недолго, локальная сессия закрывается в любом случае.
+  static const _logoutTimeout = Duration(seconds: 5);
+
   Future<void> bootstrap() async {
     // Secure storage на части устройств читается медленно/зависает: splash
     // не должен висеть вечно. По таймауту — гость без очистки токена
@@ -84,35 +114,78 @@ class AuthCubit extends Cubit<AuthState> {
       emit(const AuthState(status: AuthStatus.guest));
       return;
     }
+    // Профиль с прошлого запуска показываем сразу: на слабой сети ответ
+    // /auth/me шёл бы десятки секунд, и всё это время висела бы заставка.
+    final cached = _cachedUser();
+    if (cached != null) {
+      _stale = true;
+      emit(AuthState(status: AuthStatus.authenticated, user: cached));
+    }
+    await _confirmSession();
+  }
+
+  /// Сверить сессию с сервером: свежий профиль, 401 закрывает сессию, обрыв
+  /// связи её не трогает.
+  Future<void> _confirmSession() async {
+    final revision = _revision;
     try {
       var user = await _repository.me();
       user = await _syncDeviceLocale(user);
+      if (isClosed || revision != _revision) return;
+      _stale = false;
       _persistUser(user);
       emit(AuthState(status: AuthStatus.authenticated, user: user));
       // Сессия жива — обновляем FCM-токен на бэкенде (best-effort).
       unawaited(_registerPushToken());
     } on UnauthorizedFailure {
+      if (isClosed || revision != _revision) return;
       await _clearSession();
     } on Failure {
-      // Сеть/сервер недоступны — не разлогиниваем: токен остаётся, сессию
-      // поднимаем из кэша пользователя.
-      final cached = _prefs.getString(_userKey);
-      if (cached == null) {
-        emit(const AuthState(status: AuthStatus.guest));
-        return;
-      }
-      final user = UserModel.fromJson(
-        jsonDecode(cached) as Map<String, dynamic>,
-      ).toEntity();
-      emit(AuthState(status: AuthStatus.authenticated, user: user));
+      // Сеть/сервер недоступны — не разлогиниваем: токен остаётся.
+      if (isClosed || state.status != AuthStatus.initializing) return;
+      emit(const AuthState(status: AuthStatus.guest));
+    }
+  }
+
+  /// Возврат в приложение: если профиль с запуска так и не подтверждён
+  /// (не было сети), повторяем запрос.
+  Future<void> refreshIfStale() async {
+    if (!_stale || _confirming || !state.isAuthenticated) return;
+    _confirming = true;
+    try {
+      await _confirmSession();
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  bool _confirming = false;
+
+  /// Повреждённая запись не должна оставить человека на заставке.
+  User? _cachedUser() {
+    final cached = _prefs.getString(_userKey);
+    if (cached == null) return null;
+    try {
+      return UserModel.fromJson(jsonDecode(cached) as Map<String, dynamic>)
+          .toEntity();
+    } catch (_) {
+      return null;
     }
   }
 
   Future<void> onLoggedIn(AuthSession session) async {
+    _revision++;
+    _stale = false;
+    _deleteUnconfirmed = false;
     await _tokenStorage.writeToken(session.token);
     _persistUser(session.user);
     emit(AuthState(status: AuthStatus.authenticated, user: session.user));
     unawaited(_registerPushToken());
+    // Аккаунт мог быть создан на другом языке — push пойдут на языке телефона.
+    final deviceLocale = _prefs.getString('settings_locale');
+    if (deviceLocale != null && deviceLocale != session.user.locale) {
+      unawaited(updateLocale(deviceLocale));
+    }
   }
 
   /// Язык на устройстве — источник для пушей. Сервер иначе хранит локаль
@@ -132,64 +205,85 @@ class AuthCubit extends Cubit<AuthState> {
     if (!state.isAuthenticated) return;
     try {
       final updated = await _repository.updateLocale(code);
-      _persistUser(updated);
-      if (isClosed) return;
-      emit(state.copyWith(user: updated));
+      if (isClosed || !state.isAuthenticated) return;
+      _applyUser(updated);
     } on Failure {
       // Локальный язык уже переключён. Пуши догонят при следующем входе.
     }
   }
 
-  Future<void> updateName(String name) async {
-    if (!state.isAuthenticated) return;
+  /// null — имя сохранено. Ошибку показывает диалог: введённое имя остаётся
+  /// в поле, его не приходится набирать заново.
+  Future<Failure?> updateName(String name) async {
+    if (!state.isAuthenticated) return const UnauthorizedFailure();
     try {
       final updated = await _repository.updateName(name);
       // Пока запрос летел, сессия могла закрыться: не воскрешаем её.
-      if (isClosed || !state.isAuthenticated) return;
-      _persistUser(updated);
-      emit(state.copyWith(user: updated));
+      if (isClosed || !state.isAuthenticated) return null;
+      _applyUser(updated);
+      return null;
     } on Failure catch (failure) {
-      if (isClosed) return;
-      emit(state.copyWith(error: failure));
+      return failure;
     }
   }
 
   Future<void> switchRole(UserRole role) async {
-    final old = state.user;
-    if (old == null) return;
+    // Ответы на два переключения подряд пришли бы в любом порядке.
+    if (state.user == null || state.pendingRole != null) return;
+    emit(state.copyWith(pendingRole: role));
     try {
       final updated = await _repository.switchRole(role);
-      _persistUser(updated);
-      emit(state.copyWith(user: updated));
+      if (isClosed || !state.isAuthenticated) return;
+      _applyUser(updated);
     } on Failure catch (failure) {
+      if (isClosed || !state.isAuthenticated) return;
       emit(state.copyWith(error: failure));
     }
   }
 
+  /// Ответ сервера с целым профилем: он свежее всего, что запрошено раньше.
+  void _applyUser(User user) {
+    _revision++;
+    _persistUser(user);
+    emit(state.copyWith(user: user));
+  }
+
   Future<void> logout() async {
+    if (state.leaving) return;
+    emit(state.copyWith(leaving: true));
     // Push-токен стираем, пока access token ещё жив (best-effort):
     // после repository.logout() серверный вызов уже не пройдёт.
-    await _clearPushToken();
+    await _clearPushToken().timeout(_logoutTimeout, onTimeout: () {});
     try {
-      await _repository.logout();
+      await _repository.logout().timeout(_logoutTimeout, onTimeout: () {});
     } on Failure {
       // Локальный выход выполняем в любом случае.
     }
     await _clearSession();
   }
 
-  Future<bool> deleteAccount() async {
+  /// null — аккаунт удалён, локальная сессия закрыта.
+  Future<Failure?> deleteAccount() async {
     try {
       await _repository.deleteAccount();
+    } on UnauthorizedFailure catch (failure) {
+      // Первый запрос дошёл, а ответ потерялся: токена уже нет, потому что
+      // аккаунт удалён. Говорить «войдите снова» нельзя: вход создал бы новый.
+      if (!_deleteUnconfirmed) return failure;
     } on Failure catch (failure) {
-      emit(state.copyWith(error: failure));
-      return false;
+      if (failure is NetworkFailure || failure is ServerFailure) {
+        _deleteUnconfirmed = true;
+      }
+      return failure;
     }
+    _deleteUnconfirmed = false;
     await _clearSession();
-    return true;
+    return null;
   }
 
   void _forceLogout() {
+    _revision++;
+    _stale = false;
     _forgetPushToken();
     _tokenStorage.clear();
     _prefs.remove(_userKey);
@@ -198,6 +292,8 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> _clearSession() async {
+    _revision++;
+    _stale = false;
     _forgetPushToken();
     await _tokenStorage.clear();
     await _prefs.remove(_userKey);

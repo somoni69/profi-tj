@@ -12,19 +12,19 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../chat/presentation/pages/chats_page.dart';
+import '../widgets/account_dialogs.dart';
 
 /// Профиль: смена роли клиент ↔ специалист.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  Future<void> _editName(BuildContext context, String current) async {
-    final name = await showGlassDialog<String>(
-      context: context,
-      builder: (_) => _EditNameDialog(initial: current),
-    );
-    if (name == null || name == current) return;
-    await getIt<AuthCubit>().updateName(name);
-  }
+  /// У мастера третья вкладка — кошелёк, и списка чатов в панели нет: без
+  /// этого входа ответ клиента он нашёл бы, только открыв нужный заказ.
+  void _openChats(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute<void>(builder: (_) => const ChatsPage()),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,8 @@ class ProfilePage extends StatelessWidget {
           final scheme = Theme.of(context).colorScheme;
           if (!state.isAuthenticated) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(
+                primary: false,
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -54,6 +55,7 @@ class ProfilePage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       l10n.guestProfileTitle,
+                      textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
@@ -111,7 +113,8 @@ class ProfilePage extends StatelessWidget {
                       key: const Key('edit_name_button'),
                       tooltip: l10n.editName,
                       icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _editName(context, user.name ?? ''),
+                      onPressed: () =>
+                          showEditNameDialog(context, user.name ?? ''),
                     ),
                   ],
                 ),
@@ -142,8 +145,22 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                   ],
-                  selected: user.activeRole,
+                  // Выбор виден сразу, при отказе сервера возвращается назад.
+                  selected: state.pendingRole ?? user.activeRole,
                   onChanged: getIt<AuthCubit>().switchRole,
+                ),
+                // Высота постоянная: полоска не сдвигает экран.
+                SizedBox(
+                  height: 8,
+                  child: state.pendingRole == null
+                      ? null
+                      : const Align(
+                          alignment: Alignment.bottomCenter,
+                          child: LinearProgressIndicator(
+                            key: Key('role_switch_progress'),
+                            minHeight: 2,
+                          ),
+                        ),
                 ),
                 if (user.activeRole == UserRole.client) ...[
                   const SizedBox(height: 12),
@@ -182,6 +199,14 @@ class ProfilePage extends StatelessWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/verification'),
                   ),
+                if (user.activeRole == UserRole.specialist)
+                  ListTile(
+                    key: const Key('specialist_chats_tile'),
+                    leading: const Icon(Icons.chat_bubble_outline),
+                    title: Text(l10n.chatsTitle),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _openChats(context),
+                  ),
                 ListTile(
                   key: const Key('settings_tile'),
                   leading: const Icon(Icons.settings_outlined),
@@ -192,15 +217,23 @@ class ProfilePage extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   key: const Key('logout_button'),
-                  onPressed: () async {
-                    await getIt<AuthCubit>().logout();
-                    if (context.mounted) context.go('/home/main');
-                  },
+                  onPressed: state.leaving
+                      ? null
+                      : () async {
+                          await getIt<AuthCubit>().logout();
+                          if (context.mounted) context.go('/home/main');
+                        },
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.error,
                     side: BorderSide(color: scheme.error),
                   ),
-                  icon: const Icon(Icons.logout),
+                  icon: state.leaving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.logout),
                   label: Text(l10n.logout),
                 ),
                 const SizedBox(height: 24),
@@ -209,72 +242,6 @@ class ProfilePage extends StatelessWidget {
           );
         },
       ),
-    );
-  }
-}
-
-/// Диалог владеет контроллером: dispose — после анимации закрытия.
-class _EditNameDialog extends StatefulWidget {
-  const _EditNameDialog({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_EditNameDialog> createState() => _EditNameDialogState();
-}
-
-class _EditNameDialogState extends State<_EditNameDialog> {
-  late final _controller = TextEditingController(text: widget.initial);
-  bool _invalid = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    final name = _controller.text.trim();
-    if (name.length < 2) {
-      setState(() => _invalid = true);
-      return;
-    }
-    Navigator.of(context).pop(name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return AlertDialog(
-      insetPadding: EdgeInsets.zero,
-      title: Text(l10n.editName),
-      content: TextField(
-        key: const Key('edit_name_field'),
-        controller: _controller,
-        autofocus: true,
-        maxLength: 120,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(
-          labelText: l10n.nameLabel,
-          errorText: _invalid ? l10n.errorValidation : null,
-        ),
-        onChanged: (_) {
-          if (_invalid) setState(() => _invalid = false);
-        },
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const Key('edit_name_save'),
-          onPressed: _submit,
-          child: Text(l10n.save),
-        ),
-      ],
     );
   }
 }

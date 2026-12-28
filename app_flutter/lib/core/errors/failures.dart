@@ -75,7 +75,12 @@ class ChatNotOpenFailure extends Failure {
 }
 
 class ServerFailure extends Failure {
-  const ServerFailure({this.statusCode, this.message, this.requestId});
+  const ServerFailure({
+    this.statusCode,
+    this.message,
+    this.requestId,
+    this.otpUnavailable = false,
+  });
 
   final int? statusCode;
   final String? message;
@@ -84,10 +89,26 @@ class ServerFailure extends Failure {
   /// Показывается пользователю, чтобы он назвал его в поддержке: по нему
   /// запрос находится в логах (docs/api-contract.md, §Наблюдаемость).
   final String? requestId;
+
+  /// 503 с `errors.code = otp_unavailable`: код входа отправить нечем.
+  final bool otpUnavailable;
+}
+
+/// Галерея или камера не открылись (нет разрешения, нет приложения).
+class PhotoPickFailure extends Failure {
+  const PhotoPickFailure();
 }
 
 class UnknownFailure extends Failure {
   const UnknownFailure();
+}
+
+/// Текст сервера, который можно показать человеку. Сообщения API — на
+/// русском; английские («Server Error», «This action is unauthorized.»)
+/// приходят от самого фреймворка и пользователю ничего не говорят.
+String? _readable(String? message) {
+  final text = message?.trim() ?? '';
+  return RegExp('[а-яёА-ЯЁ]').hasMatch(text) ? text : null;
 }
 
 extension FailureMessage on Failure {
@@ -96,11 +117,7 @@ extension FailureMessage on Failure {
         UnauthorizedFailure() => l10n.errorUnauthorized,
         InsufficientBalanceFailure() => l10n.errorInsufficientBalance,
         ValidationFailure(:final fieldError, :final message) =>
-          fieldError ??
-              (message != null && message.trim().isNotEmpty
-                  ? message.trim()
-                  : null) ??
-              l10n.errorValidation,
+          _readable(fieldError) ?? _readable(message) ?? l10n.errorValidation,
         RateLimitFailure(:final retryAfterSeconds) => switch (retryAfterSeconds) {
           <= 60 => l10n.errorRateLimit,
           < 3600 => l10n.errorRateLimitMinutes((retryAfterSeconds + 59) ~/ 60),
@@ -108,16 +125,19 @@ extension FailureMessage on Failure {
         },
         NotFoundFailure() => l10n.errorNotFound,
         ChatNotOpenFailure() => l10n.chatOpensAfterBid,
+        ForbiddenFailure(accountBlocked: true) => l10n.errorAccountBlocked,
         ForbiddenFailure(:final message) =>
-          (message != null && message.trim().isNotEmpty)
-              ? message.trim()
-              : l10n.errorForbidden,
+          _readable(message) ?? l10n.errorForbidden,
         ConflictFailure(:final message) =>
-          (message != null && message.trim().isNotEmpty)
-              ? message.trim()
-              : l10n.errorConflict,
-        ServerFailure(:final message, :final requestId) => [
-          message ?? l10n.errorUnknown,
+          _readable(message) ?? l10n.errorConflict,
+        PhotoPickFailure() => l10n.errorPhotoPick,
+        // Код запроса здесь не нужен: причина известна и не в запросе.
+        ServerFailure(otpUnavailable: true) => l10n.errorOtpUnavailable,
+        ServerFailure(:final statusCode, :final message, :final requestId) => [
+          _readable(message) ??
+              (message != null || const [502, 503, 504].contains(statusCode)
+                  ? l10n.errorServer
+                  : l10n.errorUnknown),
           if (requestId != null && requestId.trim().isNotEmpty)
             l10n.errorRequestId(requestId.trim()),
         ].join(' '),

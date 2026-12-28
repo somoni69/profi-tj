@@ -129,8 +129,7 @@ class AppL10nRu extends AppL10n {
   String get otpInvalid => 'Неверный код';
 
   @override
-  String get otpExpired =>
-      'Код истёк. Запросите новый.';
+  String get otpExpired => 'Код истёк. Запросите новый.';
 
   @override
   String get verifyCode => 'Подтвердить';
@@ -142,6 +141,11 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get resendCodeNow => 'Отправить код повторно';
+
+  @override
+  String resendCodeIn(String time) {
+    return 'Отправить код повторно через $time';
+  }
 
   @override
   String get authChannelTelegram => 'Код отправлен в Telegram';
@@ -156,6 +160,10 @@ class AppL10nRu extends AppL10n {
   @override
   String get authPhoneSubtitle =>
       'Введите номер — пришлём код подтверждения в Telegram или по SMS.';
+
+  @override
+  String get authPrivacyNotice =>
+      'Получая код, вы соглашаетесь с политикой конфиденциальности';
 
   @override
   String get authBenefitNoPrepay => 'Без предоплаты';
@@ -706,6 +714,9 @@ class AppL10nRu extends AppL10n {
   String get noChats => 'Чатов пока нет';
 
   @override
+  String get chatEmpty => 'Сообщений пока нет. Напишите первым.';
+
+  @override
   String get messageHint => 'Сообщение…';
 
   @override
@@ -713,6 +724,12 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get photoMessage => 'Фото';
+
+  @override
+  String get photoSending => 'Отправляем фото…';
+
+  @override
+  String get photoNotSent => 'Фото не отправлено';
 
   @override
   String unreadCount(int count) {
@@ -767,13 +784,22 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Аккаунт и персональные данные будут удалены безвозвратно. Продолжить?';
+      'Телефон, имя и фото паспорта удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.';
 
   @override
   String get accountDeleted => 'Аккаунт удалён';
 
   @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get linkOpenFailed => 'Не удалось открыть ссылку';
+
+  @override
   String get nameLabel => 'Имя';
+
+  @override
+  String get nameInvalid => 'Введите имя: от 2 букв, без номера телефона';
 
   @override
   String get bioLabel => 'О себе';
@@ -909,7 +935,22 @@ class AppL10nRu extends AppL10n {
   String get errorUnknown => 'Неизвестная ошибка';
 
   @override
+  String get errorServer =>
+      'Сервис временно не отвечает. Попробуйте чуть позже.';
+
+  @override
+  String get errorOtpUnavailable =>
+      'Сейчас не можем отправить код, вход временно недоступен. Попробуйте позже. Каталог и мастера доступны без входа.';
+
+  @override
   String get errorForbidden => 'Доступ запрещён';
+
+  @override
+  String get errorAccountBlocked => 'Аккаунт заблокирован.';
+
+  @override
+  String get errorPhotoPick =>
+      'Не удалось открыть фото. Проверьте доступ к камере и галерее.';
 
   @override
   String get errorConflict => 'Действие уже выполнено. Обновите экран.';
