@@ -424,6 +424,9 @@ class AppL10nTg extends AppL10n {
   String get orderPageTitle => 'Фармоиш';
 
   @override
+  String get orderGone => 'Фармоиш нест шудааст ё дигар дастрас нест';
+
+  @override
   String get myOrdersTitle => 'Фармоишҳои ман';
 
   @override
@@ -860,6 +863,60 @@ class AppL10nTg extends AppL10n {
   String unreadCount(int count) {
     return '$count нав';
   }
+
+  @override
+  String get chatsUnread => 'паёмҳои нав ҳаст';
+
+  @override
+  String get notificationsTitle => 'Огоҳиномаҳо';
+
+  @override
+  String notificationsBell(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Огоҳиномаҳо, $count нохонда',
+      zero: 'Огоҳиномаҳо',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationsReadAll => 'Ҳамаро хондашуда қайд кардан';
+
+  @override
+  String get notificationNew => 'Нав';
+
+  @override
+  String get notificationsEmptyClient =>
+      'Дар ин ҷо посухҳои устоҳо ва хабарҳои фармоишҳои шумо пайдо мешаванд.';
+
+  @override
+  String get notificationsEmptySpecialist =>
+      'Дар ин ҷо хабар медиҳем, ки мизоҷ шуморо интихоб кард ё тамосҳоро кушод ва пули посух баргашт.';
+
+  @override
+  String get notificationForSpecialistTitle => 'Огоҳинома барои усто';
+
+  @override
+  String get notificationForSpecialistMessage =>
+      'Ҳоло шумо дар реҷаи фармоишгар ҳастед. Ба реҷаи усто гузашта, онро мекушоед?';
+
+  @override
+  String get notificationForClientTitle => 'Огоҳинома барои фармоишгар';
+
+  @override
+  String get notificationForClientMessage =>
+      'Ҳоло шумо дар реҷаи усто ҳастед. Ба реҷаи фармоишгар гузашта, онро мекушоед?';
+
+  @override
+  String get notificationSwitchRole => 'Гузаштан';
+
+  @override
+  String get dateToday => 'Имрӯз';
+
+  @override
+  String get dateYesterday => 'Дирӯз';
 
   @override
   String get profileTitle => 'Профил';

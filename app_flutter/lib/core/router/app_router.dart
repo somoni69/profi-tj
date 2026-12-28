@@ -12,6 +12,8 @@ import '../../features/catalog/presentation/pages/categories_page.dart';
 import '../../features/chat/domain/chat_repository.dart';
 import '../../features/chat/presentation/pages/chat_page.dart';
 import '../../features/chat/presentation/pages/chats_page.dart';
+import '../../features/notifications/presentation/pages/notifications_page.dart';
+import '../../features/notifications/presentation/widgets/unread_selector.dart';
 import '../../features/orders/presentation/pages/create_order_page.dart';
 import '../../features/orders/presentation/pages/feed_page.dart';
 import '../../features/orders/presentation/pages/my_bids_page.dart';
@@ -86,6 +88,7 @@ bool _isProtected(String path) {
       path.startsWith('/chat/') ||
       path == '/verification' ||
       path == '/wallet/topup' ||
+      path == '/notifications' ||
       path == '/profile/edit';
 }
 
@@ -235,6 +238,10 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
           title: state.uri.queryParameters['title'],
         ),
       ),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, _) => const NotificationsPage(),
+      ),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
       GoRoute(
         path: '/profile/edit',
@@ -272,10 +279,16 @@ class HomeShell extends StatelessWidget {
         return Scaffold(
           extendBody: true,
           body: navigationShell,
-          bottomNavigationBar: LiquidGlassSplitBottomBar(
+          bottomNavigationBar: UnreadSelector<bool>(
+            selector: (unread) => unread.hasUnreadChats,
+            builder: (context, unreadChats) => LiquidGlassSplitBottomBar(
             key: const Key('bottom_nav'),
             selectedIndex: navigationShell.currentIndex,
             onTabSelected: (index) {
+              unreadCounters()?.tabOpened(
+                profile: index == 3,
+                chatList: index == 2 && !isSpecialist,
+              );
               navigationShell.goBranch(
                 index,
                 initialLocation: index == navigationShell.currentIndex,
@@ -307,6 +320,9 @@ class HomeShell extends StatelessWidget {
                     ? Icons.account_balance_wallet
                     : Icons.chat_bubble,
                 title: isSpecialist ? l10n.tabWallet : l10n.tabChats,
+                unreadLabel: !isSpecialist && unreadChats
+                    ? l10n.chatsUnread
+                    : null,
               ),
               LiquidTabItem(
                 icon: Icons.person_outline,
@@ -314,6 +330,7 @@ class HomeShell extends StatelessWidget {
                 title: l10n.tabProfile,
               ),
             ],
+          ),
           ),
         );
       },

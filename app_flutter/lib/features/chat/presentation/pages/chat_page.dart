@@ -17,6 +17,7 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/utils/secure_screen.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../notifications/presentation/widgets/unread_selector.dart';
 import '../../domain/chat_repository.dart';
 import '../cubit/chat_cubit.dart';
 import '../widgets/photo_status_bar.dart';
@@ -34,7 +35,17 @@ class ChatPage extends StatelessWidget {
     final userId = getIt<AuthCubit>().state.user?.id ?? '';
     return BlocProvider(
       create: (_) => ChatCubit(getIt<ChatRepository>(), chatId, userId)..load(),
-      child: _ChatView(title: title),
+      child: BlocListener<ChatCubit, ChatState>(
+        // Чтение переписки отмечает её прочитанной на сервере.
+        listenWhen: (previous, current) =>
+            previous.loading && !current.loading && current.loadError == null,
+        listener: (_, _) => unreadCounters()?.chatRead(chatId),
+        // Из push имени собеседника нет, берём его из списка чатов.
+        child: UnreadSelector<String?>(
+          selector: (unread) => title ?? unread.chatTitles[chatId],
+          builder: (_, title) => _ChatView(title: title),
+        ),
+      ),
     );
   }
 }

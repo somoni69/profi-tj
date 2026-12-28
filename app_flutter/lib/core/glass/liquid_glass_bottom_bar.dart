@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/app_motion.dart';
+import '../widgets/unread_dot.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -14,11 +15,16 @@ class LiquidTabItem {
     required this.icon,
     this.activeIcon,
     required this.title,
+    this.unreadLabel,
   });
 
   final IconData icon;
   final IconData? activeIcon;
   final String title;
+
+  /// Задан — на вкладке есть непрочитанное: у иконки точка, а скринридер
+  /// читает этот текст после названия.
+  final String? unreadLabel;
 }
 
 /// Плавающая стеклянная капсула с expanding label: активная вкладка —
@@ -201,6 +207,10 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
           for (var i = 0; i < items.length; i++)
             if (_moving || i == widget.selectedIndex) i,
         ];
+        final unread = [
+          for (var i = 0; i < items.length; i++)
+            if (items[i].unreadLabel != null) i,
+        ];
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -211,6 +221,7 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
                   geometry: geometry,
                   labels: labels,
                   labelled: _labelled,
+                  unread: unread,
                 ),
                 children: [
                   DecoratedBox(
@@ -235,6 +246,7 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
                   ],
                   for (final i in labels)
                     _TabLabel(items[i].title, color: scheme.primary),
+                  for (final _ in unread) const UnreadDot(),
                 ],
               ),
             ),
@@ -250,7 +262,10 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
                       key: Key('nav_tab_$i'),
                       button: true,
                       selected: i == widget.selectedIndex,
-                      label: items[i].title,
+                      label: [
+                        items[i].title,
+                        ?items[i].unreadLabel,
+                      ].join(', '),
                       onTap: () => _select(i),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -349,21 +364,25 @@ class _TabsGeometry {
   int get hashCode => Object.hash(size, count);
 }
 
-/// Дети: пилюля, пары иконок (обычная, активная), подписи [labels].
+/// Дети: пилюля, пары иконок (обычная, активная), подписи [labels], точки
+/// вкладок [unread].
 class _TabsFlow extends FlowDelegate {
   _TabsFlow({
     required this.position,
     required this.geometry,
     required this.labels,
     required this.labelled,
+    required this.unread,
   }) : super(repaint: position);
 
   final Animation<double> position;
   final _TabsGeometry geometry;
   final List<int> labels;
   final Set<int> labelled;
+  final List<int> unread;
 
   int get _firstLabel => 1 + geometry.count * 2;
+  int get _firstDot => _firstLabel + labels.length;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) {
@@ -373,7 +392,7 @@ class _TabsFlow extends FlowDelegate {
         height: geometry.pillHeight,
       );
     }
-    if (i < _firstLabel) return const BoxConstraints();
+    if (i < _firstLabel || i >= _firstDot) return const BoxConstraints();
     return BoxConstraints(
       maxWidth: geometry.labelMax,
       maxHeight: geometry.size.height,
@@ -417,6 +436,19 @@ class _TabsFlow extends FlowDelegate {
         // Подпись уходит раньше, чем на её место встанет соседняя иконка.
         paint(label, x + _TabsGeometry.icon, active * 2 - 1);
       }
+      final dot = unread.indexOf(i);
+      if (dot >= 0) {
+        // Едет вместе с иконкой, у её правого верхнего угла.
+        context.paintChild(
+          _firstDot + dot,
+          transform: Matrix4.translationValues(
+            x + _TabsGeometry.icon - UnreadDot.size * 0.75,
+            (context.size.height - _TabsGeometry.icon) / 2 -
+                UnreadDot.size * 0.25,
+            0,
+          ),
+        );
+      }
     }
   }
 
@@ -429,7 +461,8 @@ class _TabsFlow extends FlowDelegate {
       position != oldDelegate.position ||
       geometry != oldDelegate.geometry ||
       !listEquals(labels, oldDelegate.labels) ||
-      !setEquals(labelled, oldDelegate.labelled);
+      !setEquals(labelled, oldDelegate.labelled) ||
+      !listEquals(unread, oldDelegate.unread);
 }
 
 /// Главное действие рядом с панелью: сплошной круг в цвете primary, той же

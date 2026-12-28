@@ -7,11 +7,14 @@ import 'package:go_router/go_router.dart';
 import 'core/di/injection.dart';
 import 'core/glass/liquid_glass.dart';
 import 'core/l10n/l10n.dart';
+import 'core/push/push_message.dart';
 import 'core/router/app_router.dart';
 import 'core/settings/settings_cubit.dart';
 import 'core/splash/service_splash.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
+import 'features/notifications/presentation/cubit/unread_cubit.dart';
+import 'features/notifications/presentation/push_navigator.dart';
 
 class ProfiApp extends StatefulWidget {
   const ProfiApp({super.key});
@@ -24,23 +27,37 @@ class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
   late final AuthCubit _authCubit = getIt<AuthCubit>();
   late final SettingsCubit _settingsCubit = getIt<SettingsCubit>();
   late final GoRouter _router = buildRouter(_authCubit, _settingsCubit);
+  final UnreadCubit _unread = getIt<UnreadCubit>();
+  PushNavigator? _pushNavigator;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (getIt.isRegistered<PushMessageSource>()) {
+      _pushNavigator = PushNavigator(
+        source: getIt<PushMessageSource>(),
+        router: _router,
+        auth: _authCubit,
+        settings: _settingsCubit,
+        unread: _unread,
+      )..start();
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pushNavigator?.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
     // Запустились без сети — профиль сверяем, когда человек вернулся.
-    if (state == AppLifecycleState.resumed) _authCubit.refreshIfStale();
+    _authCubit.refreshIfStale();
+    _unread.refresh();
   }
 
   @override

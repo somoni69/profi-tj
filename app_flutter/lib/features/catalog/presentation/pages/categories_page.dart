@@ -9,6 +9,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../domain/catalog_repository.dart';
 import '../../domain/entities.dart';
 import '../cubit/catalog_cubit.dart';
@@ -56,6 +57,7 @@ class _CategoriesViewState extends State<_CategoriesView> {
           height: 28,
           semanticLabel: 'Profi TJ',
         ),
+        actions: const [NotificationsBell()],
       ),
       body: BlocBuilder<CatalogCubit, CatalogState>(
         builder: (context, state) {

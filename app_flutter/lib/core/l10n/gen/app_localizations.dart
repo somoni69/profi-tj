@@ -829,6 +829,12 @@ abstract class AppL10n {
   /// **'Заказ'**
   String get orderPageTitle;
 
+  /// No description provided for @orderGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заказ удалён или больше недоступен'**
+  String get orderGone;
+
   /// No description provided for @myOrdersTitle.
   ///
   /// In ru, this message translates to:
@@ -1596,6 +1602,90 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'{count} новых'**
   String unreadCount(int count);
+
+  /// No description provided for @chatsUnread.
+  ///
+  /// In ru, this message translates to:
+  /// **'есть новые сообщения'**
+  String get chatsUnread;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомления'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsBell.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, =0{Уведомления} one{Уведомления, {count} непрочитанное} other{Уведомления, {count} непрочитанных}}'**
+  String notificationsBell(int count);
+
+  /// No description provided for @notificationsReadAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прочитать все'**
+  String get notificationsReadAll;
+
+  /// No description provided for @notificationNew.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новое'**
+  String get notificationNew;
+
+  /// No description provided for @notificationsEmptyClient.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь появятся отклики мастеров и новости по вашим заказам.'**
+  String get notificationsEmptyClient;
+
+  /// No description provided for @notificationsEmptySpecialist.
+  ///
+  /// In ru, this message translates to:
+  /// **'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, и о возврате денег за отклик.'**
+  String get notificationsEmptySpecialist;
+
+  /// No description provided for @notificationForSpecialistTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомление для мастера'**
+  String get notificationForSpecialistTitle;
+
+  /// No description provided for @notificationForSpecialistMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас вы в режиме заказчика. Перейти в режим мастера и открыть его?'**
+  String get notificationForSpecialistMessage;
+
+  /// No description provided for @notificationForClientTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уведомление для заказчика'**
+  String get notificationForClientTitle;
+
+  /// No description provided for @notificationForClientMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сейчас вы в режиме мастера. Перейти в режим заказчика и открыть его?'**
+  String get notificationForClientMessage;
+
+  /// No description provided for @notificationSwitchRole.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перейти'**
+  String get notificationSwitchRole;
+
+  /// No description provided for @dateToday.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сегодня'**
+  String get dateToday;
+
+  /// No description provided for @dateYesterday.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вчера'**
+  String get dateYesterday;
 
   /// No description provided for @profileTitle.
   ///

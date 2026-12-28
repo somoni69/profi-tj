@@ -1,6 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
+import 'push_message.dart';
+
 /// Включён ли Firebase по сборке: --dart-define=FCM_ENABLED=false
 /// выключает даже попытку инициализации (тесты, dev-сборки без конфига).
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: true);
@@ -20,7 +22,7 @@ abstract interface class PushTokenProvider {
 }
 
 /// Firebase-реализация поверх firebase_messaging.
-class FirebasePushTokenProvider implements PushTokenProvider {
+class FirebasePushTokenProvider implements PushTokenProvider, PushMessageSource {
   FirebasePushTokenProvider([FirebaseMessaging? messaging])
     : _messaging = messaging ?? FirebaseMessaging.instance;
 
@@ -43,6 +45,23 @@ class FirebasePushTokenProvider implements PushTokenProvider {
   @override
   // ignore: deprecated_member_use
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
+
+  @override
+  Stream<PushMessage> get onForeground =>
+      FirebaseMessaging.onMessage.map(_message);
+
+  @override
+  Stream<PushMessage> get onOpened =>
+      FirebaseMessaging.onMessageOpenedApp.map(_message);
+
+  @override
+  Future<PushMessage?> initialMessage() async {
+    final message = await _messaging.getInitialMessage();
+    return message == null ? null : _message(message);
+  }
+
+  static PushMessage _message(RemoteMessage message) =>
+      PushMessage(message.data);
 }
 
 /// Заглушка без Firebase: токена нет, обновлений нет, разрешения не просим.
@@ -60,7 +79,7 @@ class UnavailablePushTokenProvider implements PushTokenProvider {
 
 /// Провайдер, который ещё инициализируется: старт приложения не ждёт
 /// Firebase, а первые обращения дожидаются готовности.
-class LazyPushTokenProvider implements PushTokenProvider {
+class LazyPushTokenProvider implements PushTokenProvider, PushMessageSource {
   LazyPushTokenProvider(this._provider);
 
   final Future<PushTokenProvider> _provider;
@@ -75,6 +94,28 @@ class LazyPushTokenProvider implements PushTokenProvider {
   @override
   Stream<String> get onTokenRefresh =>
       Stream.fromFuture(_provider).asyncExpand((p) => p.onTokenRefresh);
+
+  @override
+  Stream<PushMessage> get onForeground => _messages((s) => s.onForeground);
+
+  @override
+  Stream<PushMessage> get onOpened => _messages((s) => s.onOpened);
+
+  @override
+  Future<PushMessage?> initialMessage() async => switch (await _provider) {
+    final PushMessageSource source => source.initialMessage(),
+    _ => null,
+  };
+
+  /// Без Firebase сообщений нет: поток просто пуст.
+  Stream<PushMessage> _messages(
+    Stream<PushMessage> Function(PushMessageSource source) pick,
+  ) => Stream.fromFuture(_provider).asyncExpand(
+    (provider) => switch (provider) {
+      final PushMessageSource source => pick(source),
+      _ => const Stream.empty(),
+    },
+  );
 }
 
 /// Подобрать провайдер по наличию конфига: инициализация Firebase без

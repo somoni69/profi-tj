@@ -10,6 +10,9 @@ import '../../features/catalog/data/repositories/remote_catalog_repository.dart'
 import '../../features/catalog/domain/catalog_repository.dart';
 import '../../features/chat/data/repositories/remote_chat_repository.dart';
 import '../../features/chat/domain/chat_repository.dart';
+import '../../features/notifications/data/repositories/remote_notifications_repository.dart';
+import '../../features/notifications/domain/notifications_repository.dart';
+import '../../features/notifications/presentation/cubit/unread_cubit.dart';
 import '../../features/orders/data/pending_bids_viewed.dart';
 import '../../features/orders/data/repositories/remote_orders_repository.dart';
 import '../../features/orders/domain/orders_repository.dart';
@@ -25,6 +28,7 @@ import '../network/api_client.dart';
 import '../network/offline_cache.dart';
 import '../network/session_events.dart';
 import '../network/token_storage.dart';
+import '../push/push_message.dart';
 import '../push/push_registration_service.dart';
 import '../push/push_token_provider.dart';
 import '../settings/settings_cubit.dart';
@@ -90,6 +94,7 @@ Future<void> configureDependencies({
     // (приложение работает, push просто нет). Сервис сам глотает сбои.
     // Инициализацию не ждём: она не должна задерживать первый кадр.
     final pushProvider = LazyPushTokenProvider(createPushTokenProvider());
+    getIt.registerSingleton<PushMessageSource>(pushProvider);
     getIt.registerSingleton<PushRegistrationService>(
       PushRegistrationService(
         provider: pushProvider,
@@ -108,6 +113,9 @@ Future<void> configureDependencies({
       RemoteVerificationRepository(api),
     );
     getIt.registerSingleton<ReportsRepository>(RemoteReportsRepository(api));
+    getIt.registerSingleton<NotificationsRepository>(
+      RemoteNotificationsRepository(api),
+    );
   }
 
   final auth = AuthCubit(
@@ -117,6 +125,10 @@ Future<void> configureDependencies({
     events: getIt<SessionEvents>(),
   );
   getIt.registerSingleton<AuthCubit>(auth, dispose: (c) => c.close());
+  getIt.registerSingleton<UnreadCubit>(
+    UnreadCubit(getIt<NotificationsRepository>(), getIt<ChatRepository>(), auth),
+    dispose: (c) => c.close(),
+  );
   // Bootstrap не блокирует первый кадр: роутер держит splash, пока статус
   // auth = initializing (замер на TECNO: холодный старт 1257 → 960 мс).
   unawaited(auth.bootstrap());

@@ -14,6 +14,7 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/feed_cubit.dart';
@@ -31,7 +32,10 @@ class FeedPage extends StatelessWidget {
     final l10n = context.l10n;
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: LiquidGlassAppBar(title: Text(l10n.feedTitle)),
+      appBar: LiquidGlassAppBar(
+        title: Text(l10n.feedTitle),
+        actions: const [NotificationsBell()],
+      ),
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
         builder: (context, auth) {

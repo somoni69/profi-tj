@@ -25,6 +25,9 @@ enum SkeletonShape {
   /// Строки чатов без карточек.
   chats,
 
+  /// Лента уведомлений: дата, карточки со значком и текстом.
+  notifications,
+
   /// Кошелёк: два баланса, кнопка, история.
   wallet,
 
@@ -229,6 +232,24 @@ class _Skeleton extends StatelessWidget {
           ),
         ),
       ),
+      SkeletonShape.notifications => [
+        Padding(
+          padding: const EdgeInsets.only(top: 20, bottom: 14),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: block(width: 96, height: 14),
+          ),
+        ),
+        ...times(
+          6,
+          card(
+            row(
+              avatar(20),
+              lines([bar(0.6, 14), bar(1), bar(0.7)]),
+            ),
+          ),
+        ),
+      ],
       SkeletonShape.wallet => [
         Row(
           spacing: 12,

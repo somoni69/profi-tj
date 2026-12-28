@@ -19,12 +19,34 @@ class RefreshOnReturn extends StatefulWidget {
   final VoidCallback onReturn;
   final Widget child;
 
+  static final ValueNotifier<int> _requests = ValueNotifier(0);
+
+  /// Обновить экран, который уже перед глазами: на него пришли по уведомлению,
+  /// и возвращения, по которому он обновился бы сам, не было.
+  static void refreshVisible() => _requests.value++;
+
   @override
   State<RefreshOnReturn> createState() => _RefreshOnReturnState();
 }
 
 class _RefreshOnReturnState extends State<RefreshOnReturn> {
   bool? _visible;
+
+  @override
+  void initState() {
+    super.initState();
+    RefreshOnReturn._requests.addListener(_onRequest);
+  }
+
+  @override
+  void dispose() {
+    RefreshOnReturn._requests.removeListener(_onRequest);
+    super.dispose();
+  }
+
+  void _onRequest() {
+    if (_visible ?? false) widget.onReturn();
+  }
 
   @override
   void didChangeDependencies() {

@@ -12,6 +12,8 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../notifications/presentation/cubit/unread_cubit.dart';
+import '../../../notifications/presentation/widgets/unread_selector.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
 import '../cubit/chat_list_cubit.dart';
@@ -49,10 +51,51 @@ class ChatsPage extends StatelessWidget {
           }
           return BlocProvider(
             create: (_) => ChatListCubit(getIt<ChatRepository>())..load(),
-            child: const _ChatsList(),
+            child: const _UnreadSync(child: _ChatsList()),
           );
         },
       ),
+    );
+  }
+}
+
+/// Связывает список с общим счётчиком: загруженные чаты обновляют точку на
+/// вкладке без второго запроса, а push о новом сообщении обновляет список.
+class _UnreadSync extends StatelessWidget {
+  const _UnreadSync({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = unreadCounters();
+    if (unread == null) return child;
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<ChatListCubit, ChatListState>(
+          listenWhen: (previous, current) =>
+              current.error == null &&
+              !current.loading &&
+              (previous.loading || previous.threads != current.threads),
+          listener: (_, state) => unread.chatsLoaded(state.threads),
+        ),
+        BlocListener<UnreadCubit, UnreadState>(
+          bloc: unread,
+          listenWhen: (previous, current) =>
+              current.chatIds.difference(previous.chatIds).isNotEmpty,
+          listener: (context, state) {
+            // Спрятанный список обновится сам, когда его откроют.
+            if (!TickerMode.valuesOf(context).enabled) return;
+            final cubit = context.read<ChatListCubit>();
+            final shown = {
+              for (final thread in cubit.state.threads)
+                if (thread.unreadCount > 0) thread.id,
+            };
+            if (!shown.containsAll(state.chatIds)) cubit.refresh();
+          },
+        ),
+      ],
+      child: child,
     );
   }
 }

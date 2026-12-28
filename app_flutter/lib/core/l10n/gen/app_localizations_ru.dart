@@ -427,6 +427,9 @@ class AppL10nRu extends AppL10n {
   String get orderPageTitle => 'Заказ';
 
   @override
+  String get orderGone => 'Заказ удалён или больше недоступен';
+
+  @override
   String get myOrdersTitle => 'Мои заказы';
 
   @override
@@ -862,6 +865,61 @@ class AppL10nRu extends AppL10n {
   String unreadCount(int count) {
     return '$count новых';
   }
+
+  @override
+  String get chatsUnread => 'есть новые сообщения';
+
+  @override
+  String get notificationsTitle => 'Уведомления';
+
+  @override
+  String notificationsBell(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Уведомления, $count непрочитанных',
+      one: 'Уведомления, $count непрочитанное',
+      zero: 'Уведомления',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationsReadAll => 'Прочитать все';
+
+  @override
+  String get notificationNew => 'Новое';
+
+  @override
+  String get notificationsEmptyClient =>
+      'Здесь появятся отклики мастеров и новости по вашим заказам.';
+
+  @override
+  String get notificationsEmptySpecialist =>
+      'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, и о возврате денег за отклик.';
+
+  @override
+  String get notificationForSpecialistTitle => 'Уведомление для мастера';
+
+  @override
+  String get notificationForSpecialistMessage =>
+      'Сейчас вы в режиме заказчика. Перейти в режим мастера и открыть его?';
+
+  @override
+  String get notificationForClientTitle => 'Уведомление для заказчика';
+
+  @override
+  String get notificationForClientMessage =>
+      'Сейчас вы в режиме мастера. Перейти в режим заказчика и открыть его?';
+
+  @override
+  String get notificationSwitchRole => 'Перейти';
+
+  @override
+  String get dateToday => 'Сегодня';
+
+  @override
+  String get dateYesterday => 'Вчера';
 
   @override
   String get profileTitle => 'Профиль';

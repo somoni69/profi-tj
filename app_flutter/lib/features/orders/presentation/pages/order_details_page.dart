@@ -260,11 +260,29 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                 }
                 if (state.order == null && state.error != null) {
                   return AppStateSwitcher(
-                    child: ErrorView(
-                      key: const ValueKey('order-error'),
-                      failure: state.error!,
-                      onRetry: () => context.read<OrderDetailsCubit>().load(),
-                    ),
+                    // Сюда приходят и по старому уведомлению: заказа уже нет,
+                    // повтор не поможет.
+                    child: state.error is NotFoundFailure
+                        ? EmptyView(
+                            key: const ValueKey('order-gone'),
+                            icon: Icons.search_off,
+                            message: l10n.orderGone,
+                            action: FilledButton(
+                              key: const Key('order_gone_list'),
+                              onPressed: () => context.go('/home/second'),
+                              child: Text(
+                                auth.role == UserRole.specialist
+                                    ? l10n.myBidsTitle
+                                    : l10n.myOrdersTitle,
+                              ),
+                            ),
+                          )
+                        : ErrorView(
+                            key: const ValueKey('order-error'),
+                            failure: state.error!,
+                            onRetry: () =>
+                                context.read<OrderDetailsCubit>().load(),
+                          ),
                   );
                 }
                 final order = state.order!;

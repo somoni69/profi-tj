@@ -10,9 +10,12 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../../core/widgets/unread_dot.dart';
 import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../chat/presentation/pages/chats_page.dart';
+import '../../../notifications/presentation/widgets/notifications_bell.dart';
+import '../../../notifications/presentation/widgets/unread_selector.dart';
 import '../widgets/account_dialogs.dart';
 
 /// Профиль: смена роли клиент ↔ специалист.
@@ -200,13 +203,46 @@ class ProfilePage extends StatelessWidget {
                     onTap: () => context.push('/verification'),
                   ),
                 if (user.activeRole == UserRole.specialist)
-                  ListTile(
-                    key: const Key('specialist_chats_tile'),
-                    leading: const Icon(Icons.chat_bubble_outline),
-                    title: Text(l10n.chatsTitle),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _openChats(context),
+                  UnreadSelector<bool>(
+                    selector: (unread) => unread.hasUnreadChats,
+                    builder: (context, unread) => ListTile(
+                      key: const Key('specialist_chats_tile'),
+                      leading: const Icon(Icons.chat_bubble_outline),
+                      title: Text(
+                        l10n.chatsTitle,
+                        semanticsLabel: unread
+                            ? '${l10n.chatsTitle}, ${l10n.chatsUnread}'
+                            : null,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (unread) const UnreadDot(),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                      onTap: () => _openChats(context),
+                    ),
                   ),
+                UnreadSelector<int>(
+                  selector: (unread) => unread.notifications,
+                  builder: (context, count) => ListTile(
+                    key: const Key('notifications_tile'),
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: Text(
+                      l10n.notificationsTitle,
+                      semanticsLabel: l10n.notificationsBell(count),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        UnreadBadge(count: count),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
+                    onTap: () => context.push('/notifications'),
+                  ),
+                ),
                 ListTile(
                   key: const Key('settings_tile'),
                   leading: const Icon(Icons.settings_outlined),
