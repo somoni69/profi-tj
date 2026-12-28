@@ -362,6 +362,7 @@
   "errorForbidden": "Ин амал барои шумо дастрас нест",
   "errorAccountBlocked": "Ҳисоб баста шудааст.",
   "errorPhotoPick": "Акс кушода нашуд. Дастрасӣ ба камера ва галереяро санҷед.",
+  "actionNotDone": "Иҷро нашуд: «{action}». {reason}",
   "errorConflict": "Ин аллакай иҷро шудааст. Экранро нав кунед.",
   "errorRequestId": "Рақами дархост: {code}",
   "ordersFeedCardClient": "Мизоҷ: {name}",

@@ -38,5 +38,14 @@ void leaveTo(GoRouter router, String target) {
   }
 }
 
+/// Адрес верхнего экрана вместе с параметрами.
+String currentLocation(GoRouter router) {
+  final configuration = router.routerDelegate.currentConfiguration;
+  final top = configuration.matches.last;
+  return top is ImperativeRouteMatch
+      ? top.matches.uri.toString()
+      : configuration.uri.toString();
+}
+
 RouteMatchList _withoutTop(RouteMatchList list) =>
     list.remove(list.matches.last);

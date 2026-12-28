@@ -97,6 +97,20 @@ class RemoteOrdersRepository implements OrdersRepository {
     );
   }
 
+  /// Сервер действие уже выполнил, клиенту цена отклика не нужна: сбой каталога
+  /// не должен выдавать опубликованный заказ за неопубликованный.
+  Future<Order> _done(dynamic data) async {
+    final order = jsonItem(
+      data,
+      (json) => OrderModel.fromApiJson(json).toEntity(),
+    );
+    try {
+      return await _withCategoryPrices(order);
+    } on Failure {
+      return order;
+    }
+  }
+
   @override
   Future<Order> create({
     required String categoryId,
@@ -137,14 +151,14 @@ class RemoteOrdersRepository implements OrdersRepository {
       }
       data = await _api.postMultipart('/orders', form, headers: headers);
     }
-    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+    return _done(data);
   }
 
   @override
   Future<Page<Order>> myOrders({int page = 1}) async {
     final prices = _pricesAlongside();
     final body = await _api.getBody('/orders/my', query: {'page': page});
-    final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    final orders = jsonItems(body['data'], (e) => OrderModel.fromApiJson(e).toEntity());
     if (orders.isNotEmpty) await prices;
     final priced = await Future.wait(orders.map(_withCategoryPrices));
     return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
@@ -164,7 +178,7 @@ class RemoteOrdersRepository implements OrdersRepository {
     final body = cache == null
         ? await _api.getBody('/orders/feed', query: query)
         : await cache.getOrFetch(key, () => _api.getBody('/orders/feed', query: query));
-    final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    final orders = jsonItems(body['data'], (e) => OrderModel.fromApiJson(e).toEntity());
     if (orders.isNotEmpty) await prices;
     final priced = await Future.wait(orders.map(_withCategoryPrices));
     return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
@@ -175,12 +189,14 @@ class RemoteOrdersRepository implements OrdersRepository {
     final prices = _pricesAlongside();
     final data = await _api.get('/orders/$orderId');
     await prices;
-    final json = jsonMap(data);
     // has_review читается мимо freezed-модели: поле необязательное.
     return _withCategoryPrices(
-      OrderModel.fromApiJson(json)
-          .toEntity()
-          .copyWith(hasReview: json['has_review'] as bool?),
+      jsonItem(
+        data,
+        (json) => OrderModel.fromApiJson(json)
+            .toEntity()
+            .copyWith(hasReview: json['has_review'] as bool?),
+      ),
     );
   }
 
@@ -200,7 +216,7 @@ class RemoteOrdersRepository implements OrdersRepository {
       // Списание lead_price: повтор с тем же ключом и телом не спишет дважды.
       headers: idempotencyHeaders(idempotencyKey),
     );
-    return BidModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => BidModel.fromJson(json).toEntity());
   }
 
   @override
@@ -208,7 +224,7 @@ class RemoteOrdersRepository implements OrdersRepository {
     // Конверт {data, links, meta}: data — отклики, meta — пагинация.
     final body = await _api.getBody('/orders/$orderId/bids', query: {'page': page});
     final bids =
-        jsonList(body['data']).map((e) => BidModel.fromJson(e).toEntity()).toList();
+        jsonItems(body['data'], (e) => BidModel.fromJson(e).toEntity());
     return pageFrom(bids, body['meta'] as Map<String, dynamic>?);
   }
 
@@ -222,7 +238,7 @@ class RemoteOrdersRepository implements OrdersRepository {
   @override
   Future<Page<Bid>> myBids({int page = 1}) async {
     final body = await _api.getBody('/bids/my', query: {'page': page});
-    final bids = jsonList(body['data']).map((e) => BidModel.fromJson(e).toEntity()).toList();
+    final bids = jsonItems(body['data'], (e) => BidModel.fromJson(e).toEntity());
     return pageFrom(bids, body['meta'] as Map<String, dynamic>?);
   }
 
@@ -246,19 +262,19 @@ class RemoteOrdersRepository implements OrdersRepository {
       // второй раз (docs/api-contract.md).
       headers: idempotencyHeaders(idempotencyKey),
     );
-    return BidModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => BidModel.fromJson(json).toEntity());
   }
 
   @override
   Future<Order> complete(String orderId) async {
     final data = await _api.post('/orders/$orderId/complete');
-    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+    return _done(data);
   }
 
   @override
   Future<Order> cancel(String orderId) async {
     final data = await _api.post('/orders/$orderId/cancel');
-    return _withCategoryPrices(OrderModel.fromApiJson(jsonMap(data)).toEntity());
+    return _done(data);
   }
 
   @override

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -5,6 +8,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/network/paged.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
+import '../chat_drafts.dart';
 
 /// Сообщение, отправка которого не подтвердилась.
 class FailedMessage extends Equatable {
@@ -107,9 +111,43 @@ class ChatState extends Equatable {
 }
 
 class ChatCubit extends Cubit<ChatState> {
-  ChatCubit(this._repository, this.chatId, this.currentUserId)
-    : super(const ChatState());
+  ChatCubit(
+    ChatRepository repository,
+    String chatId,
+    String currentUserId, {
+    ChatDraft? draft,
+  }) : this._(repository, chatId, currentUserId, draft ?? ChatDraft());
 
+  ChatCubit._(this._repository, this.chatId, this.currentUserId, this._draft)
+    : super(
+        ChatState(
+          failedText: _draft.inFlight == null ? _draft.text : null,
+          failedPhoto: _draft.inFlight == null ? _draft.photo : null,
+          sending: _draft.inFlight != null,
+        ),
+      ) {
+    final inFlight = _draft.inFlight;
+    if (inFlight != null) unawaited(_resume(inFlight));
+  }
+
+  /// Отправка началась на прошлом экране этой переписки: дожидаемся её.
+  Future<void> _resume(Future<void> inFlight) async {
+    await inFlight;
+    if (isClosed) return;
+    final unsent = _draft.text != null || _draft.photo != null;
+    emit(
+      state.copyWith(
+        sending: false,
+        failedText: () => _draft.text,
+        failedPhoto: () => _draft.photo,
+        error: unsent ? const NetworkFailure() : null,
+      ),
+    );
+    await refresh();
+  }
+
+  /// Неотправленное переживает экран.
+  final ChatDraft _draft;
   final ChatRepository _repository;
   final String chatId;
   final String currentUserId;
@@ -133,6 +171,8 @@ class ChatCubit extends Cubit<ChatState> {
           messages: page.items,
           hasOlder: page.hasMore,
           nextOlderPage: page.currentPage + 1,
+          failedText: _arrived(state.failedText, page) ? () => null : null,
+          failedPhoto: _arrived(state.failedPhoto, page) ? () => null : null,
         ),
       );
     } on Failure catch (failure) {
@@ -176,24 +216,25 @@ class ChatCubit extends Cubit<ChatState> {
     }
     final merged = byId.values.toList()..sort(compareChatMessages);
     final loadedOlder = !gap && state.nextOlderPage > page.currentPage + 1;
-    // Неподтверждённое сообщение нашлось в переписке: оно дошло.
-    final text = state.failedText;
-    final photo = state.failedPhoto;
     emit(
       state.copyWith(
         loading: false,
         messages: merged,
         hasOlder: loadedOlder ? state.hasOlder : page.hasMore,
         nextOlderPage: loadedOlder ? state.nextOlderPage : page.currentPage + 1,
-        failedText: text != null && _delivered(text, page.items)
-            ? () => null
-            : null,
-        failedPhoto: photo != null && _delivered(photo, page.items)
-            ? () => null
-            : null,
+        failedText: _arrived(state.failedText, page) ? () => null : null,
+        failedPhoto: _arrived(state.failedPhoto, page) ? () => null : null,
         loadError: () => null,
       ),
     );
+  }
+
+  /// Неподтверждённое сообщение нашлось в переписке: оно дошло.
+  bool _arrived(FailedMessage? failed, Page<ChatMessage> page) {
+    if (failed == null || !_delivered(failed, page.items)) return false;
+    if (_draft.text == failed) _draft.text = null;
+    if (_draft.photo == failed) _draft.photo = null;
+    return true;
   }
 
   bool _delivered(FailedMessage failed, List<ChatMessage> fresh) {
@@ -250,13 +291,27 @@ class ChatCubit extends Cubit<ChatState> {
         (retry ? failed.knownIds : null) ??
         (_loaded ? {for (final message in state.messages) message.id} : null);
     emit(state.copyWith(sending: true, sendingPhoto: photo));
+    void remember(FailedMessage? unsent) =>
+        photo ? _draft.photo = unsent : _draft.text = unsent;
+    if (!photo) _draft.textInField = false;
+    // До ответа считаем неотправленным: экран могут закрыть раньше.
+    remember(
+      FailedMessage(
+        body: text,
+        attachmentPath: attachmentPath,
+        knownIds: known,
+      ),
+    );
+    final finished = Completer<void>();
+    _draft.inFlight = finished.future;
     try {
       // Прошлая попытка могла дойти, а ответ потеряться: ключа повтора у чата
       // на сервере нет, поэтому сначала смотрим, нет ли сообщения там.
       if (retry && failed.knownIds != null) {
         final page = await _repository.messages(chatId);
-        if (isClosed) return;
         if (_delivered(failed, page.items)) {
+          remember(null);
+          if (isClosed) return;
           _merge(page);
           emit(state.copyWith(sending: false, sendingPhoto: false));
           return;
@@ -267,6 +322,7 @@ class ChatCubit extends Cubit<ChatState> {
         text,
         attachmentPath: attachmentPath,
       );
+      remember(null);
       if (isClosed) return;
       // Опрос мог принести это сообщение раньше ответа на отправку.
       final shown = state.messages.any((item) => item.id == message.id);
@@ -279,8 +335,19 @@ class ChatCubit extends Cubit<ChatState> {
           failedPhoto: photo ? () => null : null,
         ),
       );
-    } on Failure catch (failure) {
+    } on FileSystemException {
+      // Снимка на телефоне больше нет: повторять нечего.
+      remember(null);
       if (isClosed) return;
+      emit(
+        state.copyWith(
+          sending: false,
+          sendingPhoto: false,
+          failedPhoto: () => null,
+          error: const PhotoLostFailure(),
+        ),
+      );
+    } on Failure catch (failure) {
       // Обрыв и сбой сервера не говорят, принято ли сообщение; 4xx — говорят.
       final unclear = failure is NetworkFailure || failure is ServerFailure;
       final unsent = FailedMessage(
@@ -288,6 +355,8 @@ class ChatCubit extends Cubit<ChatState> {
         attachmentPath: attachmentPath,
         knownIds: unclear ? known : null,
       );
+      remember(unsent);
+      if (isClosed) return;
       emit(
         state.copyWith(
           sending: false,
@@ -297,6 +366,9 @@ class ChatCubit extends Cubit<ChatState> {
           error: failure,
         ),
       );
+    } finally {
+      _draft.inFlight = null;
+      finished.complete();
     }
   }
 
@@ -307,5 +379,8 @@ class ChatCubit extends Cubit<ChatState> {
     await send(failed.body, attachmentPath: failed.attachmentPath);
   }
 
-  void discardPhoto() => emit(state.copyWith(failedPhoto: () => null));
+  void discardPhoto() {
+    _draft.photo = null;
+    emit(state.copyWith(failedPhoto: () => null));
+  }
 }

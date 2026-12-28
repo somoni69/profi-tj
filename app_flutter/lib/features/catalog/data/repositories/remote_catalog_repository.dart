@@ -18,13 +18,13 @@ class RemoteCatalogRepository implements CatalogRepository {
   @override
   Future<List<Category>> categories() async {
     final data = await _cachedGet('catalog.categories', '/catalog/categories');
-    return jsonList(data).map((e) => CategoryModel.fromJson(e).toEntity()).toList();
+    return jsonItems(data, (e) => CategoryModel.fromJson(e).toEntity());
   }
 
   @override
   Future<List<City>> cities() async {
     final data = await _cachedGet('catalog.cities', '/catalog/cities');
-    return jsonList(data).map((e) => CityModel.fromJson(e).toEntity()).toList();
+    return jsonItems(data, (e) => CityModel.fromJson(e).toEntity());
   }
 
   Future<dynamic> _cachedGet(String key, String path) =>

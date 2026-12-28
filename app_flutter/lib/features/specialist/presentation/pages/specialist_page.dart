@@ -382,7 +382,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 24 + LiquidGlassInsets.notice),
                         ]),
                       ),
                     ],

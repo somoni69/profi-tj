@@ -1,0 +1,585 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:profi_tj/core/di/injection.dart';
+import 'package:profi_tj/core/network/api_client.dart';
+import 'package:profi_tj/core/network/offline_cache.dart';
+import 'package:profi_tj/core/network/session_events.dart';
+import 'package:profi_tj/core/network/token_storage.dart';
+import 'package:profi_tj/features/auth/data/repositories/remote_auth_repository.dart';
+import 'package:profi_tj/features/auth/domain/auth_repository.dart';
+import 'package:profi_tj/features/catalog/data/repositories/remote_catalog_repository.dart';
+import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
+import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
+import 'package:profi_tj/features/chat/domain/chat_repository.dart';
+import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
+import 'package:profi_tj/features/orders/domain/orders_repository.dart';
+import 'package:profi_tj/features/profile/data/repositories/remote_reports_repository.dart';
+import 'package:profi_tj/features/profile/domain/reports_repository.dart';
+import 'package:profi_tj/features/specialist/data/repositories/remote_specialist_repository.dart';
+import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
+import 'package:profi_tj/features/verification/data/repositories/remote_verification_repository.dart';
+import 'package:profi_tj/features/verification/domain/verification_repository.dart';
+import 'package:profi_tj/features/wallet/data/repositories/remote_wallet_repository.dart';
+import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/fake_http.dart';
+
+/// Сбой, который сервер или сеть устраивает запросу.
+enum Fault {
+  /// Соединение оборвалось раньше, чем запрос дошёл.
+  dropBefore,
+
+  /// Сервер выполнил запрос, а ответ потерялся.
+  dropAfter,
+
+  /// Сервер молчит 25 секунд: клиент сдаётся на двадцатой.
+  hang,
+  e500,
+  e503,
+  e429,
+  e401,
+
+  /// 403 `account_blocked`.
+  blocked,
+
+  /// 422 без карты полей.
+  e422,
+
+  /// Страница входа в Wi-Fi: 200 и HTML.
+  portal,
+}
+
+typedef Json = Map<String, dynamic>;
+
+/// Сервер с памятью: заказы, отклики, сообщения, кошелёк, ключи повтора.
+///
+/// Отвечает по docs/api-contract.md настоящим репозиториям приложения, поэтому
+/// ошибки разбора, сети и сессии проходят тем же путём, что в бою.
+class FakeServer {
+  FakeServer({this.role = 'client'}) {
+    if (role == 'specialist') orders.first['client_id'] = 'u-other';
+  }
+
+  String role;
+  String name = 'Фарход';
+  String locale = 'ru';
+  bool activated = true;
+  bool deleted = false;
+  String verification = 'none';
+  String userId = 'u-1';
+
+  /// Действующий токен; null — сессия закрыта сервером.
+  String? token = 'token-1';
+
+  /// Сколько раз подряд падает запрос вида `POST /orders`.
+  final Map<String, (Fault, int)> _faults = {};
+  final List<String> log = [];
+
+  final List<Json> orders = [
+    {
+      'id': 'o-1',
+      'title': 'Починить кран',
+      'description': 'Капает на кухне',
+      'budget_tjs': '100.00',
+      'category': {'id': 'c-11', 'name_ru': 'Сантехник', 'name_tg': 'Сантехник'},
+      'city': {'id': 'city-1', 'name_ru': 'Душанбе', 'name_tg': 'Душанбе'},
+      'urgency': 'flexible',
+      'status': 'published',
+      'bids_count': 1,
+      'created_at': '2026-12-20T10:00:00Z',
+      'client_id': 'u-1',
+      'client': {'name': 'Анна'},
+      'attachments': <Json>[],
+      'has_review': false,
+    },
+  ];
+
+  late final List<Json> bids = [
+    {
+      'id': 'b-1',
+      'order_id': 'o-1',
+      'order': {'id': 'o-1', 'title': 'Починить кран'},
+      'specialist': _card,
+      'proposed_price_tjs': '90.00',
+      'message': 'Сделаю сегодня',
+      'status': 'sent',
+      'paid_amount_tjs': '5.00',
+      'created_at': '2026-12-20T11:00:00Z',
+    },
+  ];
+  final List<Json> messages = [
+    {
+      'id': 'm-1',
+      'sender_id': 'u-other',
+      'body': 'Здравствуйте',
+      'created_at': '2026-12-20T12:00:00Z',
+    },
+  ];
+  final List<Json> services = [
+    {'id': 's-1', 'category_id': 'c-11', 'price_from_tjs': '50.00', 'price_unit': 'project'},
+  ];
+  final List<Json> portfolio = [
+    {'id': 'p-1', 'url': 'demo://1'},
+  ];
+  String bio = 'Опыт десять лет';
+  double balance = 20;
+  int reports = 0;
+  int reviews = 0;
+  int invoices = 0;
+  int otpSent = 0;
+  int logins = 0;
+  int passports = 0;
+  final Map<String, dynamic> _replays = {};
+
+  Json get _card => {
+    'id': 'spec-1',
+    'name': 'Рустам',
+    'bio': bio,
+    'experience_years': 10,
+    'is_verified_passport': true,
+    'rating_avg': '4.80',
+    'reviews_count': 3,
+    'completed_orders_count': 7,
+    'is_available': true,
+    'city': {'id': 'city-1', 'name_ru': 'Душанбе', 'name_tg': 'Душанбе'},
+    'services': services,
+  };
+
+  Json get _user => {
+    'id': userId,
+    'phone': '+992901234567',
+    'name': name,
+    'active_role': role,
+    'is_specialist_activated': activated,
+    'locale': locale,
+    'status': 'active',
+  };
+
+  /// Следующие [times] запросов [request] заканчиваются сбоем.
+  void fail(String request, Fault fault, {int times = 1}) =>
+      _faults[request] = (fault, times);
+
+  void heal() => _faults.clear();
+
+  /// Все запросы падают: сети нет.
+  bool offline = false;
+
+  /// Запрос, который сервер держит, пока не снимут задержку.
+  final Map<String, Duration> delays = {};
+
+  int count(String request) => log.where((line) => line == request).length;
+
+  static String _shape(String path) => path
+      .replaceFirst(RegExp(r'^/api/v1'), '')
+      .replaceAll(RegExp(r'/(o|b|m|s|p|chat|spec|new)-[\w-]+'), '/:id');
+
+  late final FakeAdapter adapter = FakeAdapter(_handle);
+
+  Future<ResponseBody> _handle(RequestOptions options) async {
+    final request = '${options.method} ${_shape(options.path)}';
+    log.add(request);
+    if (delays[request] case final delay?) await Future<void>.delayed(delay);
+    if (offline) throw _dropped(options);
+
+    var fault = _faults[request];
+    if (fault != null) {
+      final left = fault.$2 - 1;
+      left == 0 ? _faults.remove(request) : _faults[request] = (fault.$1, left);
+    }
+    switch (fault?.$1) {
+      case null:
+        return _execute(options, request);
+      case Fault.dropBefore:
+        throw _dropped(options);
+      case Fault.dropAfter:
+        await _execute(options, request);
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        );
+      case Fault.hang:
+        // Настоящий адаптер бросает это сам; часы здесь тестовые.
+        await Future<void>.delayed(const Duration(seconds: 20));
+        throw DioException(
+          requestOptions: options,
+          type: DioExceptionType.receiveTimeout,
+        );
+      case Fault.e500:
+        return jsonResponse(500, {'message': 'Server Error', 'request_id': 'req-1'});
+      case Fault.e503:
+        return jsonResponse(503, {'message': 'Service Unavailable'});
+      case Fault.e429:
+        return jsonResponse(429, {
+          'message': 'Too Many Attempts.',
+        }, headers: {'retry-after': ['30']});
+      case Fault.e401:
+        token = null;
+        return jsonResponse(401, {'message': 'Unauthenticated.'});
+      case Fault.blocked:
+        token = null;
+        return jsonResponse(403, {
+          'message': 'Аккаунт заблокирован.',
+          'errors': {'code': 'account_blocked'},
+        });
+      case Fault.e422:
+        return jsonResponse(422, {'message': 'The given data was invalid.'});
+      case Fault.portal:
+        return ResponseBody.fromString(
+          '<!DOCTYPE html><html><body>Wi-Fi login</body></html>',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+          },
+        );
+    }
+  }
+
+  static DioException _dropped(RequestOptions options) => DioException(
+    requestOptions: options,
+    type: DioExceptionType.connectionError,
+  );
+
+  static bool _isPublic(String request) =>
+      request.startsWith('GET /catalog') ||
+      request.startsWith('GET /specialists') ||
+      request == 'POST /reports' ||
+      request == 'POST /auth/send-otp' ||
+      request == 'POST /auth/verify-otp';
+
+  Future<ResponseBody> _execute(RequestOptions options, String request) async {
+    final auth = options.headers['Authorization'];
+    if (!_isPublic(request) && (token == null || auth != 'Bearer $token')) {
+      return jsonResponse(401, {'message': 'Unauthenticated.'});
+    }
+    final key = options.headers['Idempotency-Key'];
+    if (key != null && _replays.containsKey('$request $key')) {
+      return jsonResponse(201, _replays['$request $key'] as Object);
+    }
+    final (status, body) = _route(options, request);
+    if (key != null && status < 300) _replays['$request $key'] = body;
+    return body == null
+        ? ResponseBody.fromString('', status)
+        : jsonResponse(status, body);
+  }
+
+  static Json _page(List<Json> items) => {
+    'data': items,
+    'meta': {'current_page': 1, 'last_page': 1},
+  };
+
+  (int, Object?) _route(RequestOptions options, String request) {
+    final raw = options.data;
+    final data = raw is FormData
+        ? {for (final field in raw.fields) field.key: field.value}
+        : raw is Map
+        ? Map<String, dynamic>.from(raw)
+        : const <String, dynamic>{};
+    final id = options.path.split('/').elementAtOrNull(2) ?? '';
+    Json order() => orders.firstWhere((item) => item['id'] == id);
+    (int, Object) invalid(String field, String text) => (
+      422,
+      {
+        'message': text,
+        'errors': {
+          field: [text],
+        },
+      },
+    );
+
+    switch (request) {
+      case 'POST /auth/send-otp':
+        // Как на сервере: один код на номер в минуту.
+        if (otpSent > 0) return (429, {'message': 'Too Many Attempts.'});
+        otpSent++;
+        return (200, {'data': {'channel': 'sms', 'expires_in': 300, 'retry_after': 60}});
+      case 'POST /auth/verify-otp':
+        if (data['code'] != '1111') return invalid('code', 'Неверный код.');
+        logins++;
+        token = 'token-${logins + 1}';
+        return (200, {'data': {'token': token, 'user': _user, 'is_new_user': false}});
+      case 'GET /auth/me':
+        return (200, {'data': _user});
+      case 'PATCH /auth/role':
+        role = data['active_role'] as String;
+        return (200, {'data': _user});
+      case 'PATCH /auth/locale':
+        locale = data['locale'] as String;
+        return (200, {'data': _user});
+      case 'PATCH /auth/profile':
+        name = data['name'] as String;
+        return (200, {'data': _user});
+      case 'POST /auth/logout':
+        token = null;
+        return (200, {'message': 'ok'});
+      case 'DELETE /auth/account':
+        deleted = true;
+        token = null;
+        return (200, {'message': 'ok'});
+      case 'GET /catalog/categories':
+        return (200, {
+          'data': [
+            {
+              'id': 'c-1',
+              'slug': 'plumbing',
+              'name_ru': 'Сантехника',
+              'name_tg': 'Сантехника',
+              'children': [
+                for (final (key, title) in [('c-11', 'Сантехник'), ('c-12', 'Отопление')])
+                  {
+                    'id': key,
+                    'parent_id': 'c-1',
+                    'slug': key,
+                    'name_ru': title,
+                    'name_tg': title,
+                    'lead_price_tjs': '5.00',
+                    'contact_open_price_tjs': '0.00',
+                  },
+              ],
+            },
+          ],
+        });
+      case 'GET /catalog/cities':
+        return (200, {
+          'data': [
+            {
+              'id': 'city-1',
+              'slug': 'dushanbe',
+              'name_ru': 'Душанбе',
+              'name_tg': 'Душанбе',
+              'center_lat': 38.55,
+              'center_lng': 68.77,
+              'districts': <Json>[],
+            },
+          ],
+        });
+      case 'GET /specialists':
+        return (200, _page([_card]));
+      case 'GET /specialists/:id':
+        return (200, {
+          'data': {..._card, 'portfolio': portfolio, 'reviews': [_review('r-1')]},
+        });
+      case 'GET /specialists/:id/reviews':
+        return (200, _page([_review('r-1'), _review('r-2')]));
+      case 'GET /specialist/profile':
+        return (200, {'data': _profile});
+      case 'PUT /specialist/profile':
+        bio = data['bio'] as String;
+        return (200, {'data': _profile});
+      case 'POST /specialist/services':
+        if (services.any((item) => item['category_id'] == data['category_id'])) {
+          return invalid('category_id', 'Услуга уже добавлена.');
+        }
+        services.add({'id': 's-${services.length + 1}', ...data});
+        return (201, {'data': services.last});
+      case 'DELETE /specialist/services/:id':
+        final key = options.path.split('/').last;
+        if (!services.any((item) => item['id'] == key)) {
+          return (404, {'message': 'Not found'});
+        }
+        services.removeWhere((item) => item['id'] == key);
+        return (204, null);
+      case 'POST /specialist/portfolio':
+        portfolio.add({'id': 'p-${portfolio.length + 1}', 'url': 'demo://new'});
+        return (201, {'data': [portfolio.last]});
+      case 'DELETE /specialist/portfolio/:id':
+        portfolio.removeWhere((item) => item['id'] == options.path.split('/').last);
+        return (204, null);
+      case 'GET /orders/my':
+      case 'GET /orders/feed':
+        return (200, _page(orders));
+      case 'POST /orders':
+        orders.add({
+          ...orders.first,
+          'id': 'o-${orders.length + 1}',
+          'title': data['title'],
+          'description': data['description'],
+          'client_id': userId,
+          'bids_count': 0,
+          'status': 'published',
+        });
+        return (201, {'data': orders.last});
+      case 'GET /orders/:id':
+        return (200, {'data': order()});
+      case 'GET /orders/:id/bids':
+        if (order()['client_id'] != userId) return (404, {'message': 'Not found'});
+        return (200, _page([for (final bid in bids) if (bid['order_id'] == id) bid]));
+      case 'POST /orders/:id/bids/viewed':
+        return (200, {'data': {'viewed': 1}});
+      case 'POST /orders/:id/bids':
+        if (bids.any((bid) => bid['mine'] == true && bid['order_id'] == id)) {
+          return invalid('bid', 'Вы уже откликнулись.');
+        }
+        balance -= 5;
+        bids.add({
+          ...bids.first,
+          'id': 'b-${bids.length + 1}',
+          'mine': true,
+          'message': data['message'],
+          'order_id': id,
+        });
+        return (201, {'data': bids.last});
+      case 'GET /bids/my':
+        return (200, _page(bids));
+      case 'POST /orders/:id/choose':
+        if (order()['status'] != 'published') {
+          return invalid('order', 'Мастер уже выбран.');
+        }
+        order()
+          ..['status'] = 'in_progress'
+          ..['chosen_specialist_id'] = 'spec-1';
+        bids.first['status'] = 'accepted';
+        bids.first['specialist_phone'] = '+992900000001';
+        return (200, {'data': bids.first});
+      case 'POST /orders/:id/open-contact':
+        bids.first['status'] = 'contacts_exchanged';
+        bids.first['specialist_phone'] = '+992900000001';
+        return (200, {'data': bids.first});
+      case 'POST /orders/:id/complete':
+        if (order()['status'] != 'in_progress') {
+          return invalid('order', 'Заказ уже завершён.');
+        }
+        order()['status'] = 'completed';
+        return (200, {'data': order()});
+      case 'POST /orders/:id/cancel':
+        if (order()['status'] == 'cancelled') {
+          return (409, {'message': 'Заказ уже отменён.'});
+        }
+        order()['status'] = 'cancelled';
+        return (200, {'data': order()});
+      case 'POST /orders/:id/reviews':
+        if (order()['has_review'] == true) {
+          return invalid('order', 'Отзыв уже оставлен.');
+        }
+        reviews++;
+        order()['has_review'] = true;
+        return (201, {'data': _review('r-9')});
+      case 'GET /wallet':
+        return (200, {
+          'data': {
+            'balance_tjs': balance.toStringAsFixed(2),
+            'bonus_balance_tjs': '0.00',
+            'transactions': _page([
+              {
+                'id': 'tx-1',
+                'type': 'topup',
+                'amount_tjs': '20.00',
+                'balance_type': 'real',
+                'balance_after_tjs': '20.00',
+                'description': 'Пополнение',
+                'created_at': '2026-12-20T10:00:00Z',
+              },
+            ]),
+          },
+        });
+      case 'POST /wallet/topup':
+        invoices++;
+        return (201, {
+          'data': {'invoice_id': 'inv-$invoices', 'amount_tjs': data['amount_tjs']},
+        });
+      case 'GET /chats':
+        return (200, _page([
+          {
+            'id': 'chat-1',
+            'order': {'id': 'o-1', 'title': 'Починить кран'},
+            'interlocutor': {'id': 'u-other', 'name': 'Собеседник'},
+            'last_message': {'body': messages.last['body'], 'sender_id': 'u-other'},
+            'unread_count': 0,
+          },
+        ]));
+      case 'GET /chats/:id/messages':
+        return (200, _page([for (final message in messages.reversed) message]));
+      case 'POST /chats/:id/messages':
+        messages.add({
+          'id': 'm-${messages.length + 1}',
+          'sender_id': userId,
+          'body': data['body'] ?? '',
+          if (raw is FormData) 'attachment_url': 'demo://sent',
+          'created_at': '2026-12-20T13:00:${(messages.length).toString().padLeft(2, '0')}Z',
+        });
+        return (201, {'data': messages.last});
+      case 'GET /verification/status':
+        return (200, {'data': {'status': verification}});
+      case 'POST /verification/passport':
+        if (verification == 'pending') {
+          return invalid('passport_front', 'Документы уже на проверке.');
+        }
+        passports++;
+        verification = 'pending';
+        return (201, {'data': {'status': verification}});
+      case 'POST /reports':
+        reports++;
+        return (201, {'data': {'id': 'rep-$reports'}});
+    }
+    throw StateError('Неизвестный запрос $request');
+  }
+
+  Json get _profile => {
+    ..._card,
+    'portfolio': portfolio,
+    'service_radius_km': 15,
+    'base_latitude': '38.5500000',
+    'base_longitude': '68.7700000',
+  };
+
+  static Json _review(String id) => {
+    'id': id,
+    'rating': 5,
+    'comment': 'Хорошо',
+    'client_name': 'Анна',
+    'created_at': '2026-12-01T10:00:00Z',
+  };
+}
+
+/// Приложение поверх [server]: репозитории, клиент API и сессия настоящие.
+Future<void> setupServerDependencies(
+  FakeServer server, {
+  Map<String, Object> prefs = const {'onboarding_done': true},
+  bool loggedIn = true,
+}) async {
+  SharedPreferences.setMockInitialValues(prefs);
+  final storage = InMemoryTokenStorage();
+  if (loggedIn) await storage.writeToken(server.token!);
+  await configureDependencies(
+    prefs: await SharedPreferences.getInstance(),
+    tokenStorage: storage,
+    registerData: (getIt) => registerRemoteRepositories(getIt, server),
+  );
+  addTearDown(getIt.reset);
+}
+
+void registerRemoteRepositories(GetIt getIt, FakeServer server) {
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: 'https://api.test/api/v1',
+      responseType: ResponseType.json,
+      headers: {'Accept': 'application/json'},
+    ),
+  )..httpClientAdapter = server.adapter;
+  final api = ApiClient(
+    baseUrl: 'https://api.test',
+    tokenStorage: getIt<TokenStorage>(),
+    localeProvider: getIt<LocaleProvider>(),
+    events: getIt<SessionEvents>(),
+    dio: dio,
+  );
+  final cache = OfflineCache(getIt<SharedPreferences>());
+  final catalog = RemoteCatalogRepository(api, cache);
+  getIt
+    ..registerSingleton<ApiClient>(api)
+    ..registerSingleton<OfflineCache>(cache)
+    ..registerSingleton<CatalogRepository>(catalog)
+    ..registerSingleton<AuthRepository>(RemoteAuthRepository(api))
+    ..registerSingleton<SpecialistRepository>(RemoteSpecialistRepository(api))
+    ..registerSingleton<OrdersRepository>(
+      RemoteOrdersRepository(api, catalog, cache),
+    )
+    ..registerSingleton<WalletRepository>(RemoteWalletRepository(api))
+    ..registerSingleton<ChatRepository>(RemoteChatRepository(api))
+    ..registerSingleton<VerificationRepository>(
+      RemoteVerificationRepository(api),
+    )
+    ..registerSingleton<ReportsRepository>(RemoteReportsRepository(api));
+}
+

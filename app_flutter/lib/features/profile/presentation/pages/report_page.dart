@@ -51,6 +51,9 @@ class _ReportView extends StatelessWidget {
       listener: (context, state) {
         if (state.submitted) {
           showAppSnackBar(context, l10n.reportSubmitted, success: true);
+          // Поверх мог быть открыт выбор причины: закрываем экран, а не его.
+          final page = ModalRoute.of(context);
+          Navigator.of(context).popUntil((route) => route == page);
           context.pop();
         } else if (state.error != null) {
           showAppSnackBar(context, state.error!.localized(l10n));
@@ -93,7 +96,18 @@ class _ReportView extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   key: const Key('report_submit_button'),
-                  onPressed: state.submitting ? null : cubit.submit,
+                  onPressed: state.submitting
+                      ? null
+                      : () async {
+                          final notice = LateNotice.of(context);
+                          final done = l10n.reportSubmitted;
+                          final failure = await cubit.submit();
+                          // Закрыли экран, не дождавшись ответа.
+                          if (context.mounted) return;
+                          failure == null
+                              ? notice.done(done)
+                              : notice.failed((l10n) => l10n.reportSubmit, failure);
+                        },
                   // Отправка идёт: кнопка меняет состояние, а не прыгает.
                   child: AppStateSwitcher(
                     child: state.submitting

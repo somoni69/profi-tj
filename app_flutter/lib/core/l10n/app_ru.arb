@@ -392,6 +392,8 @@
   "errorForbidden": "Это действие вам недоступно",
   "errorAccountBlocked": "Аккаунт заблокирован.",
   "errorPhotoPick": "Не удалось открыть фото. Проверьте доступ к камере и галерее.",
+  "actionNotDone": "Не получилось: «{action}». {reason}",
+  "@actionNotDone": { "placeholders": { "action": { "type": "String" }, "reason": { "type": "String" } } },
   "errorConflict": "Это уже сделано. Обновите экран.",
   "errorRequestId": "Код запроса: {code}",
   "ordersFeedCardClient": "Клиент: {name}",

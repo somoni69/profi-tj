@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,9 +12,12 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/image_picker_service.dart';
+import '../../../../core/utils/lost_photos.dart';
 import '../../../../core/utils/secure_screen.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../data/kyc_files.dart';
 import '../../domain/entities.dart';
 import '../../domain/verification_repository.dart';
 import '../cubit/verification_cubit.dart';
@@ -23,10 +27,32 @@ import '../pick_photo.dart';
 class VerificationPage extends StatelessWidget {
   const VerificationPage({super.key});
 
+  /// Система закрыла приложение посреди съёмки — форма начинается с тех же
+  /// снимков.
+  static VerificationCubit _createCubit() {
+    final repository = getIt<VerificationRepository>();
+    final files = getIt<KycFiles>();
+    final lost = getIt<LostPhotos>().take({
+      PhotoTarget.passport,
+      PhotoTarget.selfie,
+    });
+    if (lost == null) return VerificationCubit(repository, files: files);
+    final photo = lost.path;
+    final passport = lost.target == PhotoTarget.passport ? photo : null;
+    final selfie = lost.target == PhotoTarget.selfie ? photo : null;
+    if (photo != null) unawaited(files.remember(photo));
+    return VerificationCubit(
+      repository,
+      files: files,
+      passportPath: passport ?? lost.data['passport'] as String?,
+      selfiePath: selfie ?? lost.data['selfie'] as String?,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => VerificationCubit(getIt<VerificationRepository>())..load(),
+      create: (_) => _createCubit()..load(),
       child: Builder(
         // Решение модератора приходит, пока экран открыт: потянуть вниз — и
         // статус свежий.
@@ -49,13 +75,41 @@ class _VerificationView extends StatelessWidget {
     required ImageSource source,
   }) async {
     final cubit = context.read<VerificationCubit>();
-    final path = await pickPhotoOrExplain(context, source);
+    final files = getIt<KycFiles>();
+    final started = DateTime.now();
+    final state = cubit.state;
+    final path = await getIt<LostPhotos>().track(
+      passport ? PhotoTarget.passport : PhotoTarget.selfie,
+      () => pickPhotoOrExplain(context, source),
+      owner: getIt<AuthCubit>().state.user?.id,
+      data: {'passport': ?state.passportPath, 'selfie': ?state.selfiePath},
+    );
+    // Плагин оставляет рядом исходник: паспорту там лежать нельзя. Форма уборку
+    // не ждёт.
+    unawaited(
+      files.sweep(
+        since: started,
+        keep: {?path, ?state.passportPath, ?state.selfiePath},
+      ),
+    );
     if (path == null) return;
     if (passport) {
       cubit.setPassport(path);
     } else {
       cubit.setSelfie(path);
     }
+  }
+
+  Future<void> _submit(BuildContext context) async {
+    final cubit = context.read<VerificationCubit>();
+    final notice = LateNotice.of(context);
+    final submitted = context.l10n.verificationSubmitted;
+    final failure = await cubit.submit();
+    // Фото уходят долго, и экран часто закрывают раньше ответа.
+    if (context.mounted) return;
+    failure == null
+        ? notice.done(submitted)
+        : notice.failed((l10n) => l10n.submitVerification, failure);
   }
 
   ({Color background, Color foreground}) _statusColors(
@@ -114,10 +168,11 @@ class _VerificationView extends StatelessWidget {
           } else if (state.error != null && state.loaded) {
             showAppSnackBar(
               context,
-              state.error is ValidationFailure &&
-                      (state.error! as ValidationFailure).errors.isEmpty
-                  ? l10n.attachBothPhotos
-                  : state.error!.localized(l10n),
+              switch (state.error!) {
+                ValidationFailure(errors: Map(isEmpty: true), message: null) =>
+                  l10n.attachBothPhotos,
+                final failure => failure.localized(l10n),
+              },
             );
           }
         },
@@ -138,7 +193,6 @@ class _VerificationView extends StatelessWidget {
                         ),
                 );
               }
-              final cubit = context.read<VerificationCubit>();
               final status = state.info.status;
               final statusColors = _statusColors(
                 Theme.of(context).colorScheme,
@@ -242,7 +296,7 @@ class _VerificationView extends StatelessWidget {
                         key: const Key('submit_verification_button'),
                         onPressed: state.submitting || !state.canSubmit
                             ? null
-                            : cubit.submit,
+                            : () => _submit(context),
                         // Отправка идёт: кнопка меняет состояние, а не прыгает.
                         child: AppStateSwitcher(
                           child: state.submitting
@@ -254,7 +308,7 @@ class _VerificationView extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 24 + LiquidGlassInsets.notice),
                   ],
                 ),
               );

@@ -5,6 +5,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 
 /// Диалог смены имени. Закрывается, только когда сервер сохранил имя.
@@ -39,6 +40,9 @@ class _EditNameDialogState extends State<_EditNameDialog> {
   bool _saving = false;
   String? _error;
 
+  /// Сессия закончилась: из окна можно войти, имя останется в поле.
+  bool _needsLogin = false;
+
   @override
   void dispose() {
     _controller.dispose();
@@ -62,16 +66,19 @@ class _EditNameDialogState extends State<_EditNameDialog> {
     setState(() {
       _saving = true;
       _error = null;
+      _needsLogin = false;
     });
     final failure = await getIt<AuthCubit>().updateName(name);
     if (!mounted) return;
     if (failure == null) {
-      navigator.pop();
+      // Окно могли закрыть, пока имя сохранялось: снимаем только его.
+      if (ModalRoute.of(context)?.isCurrent ?? true) navigator.pop();
       return;
     }
     setState(() {
       _saving = false;
       _error = failure.localized(l10n);
+      _needsLogin = isSessionFailure(failure);
     });
   }
 
@@ -82,22 +89,36 @@ class _EditNameDialogState extends State<_EditNameDialog> {
       insetPadding: EdgeInsets.zero,
       scrollable: true,
       title: Text(l10n.editName),
-      content: TextField(
-        key: const Key('edit_name_field'),
-        controller: _controller,
-        autofocus: true,
-        maxLength: 120,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(
-          labelText: l10n.nameLabel,
-          errorText: _error,
-          errorMaxLines: 6,
-        ),
-        onChanged: (_) {
-          if (_error != null) setState(() => _error = null);
-        },
-        onSubmitted: (_) => _submit(),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('edit_name_field'),
+            controller: _controller,
+            autofocus: true,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: l10n.nameLabel,
+              errorText: _error,
+              errorMaxLines: 6,
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_needsLogin)
+            RetryAfterLogin(
+              onLogin: () => setState(() {
+                _needsLogin = false;
+                _error = null;
+              }),
+              child: const ModalLogin(),
+            ),
+        ],
       ),
       actions: [
         TextButton(

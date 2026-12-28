@@ -217,18 +217,79 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     }
   }
 
+  /// Причина сбоя последнего действия; null — оно удалось. Нужна, когда экран
+  /// закрыли раньше ответа и состояние показать уже негде.
+  Failure? get lastFailure => _lastFailure;
+  Failure? _lastFailure;
+
   Future<bool> choose(String bidId) async {
     // Действие уже в полёте: повторный тап не должен уйти вторым запросом
     // (списание контактов, смена мастера — только один раз).
     if (state.busy) return false;
+    _lastFailure = null;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.choose(orderId, bidId);
       return await _refreshBidsAfter(order);
     } on Failure catch (failure) {
-      if (isClosed) return false;
+      return _settle(
+        failure,
+        done: (order, _) => order.status == OrderStatus.inProgress,
+      );
+    }
+  }
+
+  /// Действие кончилось ошибкой. Обрыв и сбой сервера не говорят, выполнено ли
+  /// оно, а отказ «уже выбран» или «уже отменён» значит, что прошлая попытка
+  /// дошла. Поэтому смотрим на сам заказ: [done] — действие всё-таки состоялось.
+  /// Раньше экран показывал ошибку и старые кнопки, и повтор получал отказ.
+  Future<bool> _settle(
+    Failure failure, {
+    required bool Function(Order order, List<Bid> bids) done,
+  }) async {
+    _lastFailure = failure;
+    if (isClosed) return false;
+    final fresh = switch (failure) {
+      NetworkFailure() ||
+      ServerFailure() ||
+      ConflictFailure() ||
+      ValidationFailure() => await _reread(),
+      _ => null,
+    };
+    if (isClosed) return false;
+    if (fresh == null) {
       emit(state.copyWith(busy: false, actionError: failure));
       return false;
+    }
+    final (order, page) = fresh;
+    final completed = done(order, page.items);
+    if (completed) _lastFailure = null;
+    emit(
+      state.copyWith(
+        busy: false,
+        order: order,
+        bids: page.items,
+        bidsHasMore: page.hasMore,
+        bidsPage: page.currentPage,
+        loadingMoreBids: false,
+        actionError: completed ? null : failure,
+      ),
+    );
+    return completed;
+  }
+
+  /// Долго не ждём: человек и так ждал само действие.
+  static const _rereadTimeout = Duration(seconds: 8);
+
+  Future<(Order, Page<Bid>)?> _reread() async {
+    try {
+      return await (
+        _repository.byId(orderId),
+        _repository.bidsForOrder(orderId),
+      ).wait.timeout(_rereadTimeout);
+    } catch (_) {
+      // Связи нет: остаётся исходная ошибка действия.
+      return null;
     }
   }
 
@@ -236,9 +297,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     // Открытие контактов уже идёт: повтор не нужен — Idempotency-Key и так
     // защищает списание, а второй запрос только путает.
     if (state.busy) return false;
+    _lastFailure = null;
     emit(state.copyWith(busy: true));
+    final Bid opened;
     try {
-      await _repository.openContact(
+      opened = await _repository.openContact(
         orderId,
         bidId,
         // Отпечаток действия: заказ и отклик. То же открытие — тот же ключ,
@@ -246,9 +309,11 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
         idempotencyKey: _idempotency.keyFor('open-contact|$orderId|$bidId'),
       );
     } on Failure catch (failure) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: failure));
-      return false;
+      return _settle(
+        failure,
+        done: (_, bids) =>
+            bids.any((bid) => bid.id == bidId && bid.specialistPhone != null),
+      );
     }
     // Списание прошло — это успех операции. Добирающие GET — best-effort:
     // их сбой не превращаем в ошибку действия и ключ не сбрасываем, чтобы
@@ -265,7 +330,23 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       return true;
     } on Failure {
       if (isClosed) return false;
-      emit(state.copyWith(busy: false));
+      // Телефон пришёл в ответе на открытие: показываем его, а не прежнюю
+      // кнопку «Открыть контакты» под словами «контакты открыты».
+      emit(
+        state.copyWith(
+          busy: false,
+          bids: [
+            for (final bid in state.bids)
+              if (bid.id == bidId)
+                bid.copyWith(
+                  status: opened.status,
+                  specialistPhone: opened.specialistPhone,
+                )
+              else
+                bid,
+          ],
+        ),
+      );
       return true;
     }
   }
@@ -273,14 +354,16 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   Future<bool> cancel() async {
     // Отмена уже в полёте: повторный тап ушёл бы вторым запросом.
     if (state.busy) return false;
+    _lastFailure = null;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.cancel(orderId);
       return await _refreshBidsAfter(order);
     } on Failure catch (failure) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: failure));
-      return false;
+      return _settle(
+        failure,
+        done: (order, _) => order.status == OrderStatus.cancelled,
+      );
     }
   }
 
@@ -317,6 +400,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   Future<bool> complete() async {
     // Завершение уже в полёте: повторный тап ушёл бы вторым запросом.
     if (state.busy) return false;
+    _lastFailure = null;
     emit(state.copyWith(busy: true));
     try {
       final order = await _repository.complete(orderId);
@@ -324,15 +408,17 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       emit(state.copyWith(busy: false, order: order));
       return true;
     } on Failure catch (failure) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: failure));
-      return false;
+      return _settle(
+        failure,
+        done: (order, _) => order.status == OrderStatus.completed,
+      );
     }
   }
 
   Future<bool> leaveReview(int rating, String? comment) async {
     // Отзыв уже отправляется: второй запрос вернул бы 422 «отзыв уже оставлен».
     if (state.busy) return false;
+    _lastFailure = null;
     emit(state.copyWith(busy: true));
     try {
       await _repository.leaveReview(orderId, rating: rating, comment: comment);
@@ -345,6 +431,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       );
       return true;
     } on ValidationFailure catch (failure) {
+      _lastFailure = failure;
       if (isClosed) return false;
       // Ошибка по полю order — отзыв на этот заказ больше не принимается
       // (чаще всего уже оставлен): кнопку убираем.
@@ -359,9 +446,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       );
       return false;
     } on Failure catch (failure) {
-      if (isClosed) return false;
-      emit(state.copyWith(busy: false, actionError: failure));
-      return false;
+      return _settle(failure, done: (order, _) => order.hasReview == true);
     }
   }
 }

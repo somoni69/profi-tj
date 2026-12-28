@@ -1254,6 +1254,11 @@ class AppL10nRu extends AppL10n {
       'Не удалось открыть фото. Проверьте доступ к камере и галерее.';
 
   @override
+  String actionNotDone(String action, String reason) {
+    return 'Не получилось: «$action». $reason';
+  }
+
+  @override
   String get errorConflict => 'Это уже сделано. Обновите экран.';
 
   @override

@@ -25,14 +25,14 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       if (query != null && query.isNotEmpty) 'q': query,
       'page': page,
     });
-    final cards = jsonList(body['data']).map((e) => SpecialistCardModel.fromJson(e).toEntity()).toList();
+    final cards = jsonItems(body['data'], (e) => SpecialistCardModel.fromJson(e).toEntity());
     return pageFrom(cards, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
   Future<SpecialistProfile> byId(String userId) async {
     final data = await _api.get('/specialists/$userId');
-    return SpecialistProfileModel.fromApiJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => SpecialistProfileModel.fromApiJson(json).toEntity());
   }
 
   @override
@@ -41,9 +41,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       '/specialists/$userId/reviews',
       query: {'page': page},
     );
-    final items = jsonList(body['data'])
-        .map((e) => ReviewModel.fromJson(e).toEntity())
-        .toList();
+    final items = jsonItems(body['data'], (e) => ReviewModel.fromJson(e).toEntity());
     final meta = body['meta'];
     return pageFrom(
       items,
@@ -55,7 +53,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   Future<SpecialistProfile> myProfile() async {
     final data = jsonMap(await _api.get('/specialist/profile'));
     return _withBase(
-      SpecialistProfileModel.fromApiJson(data).toEntity(),
+      jsonItem(data, (json) => SpecialistProfileModel.fromApiJson(json).toEntity()),
       data,
     );
   }
@@ -80,7 +78,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       'base_longitude': ?baseLongitude,
     }));
     return _withBase(
-      SpecialistProfileModel.fromApiJson(data).toEntity(),
+      jsonItem(data, (json) => SpecialistProfileModel.fromApiJson(json).toEntity()),
       data,
     );
   }
@@ -98,7 +96,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       'price_unit': priceUnit,
       'comment': ?comment,
     });
-    return ServiceItemModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => ServiceItemModel.fromJson(json).toEntity());
   }
 
   @override
@@ -112,7 +110,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       form.files.add(MapEntry('photos[]', await MultipartFile.fromFile(path)));
     }
     final data = await _api.postMultipart('/specialist/portfolio', form);
-    return jsonList(data).map((e) => PortfolioPhotoModel.fromJson(e).toEntity()).toList();
+    return jsonItems(data, (e) => PortfolioPhotoModel.fromJson(e).toEntity());
   }
 
   @override

@@ -2251,6 +2251,12 @@ abstract class AppL10n {
   /// **'Не удалось открыть фото. Проверьте доступ к камере и галерее.'**
   String get errorPhotoPick;
 
+  /// No description provided for @actionNotDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не получилось: «{action}». {reason}'**
+  String actionNotDone(String action, String reason);
+
   /// No description provided for @errorConflict.
   ///
   /// In ru, this message translates to:

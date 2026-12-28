@@ -64,9 +64,35 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
   /// Чат уже открывается: второй тап открыл бы его дважды.
   bool _openingChat = false;
 
-  /// Набранный отзыв живёт дольше диалога: сбой сети или случайный тап мимо
-  /// окна не должны его стирать.
-  final _reviewDraft = _ReviewDraft();
+  /// Набранный отзыв живёт дольше диалога и экрана: сбой сети, случайный тап
+  /// мимо окна или уход, пока отзыв летит, не должны его стирать.
+  late final _ReviewDraft _reviewDraft = _reviewDrafts.putIfAbsent(
+    '${getIt<AuthCubit>().state.user?.id}/$orderId',
+    _ReviewDraft.new,
+  );
+
+  static final Map<String, _ReviewDraft> _reviewDrafts = {};
+
+  /// Выполнить действие и сказать, чем оно кончилось, — даже если с экрана уже
+  /// ушли. Об ошибке на открытом экране сообщает состояние.
+  Future<bool> _act(
+    BuildContext context,
+    Future<bool> Function(OrderDetailsCubit cubit) run, {
+    required String Function(AppL10n l10n) action,
+    required String done,
+    bool success = true,
+  }) async {
+    final cubit = context.read<OrderDetailsCubit>();
+    final notice = LateNotice.of(context);
+    final ok = await run(cubit);
+    if (context.mounted) {
+      if (ok) showAppSnackBar(context, done, success: success);
+      return ok;
+    }
+    final failure = cubit.lastFailure;
+    failure == null ? notice.done(done) : notice.failed(action, failure);
+    return false;
+  }
 
   /// Открыть переписку по этому заказу.
   ///
@@ -130,8 +156,13 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
       ),
     );
     if (confirmed == true && context.mounted) {
-      final ok = await context.read<OrderDetailsCubit>().cancel();
-      if (ok && context.mounted) showAppSnackBar(context, l10n.orderCancelled);
+      await _act(
+        context,
+        (cubit) => cubit.cancel(),
+        action: (l10n) => l10n.cancelOrder,
+        done: l10n.orderCancelled,
+        success: false,
+      );
     }
   }
 
@@ -176,50 +207,58 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
       confirmKey: const Key('confirm_choose_bid'),
     );
     if (!confirmed || !context.mounted) return;
-    final ok = await context.read<OrderDetailsCubit>().choose(bid.id);
-    if (ok && context.mounted) {
-      showAppSnackBar(context, l10n.specialistChosen, success: true);
-    }
+    await _act(
+      context,
+      (cubit) => cubit.choose(bid.id),
+      action: (l10n) => l10n.chooseSpecialist,
+      done: l10n.specialistChosen,
+    );
   }
 
   Future<void> _openContact(BuildContext context, String bidId) async {
     final l10n = context.l10n;
-    final ok = await context.read<OrderDetailsCubit>().openContact(bidId);
-    if (ok && context.mounted) showAppSnackBar(context, l10n.contactsOpened, success: true);
+    await _act(
+      context,
+      (cubit) => cubit.openContact(bidId),
+      action: (l10n) => l10n.openContactsAction,
+      done: l10n.contactsOpened,
+    );
   }
 
   Future<void> _complete(BuildContext context) async {
     final l10n = context.l10n;
-    final cubit = context.read<OrderDetailsCubit>();
     final confirmed = await _confirm(
       context,
       title: l10n.completeOrder,
       message: l10n.completeOrderConfirm,
       confirmKey: const Key('confirm_complete_order'),
     );
-    if (!confirmed) return;
-    final ok = await cubit.complete();
-    if (!ok || !context.mounted) return;
-    showAppSnackBar(context, l10n.orderCompleted, success: true);
-    await _review(context);
+    if (!confirmed || !context.mounted) return;
+    final ok = await _act(
+      context,
+      (cubit) => cubit.complete(),
+      action: (l10n) => l10n.completeOrder,
+      done: l10n.orderCompleted,
+    );
+    if (ok && context.mounted) await _review(context);
   }
 
   Future<void> _review(BuildContext context) async {
     final l10n = context.l10n;
-    final cubit = context.read<OrderDetailsCubit>();
     final review = await showGlassDialog<(int, String)>(
       context: context,
       builder: (_) => _ReviewDialog(draft: _reviewDraft),
     );
-    if (review != null) {
-      final sent = await cubit.leaveReview(
+    if (review == null || !context.mounted) return;
+    await _act(
+      context,
+      (cubit) => cubit.leaveReview(
         review.$1,
         review.$2.isEmpty ? null : review.$2,
-      );
-      if (sent && context.mounted) {
-        showAppSnackBar(context, l10n.reviewSubmitted, success: true);
-      }
-    }
+      ),
+      action: (l10n) => l10n.leaveReview,
+      done: l10n.reviewSubmitted,
+    );
   }
 
   @override
@@ -597,7 +636,9 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                     const SizedBox(height: 16),
                                   ],
                                 ],
-                                const SizedBox(height: 24),
+                                const SizedBox(
+                                  height: 24 + LiquidGlassInsets.notice,
+                                ),
                               ]),
                             ),
                           ],
@@ -643,6 +684,9 @@ class _OrderChatActionState extends State<_OrderChatAction> {
   ChatThread? _thread;
   bool _resolved = false;
 
+  /// Список чатов не прочитался: есть ли переписка, неизвестно.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -659,13 +703,17 @@ class _OrderChatActionState extends State<_OrderChatAction> {
       setState(() {
         _thread = thread;
         _resolved = true;
+        _failed = false;
       });
       if (thread != null && widget.respond != null) {
         MasterBidsSession.current().markResponded([widget.orderId]);
       }
     } on Failure catch (failure) {
       if (!mounted) return;
-      setState(() => _resolved = true);
+      setState(() {
+        _resolved = true;
+        _failed = true;
+      });
       showAppSnackBar(context, failure.localized(context.l10n));
     }
   }
@@ -680,7 +728,25 @@ class _OrderChatActionState extends State<_OrderChatAction> {
       // Ещё не знаем, есть ли отклик: платное действие видно, но не жмётся.
       return IgnorePointer(child: Opacity(opacity: 0.5, child: respond));
     }
-    if (thread == null) return widget.respond ?? const SizedBox.shrink();
+    if (thread == null) {
+      if (widget.respond != null || !_failed) {
+        return widget.respond ?? const SizedBox.shrink();
+      }
+      // Работа уже идёт, и переписка скорее всего есть: без кнопки мастер
+      // остался бы без связи с клиентом до следующего входа в заказ.
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OutlinedButton.icon(
+          key: const Key('order_chat_retry'),
+          onPressed: () {
+            setState(() => _resolved = false);
+            _load();
+          },
+          icon: const Icon(Icons.refresh),
+          label: Text(context.l10n.writeMessage),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(

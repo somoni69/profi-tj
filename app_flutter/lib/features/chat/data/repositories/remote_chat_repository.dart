@@ -17,9 +17,7 @@ class RemoteChatRepository implements ChatRepository {
   Future<Page<ChatThread>> threads({int page = 1}) async {
     // Конверт {data, links, meta}: data — треды, meta — пагинация.
     final body = await _api.getBody('/chats', query: {'page': page});
-    final threads = jsonList(body['data'])
-        .map((e) => ChatThreadModel.fromJson(e).toEntity())
-        .toList();
+    final threads = jsonItems(body['data'], (e) => ChatThreadModel.fromJson(e).toEntity());
     return pageFrom(threads, body['meta'] as Map<String, dynamic>?);
   }
 
@@ -32,9 +30,7 @@ class RemoteChatRepository implements ChatRepository {
       '/chats/$chatId/messages',
       query: {'page': page},
     );
-    final messages = jsonList(body['data'])
-        .map((e) => ChatMessageModel.fromJson(e).toEntity())
-        .toList();
+    final messages = jsonItems(body['data'], (e) => ChatMessageModel.fromJson(e).toEntity());
     // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые.
     messages.sort(compareChatMessages);
     final meta = body['meta'];
@@ -55,7 +51,7 @@ class RemoteChatRepository implements ChatRepository {
         '/chats/$chatId/messages',
         body: {'body': body},
       );
-      return ChatMessageModel.fromJson(jsonMap(data)).toEntity();
+      return jsonItem(data, (json) => ChatMessageModel.fromJson(json).toEntity());
     }
     // Фото в чат: multipart, поле attachment; пустой body не шлём —
     // бэкенд трактует отсутствие текста при фото как подпись-пустоту.
@@ -77,7 +73,7 @@ class RemoteChatRepository implements ChatRepository {
       ),
     );
     final data = await _api.postMultipart('/chats/$chatId/messages', form);
-    return ChatMessageModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => ChatMessageModel.fromJson(json).toEntity());
   }
 
   @override
@@ -109,9 +105,7 @@ class RemoteChatRepository implements ChatRepository {
 
   Future<Page<ChatThread>> _threadsQuery(Map<String, Object?> query) async {
     final body = await _api.getBody('/chats', query: query);
-    final items = jsonList(body['data'])
-        .map((e) => ChatThreadModel.fromJson(e).toEntity())
-        .toList();
+    final items = jsonItems(body['data'], (e) => ChatThreadModel.fromJson(e).toEntity());
     return pageFrom(items, body['meta'] as Map<String, dynamic>?);
   }
 }

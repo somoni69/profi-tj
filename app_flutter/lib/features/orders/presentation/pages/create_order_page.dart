@@ -18,6 +18,7 @@ import '../../../../core/router/navigation.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
+import '../../../../core/utils/lost_photos.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -130,7 +131,11 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     if (cubit.state.photos.length >= OrderDraftCubit.maxPhotos) return;
     setState(() => _pickingPhoto = true);
     try {
-      final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+      final path = await getIt<LostPhotos>().track(
+        PhotoTarget.order,
+        () => getIt<ImagePickerService>().pick(ImageSource.gallery),
+        owner: getIt<AuthCubit>().state.user?.id,
+      );
       if (path != null && !cubit.isClosed) cubit.addPhoto(path);
     } on Exception catch (error) {
       // Нет доступа к галерее или снимок не прочитался — раньше молчали.
@@ -193,13 +198,23 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     }
   }
 
-  void _publish() {
+  Future<void> _publish() async {
     FocusManager.instance.primaryFocus?.unfocus();
     _stepMessenger?.removeCurrentSnackBar();
-    context.read<OrderDraftCubit>().publish(
-      serviceIds: _serviceIds,
-      cityIds: _cityIds,
-    );
+    final cubit = context.read<OrderDraftCubit>();
+    final notice = LateNotice.of(context);
+    final published = context.l10n.orderPublished;
+    await cubit.publish(serviceIds: _serviceIds, cityIds: _cityIds);
+    // Ушли с экрана, не дождавшись: форма цела в черновике, но об этом и о
+    // судьбе заказа надо сказать.
+    if (mounted) return;
+    switch (cubit.lastPublish) {
+      case (order: _, failure: final failure?):
+        notice.failed((l10n) => l10n.publishOrder, failure);
+      case (order: _?, failure: _):
+        notice.done(published);
+      case _:
+    }
   }
 
   ScaffoldMessengerState? get _stepMessenger {
@@ -311,11 +326,16 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           ),
           // Builder: высоту шапки в padding добавляет Scaffold, и снаружи его
           // отступ был только на статус-бар — шаги уходили под шапку.
-          body: Builder(
-            builder: (context) => Column(
+          body: LayoutBuilder(
+            builder: (context, box) {
+              // Телефон на боку с открытой клавиатурой: места хватает только
+              // полю. Шаги и кнопка вернутся вместе с местом; замена на пустые
+              // виджеты сохраняет форму на её месте в дереве.
+              final cramped = box.maxHeight < 240;
+              return Column(
               children: [
                 SizedBox(height: LiquidGlassInsets.top(context)),
-                Padding(
+                if (cramped) const SizedBox.shrink() else Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,
@@ -376,7 +396,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                     ),
                   ),
                 ),
-                SafeArea(
+                if (cramped) const SizedBox.shrink() else SafeArea(
                   top: false,
                   child: LiquidGlassSurface(
                     sigma: LiquidGlassTokens.sigma(
@@ -416,7 +436,8 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                   ),
                 ),
               ],
-            ),
+            );
+            },
           ),
           ),
         );

@@ -49,9 +49,10 @@ class ReportCubit extends Cubit<ReportState> {
   void update({String? reason, String? comment}) =>
       emit(state.copyWith(reason: reason, comment: comment));
 
-  Future<void> submit() async {
+  /// null — жалоба принята (или уже отправляется).
+  Future<Failure?> submit() async {
     // Второй тап отправил бы вторую жалобу и потратил суточный лимит.
-    if (state.submitting || state.submitted) return;
+    if (state.submitting || state.submitted) return null;
     emit(state.copyWith(submitting: true));
     try {
       await _repository.submit(
@@ -60,11 +61,13 @@ class ReportCubit extends Cubit<ReportState> {
         reason: state.reason,
         comment: state.comment.trim().isEmpty ? null : state.comment.trim(),
       );
-      if (isClosed) return;
-      emit(state.copyWith(submitting: false, submitted: true));
+      if (!isClosed) {
+        emit(state.copyWith(submitting: false, submitted: true));
+      }
+      return null;
     } on Failure catch (failure) {
-      if (isClosed) return;
-      emit(state.copyWith(submitting: false, error: failure));
+      if (!isClosed) emit(state.copyWith(submitting: false, error: failure));
+      return failure;
     }
   }
 }

@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../data/kyc_files.dart';
 import '../../domain/entities.dart';
 import '../../domain/verification_repository.dart';
 
@@ -73,35 +74,20 @@ class VerificationState extends Equatable {
       ];
 }
 
-/// Стирает локальное KYC-фото только если канонический путь лежит внутри
-/// временной папки приложения. Чужой путь и `..` не удаляем.
-Future<void> _deleteQuietly(String? path) async {
-  if (path == null || path.isEmpty) return;
-  if (path.split(RegExp(r'[\\/]')).contains('..')) return;
-  try {
-    final file = File(path);
-    if (!await file.exists()) return;
-    final canonical = await file.resolveSymbolicLinks();
-    final tempRoot = await Directory(
-      (await getTemporaryDirectory()).path,
-    ).resolveSymbolicLinks();
-    if (!_isInside(tempRoot, canonical)) return;
-    await File(canonical).delete();
-  } on Exception {
-    // Успешная отправка важнее локальной уборки.
-  }
-}
-
-bool _isInside(String root, String file) {
-  final normalizedRoot = root.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
-  final normalizedFile = file.replaceAll('\\', '/');
-  return normalizedFile.startsWith('$normalizedRoot/');
-}
-
 class VerificationCubit extends Cubit<VerificationState> {
-  VerificationCubit(this._repository) : super(const VerificationState());
+  /// [passportPath] и [selfiePath] — снимки, с которыми форму закрыла система.
+  VerificationCubit(
+    this._repository, {
+    KycFiles? files,
+    String? passportPath,
+    String? selfiePath,
+  }) : _files = files ?? KycFiles(),
+       super(
+         VerificationState(passportPath: passportPath, selfiePath: selfiePath),
+       );
 
   final VerificationRepository _repository;
+  final KycFiles _files;
 
   Future<void> load() async {
     emit(state.copyWith(loading: true));
@@ -116,22 +102,45 @@ class VerificationCubit extends Cubit<VerificationState> {
   }
 
   void setPassport(String path) {
-    if (isClosed) return;
-    emit(state.copyWith(passportPath: path));
+    unawaited(_replace(state.passportPath, path));
+    if (!isClosed) emit(state.copyWith(passportPath: path));
   }
 
   void setSelfie(String path) {
-    if (isClosed) return;
-    emit(state.copyWith(selfiePath: path));
+    unawaited(_replace(state.selfiePath, path));
+    if (!isClosed) emit(state.copyWith(selfiePath: path));
   }
 
-  Future<void> submit() async {
+  /// Прежний снимок больше не нужен, а если формы уже нет, то и новый.
+  Future<void> _replace(String? old, String path) async {
+    if (isClosed) return _files.delete(path);
+    await _files.remember(path);
+    if (old != path) await _files.delete(old);
+  }
+
+  /// Форму закрыли: снимки паспорта на телефоне не остаются. Если они ещё
+  /// уходят на сервер, их сотрёт [submit].
+  @override
+  Future<void> close() {
+    if (!state.submitting) unawaited(_erase());
+    return super.close();
+  }
+
+  Future<void> _erase() async {
+    await _files.delete(state.passportPath);
+    await _files.delete(state.selfiePath);
+  }
+
+  /// null — документы приняты. Причину сбоя возвращаем и закрытому экрану: ему
+  /// показать состояние уже негде.
+  Future<Failure?> submit() async {
     // Отправка паспорта уже идёт: второй запрос создал бы вторую заявку
     // на верификацию.
-    if (state.submitting) return;
+    if (state.submitting) return null;
     if (!state.canSubmit) {
-      emit(state.copyWith(error: const ValidationFailure()));
-      return;
+      const failure = ValidationFailure();
+      emit(state.copyWith(error: failure));
+      return failure;
     }
     emit(state.copyWith(submitting: true, submitted: false));
     try {
@@ -141,9 +150,9 @@ class VerificationCubit extends Cubit<VerificationState> {
         passportPhotoPath: passportPath!,
         selfiePhotoPath: selfiePath!,
       );
-      await _deleteQuietly(passportPath);
-      await _deleteQuietly(selfiePath);
-      if (isClosed) return;
+      await _files.delete(passportPath);
+      await _files.delete(selfiePath);
+      if (isClosed) return null;
       // Пути стёртых фото не держим: после отказа модератора форма
       // предложила бы отправить файлы, которых уже нет.
       emit(VerificationState(
@@ -152,23 +161,29 @@ class VerificationCubit extends Cubit<VerificationState> {
         submitted: true,
         info: info,
       ));
+      return null;
     } on FileSystemException {
-      if (isClosed) return;
+      if (isClosed) return const PhotoLostFailure();
       emit(VerificationState(
         loading: false,
         loaded: state.loaded,
         info: state.info,
         photosLost: true,
       ));
+      return const PhotoLostFailure();
     } on ValidationFailure catch (failure) {
-      if (isClosed) return;
+      if (isClosed) return failure;
       emit(state.copyWith(submitting: false, error: failure));
       // «Документы уже на проверке»: первая отправка дошла, а ответ
       // потерялся. Показываем настоящий статус, а не форму.
       await _syncStatus();
+      return failure;
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed) return failure;
       emit(state.copyWith(submitting: false, error: failure));
+      return failure;
+    } finally {
+      if (isClosed) await _erase();
     }
   }
 

@@ -13,7 +13,7 @@ class RemoteAuthRepository implements AuthRepository {
   @override
   Future<OtpChallenge> sendOtp(String phone) async {
     final data = await _api.post('/auth/send-otp', body: {'phone': phone});
-    return OtpChallengeModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => OtpChallengeModel.fromJson(json).toEntity());
   }
 
   @override
@@ -22,12 +22,12 @@ class RemoteAuthRepository implements AuthRepository {
       '/auth/verify-otp',
       body: {'phone': phone, 'code': code},
     );
-    return AuthSessionModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => AuthSessionModel.fromJson(json).toEntity());
   }
 
   @override
   Future<User> me() async =>
-      UserModel.fromJson(jsonMap(await _api.get('/auth/me'))).toEntity();
+      jsonItem(await _api.get('/auth/me'), (json) => UserModel.fromJson(json).toEntity());
 
   @override
   Future<User> switchRole(UserRole role) async {
@@ -35,19 +35,19 @@ class RemoteAuthRepository implements AuthRepository {
       '/auth/role',
       body: {'active_role': role.apiValue},
     );
-    return UserModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => UserModel.fromJson(json).toEntity());
   }
 
   @override
   Future<User> updateLocale(String locale) async {
     final data = await _api.patch('/auth/locale', body: {'locale': locale});
-    return UserModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => UserModel.fromJson(json).toEntity());
   }
 
   @override
   Future<User> updateName(String name) async {
     final data = await _api.patch('/auth/profile', body: {'name': name});
-    return UserModel.fromJson(jsonMap(data)).toEntity();
+    return jsonItem(data, (json) => UserModel.fromJson(json).toEntity());
   }
 
   @override

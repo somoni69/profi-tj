@@ -1250,6 +1250,11 @@ class AppL10nTg extends AppL10n {
       'Акс кушода нашуд. Дастрасӣ ба камера ва галереяро санҷед.';
 
   @override
+  String actionNotDone(String action, String reason) {
+    return 'Иҷро нашуд: «$action». $reason';
+  }
+
+  @override
   String get errorConflict => 'Ин аллакай иҷро шудааст. Экранро нав кунед.';
 
   @override
