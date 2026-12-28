@@ -52,7 +52,7 @@ class BidCardWidget extends StatelessWidget {
             onPressed: onWrite,
             child: Text(l10n.writeMessage),
           );
-    return Card(
+    final card = Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -189,5 +189,8 @@ class BidCardWidget extends StatelessWidget {
         ),
       ),
     );
+    // Новый отклик появляется с движением; уже показанные при прокрутке и
+    // обновлении стоят на месте.
+    return FadeSlideIn(onceId: bid.id, child: card);
   }
 }

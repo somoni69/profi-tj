@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -21,6 +23,15 @@ import 'package:flutter/material.dart';
 /// * **Кривая.** Вход — всегда ease-out (decelerate): интерфейс не «висит»
 ///   на старте. Выход — ease-in (accelerate): элемент уходит быстрее, чем
 ///   приходит. Перемещение — ease-in-out.
+/// * **Смена на том же месте.** Когда новое содержимое ложится поверх старого
+///   (скелетон → список, вкладка → вкладка), старое гаснет сразу ([leave]),
+///   а не разгоняется: иначе два текста просвечивают друг через друга.
+/// * **Прерывание.** То, что пользователь может нажать ещё раз на полпути
+///   (вкладки), двигает пружина [travel]: новая цель подхватывает текущее
+///   место и скорость, без скачка.
+/// * **Видимость.** Появление начинается, когда экран видно: под заставкой и в
+///   скрытой вкладке `TickerMode` выключен, и движение ждёт, а не доигрывает
+///   впустую.
 /// * **Доступность.** Если в системе включено «уменьшение движения»
 ///   (`MediaQuery.disableAnimations`), вся анимация отключается: элементы
 ///   появляются сразу.
@@ -38,19 +49,31 @@ class AppMotion {
   /// Акцентное движение: редкие, «праздничные» моменты (первый запуск).
   static const Duration emphasized = Duration(milliseconds: 280);
 
+  /// Открытие экрана. Сдвиг идёт на четверть ширины, 220 мс для него резки.
+  static const Duration page = Duration(milliseconds: 300);
+
+  /// Возврат назад: пользователь уже знает, куда вернётся.
+  static const Duration pageBack = Duration(milliseconds: 240);
+
   /// Длительность одного элемента при каскадном появлении списка.
   static const Duration revealItem = Duration(milliseconds: 180);
 
   /// Шаг каскада между соседними элементами списка.
-  static const Duration staggerStep = Duration(milliseconds: 30);
+  static const Duration staggerStep = Duration(milliseconds: 20);
 
-  /// Сколько первых элементов списка участвуют в каскаде. Длинные списки
-  /// не анимируются целиком — это дорого и никто не смотрит на 40-й элемент.
-  static const int maxStaggeredItems = 6;
+  /// Сколько первых элементов списка участвуют в каскаде — один экран.
+  /// Длинные списки не анимируются целиком: это дорого и никто не смотрит на
+  /// 40-й элемент. Меньше экрана тоже нельзя: нижние карточки появлялись
+  /// раньше верхних.
+  static const int maxStaggeredItems = 12;
+
+  /// Сколько элементов идут друг за другом; остальные приходят вместе с
+  /// последним, чтобы каскад не растягивался.
+  static const int maxStaggerSteps = 5;
 
   /// Полная длительность каскадного появления списка.
   static Duration get revealTotal =>
-      staggerStep * (maxStaggeredItems - 1) + revealItem;
+      staggerStep * maxStaggerSteps + revealItem;
 
   // ── Кривые ───────────────────────────────────────────────────────────────
 
@@ -62,6 +85,16 @@ class AppMotion {
 
   /// Перемещение между точками: ease-in-out.
   static const Curve move = Cubic(0.77, 0, 0.175, 1);
+
+  /// Уход из-под нового содержимого: почти вся прозрачность — в начале.
+  /// Кривая для обратного хода (`reverseCurve`, `switchOutCurve`).
+  static final Curve leave = enter.flipped;
+
+  /// Переезд к новой цели, который можно прервать: пружина без отскока.
+  static final SpringDescription travel =
+      SpringDescription.withDurationAndBounce(
+        duration: const Duration(milliseconds: 320),
+      );
 
   // ── Свойства (только transform/opacity) ──────────────────────────────────
 
@@ -83,59 +116,181 @@ class AppMotion {
       disabled(context) ? Duration.zero : token;
 }
 
+/// Одноразовое появление: запускается, когда экран впервые видно.
+///
+/// Смена темы, языка или возврат на вкладку его не повторяют.
+mixin _EntranceMixin<T extends StatefulWidget>
+    on State<T>, SingleTickerProviderStateMixin<T> {
+  AnimationController get entrance;
+
+  bool _entranceStarted = false;
+
+  /// Показать сразу, без движения (уже появлялось раньше).
+  bool get skipEntrance => false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.disabled(context)) {
+      _entranceStarted = true;
+      entrance.value = 1;
+      return;
+    }
+    if (_entranceStarted || !TickerMode.valuesOf(context).enabled) return;
+    _entranceStarted = true;
+    if (skipEntrance) {
+      entrance.value = 1;
+    } else {
+      entrance.forward();
+    }
+  }
+}
+
 /// Появление блока: прозрачность + сдвиг. Только `opacity` и `transform`.
-class FadeSlideIn extends StatelessWidget {
+class FadeSlideIn extends StatefulWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
     this.offsetPx = AppMotion.blockOffsetPx,
     this.duration = AppMotion.standard,
+    this.onceId,
   });
 
   final Widget child;
   final double offsetPx;
   final Duration duration;
 
+  /// Задан — появление одно на экран: строка списка с этим id не переигрывает
+  /// его после прокрутки и обновления, а новая строка появляется с движением.
+  final Object? onceId;
+
+  @override
+  State<FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<FadeSlideIn>
+    with SingleTickerProviderStateMixin, _EntranceMixin {
+  @override
+  late final AnimationController entrance = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  @override
+  bool get skipEntrance {
+    final id = widget.onceId;
+    final storage = id == null ? null : PageStorage.maybeOf(context);
+    if (storage == null) return false;
+    final key = ('fade_slide_in', id);
+    if (storage.readState(context, identifier: key) == true) return true;
+    storage.writeState(context, true, identifier: key);
+    return false;
+  }
+
+  @override
+  void dispose() {
+    entrance.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (AppMotion.disabled(context)) return child;
+    if (AppMotion.disabled(context)) return widget.child;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: duration,
-      curve: AppMotion.enter,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, offsetPx * (1 - t)),
-          child: child,
-        ),
-      ),
-      child: child,
+    return AnimatedBuilder(
+      animation: entrance,
+      child: widget.child,
+      builder: (context, child) {
+        final t = AppMotion.enter.transform(entrance.value);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, widget.offsetPx * (1 - t)),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }
 
-/// Отклик на нажатие: карточка чуть «поджимается» под пальцем.
+/// Отклик на нажатие: карточка или кнопка «поджимается» под пальцем.
 ///
 /// Только `transform`. [Listener] не участвует в арене жестов, поэтому тап и
 /// прокрутка работают как раньше; сдвиг пальца дальше порога отпускает.
+/// Короткий тап дожимается до конца: раньше он проходил незаметно. Первые
+/// миллисекунды покоя — чтобы список не дрожал в начале прокрутки.
 class PressableScale extends StatefulWidget {
-  const PressableScale({super.key, required this.child});
+  const PressableScale({
+    super.key,
+    required this.child,
+    this.scale = pressedScale,
+    this.enabled = true,
+  });
 
   final Widget child;
+  final double scale;
+  final bool enabled;
 
-  static const double pressedScale = 0.98;
+  static const double pressedScale = 0.97;
 
   @override
   State<PressableScale> createState() => _PressableScaleState();
 }
 
-class _PressableScaleState extends State<PressableScale> {
+class _PressableScaleState extends State<PressableScale>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotion.fast,
+    reverseDuration: AppMotion.standard,
+  )..addStatusListener(_onStatus);
+
+  late final CurvedAnimation _press = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.3, 1, curve: AppMotion.enter),
+    reverseCurve: AppMotion.leave,
+  );
+
   Offset? _downAt;
 
-  void _release() {
-    if (_downAt != null) setState(() => _downAt = null);
+  @override
+  void dispose() {
+    _press.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onStatus(AnimationStatus status) {
+    // Палец убрали раньше, чем карточка дожалась.
+    if (status == AnimationStatus.completed && _downAt == null) {
+      _controller.reverse();
+    }
+  }
+
+  void _down(PointerDownEvent event) {
+    if (!widget.enabled || !PressClaim._claim(event.pointer)) return;
+    _downAt = event.position;
+    _controller.forward();
+  }
+
+  void _move(PointerMoveEvent event) {
+    final start = _downAt;
+    if (start != null && (event.position - start).distance > kTouchSlop) {
+      _cancel();
+    }
+  }
+
+  void _up() {
+    if (_downAt == null) return;
+    _downAt = null;
+    if (_controller.isCompleted) _controller.reverse();
+  }
+
+  void _cancel() {
+    if (_downAt == null) return;
+    _downAt = null;
+    _controller.reverse();
   }
 
   @override
@@ -143,23 +298,43 @@ class _PressableScaleState extends State<PressableScale> {
     if (AppMotion.disabled(context)) return widget.child;
 
     return Listener(
-      onPointerDown: (event) => setState(() => _downAt = event.position),
-      onPointerMove: (event) {
-        final start = _downAt;
-        if (start != null && (event.position - start).distance > kTouchSlop) {
-          _release();
-        }
-      },
-      onPointerUp: (_) => _release(),
-      onPointerCancel: (_) => _release(),
-      child: AnimatedScale(
-        scale: _downAt == null ? 1 : PressableScale.pressedScale,
-        duration: AppMotion.fast,
-        curve: AppMotion.enter,
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: (_) => _up(),
+      onPointerCancel: (_) => _cancel(),
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 1, end: widget.scale).animate(_press),
         child: widget.child,
       ),
     );
   }
+}
+
+/// Забирает нажатие себе: [PressableScale] снаружи на него не отзывается.
+///
+/// Без этого нажатие «Откликнуться» поджимало всю карточку заказа, будто
+/// открывают её.
+class PressClaim extends StatelessWidget {
+  const PressClaim({super.key, this.child});
+
+  final Widget? child;
+
+  /// Событие идёт от внутреннего виджета к внешнему, номера касаний не
+  /// повторяются — достаточно помнить последний.
+  static int? _claimed;
+
+  static bool _claim(int pointer) {
+    if (_claimed == pointer) return false;
+    _claimed = pointer;
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (event) => _claim(event.pointer),
+    child: child,
+  );
 }
 
 /// Плавная смена состояния контента: loading → данные → пусто.
@@ -178,8 +353,9 @@ class AppStateSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: AppMotion.duration(context, duration),
+    reverseDuration: AppMotion.duration(context, AppMotion.fast),
     switchInCurve: AppMotion.enter,
-    switchOutCurve: AppMotion.exit,
+    switchOutCurve: AppMotion.leave,
     transitionBuilder: (child, animation) =>
         FadeTransition(opacity: animation, child: child),
     child: child,
@@ -219,44 +395,27 @@ class RevealList extends StatefulWidget {
 }
 
 class _RevealListState extends State<RevealList>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+    with SingleTickerProviderStateMixin, _EntranceMixin {
+  @override
+  late final AnimationController entrance = AnimationController(
     vsync: this,
     duration: AppMotion.revealTotal,
   );
 
-  /// Отключены ли анимации в системе — тогда элементы показываются как есть.
-  bool _enabled = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Пользователь отключил анимации в системе — список показываем сразу,
-    // без анимационного слоя вообще.
-    if (AppMotion.disabled(context)) {
-      _enabled = false;
-      _controller.value = 1.0;
-    }
-  }
-
   @override
   void dispose() {
-    _controller.dispose();
+    entrance.dispose();
     super.dispose();
   }
 
   Widget _reveal(int index, Widget child) {
-    if (!_enabled) return child;
+    // Анимации отключены в системе — без анимационного слоя вообще.
+    if (AppMotion.disabled(context)) return child;
     if (index >= AppMotion.maxStaggeredItems) return child;
 
     final total = AppMotion.revealTotal.inMilliseconds;
-    final startMs = index * AppMotion.staggerStep.inMilliseconds;
+    final step = math.min(index, AppMotion.maxStaggerSteps);
+    final startMs = step * AppMotion.staggerStep.inMilliseconds;
     final start = (startMs / total).clamp(0.0, 1.0);
     final end = ((startMs + AppMotion.revealItem.inMilliseconds) / total).clamp(
       0.0,
@@ -264,7 +423,7 @@ class _RevealListState extends State<RevealList>
     );
 
     // drive() вместо CurvedAnimation в build: у результата нет dispose.
-    final animation = _controller.drive(
+    final animation = entrance.drive(
       CurveTween(curve: Interval(start, end, curve: AppMotion.enter)),
     );
 

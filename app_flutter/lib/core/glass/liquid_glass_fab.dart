@@ -11,7 +11,7 @@ import 'liquid_glass_tokens.dart';
 /// [enabled] false — кнопка заблокирована: тап ничего не делает, иконка
 /// приглушена. Нужна действиям, которые уже «в полёте» (отправка сообщения),
 /// чтобы повторный тап не выглядел как принятый.
-class LiquidGlassFab extends StatefulWidget {
+class LiquidGlassFab extends StatelessWidget {
   const LiquidGlassFab({
     super.key,
     required this.onPressed,
@@ -28,30 +28,9 @@ class LiquidGlassFab extends StatefulWidget {
   final bool enabled;
 
   @override
-  State<LiquidGlassFab> createState() => _LiquidGlassFabState();
-}
-
-class _LiquidGlassFabState extends State<LiquidGlassFab>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _scale = AnimationController(
-    vsync: this,
-    duration: AppMotion.fast,
-    lowerBound: 0.94,
-    upperBound: 1,
-    value: 1,
-  );
-
-  @override
-  void dispose() {
-    _scale.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final extended = widget.label != null;
-    final enabled = widget.enabled;
+    final extended = label != null;
     final accent = enabled ? scheme.primary : scheme.onSurfaceVariant;
 
     final content = SizedBox(
@@ -62,7 +41,7 @@ class _LiquidGlassFabState extends State<LiquidGlassFab>
           mainAxisSize: extended ? MainAxisSize.min : MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(widget.icon, color: accent, size: 24),
+            Icon(icon, color: accent, size: 24),
             if (extended) ...[
               const SizedBox(width: 8),
               DefaultTextStyle(
@@ -71,7 +50,7 @@ class _LiquidGlassFabState extends State<LiquidGlassFab>
                   fontWeight: FontWeight.w600,
                   fontSize: 16,
                 ),
-                child: widget.label!,
+                child: label!,
               ),
             ],
           ],
@@ -82,20 +61,18 @@ class _LiquidGlassFabState extends State<LiquidGlassFab>
     return Semantics(
       button: true,
       enabled: enabled,
-      label: widget.semanticLabel,
+      label: semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => _scale.reverse() : null,
-        onTapUp: enabled
-            ? (_) {
-                _scale.forward();
+        onTap: enabled
+            ? () {
                 HapticFeedback.lightImpact();
-                widget.onPressed();
+                onPressed();
               }
             : null,
-        onTapCancel: enabled ? () => _scale.forward() : null,
-        child: ScaleTransition(
-          scale: _scale,
+        child: PressableScale(
+          scale: 0.94,
+          enabled: enabled,
           child: LiquidGlassSurface(
             sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
             borderRadius: BorderRadius.circular(28),

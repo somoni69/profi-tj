@@ -7,10 +7,40 @@ import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
 
-/// Загрузка: «скелет» из карточек с мягкой пульсацией вместо спиннера —
-/// экран сразу похож на то, что появится.
+/// Что появится на месте скелетона: у него та же раскладка, и данные
+/// проявляются на своих местах, а не сдвигают экран.
+enum SkeletonShape {
+  /// Карточки мастеров: аватар и строки. Подходит и для прочих экранов.
+  people,
+
+  /// Каталог: поле поиска и карточки со значком.
+  catalog,
+
+  /// Карточки заказов в ленте.
+  orders,
+
+  /// Короткие карточки «Мои заказы», «Мои отклики».
+  tiles,
+
+  /// Строки чатов без карточек.
+  chats,
+
+  /// Кошелёк: два баланса, кнопка, история.
+  wallet,
+
+  /// Переписка.
+  messages,
+
+  /// Экран заказа.
+  details,
+}
+
+/// Загрузка: «скелет» будущего содержимого с мягкой пульсацией вместо
+/// спиннера — экран сразу похож на то, что появится.
 class LoadingView extends StatefulWidget {
-  const LoadingView({super.key});
+  const LoadingView({super.key, this.shape = SkeletonShape.people});
+
+  final SkeletonShape shape;
 
   @override
   State<LoadingView> createState() => _LoadingViewState();
@@ -45,59 +75,227 @@ class _LoadingViewState extends State<LoadingView>
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-    opacity: _opacity,
-    child: SingleChildScrollView(
-      primary: false,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: LiquidGlassInsets.content(context),
-      child: const Column(
-        children: [_SkeletonCard(), _SkeletonCard(), _SkeletonCard()],
+  Widget build(BuildContext context) => Align(
+    // Прижат к верху: в переходе на список он съезжал в середину экрана.
+    alignment: Alignment.topCenter,
+    child: FadeTransition(
+      opacity: _opacity,
+      child: SingleChildScrollView(
+        primary: false,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: LiquidGlassInsets.content(
+          context,
+          base: widget.shape == SkeletonShape.chats
+              ? const EdgeInsets.symmetric(vertical: 8)
+              : const EdgeInsets.all(16),
+        ),
+        // Рисуется один раз: пульсирует слой целиком, а не каждая полоска.
+        child: RepaintBoundary(child: _Skeleton(widget.shape)),
       ),
     ),
   );
 }
 
-class _SkeletonCard extends StatelessWidget {
-  const _SkeletonCard();
+class _Skeleton extends StatelessWidget {
+  const _Skeleton(this.shape);
+
+  final SkeletonShape shape;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainerHigh;
-    Widget bar(double widthFactor, double height) => FractionallySizedBox(
-      widthFactor: widthFactor,
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(height / 2),
-        ),
+    final scheme = Theme.of(context).colorScheme;
+    // Прозрачность, а не серый из палитры: он совпадал с фоном экрана, и
+    // полоски вне карточек пропадали.
+    final color = scheme.onSurface.withValues(alpha: 0.09);
+
+    Widget block({
+      double? width,
+      double height = 10,
+      double? radius,
+      Color? fill,
+    }) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: fill ?? color,
+        borderRadius: BorderRadius.circular(radius ?? height / 2),
       ),
     );
+    Widget bar(double widthFactor, [double height = 10]) =>
+        FractionallySizedBox(
+          widthFactor: widthFactor,
+          child: block(height: height),
+        );
+    Widget lines(List<Widget> children, {double gap = 9}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: gap,
+      children: children,
+    );
+    Widget card(Widget child) =>
+        Card(child: Padding(padding: const EdgeInsets.all(16), child: child));
+    Widget row(Widget leading, Widget body, [Widget? trailing]) => Row(
+      children: [
+        leading,
+        const SizedBox(width: 14),
+        Expanded(child: body),
+        if (trailing != null) ...[const SizedBox(width: 14), trailing],
+      ],
+    );
+    Widget avatar(double radius) =>
+        block(width: radius * 2, height: radius * 2);
+    List<Widget> times(int count, Widget child) =>
+        List<Widget>.filled(count, child);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(radius: 24, backgroundColor: color),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  bar(0.6, 14),
-                  const SizedBox(height: 10),
-                  bar(0.9, 10),
-                  const SizedBox(height: 8),
-                  bar(0.4, 10),
-                ],
+    final children = switch (shape) {
+      SkeletonShape.people => times(
+        4,
+        card(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              avatar(28),
+              const SizedBox(width: 14),
+              Expanded(
+                child: lines([
+                  bar(0.6, 16),
+                  bar(0.45),
+                  bar(0.8, 14),
+                  bar(0.4, 16),
+                ], gap: 12),
               ),
+            ],
+          ),
+        ),
+      ),
+      SkeletonShape.catalog => [
+        block(height: 52, radius: 14, fill: scheme.surfaceContainerLowest),
+        const SizedBox(height: 12),
+        ...times(
+          6,
+          card(
+            row(
+              block(width: 44, height: 44, radius: 12),
+              lines([bar(0.7, 14), bar(0.35)]),
             ),
+          ),
+        ),
+      ],
+      SkeletonShape.orders => times(
+        3,
+        card(
+          lines([
+            bar(0.75, 16),
+            bar(1),
+            bar(0.6),
+            bar(0.5, 18),
+            Row(
+              spacing: 6,
+              children: [
+                block(width: 110, height: 32, radius: 8),
+                block(width: 72, height: 32, radius: 8),
+              ],
+            ),
+            Row(
+              children: [
+                block(width: 120),
+                const Spacer(),
+                block(width: 64),
+              ],
+            ),
+            block(height: 48),
+          ], gap: 13),
+        ),
+      ),
+      SkeletonShape.tiles => times(
+        5,
+        card(
+          Row(
+            children: [
+              Expanded(child: lines([bar(0.7, 14), bar(0.9)], gap: 12)),
+              const SizedBox(width: 14),
+              block(width: 56, height: 14),
+            ],
+          ),
+        ),
+      ),
+      SkeletonShape.chats => times(
+        7,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: row(
+            avatar(24),
+            lines([bar(0.5, 14), bar(0.85)]),
+            block(width: 48),
+          ),
+        ),
+      ),
+      SkeletonShape.wallet => [
+        Row(
+          spacing: 12,
+          children: [
+            for (var i = 0; i < 2; i++)
+              Expanded(
+                child: block(
+                  height: 116,
+                  radius: 16,
+                  fill: scheme.surfaceContainerLowest,
+                ),
+              ),
           ],
         ),
-      ),
-    );
+        const SizedBox(height: 44),
+        block(height: 52),
+        const SizedBox(height: 40),
+        ...times(
+          4,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: row(
+              avatar(20),
+              lines([bar(0.6, 14), bar(0.8)]),
+              block(width: 48, height: 14),
+            ),
+          ),
+        ),
+      ],
+      SkeletonShape.messages => [
+        for (final (mine, width) in const [
+          (false, 190.0),
+          (true, 150.0),
+          (false, 220.0),
+          (false, 130.0),
+          (true, 200.0),
+        ])
+          Align(
+            alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: block(width: width, height: 56, radius: 16),
+            ),
+          ),
+      ],
+      SkeletonShape.details => [
+        lines([
+          bar(0.8, 22),
+          Row(
+            spacing: 6,
+            children: [
+              block(width: 104, height: 32, radius: 8),
+              block(width: 72, height: 32, radius: 8),
+            ],
+          ),
+          bar(1),
+          bar(0.95),
+          bar(0.6),
+          const SizedBox(height: 4),
+          row(block(width: 24, height: 24), lines([bar(0.6, 14)])),
+        ], gap: 14),
+        const SizedBox(height: 28),
+        card(row(avatar(20), lines([bar(0.5, 14), bar(0.7)]))),
+      ],
+    };
+
+    return Column(children: children);
   }
 }
 
@@ -434,7 +632,13 @@ class SectionTitle extends StatelessWidget {
   );
 }
 
-void showAppSnackBar(BuildContext context, String message) {
+/// Сообщение внизу экрана. [success] — действие удалось: зелёная галочка
+/// «отщёлкивается» рядом с текстом.
+void showAppSnackBar(
+  BuildContext context,
+  String message, {
+  bool success = false,
+}) {
   final scheme = Theme.of(context).colorScheme;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -452,8 +656,43 @@ void showAppSnackBar(BuildContext context, String message) {
           sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurMd),
           borderRadius: BorderRadius.circular(16),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Text(message, style: TextStyle(color: scheme.onSurface)),
+          child: Row(
+            children: [
+              if (success) ...[const _SuccessMark(), const SizedBox(width: 10)],
+              Expanded(
+                child: Text(message, style: TextStyle(color: scheme.onSurface)),
+              ),
+            ],
+          ),
         ),
       ),
     );
+}
+
+class _SuccessMark extends StatelessWidget {
+  const _SuccessMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(
+      Icons.check_circle,
+      size: 22,
+      color: Theme.of(context).colorScheme.tertiary,
+    );
+    if (AppMotion.disabled(context)) return icon;
+
+    // Старт с паузой: сначала плашка, потом галочка.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: AppMotion.standard + AppMotion.emphasized,
+      curve: Interval(
+        AppMotion.standard.inMilliseconds /
+            (AppMotion.standard + AppMotion.emphasized).inMilliseconds,
+        1,
+        curve: Curves.easeOutBack,
+      ),
+      builder: (context, t, child) => Transform.scale(scale: t, child: child),
+      child: icon,
+    );
+  }
 }

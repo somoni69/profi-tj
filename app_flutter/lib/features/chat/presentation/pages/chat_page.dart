@@ -156,10 +156,15 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   void _animateToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
+      final end = _scrollController.position.maxScrollExtent;
+      if (AppMotion.disabled(context)) {
+        _scrollController.jumpTo(end);
+        return;
+      }
       _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
+        end,
+        duration: AppMotion.standard,
+        curve: AppMotion.enter,
       );
     });
   }
@@ -213,21 +218,27 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     _controller.clear();
   }
 
-  /// Отмечаем новое сообщение: анимируем только то, что отправили сами.
+  /// Отмечаем новые сообщения: с движением появляется то, что пришло в конец
+  /// открытой переписки, — своё и собеседника. Первая загрузка и догрузка
+  /// истории вверх показываются как есть.
   void _trackNewMessage(BuildContext context, ChatState state) {
-    final fresh = state.messages
-        .where((m) => !_seenIds.contains(m.id))
+    final messages = state.messages;
+    final lastSeen = messages.lastIndexWhere((m) => _seenIds.contains(m.id));
+    final fresh = messages
+        .skip(lastSeen + 1)
+        .map((m) => (m.id, m.senderId))
         .toList();
-    _seenIds.addAll(fresh.map((m) => m.id));
-    if (fresh.isEmpty || !_awaitingSent) return;
-    final mine = fresh.where(
-      (m) => m.senderId == context.read<ChatCubit>().currentUserId,
-    );
-    if (mine.isEmpty) return;
-    _awaitingSent = false;
+    _seenIds.addAll(messages.map((m) => m.id));
+    if (fresh.isEmpty) return;
+    final me = context.read<ChatCubit>().currentUserId;
+    final sent = _awaitingSent && fresh.any((m) => m.$2 == me);
+    if (sent) _awaitingSent = false;
+    // Знакомых сообщений нет — это открытие чата, а не ответ. Исключение —
+    // первое сообщение, отправленное в пустой чат.
+    if (lastSeen < 0 && !sent) return;
     if (!mounted) return;
     setState(() {
-      _enteringIds.add(mine.last.id);
+      _enteringIds.addAll(fresh.map((m) => m.$1));
     });
   }
 
@@ -350,10 +361,12 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             ),
           ),
         );
-        // Только что отправленное сообщение «прилетает» снизу.
+        // Новое сообщение вырастает из своего угла: своё — справа снизу, ответ
+        // собеседника — слева.
         if (!_enteringIds.contains(message.id)) return bubble;
         return _MessageEnter(
           key: ValueKey('enter_${message.id}'),
+          mine: mine,
           onEnd: () => _finishEnter(message.id),
           child: bubble,
         );
@@ -417,6 +430,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                             child: state.loading
                                 ? const LoadingView(
                                     key: ValueKey('chat-loading'),
+                                    shape: SkeletonShape.messages,
                                   )
                                 : state.messages.isEmpty
                                 ? EmptyView(
@@ -507,15 +521,21 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   }
 }
 
-/// Появление только что отправленного сообщения: прозрачность + сдвиг снизу.
+/// Появление нового сообщения: прозрачность, сдвиг снизу и рост из угла.
 ///
-/// Цель — подтвердить действие пользователя («сообщение ушло») и показать, что
-/// оно прилетело снизу. Одноразовая: по окончании анимации родитель убирает
+/// Цель — подтвердить действие пользователя («сообщение ушло») и показать, чей
+/// это ответ. Одноразовая: по окончании анимации родитель убирает
 /// обёртку, поэтому при прокрутке история не переигрывается.
 class _MessageEnter extends StatefulWidget {
-  const _MessageEnter({super.key, required this.child, required this.onEnd});
+  const _MessageEnter({
+    super.key,
+    required this.child,
+    required this.mine,
+    required this.onEnd,
+  });
 
   final Widget child;
+  final bool mine;
   final VoidCallback onEnd;
 
   @override
@@ -579,8 +599,14 @@ class _MessageEnterState extends State<_MessageEnter>
         return Opacity(
           opacity: t,
           child: Transform.translate(
-            offset: Offset(0, AppMotion.listOffsetPx * (1 - t)),
-            child: child,
+            offset: Offset(0, AppMotion.blockOffsetPx * (1 - t)),
+            child: Transform.scale(
+              scale: 0.92 + 0.08 * t,
+              alignment: widget.mine
+                  ? Alignment.bottomRight
+                  : Alignment.bottomLeft,
+              child: child,
+            ),
           ),
         );
       },

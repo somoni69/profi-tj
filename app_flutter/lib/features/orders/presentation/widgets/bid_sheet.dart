@@ -23,6 +23,8 @@ class BidSheet extends StatelessWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Поверх нижней панели: из ленты она закрывала кнопку отправки.
+      useRootNavigator: true,
       useSafeArea: true,
       builder: (_) => BidSheet(order: order),
     );
@@ -48,7 +50,7 @@ class _BidSheetView extends StatelessWidget {
       listener: (context, state) async {
         if (state.sentBid != null) {
           Navigator.of(context).pop();
-          showAppSnackBar(context, l10n.bidSent);
+          showAppSnackBar(context, l10n.bidSent, success: true);
         } else if (state.insufficientBalance) {
           final topup = await showGlassDialog<bool>(
             context: context,
@@ -90,7 +92,10 @@ class _BidSheetView extends StatelessWidget {
             left: 16,
             right: 16,
             top: 10,
-            bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+            bottom:
+                MediaQuery.viewInsetsOf(context).bottom +
+                MediaQuery.paddingOf(context).bottom +
+                16,
           ),
           // С клавиатурой на невысоком экране форма длиннее шторки.
           child: SingleChildScrollView(

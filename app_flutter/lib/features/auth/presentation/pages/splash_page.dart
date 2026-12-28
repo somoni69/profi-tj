@@ -43,6 +43,11 @@ class _SplashPageState extends State<SplashPage>
     // Запускаем один раз: смена локали или темы не должна перезапускать
     // появление блоков.
     if (_started) return;
+    // Под заставкой блоков не видно: каскад ждёт, пока она откроется.
+    if (!AppMotion.disabled(context) &&
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
     _started = true;
     if (AppMotion.disabled(context)) {
       // В системе отключены анимации — блоки на месте сразу.

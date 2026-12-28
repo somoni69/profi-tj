@@ -55,7 +55,7 @@ class _CategoriesView extends StatelessWidget {
   /// Содержимое каталога: список с каскадным появлением.
   Widget _content(BuildContext context, CatalogState state) {
     if (state.loading) {
-      return const LoadingView(key: ValueKey('catalog-loading'));
+      return const LoadingView(key: ValueKey('catalog-loading'), shape: SkeletonShape.catalog);
     }
     if (state.error != null) {
       return ErrorView(

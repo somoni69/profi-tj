@@ -82,7 +82,7 @@ class _WalletView extends StatelessWidget {
     // Скелетон — только пока кошелёк не загружен ни разу. Пустая история при
     // известном балансе — уже данные, обновление их не прячет.
     if (state.loading && state.wallet == null) {
-      return const LoadingView(key: ValueKey('wallet-loading'));
+      return const LoadingView(key: ValueKey('wallet-loading'), shape: SkeletonShape.wallet);
     }
     if (state.error != null && state.wallet == null) {
       return ErrorView(

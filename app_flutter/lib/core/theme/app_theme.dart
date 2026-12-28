@@ -1,5 +1,7 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../motion/app_motion.dart';
+import '../motion/page_transitions.dart';
 
 /// Бренд Profi TJ: красный из логотипа только для главного действия, графит и
 /// нейтральный серый для остального, amber для звёзд, green для «проверено».
@@ -38,13 +40,13 @@ class AppTheme {
       visualDensity: VisualDensity.adaptivePlatformDensity,
       splashFactory: InkSparkle.splashFactory,
       pageTransitionsTheme: const PageTransitionsTheme(
-        // Material 3-переходы (300 мс, fade forwards) вместо шаблонных
-        // Material 2 FadeUpwards (450 мс). PredictiveBack даёт системный
-        // жест «назад» на Android 14+. iOS/macOS — штатный купольный переход.
+        // Material 3-переход (fade forwards) с системным жестом «назад» на
+        // Android 14+. iOS/macOS — штатный сдвиг. Оба знают, что каркас
+        // экранов прозрачный.
         builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: AppPageTransitionsBuilder(),
+          TargetPlatform.iOS: AppCupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: AppCupertinoPageTransitionsBuilder(),
           TargetPlatform.windows: ZoomPageTransitionsBuilder(),
           TargetPlatform.linux: ZoomPageTransitionsBuilder(),
         },
@@ -93,6 +95,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundBuilder: _claimPress,
           minimumSize: const Size.fromHeight(52),
           elevation: 0,
           shape: StadiumBorder(
@@ -109,6 +112,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundBuilder: _claimPress,
           minimumSize: const Size.fromHeight(52),
           foregroundColor: scheme.primary,
           side: BorderSide(color: scheme.outline),
@@ -121,6 +125,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          backgroundBuilder: _claimPress,
           foregroundColor: scheme.primary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -219,6 +224,16 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         contentTextStyle: text.bodyMedium?.copyWith(color: scheme.onSurface),
       ),
+      expansionTileTheme: ExpansionTileThemeData(
+        // Раскрытие отзывается сразу, а не разгоняется (штатно ease-in).
+        // Мягче [AppMotion.enter]: высота меняется на сотни пикселей.
+        expansionAnimationStyle: AnimationStyle(
+          duration: AppMotion.standard,
+          curve: Curves.easeOutCubic,
+          reverseDuration: AppMotion.fast,
+          reverseCurve: Curves.easeInCubic,
+        ),
+      ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         iconColor: scheme.onSurfaceVariant,
@@ -247,6 +262,13 @@ class AppTheme {
       ),
     );
   }
+
+  /// Кнопка внутри карточки отзывается сама, карточка под ней не сжимается.
+  static Widget _claimPress(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) => PressClaim(child: child);
 
   /// Тональная палитра M3: брендовые группы primary/secondary/tertiary
   /// плюс согласованные surfaceContainer-роли для аккуратной глубины.

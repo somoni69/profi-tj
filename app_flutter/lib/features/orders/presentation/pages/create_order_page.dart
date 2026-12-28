@@ -158,7 +158,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
             '/auth?returnTo=${Uri.encodeComponent('/order/create')}',
           );
         } else if (state.publishedOrder != null) {
-          showAppSnackBar(context, l10n.orderPublished);
+          showAppSnackBar(context, l10n.orderPublished, success: true);
           leaveTo(GoRouter.of(context), '/order/${state.publishedOrder!.id}');
         } else if (state.validationError) {
           showAppSnackBar(context, l10n.fillRequiredFields);
@@ -446,8 +446,13 @@ class _StepTransitionState extends State<_StepTransition>
     // Система просит не двигать — шаг появляется сразу.
     if (_reducedMotion) return widget.builder(context, widget.step);
 
-    // Каждый кадр анимации — отдельная сборка: значение контроллера читаем
-    // здесь, без него шаг остался бы на нулевой прозрачности.
+    // Шаги собираем один раз, до анимации: иначе вся форма перестраивалась бы
+    // на каждом кадре. Кадр меняет только прозрачность и сдвиг.
+    final current = widget.builder(context, widget.step);
+    // Предыдущий шаг держим в дереве только пока идёт переход.
+    final leavingStep = _controller.isCompleted || _fromStep == widget.step
+        ? null
+        : widget.builder(context, _fromStep);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
@@ -456,11 +461,7 @@ class _StepTransitionState extends State<_StepTransition>
         final leaving = AppMotion.exit.transform(t);
         final shift = AppMotion.blockOffsetPx;
 
-        final current = widget.builder(context, widget.step);
-        // Предыдущий шаг держим в дереве только пока идёт переход.
-        final previous = t < 1.0 && _fromStep != widget.step
-            ? widget.builder(context, _fromStep)
-            : null;
+        final previous = t < 1.0 ? leavingStep : null;
 
         return Stack(
           children: [

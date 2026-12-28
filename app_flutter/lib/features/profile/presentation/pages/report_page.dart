@@ -49,7 +49,7 @@ class _ReportView extends StatelessWidget {
     return BlocListener<ReportCubit, ReportState>(
       listener: (context, state) {
         if (state.submitted) {
-          showAppSnackBar(context, l10n.reportSubmitted);
+          showAppSnackBar(context, l10n.reportSubmitted, success: true);
           context.pop();
         } else if (state.error != null) {
           showAppSnackBar(context, state.error!.localized(l10n));

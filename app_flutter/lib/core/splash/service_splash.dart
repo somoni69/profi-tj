@@ -88,7 +88,10 @@ class _ServiceSplashState extends State<ServiceSplash>
 
   void _openIfReady() {
     if (_done || !widget.ready || !_intro.isCompleted) return;
-    if (_exit.isDismissed) _exit.forward();
+    if (!_exit.isDismissed) return;
+    _exit.forward();
+    // Экран под заставкой оживает вместе с её открытием.
+    setState(() {});
   }
 
   void _skip() {
@@ -99,7 +102,12 @@ class _ServiceSplashState extends State<ServiceSplash>
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      widget.child,
+      // Под непрозрачной заставкой ничего не двигаем: пульс скелетона отнимал
+      // бы кадры у неё, а появление экрана прошло бы невидимым.
+      TickerMode(
+        enabled: _done || !_exit.isDismissed,
+        child: widget.child,
+      ),
       if (!_done)
         BlockSemantics(
           child: AnnotatedRegion<SystemUiOverlayStyle>(

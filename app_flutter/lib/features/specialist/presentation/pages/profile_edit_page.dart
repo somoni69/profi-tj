@@ -43,7 +43,7 @@ class _ProfileEditView extends StatelessWidget {
       listener: (context, state) {
         if (state.saved) {
           context.read<ProfileEditCubit>().acknowledgeSaved();
-          showAppSnackBar(context, l10n.profileSaved);
+          showAppSnackBar(context, l10n.profileSaved, success: true);
         } else if (state.error != null) {
           showAppSnackBar(context, state.error!.localized(l10n));
         }

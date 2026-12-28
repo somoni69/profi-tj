@@ -92,7 +92,7 @@ class _ChatsList extends StatelessWidget {
     // Скелетон — только когда показать нечего: обновление не должно
     // выбрасывать список, прокрутку и RefreshIndicator.
     if (state.loading && state.threads.isEmpty) {
-      return const LoadingView(key: ValueKey('chats-loading'));
+      return const LoadingView(key: ValueKey('chats-loading'), shape: SkeletonShape.chats);
     }
     // Экран ошибки — только когда показать нечего: иначе сбой обновления или
     // догрузки выбрасывал бы уже загруженные чаты.

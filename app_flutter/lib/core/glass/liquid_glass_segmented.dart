@@ -60,24 +60,30 @@ class LiquidGlassSegmentedControl<T> extends StatelessWidget {
           final itemWidth = constraints.maxWidth / segments.length;
           return Stack(
             children: [
-              AnimatedPositioned(
-                duration: AppMotion.duration(context, AppMotion.standard),
-                curve: Curves.easeOutCubic,
-                left: index * itemWidth + 3,
+              Positioned(
+                left: 3,
                 top: 3,
                 bottom: 3,
                 width: itemWidth - 6,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: light ? Colors.white : scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular((height - 6) / 2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                // Сдвиг, а не left: пилюля едет без пересчёта layout.
+                child: AnimatedSlide(
+                  duration: AppMotion.duration(context, AppMotion.standard),
+                  curve: AppMotion.enter,
+                  offset: Offset(index * itemWidth / (itemWidth - 6), 0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: light
+                          ? Colors.white
+                          : scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular((height - 6) / 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

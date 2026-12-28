@@ -115,13 +115,13 @@ class _OrderDetailsView extends StatelessWidget {
   Future<void> _choose(BuildContext context, String bidId) async {
     final l10n = context.l10n;
     final ok = await context.read<OrderDetailsCubit>().choose(bidId);
-    if (ok && context.mounted) showAppSnackBar(context, l10n.specialistChosen);
+    if (ok && context.mounted) showAppSnackBar(context, l10n.specialistChosen, success: true);
   }
 
   Future<void> _openContact(BuildContext context, String bidId) async {
     final l10n = context.l10n;
     final ok = await context.read<OrderDetailsCubit>().openContact(bidId);
-    if (ok && context.mounted) showAppSnackBar(context, l10n.contactsOpened);
+    if (ok && context.mounted) showAppSnackBar(context, l10n.contactsOpened, success: true);
   }
 
   Future<void> _complete(BuildContext context) async {
@@ -129,7 +129,7 @@ class _OrderDetailsView extends StatelessWidget {
     final cubit = context.read<OrderDetailsCubit>();
     final ok = await cubit.complete();
     if (!ok || !context.mounted) return;
-    showAppSnackBar(context, l10n.orderCompleted);
+    showAppSnackBar(context, l10n.orderCompleted, success: true);
     await _review(context);
   }
 
@@ -146,7 +146,7 @@ class _OrderDetailsView extends StatelessWidget {
         review.$2.isEmpty ? null : review.$2,
       );
       if (sent && context.mounted) {
-        showAppSnackBar(context, l10n.reviewSubmitted);
+        showAppSnackBar(context, l10n.reviewSubmitted, success: true);
       }
     }
   }
@@ -183,9 +183,11 @@ class _OrderDetailsView extends StatelessWidget {
                 showAppSnackBar(context, state.actionError!.localized(l10n)),
             child: BlocBuilder<OrderDetailsCubit, OrderDetailsState>(
               builder: (context, state) {
-                if (state.loading) {
+                // Скелетон — только пока показать нечего: обновление после
+                // отклика или выбора мастера не должно мигать всем экраном.
+                if (state.loading && state.order == null) {
                   return const AppStateSwitcher(
-                    child: LoadingView(key: ValueKey('order-loading')),
+                    child: LoadingView(key: ValueKey('order-loading'), shape: SkeletonShape.details),
                   );
                 }
                 if (state.error != null && state.order == null) {

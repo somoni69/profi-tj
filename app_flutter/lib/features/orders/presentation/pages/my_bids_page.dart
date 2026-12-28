@@ -104,7 +104,7 @@ class _MyBidsList extends StatelessWidget {
     // Скелетон — только когда показать нечего: обновление не должно
     // выбрасывать список, прокрутку и RefreshIndicator.
     if (state.loading && state.bids.isEmpty) {
-      return const LoadingView(key: ValueKey('my-bids-loading'));
+      return const LoadingView(key: ValueKey('my-bids-loading'), shape: SkeletonShape.tiles);
     }
     // Экран ошибки — только когда показать нечем: иначе сбой обновления
     // выбрасывал бы уже загруженные отклики.
@@ -153,7 +153,7 @@ class _MyBidsList extends StatelessWidget {
             Theme.of(context).colorScheme,
             bid.status,
           );
-          return Card(
+          final card = Card(
             child: ListTile(
               key: Key('my_bid_${bid.id}'),
               onTap: () => context.push('/order/${bid.orderId}'),
@@ -193,6 +193,7 @@ class _MyBidsList extends StatelessWidget {
               ),
             ),
           );
+          return PressableScale(child: card);
         },
       ),
     );

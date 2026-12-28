@@ -13,9 +13,28 @@ class LiquidGlassBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const Positioned.fill(
+          child: RepaintBoundary(child: LiquidGlassBackground()),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// Сам фон, без содержимого. Отдельно — для экрана, который едет поверх
+/// другого: каркас прозрачный, и нижний экран просвечивал бы насквозь.
+class LiquidGlassBackground extends StatelessWidget {
+  const LiquidGlassBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final light = scheme.brightness == Brightness.light;
-    final background = DecoratedBox(
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -35,14 +54,6 @@ class LiquidGlassBackdrop extends StatelessWidget {
           ),
         ),
       ),
-    );
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(child: RepaintBoundary(child: background)),
-        child,
-      ],
     );
   }
 }

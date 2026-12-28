@@ -183,7 +183,7 @@ class _FeedView extends StatelessWidget {
     // Скелетон — только когда показать нечего: обновление не должно
     // выбрасывать список, прокрутку и RefreshIndicator.
     if (state.loading && state.orders.isEmpty) {
-      return const LoadingView(key: ValueKey('feed-loading'));
+      return const LoadingView(key: ValueKey('feed-loading'), shape: SkeletonShape.orders);
     }
     // Экран ошибки — только когда показать нечего: иначе сбой обновления
     // выбрасывал бы уже загруженные заказы.

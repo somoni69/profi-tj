@@ -78,7 +78,7 @@ class _VerificationView extends StatelessWidget {
       child: BlocListener<VerificationCubit, VerificationState>(
         listener: (context, state) {
           if (state.submitted) {
-            showAppSnackBar(context, l10n.verificationSubmitted);
+            showAppSnackBar(context, l10n.verificationSubmitted, success: true);
           } else if (state.error != null) {
             showAppSnackBar(
               context,

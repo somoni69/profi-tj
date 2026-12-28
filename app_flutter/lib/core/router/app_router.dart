@@ -31,6 +31,7 @@ import '../di/injection.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
 import '../motion/app_motion.dart';
+import '../motion/tab_switcher.dart';
 import '../settings/settings_cubit.dart';
 
 /// Пересчёт redirect при изменении auth/settings.
@@ -104,7 +105,12 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
         builder: (_, state) =>
             AuthPage(returnTo: state.uri.queryParameters['returnTo']),
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: (_, navigationShell, children) =>
+            TabSwitcher(
+              index: navigationShell.currentIndex,
+              children: children,
+            ),
         builder: (_, _, navigationShell) =>
             HomeShell(navigationShell: navigationShell, authCubit: authCubit),
         branches: [
@@ -294,7 +300,7 @@ class HomeShell extends StatelessWidget {
 
 /// Плавная смена содержимого вкладки при смене роли (клиент ↔ специалист).
 ///
-/// Ветки `StatefulShellRoute.indexedStack` живут постоянно, поэтому анимируем
+/// Ветки [TabSwitcher] живут постоянно, поэтому анимируем
 /// только содержимого ветки, а не всю навигацию: нижняя панель меняет подписи
 /// сразу, а экран мягко заменяется — старый уходит вниз и гаснет, новый
 /// приходит снизу. Так скачок между двумя разными наборами экранов читается
@@ -309,8 +315,9 @@ class _RoleContentSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: AppMotion.duration(context, AppMotion.standard),
+    reverseDuration: AppMotion.duration(context, AppMotion.fast),
     switchInCurve: AppMotion.enter,
-    switchOutCurve: AppMotion.exit,
+    switchOutCurve: AppMotion.leave,
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation,
       child: AnimatedBuilder(

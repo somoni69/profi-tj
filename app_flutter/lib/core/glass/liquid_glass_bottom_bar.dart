@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../motion/app_motion.dart';
@@ -18,9 +22,12 @@ class LiquidTabItem {
 }
 
 /// Плавающая стеклянная капсула с expanding label: активная вкладка —
-/// мягкая felt-pill, раскрывающаяся вместе с подписью; остальные — иконки.
-/// Без линзы и drag-скраба: меньше перерисовок, плавнее на слабых GPU.
-class LiquidGlassSplitBottomBar extends StatefulWidget {
+/// мягкая felt-pill с подписью; остальные — иконки.
+///
+/// При смене вкладки пилюля переезжает к новой, иконки расступаются. Размеры
+/// при этом не меняются: всё движение — сдвиг и прозрачность внутри [Flow],
+/// без пересчёта layout на каждом кадре.
+class LiquidGlassSplitBottomBar extends StatelessWidget {
   const LiquidGlassSplitBottomBar({
     super.key,
     required this.selectedIndex,
@@ -45,41 +52,15 @@ class LiquidGlassSplitBottomBar extends StatefulWidget {
   final String? actionLabel;
 
   @override
-  State<LiquidGlassSplitBottomBar> createState() =>
-      _LiquidGlassSplitBottomBarState();
-}
-
-class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _actionScale = AnimationController(
-    vsync: this,
-    duration: AppMotion.fast,
-    lowerBound: 0.92,
-    upperBound: 1,
-    value: 1,
-  );
-
-  @override
-  void dispose() {
-    _actionScale.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reduced = LiquidGlassQuality.reducedOf(context);
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          16,
-          0,
-          16,
-          LiquidGlassSplitBottomBar.barMargin,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, barMargin),
         child: SizedBox(
-          height: LiquidGlassSplitBottomBar.barHeight,
+          height: barHeight,
           child: Row(
             children: [
               Expanded(
@@ -92,63 +73,24 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
                   tint: reduced
                       ? LiquidGlassTokens.fill(scheme, solid: true)
                       : null,
-                  borderRadius: BorderRadius.circular(
-                    LiquidGlassSplitBottomBar.barHeight / 2,
-                  ),
+                  borderRadius: BorderRadius.circular(barHeight / 2),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 7,
                   ),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final count = widget.items.length;
-                      const compact = 44.0;
-                      final expanded =
-                          (constraints.maxWidth - compact * (count - 1)).clamp(
-                            compact,
-                            double.infinity,
-                          );
-                      final duration = AppMotion.duration(
-                        context,
-                        AppMotion.standard,
-                      );
-                      return Row(
-                        children: [
-                          for (var i = 0; i < count; i++)
-                            AnimatedContainer(
-                              duration: duration,
-                              curve: AppMotion.enter,
-                              width: i == widget.selectedIndex
-                                  ? expanded
-                                  : compact,
-                              child: _TabSlot(
-                                key: Key('nav_tab_$i'),
-                                item: widget.items[i],
-                                active: i == widget.selectedIndex,
-                                width: i == widget.selectedIndex
-                                    ? expanded
-                                    : compact,
-                                onTap: () {
-                                  if (i != widget.selectedIndex) {
-                                    HapticFeedback.selectionClick();
-                                    widget.onTabSelected(i);
-                                  }
-                                },
-                              ),
-                            ),
-                        ],
-                      );
-                    },
+                  child: _Tabs(
+                    items: items,
+                    selectedIndex: selectedIndex,
+                    onTabSelected: onTabSelected,
                   ),
                 ),
               ),
-              if (widget.onActionPressed != null) ...[
+              if (onActionPressed != null) ...[
                 const SizedBox(width: 8),
                 _ActionButton(
-                  icon: widget.actionIcon,
-                  label: widget.actionLabel,
-                  scale: _actionScale,
-                  onPressed: widget.onActionPressed!,
+                  icon: actionIcon,
+                  label: actionLabel,
+                  onPressed: onActionPressed!,
                 ),
               ],
             ],
@@ -159,93 +101,335 @@ class _LiquidGlassSplitBottomBarState extends State<LiquidGlassSplitBottomBar>
   }
 }
 
-/// Вкладка: неактивная — иконка в круге, активная — felt-pill на всю ширину
-/// слота с иконкой и раскрывающейся подписью. Ширину слота анимирует родитель.
-class _TabSlot extends StatelessWidget {
-  const _TabSlot({
-    super.key,
-    required this.item,
-    required this.active,
-    required this.width,
-    required this.onTap,
+class _Tabs extends StatefulWidget {
+  const _Tabs({
+    required this.items,
+    required this.selectedIndex,
+    required this.onTabSelected,
   });
 
-  final LiquidTabItem item;
-  final bool active;
-  final double width;
-  final VoidCallback onTap;
+  final List<LiquidTabItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onTabSelected;
+
+  @override
+  State<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
+  /// Место пилюли в номерах вкладок: 0 — у первой, 1.5 — между второй и
+  /// третьей.
+  late final AnimationController _position = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selectedIndex.toDouble(),
+  )..addStatusListener(_onStatus);
+
+  /// Вкладки, с подписями которых идёт переезд. Подписи вкладок, мимо которых
+  /// пилюля проезжает, не показываем: они бы мелькали.
+  late Set<int> _labelled = {widget.selectedIndex};
+
+  bool _moving = false;
+
+  @override
+  void didUpdateWidget(_Tabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.selectedIndex;
+    if (oldWidget.selectedIndex == target) return;
+    if (AppMotion.disabled(context)) {
+      _position.value = target.toDouble();
+      _settle();
+      return;
+    }
+    _moving = true;
+    _labelled = {..._labelled, target};
+    // Нажали ещё раз на полпути — пружина продолжает с того же места и с той
+    // же скоростью.
+    _position.animateWith(
+      SpringSimulation(
+        AppMotion.travel,
+        _position.value,
+        target.toDouble(),
+        _position.velocity,
+        snapToEnd: true,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.disabled(context) && _moving) {
+      _position.value = widget.selectedIndex.toDouble();
+      _settle();
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) setState(_settle);
+  }
+
+  void _settle() {
+    _moving = false;
+    _labelled = {widget.selectedIndex};
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) {
+    if (index == widget.selectedIndex) return;
+    HapticFeedback.selectionClick();
+    widget.onTabSelected(index);
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = AppMotion.duration(context, AppMotion.standard);
-    final pillHeight = LiquidGlassSplitBottomBar.barHeight - 14;
-    final color = active ? scheme.primary : scheme.onSurfaceVariant;
-    // Слот минус внешние поля (4) и иконка (22).
-    final labelMax = (width - 26).clamp(0.0, double.infinity);
-
-    return Semantics(
-      button: true,
-      selected: active,
-      label: item.title,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: AnimatedContainer(
-            duration: duration,
-            curve: AppMotion.enter,
-            clipBehavior: Clip.antiAlias,
-            height: pillHeight,
-            decoration: BoxDecoration(
-              color: active ? scheme.primaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(pillHeight / 2),
+    final items = widget.items;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final geometry = _TabsGeometry(
+          size: constraints.biggest,
+          count: items.length,
+        );
+        // Подписи нужны все только в пути: по их ширине иконка встаёт на
+        // место внутри пилюли.
+        final labels = [
+          for (var i = 0; i < items.length; i++)
+            if (_moving || i == widget.selectedIndex) i,
+        ];
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeSemantics(
+              child: Flow.unwrapped(
+                delegate: _TabsFlow(
+                  position: _position,
+                  geometry: geometry,
+                  labels: labels,
+                  labelled: _labelled,
+                ),
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(
+                        (LiquidGlassSplitBottomBar.barHeight - 14) / 2,
+                      ),
+                    ),
+                  ),
+                  for (final item in items) ...[
+                    Icon(
+                      item.icon,
+                      size: _TabsGeometry.icon,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    Icon(
+                      item.activeIcon ?? item.icon,
+                      size: _TabsGeometry.icon,
+                      color: scheme.primary,
+                    ),
+                  ],
+                  for (final i in labels)
+                    _TabLabel(items[i].title, color: scheme.primary),
+                ],
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            // Нажатия — в готовой раскладке: вкладка отзывается там, где она
+            // окажется, даже если пилюля ещё едет.
+            Row(
               children: [
-                Icon(
-                  active && item.activeIcon != null
-                      ? item.activeIcon!
-                      : item.icon,
-                  size: 22,
-                  color: color,
-                ),
-                AnimatedSize(
-                  duration: duration,
-                  curve: AppMotion.enter,
-                  alignment: Alignment.centerLeft,
-                  child: active
-                      ? ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: labelMax),
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 6, right: 4),
-                            child: Text(
-                              item.title,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.fade,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.primary,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
+                for (var i = 0; i < items.length; i++)
+                  SizedBox(
+                    width: geometry.slotWidth(i, widget.selectedIndex),
+                    height: geometry.size.height,
+                    child: Semantics(
+                      key: Key('nav_tab_$i'),
+                      button: true,
+                      selected: i == widget.selectedIndex,
+                      label: items[i].title,
+                      onTap: () => _select(i),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: () => _select(i),
+                      ),
+                    ),
+                  ),
               ],
             ),
-          ),
-        ),
-      ),
+          ],
+        );
+      },
     );
   }
+}
+
+/// Подпись активной вкладки. Крупный шрифт и длинное слово ужимаются под
+/// пилюлю, а не обрезаются по краю.
+class _TabLabel extends StatelessWidget {
+  const _TabLabel(this.title, {required this.color});
+
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Padding(
+      padding: const EdgeInsets.only(left: 6, right: 4),
+      child: Text(
+        title,
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: color,
+          letterSpacing: -0.2,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Размеры вкладок. Активная занимает всё, что осталось от остальных, поэтому
+/// ширина пилюли постоянна и при смене вкладки меняется только её место.
+@immutable
+class _TabsGeometry {
+  _TabsGeometry({required this.size, required this.count})
+    : compact = math.min(
+        44,
+        // На экране 320 dp соседние вкладки чуть теснятся ради подписи.
+        math.max(36, (size.width - _minExpanded) / (count - 1)),
+      );
+
+  static const double icon = 22;
+  static const double _gap = 2;
+  static const double _minExpanded = 84;
+
+  final Size size;
+  final int count;
+
+  /// Ширина неактивной вкладки.
+  final double compact;
+
+  double get expanded =>
+      math.max(compact, size.width - compact * (count - 1));
+
+  double get pillWidth => expanded - _gap * 2;
+  double get pillHeight =>
+      math.min(size.height, LiquidGlassSplitBottomBar.barHeight - 14);
+  double get labelMax => math.max(0, pillWidth - icon);
+
+  double slotWidth(int index, int selected) =>
+      index == selected ? expanded : compact;
+
+  double pillX(double position) => position * compact + _gap;
+
+  /// Левый край иконки [index], когда пилюля стоит в [position].
+  double iconX(int index, double position, double labelWidth) {
+    final active =
+        index * compact + _gap + (pillWidth - icon - labelWidth) / 2;
+    final distance = (position - index).clamp(-1.0, 1.0);
+    final rest =
+        (distance > 0 ? index * compact : expanded + (index - 1) * compact) +
+        (compact - icon) / 2;
+    return active + (rest - active) * distance.abs();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TabsGeometry && other.size == size && other.count == count;
+
+  @override
+  int get hashCode => Object.hash(size, count);
+}
+
+/// Дети: пилюля, пары иконок (обычная, активная), подписи [labels].
+class _TabsFlow extends FlowDelegate {
+  _TabsFlow({
+    required this.position,
+    required this.geometry,
+    required this.labels,
+    required this.labelled,
+  }) : super(repaint: position);
+
+  final Animation<double> position;
+  final _TabsGeometry geometry;
+  final List<int> labels;
+  final Set<int> labelled;
+
+  int get _firstLabel => 1 + geometry.count * 2;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) {
+    if (i == 0) {
+      return BoxConstraints.tightFor(
+        width: geometry.pillWidth,
+        height: geometry.pillHeight,
+      );
+    }
+    if (i < _firstLabel) return const BoxConstraints();
+    return BoxConstraints(
+      maxWidth: geometry.labelMax,
+      maxHeight: geometry.size.height,
+    );
+  }
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final place = position.value;
+
+    void paint(int child, double x, double opacity) {
+      if (opacity <= 0) return;
+      final height = context.getChildSize(child)!.height;
+      context.paintChild(
+        child,
+        transform: Matrix4.translationValues(
+          x,
+          (context.size.height - height) / 2,
+          0,
+        ),
+        opacity: math.min(1, opacity),
+      );
+    }
+
+    paint(0, geometry.pillX(place), 1);
+
+    for (var i = 0; i < geometry.count; i++) {
+      final slot = labels.indexOf(i);
+      final label = slot < 0 ? null : _firstLabel + slot;
+      final x = geometry.iconX(
+        i,
+        place,
+        label == null ? 0 : context.getChildSize(label)!.width,
+      );
+      final active = 1 - math.min(1.0, (place - i).abs());
+      // Обе иконки в середине пути видны целиком: полупрозрачная пара
+      // выглядела бы провалом.
+      paint(1 + i * 2, x, (1 - active) * 2);
+      paint(2 + i * 2, x, active * 2);
+      if (label != null && labelled.contains(i)) {
+        // Подпись уходит раньше, чем на её место встанет соседняя иконка.
+        paint(label, x + _TabsGeometry.icon, active * 2 - 1);
+      }
+    }
+  }
+
+  @override
+  bool shouldRelayout(_TabsFlow oldDelegate) =>
+      geometry != oldDelegate.geometry;
+
+  @override
+  bool shouldRepaint(_TabsFlow oldDelegate) =>
+      position != oldDelegate.position ||
+      geometry != oldDelegate.geometry ||
+      !listEquals(labels, oldDelegate.labels) ||
+      !setEquals(labelled, oldDelegate.labelled);
 }
 
 /// Главное действие рядом с панелью: сплошной круг в цвете primary, той же
@@ -254,13 +438,11 @@ class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
     required this.label,
-    required this.scale,
     required this.onPressed,
   });
 
   final IconData icon;
   final String? label;
-  final AnimationController scale;
   final VoidCallback onPressed;
 
   void _press() {
@@ -278,14 +460,9 @@ class _ActionButton extends StatelessWidget {
       onTap: _press,
       child: GestureDetector(
         key: const Key('nav_action'),
-        onTapDown: (_) => scale.reverse(),
-        onTapUp: (_) {
-          scale.forward();
-          _press();
-        },
-        onTapCancel: scale.forward,
-        child: ScaleTransition(
-          scale: scale,
+        onTap: _press,
+        child: PressableScale(
+          scale: 0.92,
           child: Container(
             width: LiquidGlassSplitBottomBar.barHeight,
             height: LiquidGlassSplitBottomBar.barHeight,

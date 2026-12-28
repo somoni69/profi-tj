@@ -99,7 +99,7 @@ class _MyOrdersList extends StatelessWidget {
     // Скелетон — только когда показать нечего: обновление не должно
     // выбрасывать список, прокрутку и RefreshIndicator.
     if (state.loading && state.orders.isEmpty) {
-      return const LoadingView(key: ValueKey('my-orders-loading'));
+      return const LoadingView(key: ValueKey('my-orders-loading'), shape: SkeletonShape.tiles);
     }
     // Экран ошибки — только когда показать нечем: иначе сбой обновления
     // выбрасывал бы уже загруженные заказы.
@@ -144,7 +144,7 @@ class _MyOrdersList extends StatelessWidget {
             );
           }
           final order = state.orders[index];
-          return Card(
+          final card = Card(
             child: ListTile(
               key: Key('my_order_${order.id}'),
               onTap: () async {
@@ -162,6 +162,7 @@ class _MyOrdersList extends StatelessWidget {
                   : Text(l10n.amountTjs(formatMoney(order.budget!))),
             ),
           );
+          return PressableScale(child: card);
         },
       ),
     );
