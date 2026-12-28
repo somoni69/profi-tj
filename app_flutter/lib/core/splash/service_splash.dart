@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
@@ -42,6 +43,13 @@ class _ServiceSplashState extends State<ServiceSplash>
   late final AnimationController _intro;
   late final AnimationController _exit;
 
+  /// Экран под заставкой не рисуется: его никто не видит, а дешёвому
+  /// телефону он стоил второго полного экрана на каждом кадре. Рисуем его за
+  /// [_paintLead] до открытия, когда на заставке уже ничего не движется:
+  /// первый кадр открытия и без того тяжёлый.
+  late final _Track _screenPainted;
+  static const double _paintLead = 70;
+
   bool _started = false;
   bool _done = false;
 
@@ -52,6 +60,8 @@ class _ServiceSplashState extends State<ServiceSplash>
       vsync: this,
       duration: ServiceSplash.introDuration,
     )..addStatusListener(_onIntroStatus);
+    final shownFrom = ServiceSplash.introDuration.inMilliseconds - _paintLead;
+    _screenPainted = _Track(_intro, (ms) => ms >= shownFrom ? 1 : 0);
     _exit = AnimationController(
       vsync: this,
       duration: ServiceSplash.exitDuration,
@@ -79,13 +89,17 @@ class _ServiceSplashState extends State<ServiceSplash>
 
   @override
   void dispose() {
+    _screenPainted.dispose();
     _intro.dispose();
     _exit.dispose();
     super.dispose();
   }
 
   void _onIntroStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _openIfReady();
+    if (status != AnimationStatus.completed) return;
+    // Сессия ещё читается — на заставке появляется ожидание.
+    if (!widget.ready) setState(() {});
+    _openIfReady();
   }
 
   void _onExitStatus(AnimationStatus status) {
@@ -114,7 +128,12 @@ class _ServiceSplashState extends State<ServiceSplash>
         // бы кадры у неё, а появление экрана прошло бы невидимым.
         _SplashCover(
           covers: !open,
-          child: TickerMode(enabled: open, child: widget.child),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _screenPainted,
+            child: TickerMode(enabled: open, child: widget.child),
+            builder: (context, painted, child) =>
+                _PaintGate(painted: open || painted == 1, child: child),
+          ),
         ),
         if (!_done)
           BlockSemantics(
@@ -126,20 +145,22 @@ class _ServiceSplashState extends State<ServiceSplash>
                 onTap: _skip,
                 child: RepaintBoundary(
                   child: AnimatedBuilder(
-                    animation: Listenable.merge([_intro, _exit]),
-                    builder: (context, _) => ClipPath(
+                    animation: _exit,
+                    // Собирается один раз: кадр двигает готовые части.
+                    child: RepaintBoundary(
+                      child: _SplashScene(
+                        intro: _intro,
+                        waiting: _intro.isCompleted && !widget.ready,
+                      ),
+                    ),
+                    builder: (context, scene) => ClipPath(
                       clipBehavior: _exit.isDismissed
                           ? Clip.none
                           : Clip.antiAlias,
                       clipper: _HoleClipper(
                         Curves.easeInOutCubic.transform(_exit.value),
                       ),
-                      child: _SplashScene(
-                        ms:
-                            _intro.value *
-                            ServiceSplash.introDuration.inMilliseconds,
-                        waiting: _intro.isCompleted && !widget.ready,
-                      ),
+                      child: scene,
                     ),
                   ),
                 ),
@@ -160,9 +181,63 @@ class _SplashCover extends InheritedWidget {
   bool updateShouldNotify(_SplashCover oldWidget) => covers != oldWidget.covers;
 }
 
+/// Пропускает рисование экрана, пока его целиком закрывает заставка.
+class _PaintGate extends SingleChildRenderObjectWidget {
+  const _PaintGate({required this.painted, super.child});
+
+  final bool painted;
+
+  @override
+  _RenderPaintGate createRenderObject(BuildContext context) =>
+      _RenderPaintGate(painted);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPaintGate renderObject) {
+    renderObject.painted = painted;
+  }
+}
+
+class _RenderPaintGate extends RenderProxyBox {
+  _RenderPaintGate(this._painted);
+
+  bool _painted;
+  set painted(bool value) {
+    if (value == _painted) return;
+    _painted = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_painted) super.paint(context, offset);
+  }
+}
+
 /// Доля отрезка [from]..[to] (мс), пройденная к моменту [ms].
 double _seg(double ms, double from, double to, [Curve curve = Curves.linear]) =>
     curve.transform(((ms - from) / (to - from)).clamp(0.0, 1.0));
+
+double _msOf(Animation<double> intro) =>
+    intro.value * ServiceSplash.introDuration.inMilliseconds;
+
+/// Число из времени заставки, которое сообщает только о переменах: часть
+/// сцены, стоящую на месте, кадр не трогает.
+class _Track extends ValueNotifier<double> {
+  _Track(this._intro, this._at) : super(_at(_msOf(_intro))) {
+    _intro.addListener(_tick);
+  }
+
+  final Animation<double> _intro;
+  final double Function(double ms) _at;
+
+  void _tick() => value = _at(_msOf(_intro));
+
+  @override
+  void dispose() {
+    _intro.removeListener(_tick);
+    super.dispose();
+  }
+}
 
 class _Service {
   const _Service(this.icon, this.label);
@@ -171,21 +246,36 @@ class _Service {
   final String label;
 }
 
-/// Один кадр заставки в момент [ms].
-class _SplashScene extends StatelessWidget {
-  const _SplashScene({required this.ms, required this.waiting});
+/// Сцена заставки. Части собираются и рисуются один раз, [_SceneFlow] на
+/// каждом кадре только расставляет их. Перерисовывается то, что меняется
+/// внутри себя: фон, проявляющаяся подпись, раскрывающаяся плашка.
+class _SplashScene extends StatefulWidget {
+  const _SplashScene({required this.intro, required this.waiting});
 
-  final double ms;
+  final Animation<double> intro;
   final bool waiting;
 
-  /// Сцена нарисована в этих размерах и целиком масштабируется под экран:
-  /// от узкого телефона до планшета и альбомной ориентации.
-  static const Size _stage = Size(340, 460);
+  @override
+  State<_SplashScene> createState() => _SplashSceneState();
+}
 
-  static const double _orbit = 136;
-  static const double _tile = 60;
-  static const double _itemWidth = 104;
-  static const double _itemHeight = 98;
+class _SplashSceneState extends State<_SplashScene> {
+  late final _Track _backdrop = _Track(widget.intro, _BackdropPainter.moment);
+  late final List<_Track> _labels = [
+    for (var i = 0; i < _SceneFlow.services; i++)
+      _Track(widget.intro, (ms) => _SceneFlow.labelOpacity(ms, i)),
+  ];
+  late final _Track _plate = _Track(widget.intro, _LogoPlate.openAt);
+  late final _Track _word = _Track(widget.intro, _LogoPlate.wordAt);
+  late final _Track _tagline = _Track(widget.intro, _SceneFlow.taglineAt);
+
+  @override
+  void dispose() {
+    for (final track in [_backdrop, ..._labels, _plate, _word, _tagline]) {
+      track.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,57 +300,45 @@ class _SplashScene extends StatelessWidget {
               builder: (context, constraints) {
                 final scale = math
                     .min(
-                      constraints.maxWidth / _stage.width,
-                      constraints.maxHeight / _stage.height,
+                      constraints.maxWidth / _SceneFlow.stage.width,
+                      constraints.maxHeight / _SceneFlow.stage.height,
                     )
                     .clamp(0.1, 1.35);
-                return Stack(
-                  fit: StackFit.expand,
+                return Flow(
+                  clipBehavior: Clip.none,
+                  delegate: _SceneFlow(intro: widget.intro, scale: scale),
                   children: [
-                    ColoredBox(color: dark ? AppColors.navy : Colors.white),
-                    // Тот же логотип и размер, что у системной заставки
-                    // Android (600 px): переход к анимации без скачка.
-                    Center(
-                      child: Image.asset(
-                        dark
-                            ? 'assets/brand/profi_tj_logo_dark.png'
-                            : 'assets/brand/profi_tj_logo_light.png',
-                        width: 600 / MediaQuery.devicePixelRatioOf(context),
-                      ),
-                    ),
-                    CustomPaint(painter: _BackdropPainter(ms, scale)),
-                    Center(
-                      child: Transform.scale(
-                        scale: scale,
-                        child: OverflowBox(
-                          minWidth: _stage.width,
-                          maxWidth: _stage.width,
-                          minHeight: _stage.height,
-                          maxHeight: _stage.height,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              for (var i = 0; i < services.length; i++)
-                                _service(i, services.length, services[i]),
-                              _LogoPlate(ms: ms),
-                              _tagline(l10n.onboardingTitle),
-                              if (waiting)
-                                Transform.translate(
-                                  offset: const Offset(0, 164),
-                                  child: const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                    ColoredBox(
+                      color: dark ? AppColors.navy : Colors.white,
+                      // Тот же логотип и размер, что у системной заставки
+                      // Android (600 px): переход к анимации без скачка.
+                      child: Center(
+                        child: Image.asset(
+                          dark
+                              ? 'assets/brand/profi_tj_logo_dark.png'
+                              : 'assets/brand/profi_tj_logo_light.png',
+                          width: 600 / MediaQuery.devicePixelRatioOf(context),
                         ),
                       ),
                     ),
+                    CustomPaint(painter: _BackdropPainter(_backdrop, scale)),
+                    for (final (i, service) in services.indexed)
+                      _service(i, service),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([_plate, _word]),
+                      builder: (context, _) =>
+                          _LogoPlate(open: _plate.value, word: _word.value),
+                    ),
+                    _taglineText(l10n.onboardingTitle),
+                    if (widget.waiting)
+                      const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      ),
                   ],
                 );
               },
@@ -271,10 +349,165 @@ class _SplashScene extends StatelessWidget {
     );
   }
 
+  Widget _service(int index, _Service service) {
+    // Белые плитки через одну с графитовыми: оба цвета из логотипа.
+    final white = index.isEven;
+    return Column(
+      children: [
+        Container(
+          width: _SceneFlow._tile,
+          height: _SceneFlow._tile,
+          decoration: BoxDecoration(
+            color: white ? Colors.white : AppColors.navy,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x40300003),
+                blurRadius: 18,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Icon(
+            service.icon,
+            size: 32,
+            color: white ? AppColors.primary : Colors.white,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ValueListenableBuilder<double>(
+          valueListenable: _labels[index],
+          builder: (context, opacity, _) => Text(
+            service.label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTheme.fontFamily,
+              fontSize: 12.5,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              color: Colors.white.withValues(alpha: opacity),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _taglineText(String text) => SizedBox(
+    width: 290,
+    child: ValueListenableBuilder<double>(
+      valueListenable: _tagline,
+      builder: (context, opacity, _) => Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: AppTheme.fontFamily,
+          fontSize: 18,
+          height: 1.3,
+          fontWeight: FontWeight.w600,
+          color: Colors.white.withValues(alpha: opacity),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Место каждой части сцены в текущий момент. Дети: подложка с логотипом,
+/// фон, услуги, плашка, подпись, ожидание.
+class _SceneFlow extends FlowDelegate {
+  _SceneFlow({required this.intro, required this.scale})
+    : super(repaint: intro);
+
+  final Animation<double> intro;
+  final double scale;
+
+  /// Сцена нарисована в этих размерах и целиком масштабируется под экран:
+  /// от узкого телефона до планшета и альбомной ориентации.
+  static const Size stage = Size(340, 460);
+
+  static const int services = 6;
+  static const double _orbit = 136;
+  static const double _tile = 60;
+  static const Size _item = Size(104, 98);
+
+  static double _start(int index) => 360.0 + index * 45;
+
+  static double labelOpacity(double ms, int index) =>
+      _seg(ms, _start(index) + 200, _start(index) + 380) *
+      (1 - _seg(ms, 1380, 1460));
+
+  static double taglineAt(double ms) => _seg(ms, 1840, 2080, AppMotion.enter);
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) {
+    if (i < 2) return BoxConstraints.tight(constraints.biggest);
+    if (i < 2 + services) return BoxConstraints.tight(_item);
+    return BoxConstraints.loose(stage);
+  }
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final ms = _msOf(intro);
+
+    /// [offset] — от центра сцены до центра части.
+    void paint(int child, {Offset offset = Offset.zero, double size = 1}) {
+      final childSize = context.getChildSize(child)!;
+      context.paintChild(
+        child,
+        transform: Matrix4.identity()
+          ..translateByDouble(
+            context.size.width / 2,
+            context.size.height / 2,
+            0,
+            1,
+          )
+          ..scaleByDouble(scale, scale, 1, 1)
+          ..translateByDouble(offset.dx, offset.dy, 0, 1)
+          ..scaleByDouble(size, size, 1, 1)
+          ..translateByDouble(
+            -childSize.width / 2,
+            -childSize.height / 2,
+            0,
+            1,
+          ),
+      );
+    }
+
+    // Залитая красным подложка не видна.
+    if (!_BackdropPainter.covers(ms, context.size)) context.paintChild(0);
+    context.paintChild(1);
+
+    for (var i = 0; i < services; i++) {
+      final (:offset, :size) = _servicePlace(ms, i);
+      if (size > 0.01) paint(2 + i, offset: offset, size: size);
+    }
+
+    const plate = 2 + services;
+    final pop = _seg(ms, 180, 540, Curves.easeOutBack);
+    if (pop > 0.01) {
+      // Толчок, когда услуги влетают обратно в знак.
+      final pulse = 0.07 * math.sin(math.pi * _seg(ms, 1560, 1780));
+      paint(plate, size: pop + pulse);
+    }
+
+    final tagline = taglineAt(ms);
+    if (tagline > 0) {
+      paint(
+        plate + 1,
+        offset: Offset(0, 100 + AppMotion.blockOffsetPx * (1 - tagline)),
+      );
+    }
+    if (context.childCount > plate + 2) {
+      paint(plate + 2, offset: const Offset(0, 164));
+    }
+  }
+
   /// Услуга вылетает из-за знака по дуге, держится на орбите и втягивается
   /// обратно.
-  Widget _service(int index, int count, _Service service) {
-    final start = 360.0 + index * 45;
+  static ({Offset offset, double size}) _servicePlace(double ms, int index) {
+    final start = _start(index);
     final out = _seg(ms, start, start + 400, Curves.easeOutBack);
     final back = _seg(
       ms,
@@ -282,102 +515,41 @@ class _SplashScene extends StatelessWidget {
       1660.0 + index * 22,
       Curves.easeInCubic,
     );
-    final scale = out * (1 - back);
-    if (scale <= 0.01) return const SizedBox.shrink();
-
+    final size = out * (1 - back);
     final settled = _seg(ms, start, start + 400, Curves.easeOutCubic);
     final angle =
         -math.pi / 2 +
-        index * 2 * math.pi / count -
+        index * 2 * math.pi / services -
         (1 - settled) * 0.9 +
         back * 0.9;
-    final radius = _orbit * scale;
-    final labelOpacity =
-        _seg(ms, start + 200, start + 380) * (1 - _seg(ms, 1380, 1460));
-    // Белые плитки через одну с графитовыми: оба цвета из логотипа.
-    final white = index.isEven;
-
-    return Transform.translate(
+    final radius = _orbit * size;
+    return (
       offset: Offset(
         math.cos(angle) * radius,
         // Плитка, а не блок с подписью, стоит точно на орбите.
-        math.sin(angle) * radius + (_itemHeight - _tile) / 2 * scale,
+        math.sin(angle) * radius + (_item.height - _tile) / 2 * size,
       ),
-      child: Transform.scale(
-        scale: scale,
-        child: SizedBox(
-          width: _itemWidth,
-          height: _itemHeight,
-          child: Column(
-            children: [
-              Container(
-                width: _tile,
-                height: _tile,
-                decoration: BoxDecoration(
-                  color: white ? Colors.white : AppColors.navy,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x40300003),
-                      blurRadius: 18,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  service.icon,
-                  size: 32,
-                  color: white ? AppColors.primary : Colors.white,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                service.label,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTheme.fontFamily,
-                  fontSize: 12.5,
-                  height: 1.2,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: labelOpacity),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      size: size,
     );
   }
 
-  Widget _tagline(String text) {
-    final t = _seg(ms, 1840, 2080, AppMotion.enter);
-    return Transform.translate(
-      offset: Offset(0, 100 + AppMotion.blockOffsetPx * (1 - t)),
-      child: SizedBox(
-        width: 290,
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: AppTheme.fontFamily,
-            fontSize: 18,
-            height: 1.3,
-            fontWeight: FontWeight.w600,
-            color: Colors.white.withValues(alpha: t),
-          ),
-        ),
-      ),
-    );
-  }
+  @override
+  bool shouldRelayout(_SceneFlow oldDelegate) => false;
+
+  @override
+  bool shouldRepaint(_SceneFlow oldDelegate) =>
+      oldDelegate.intro != intro || oldDelegate.scale != scale;
 }
 
 /// Белый круг со знаком, который раскрывается в плашку с полным логотипом.
 class _LogoPlate extends StatelessWidget {
-  const _LogoPlate({required this.ms});
+  const _LogoPlate({required this.open, required this.word});
 
-  final double ms;
+  /// 0 — круг со знаком, 1 — плашка с логотипом.
+  final double open;
+
+  /// Видимость надписи рядом со знаком.
+  final double word;
 
   static const Size _area = Size(268, 116);
   static const double _logoWidth = 212;
@@ -388,44 +560,41 @@ class _LogoPlate extends StatelessWidget {
   /// На столько знак левее центра логотипа.
   static const double _markShift = _logoWidth * (0.5 - 0.148);
 
+  static double openAt(double ms) =>
+      _seg(ms, 1640, 1960, Curves.easeInOutCubic);
+
+  static double wordAt(double ms) => _seg(ms, 1760, 1940);
+
   @override
   Widget build(BuildContext context) {
-    final pop = _seg(ms, 180, 540, Curves.easeOutBack);
-    if (pop <= 0.01) return const SizedBox.shrink();
-
-    final open = _seg(ms, 1640, 1960, Curves.easeInOutCubic);
-    // Толчок, когда услуги влетают обратно в знак.
-    final pulse = 0.07 * math.sin(math.pi * _seg(ms, 1560, 1780));
     final logoScale = 1.18 - 0.18 * open;
     final plate = Size(112 + (_area.width - 112) * open, 112 - 8 * open);
 
-    return Transform.scale(
-      scale: pop + pulse,
-      child: SizedBox.fromSize(
-        size: _area,
-        child: CustomPaint(
-          painter: _PlatePainter(plate),
-          child: Center(
-            child: Transform.translate(
-              offset: Offset(_markShift * logoScale * (1 - open), 0),
-              child: Transform.scale(
-                scale: logoScale,
-                child: SizedBox(
-                  width: _logoWidth,
-                  child: Stack(
-                    children: [
-                      _part(Alignment.centerLeft, _markPart, 1),
+    return SizedBox.fromSize(
+      size: _area,
+      child: CustomPaint(
+        painter: _PlatePainter(plate),
+        child: Center(
+          child: Transform.translate(
+            offset: Offset(_markShift * logoScale * (1 - open), 0),
+            child: Transform.scale(
+              scale: logoScale,
+              child: SizedBox(
+                width: _logoWidth,
+                child: Stack(
+                  children: [
+                    _part(Alignment.centerLeft, _markPart, 1),
+                    if (word > 0)
                       Align(
                         alignment: Alignment.centerRight,
                         heightFactor: 1,
                         child: _part(
                           Alignment.centerRight,
                           1 - _markPart,
-                          _seg(ms, 1760, 1940),
+                          word,
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -480,29 +649,47 @@ class _PlatePainter extends CustomPainter {
 
 /// Красная заливка, волны и искры в момент разлёта услуг.
 class _BackdropPainter extends CustomPainter {
-  const _BackdropPainter(this.ms, this.scale);
+  _BackdropPainter(this.time, this.scale) : super(repaint: time);
 
-  final double ms;
+  /// Время заставки, застывшее там, где фон не меняется: см. [moment].
+  final _Track time;
   final double scale;
 
   static const int _sparks = 18;
 
+  /// Между всплесками и после второго фон стоит, и рисовать его незачем.
+  static double moment(double ms) => switch (ms) {
+    >= 1320 && < 1700 => 1320,
+    >= 2260 => 2260,
+    _ => ms,
+  };
+
+  static double _fullRadius(Size size) => size.longestSide * 0.75;
+
+  static double _cover(double ms, Size size) =>
+      _seg(ms, 0, 340, Curves.easeInOutCubic) * _fullRadius(size);
+
+  /// Красный круг дошёл до углов экрана.
+  static bool covers(double ms, Size size) =>
+      _cover(ms, size) > size.center(Offset.zero).distance + 1;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final ms = time.value;
     final center = size.center(Offset.zero);
-    final full = size.longestSide * 0.75;
 
-    final cover = _seg(ms, 0, 340, Curves.easeInOutCubic) * full;
+    final cover = _cover(ms, size);
     if (cover > 0) {
-      canvas.drawCircle(
-        center,
-        cover,
-        Paint()
-          ..shader = const RadialGradient(
-            colors: [Color(0xFFEB2A31), AppColors.primary, Color(0xFF9E0C12)],
-            stops: [0, 0.45, 1],
-          ).createShader(Rect.fromCircle(center: center, radius: full)),
-      );
+      final red = Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xFFEB2A31), AppColors.primary, Color(0xFF9E0C12)],
+          stops: [0, 0.45, 1],
+        ).createShader(
+          Rect.fromCircle(center: center, radius: _fullRadius(size)),
+        );
+      covers(ms, size)
+          ? canvas.drawRect(Offset.zero & size, red)
+          : canvas.drawCircle(center, cover, red);
     }
 
     for (var i = 0; i < 3; i++) {
@@ -519,13 +706,14 @@ class _BackdropPainter extends CustomPainter {
     }
 
     // Второй всплеск — когда знак раскрывается в логотип.
-    _burst(canvas, center, from: 400, distance: 210, turn: 0.17);
-    _burst(canvas, center, from: 1700, distance: 190, turn: 0.35);
+    _burst(canvas, center, ms, from: 400, distance: 210, turn: 0.17);
+    _burst(canvas, center, ms, from: 1700, distance: 190, turn: 0.35);
   }
 
   void _burst(
     Canvas canvas,
-    Offset center, {
+    Offset center,
+    double ms, {
     required double from,
     required double distance,
     required double turn,
@@ -546,7 +734,7 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BackdropPainter oldDelegate) =>
-      oldDelegate.ms != ms || oldDelegate.scale != scale;
+      oldDelegate.time != time || oldDelegate.scale != scale;
 }
 
 /// Круглый вырез из центра: через него открывается приложение.
