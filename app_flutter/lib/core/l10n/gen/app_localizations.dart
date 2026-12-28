@@ -451,6 +451,12 @@ abstract class AppL10n {
   /// **'Ничего не найдено'**
   String get searchNothingFound;
 
+  /// No description provided for @searchClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить'**
+  String get searchClear;
+
   /// No description provided for @createOrder.
   ///
   /// In ru, this message translates to:
@@ -504,6 +510,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'В этой категории пока нет мастеров'**
   String get noSpecialists;
+
+  /// No description provided for @noSpecialistsInCity.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этом городе пока нет мастеров по этой услуге'**
+  String get noSpecialistsInCity;
+
+  /// No description provided for @showAllCities.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать все города'**
+  String get showAllCities;
 
   /// No description provided for @passportVerified.
   ///
@@ -655,6 +673,30 @@ abstract class AppL10n {
   /// **'Что нужно сделать, детали, материалы…'**
   String get orderDescriptionHint;
 
+  /// No description provided for @orderCategoryRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите услугу'**
+  String get orderCategoryRequired;
+
+  /// No description provided for @orderTitleRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Напишите заголовок'**
+  String get orderTitleRequired;
+
+  /// No description provided for @orderDescriptionRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Опишите задачу'**
+  String get orderDescriptionRequired;
+
+  /// No description provided for @orderCityRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выберите город'**
+  String get orderCityRequired;
+
   /// No description provided for @addPhotos.
   ///
   /// In ru, this message translates to:
@@ -685,6 +727,30 @@ abstract class AppL10n {
   /// **'Фото сжимается до 300 КБ'**
   String get photoCompressed;
 
+  /// No description provided for @photosUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Часть фото больше не найдена на телефоне. Удалите их и добавьте заново'**
+  String get photosUnavailable;
+
+  /// No description provided for @photoPickFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть фото. Проверьте доступ к камере и галерее'**
+  String get photoPickFailed;
+
+  /// No description provided for @openPhoto.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть фото {index} из {total}'**
+  String openPhoto(int index, int total);
+
+  /// No description provided for @photoLoadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото не загрузилось'**
+  String get photoLoadFailed;
+
   /// No description provided for @addressLabel.
   ///
   /// In ru, this message translates to:
@@ -708,6 +774,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Выбрать дату'**
   String get pickDate;
+
+  /// No description provided for @clearDate.
+  ///
+  /// In ru, this message translates to:
+  /// **'Убрать дату'**
+  String get clearDate;
+
+  /// No description provided for @orderDatePast.
+  ///
+  /// In ru, this message translates to:
+  /// **'Эта дата уже прошла — выберите другую'**
+  String get orderDatePast;
 
   /// No description provided for @urgencyLabel.
   ///
@@ -745,6 +823,12 @@ abstract class AppL10n {
   /// **'Например 300 (необязательно)'**
   String get budgetHint;
 
+  /// No description provided for @orderBudgetInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите сумму цифрами, например 300'**
+  String get orderBudgetInvalid;
+
   /// No description provided for @publishOrder.
   ///
   /// In ru, this message translates to:
@@ -762,6 +846,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Для публикации нужен вход'**
   String get publishRequiresAuth;
+
+  /// No description provided for @publishAfterLogin.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы вошли. Осталось опубликовать заказ'**
+  String get publishAfterLogin;
 
   /// No description provided for @orderPublished.
   ///
@@ -841,6 +931,18 @@ abstract class AppL10n {
   /// **'Выбрать мастера'**
   String get chooseSpecialist;
 
+  /// No description provided for @chooseSpecialistConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать мастера {name}? Вы увидите телефоны друг друга, а остальные отклики закроются. Для вас это бесплатно.'**
+  String chooseSpecialistConfirm(String name);
+
+  /// No description provided for @openProfile.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть анкету'**
+  String get openProfile;
+
   /// No description provided for @cancelOrder.
   ///
   /// In ru, this message translates to:
@@ -877,6 +979,12 @@ abstract class AppL10n {
   /// **'Открыть контакты'**
   String get openContactsAction;
 
+  /// No description provided for @openContactsHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы и мастер увидите телефоны друг друга. Для вас это бесплатно'**
+  String get openContactsHint;
+
   /// No description provided for @contactsOpened.
   ///
   /// In ru, this message translates to:
@@ -912,6 +1020,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Завершить заказ'**
   String get completeOrder;
+
+  /// No description provided for @completeOrderConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Работа выполнена? Вернуть завершённый заказ в работу нельзя.'**
+  String get completeOrderConfirm;
 
   /// No description provided for @orderCompleted.
   ///
@@ -1458,12 +1572,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Нет доступа к фото. Разрешите его в настройках телефона.'**
   String get photoAccessDenied;
-
-  /// No description provided for @photoPickFailed.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не удалось взять фото. Попробуйте ещё раз.'**
-  String get photoPickFailed;
 
   /// No description provided for @submitVerification.
   ///

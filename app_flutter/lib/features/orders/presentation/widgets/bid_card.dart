@@ -16,6 +16,7 @@ class BidCardWidget extends StatelessWidget {
     this.onChoose,
     this.onWrite,
     this.onOpenContact,
+    this.onOpenProfile,
     this.busy = false,
   });
 
@@ -23,6 +24,9 @@ class BidCardWidget extends StatelessWidget {
   final VoidCallback? onChoose;
   final VoidCallback? onWrite;
   final VoidCallback? onOpenContact;
+
+  /// Анкета мастера: отзывы и работы нужны до выбора, а не после.
+  final VoidCallback? onOpenProfile;
   final bool busy;
 
   bool get _phoneRevealed =>
@@ -58,7 +62,11 @@ class BidCardWidget extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            InkWell(
+              key: Key('bid_profile_${bid.id}'),
+              onTap: onOpenProfile,
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
               children: [
                 AppAvatar(
                   name: specialist?.name ?? '?',
@@ -95,7 +103,14 @@ class BidCardWidget extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onOpenProfile != null)
+                  Icon(
+                    Icons.chevron_right,
+                    semanticLabel: l10n.openProfile,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
               ],
+              ),
             ),
             if (bid.proposedPrice != null) ...[
               const SizedBox(height: 8),
@@ -138,24 +153,20 @@ class BidCardWidget extends StatelessWidget {
               const SizedBox(height: 12),
               // Контакты открылись — телефон появляется мягко, без скачка.
               FadeSlideIn(
-                child: Row(
-                  children: [
-                    const Icon(Icons.phone_outlined, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        bid.specialistPhone!,
-                        key: Key('bid_phone_${bid.id}'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    FilledButton.icon(
+                child: PhoneRow(
+                    phone: bid.specialistPhone!,
+                    phoneKey: Key('bid_phone_${bid.id}'),
+                    button: FilledButton.icon(
                       key: Key('call_bid_${bid.id}'),
+                      // Тема растягивает кнопки на всю ширину: в Row это
+                      // бесконечная ширина, и карточка с телефоном пропадала.
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
                       onPressed: () => callPhone(context, bid.specialistPhone!),
                       icon: const Icon(Icons.call, size: 18),
                       label: Text(l10n.callAction),
                     ),
-                  ],
                 ),
               ),
             ],
@@ -169,6 +180,11 @@ class BidCardWidget extends StatelessWidget {
                   icon: const Icon(Icons.lock_open_outlined, size: 18),
                   label: Text(l10n.openContactsAction),
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.openContactsHint,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
             if (onChoose != null || onWrite != null) ...[
@@ -192,5 +208,44 @@ class BidCardWidget extends StatelessWidget {
     // Новый отклик появляется с движением; уже показанные при прокрутке и
     // обновлении стоят на месте.
     return FadeSlideIn(onceId: bid.id, child: card);
+  }
+}
+
+/// Телефон и кнопка звонка. При крупном шрифте кнопка уходит под номер:
+/// рядом номер рвался на три строки.
+class PhoneRow extends StatelessWidget {
+  const PhoneRow({
+    super.key,
+    required this.phone,
+    required this.phoneKey,
+    required this.button,
+  });
+
+  final String phone;
+  final Key phoneKey;
+  final Widget button;
+
+  @override
+  Widget build(BuildContext context) {
+    final number = Row(
+      children: [
+        const Icon(Icons.phone_outlined, size: 20),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            phone,
+            key: phoneKey,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+    if (MediaQuery.textScalerOf(context).scale(16) > 18) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [number, const SizedBox(height: 8), button],
+      );
+    }
+    return Row(children: [Expanded(child: number), button]);
   }
 }

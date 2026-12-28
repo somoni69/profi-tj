@@ -73,8 +73,13 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
   final String? categoryId;
   final String? query;
 
+  /// Номер последней загрузки: ответ по прежнему городу может прийти позже
+  /// ответа по новому и не должен его затереть.
+  int _generation = 0;
+
   Future<void> load() async {
-    emit(state.copyWith(loading: true));
+    final generation = ++_generation;
+    emit(state.copyWith(loading: true, loadingMore: false));
     try {
       // Города уже загружены — смена фильтра не должна тянуть их заново.
       final results = await Future.wait<Object>([
@@ -89,7 +94,7 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
       ]);
       final cities = results[0] as List<City>;
       final result = results[1] as Page<SpecialistCard>;
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loading: false,
         cities: cities,
@@ -98,13 +103,14 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
 
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
+    final generation = _generation;
     emit(state.copyWith(loadingMore: true));
     try {
       final result = await _repository.list(
@@ -113,7 +119,7 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
         query: query,
         page: state.page + 1,
       );
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loadingMore: false,
         specialists: [...state.specialists, ...result.items],
@@ -121,18 +127,15 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
         page: result.currentPage,
       ));
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
 
   Future<void> applyFilters({String? cityId}) async {
-    emit(SpecialistListState(
-      loading: true,
-      cities: state.cities,
-      specialists: state.specialists,
-      cityId: cityId,
-    ));
+    // Мастера прежнего города под новым фильтром вводили бы в заблуждение,
+    // особенно если загрузка сорвётся.
+    emit(SpecialistListState(cities: state.cities, cityId: cityId));
     await load();
   }
 }

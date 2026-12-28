@@ -17,6 +17,7 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../../chat/domain/chat_repository.dart';
+import '../../../orders/presentation/widgets/photo_viewer.dart';
 import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 import '../cubit/specialist_profile_cubit.dart';
@@ -60,8 +61,12 @@ class _SpecialistViewState extends State<_SpecialistView> {
     return false;
   }
 
+  /// Чат уже открывается: второй тап открыл бы его дважды.
+  bool _openingChat = false;
+
   Future<void> _writeMessage(BuildContext context) async {
-    if (!_requireAuth(context)) return;
+    if (_openingChat || !_requireAuth(context)) return;
+    _openingChat = true;
     final l10n = context.l10n;
     try {
       final thread = await dependencyOr<ChatRepository>(
@@ -77,6 +82,8 @@ class _SpecialistViewState extends State<_SpecialistView> {
       if (context.mounted) {
         showAppSnackBar(context, failure.localized(l10n));
       }
+    } finally {
+      _openingChat = false;
     }
   }
 
@@ -206,9 +213,11 @@ class _SpecialistViewState extends State<_SpecialistView> {
                     ),
                   ],
                 ),
-                SectionTitle(l10n.aboutSpecialist),
-                Text(card.bio),
-                SectionTitle(l10n.servicesTitle),
+                if (card.bio.trim().isNotEmpty) ...[
+                  SectionTitle(l10n.aboutSpecialist),
+                  Text(card.bio),
+                ],
+                if (card.services.isNotEmpty) SectionTitle(l10n.servicesTitle),
                 FutureBuilder<List<Category>>(
                   future: _categories,
                   builder: (context, snapshot) {
@@ -223,7 +232,9 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                       .where((c) => c.id == service.categoryId)
                                       .firstOrNull
                                       ?.nameFor(locale) ??
-                                  service.categoryId,
+                                  // Каталог ещё грузится или недоступен:
+                                  // внутренний код услуги людям не показываем.
+                                  '…',
                             ),
                             subtitle: Text(
                               priceUnitLabel(l10n, service.priceUnit),
@@ -242,18 +253,26 @@ class _SpecialistViewState extends State<_SpecialistView> {
                 if (profile.portfolio.isNotEmpty) ...[
                   SectionTitle(l10n.portfolioTitle),
                   GridView.count(
+                    // Иначе сетка сама добавляет высоту шапки: над работами
+                    // зияла пустота.
+                    padding: EdgeInsets.zero,
                     crossAxisCount: 3,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     mainAxisSpacing: 8,
                     crossAxisSpacing: 8,
                     children: [
-                      for (final photo in profile.portfolio)
-                        ClipRRect(
+                      for (final (index, photo) in profile.portfolio.indexed)
+                        PhotoThumbnail(
+                          key: Key('portfolio_photo_$index'),
+                          sources: [for (final p in profile.portfolio) p.url],
+                          index: index,
+                          child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: AppNetworkImage(
                             url: photo.url,
                             logicalWidth: 110,
+                          ),
                           ),
                         ),
                     ],
@@ -288,13 +307,15 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                           ),
                                           const SizedBox(width: 4),
                                           Text('${review.rating}'),
-                                          const Spacer(),
-                                          Text(
+                                          const SizedBox(width: 12),
+                                          Expanded(child: Text(
                                             review.clientName ?? '',
+                                            textAlign: TextAlign.end,
+                                            overflow: TextOverflow.ellipsis,
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .bodySmall,
-                                          ),
+                                          )),
                                         ],
                                       ),
                                       if (review.comment != null) ...[

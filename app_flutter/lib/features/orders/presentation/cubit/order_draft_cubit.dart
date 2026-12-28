@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +13,26 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../data/order_draft_prefs.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
+
+/// Поле черновика, у которого показывается ошибка, и шаг, где оно стоит.
+enum OrderDraftField {
+  category(0, ['category_id']),
+  title(1, ['title']),
+  description(1, ['description']),
+  photos(1, ['photos']),
+  city(2, ['city_id']),
+  district(2, ['district_id']),
+  address(2, ['address_text']),
+  date(2, ['desired_date']),
+  budget(2, ['budget_tjs']);
+
+  const OrderDraftField(this.step, this.apiKeys);
+
+  final int step;
+
+  /// Ключи `errors` в ответе 422 на `POST /orders`.
+  final List<String> apiKeys;
+}
 
 class OrderDraftState extends Equatable {
   const OrderDraftState({
@@ -30,7 +51,8 @@ class OrderDraftState extends Equatable {
     this.authRequired = false,
     this.publishedOrder,
     this.error,
-    this.validationError = false,
+    this.fieldErrors = const {},
+    this.validationAttempt = 0,
   });
 
   final int step;
@@ -50,7 +72,16 @@ class OrderDraftState extends Equatable {
   final bool authRequired;
   final Order? publishedOrder;
   final Failure? error;
-  final bool validationError;
+
+  /// Поля с ошибкой. Значение — текст сервера, null — причину знает экран
+  /// (поле не заполнено или заполнено неверно).
+  final Map<OrderDraftField, String?> fieldErrors;
+
+  /// Номер неудачной попытки уйти с шага или опубликовать. Растёт при каждом
+  /// нажатии: без него повтор не менял бы состояние, и кнопка молчала бы.
+  final int validationAttempt;
+
+  bool get validationError => fieldErrors.isNotEmpty;
 
   bool get canPublish =>
       categoryId != null &&
@@ -74,7 +105,8 @@ class OrderDraftState extends Equatable {
     bool? authRequired,
     Order? publishedOrder,
     Failure? error,
-    bool? validationError,
+    Map<OrderDraftField, String?>? fieldErrors,
+    int? validationAttempt,
   }) => OrderDraftState(
     step: step ?? this.step,
     categoryId: categoryId ?? this.categoryId,
@@ -91,7 +123,8 @@ class OrderDraftState extends Equatable {
     authRequired: authRequired ?? this.authRequired,
     publishedOrder: publishedOrder ?? this.publishedOrder,
     error: error,
-    validationError: validationError ?? this.validationError,
+    fieldErrors: fieldErrors ?? this.fieldErrors,
+    validationAttempt: validationAttempt ?? this.validationAttempt,
   );
 
   Map<String, dynamic> toDraftJson() => {
@@ -148,7 +181,8 @@ class OrderDraftState extends Equatable {
     authRequired,
     publishedOrder,
     error,
-    validationError,
+    fieldErrors,
+    validationAttempt,
   ];
 }
 
@@ -159,6 +193,9 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
 
   static const draftKey = orderDraftPrefsKey;
   static const maxPhotos = 5;
+
+  /// Потолок `budget_tjs` на сервере.
+  static const maxBudget = 99999999.99;
 
   /// Тишина после последнего изменения, по истечении которой черновик
   /// пишется в SharedPreferences одной записью за серию правок.
@@ -275,13 +312,82 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   }
 
   void setCategory(String categoryId) {
-    emit(state.copyWith(categoryId: categoryId, validationError: false));
+    emit(
+      state.copyWith(
+        categoryId: categoryId,
+        fieldErrors: _errorsWithout({OrderDraftField.category}),
+      ),
+    );
     _schedulePersist();
   }
 
   void setStep(int step) {
-    emit(state.copyWith(step: step, validationError: false));
+    emit(state.copyWith(step: step));
     _schedulePersist();
+  }
+
+  /// Ошибки без исправленных полей: остальные остаются на своих местах.
+  Map<OrderDraftField, String?> _errorsWithout(Set<OrderDraftField> fixed) => {
+    for (final MapEntry(:key, :value) in state.fieldErrors.entries)
+      if (!fixed.contains(key)) key: value,
+  };
+
+  /// Незаполненные и неверные поля. [serviceIds] и [cityIds] — то, что сейчас
+  /// есть в каталоге: черновик мог сохранить услугу, которой уже нет, а из
+  /// поиска можно прийти с целой нишей вместо услуги.
+  Set<OrderDraftField> _invalidFields({
+    Set<String>? serviceIds,
+    Set<String>? cityIds,
+  }) {
+    final category = state.categoryId;
+    final city = state.cityId;
+    final budget = parseMoney(state.budgetInput);
+    final date = state.desiredDate;
+    final now = DateTime.now();
+    return {
+      if (category == null || !(serviceIds?.contains(category) ?? true))
+        OrderDraftField.category,
+      if (state.title.trim().isEmpty) OrderDraftField.title,
+      if (state.description.trim().isEmpty) OrderDraftField.description,
+      if (city == null || !(cityIds?.contains(city) ?? true))
+        OrderDraftField.city,
+      if (date != null &&
+          date.isBefore(DateTime(now.year, now.month, now.day)))
+        OrderDraftField.date,
+      // Нечисловой бюджет раньше молча терялся: заказ уходил «договорным».
+      if (state.budgetInput.trim().isNotEmpty &&
+          (budget == null || budget < 0 || budget > maxBudget))
+        OrderDraftField.budget,
+    };
+  }
+
+  void _emitFieldErrors(Map<OrderDraftField, String?> errors) {
+    final step = errors.keys
+        .map((field) => field.step)
+        .reduce((a, b) => a < b ? a : b);
+    emit(
+      state.copyWith(
+        step: step,
+        publishing: false,
+        fieldErrors: errors,
+        validationAttempt: state.validationAttempt + 1,
+      ),
+    );
+    _schedulePersist();
+  }
+
+  /// Перейти дальше, если текущий шаг заполнен; иначе показать ошибки полей.
+  bool nextStep({Set<String>? serviceIds}) {
+    final invalid = _invalidFields(
+      serviceIds: serviceIds,
+    ).where((field) => field.step == state.step);
+    if (invalid.isNotEmpty) {
+      _emitFieldErrors({for (final field in invalid) field: null});
+      return false;
+    }
+    emit(state.copyWith(step: state.step + 1, fieldErrors: const {}));
+    _schedulePersist();
+    return true;
   }
 
   void updateDetails({String? title, String? description}) {
@@ -289,7 +395,10 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       state.copyWith(
         title: title,
         description: description,
-        validationError: false,
+        fieldErrors: _errorsWithout({
+          if (title != null) OrderDraftField.title,
+          if (description != null) OrderDraftField.description,
+        }),
       ),
     );
     _schedulePersist();
@@ -302,7 +411,12 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
   }
 
   void removePhoto(String path) {
-    emit(state.copyWith(photos: state.photos.where((p) => p != path).toList()));
+    emit(
+      state.copyWith(
+        photos: state.photos.where((p) => p != path).toList(),
+        fieldErrors: _errorsWithout({OrderDraftField.photos}),
+      ),
+    );
     _schedulePersist();
   }
 
@@ -313,6 +427,7 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     DateTime? desiredDate,
     Urgency? urgency,
     String? budgetInput,
+    bool clearDesiredDate = false,
   }) {
     final cityChanged = cityId != null && cityId != state.cityId;
     emit(
@@ -325,9 +440,25 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
         cityId: cityId ?? state.cityId,
         districtId: districtId ?? (cityChanged ? null : state.districtId),
         address: address ?? state.address,
-        desiredDate: desiredDate ?? state.desiredDate,
+        desiredDate: clearDesiredDate
+            ? null
+            : desiredDate ?? state.desiredDate,
         urgency: urgency ?? state.urgency,
         budgetInput: budgetInput ?? state.budgetInput,
+        // Правка поля не должна разблокировать кнопку, пока заказ уходит:
+        // второе нажатие с новым содержимым создало бы второй заказ.
+        publishing: state.publishing,
+        fieldErrors: _errorsWithout({
+          if (cityId != null) ...[
+            OrderDraftField.city,
+            OrderDraftField.district,
+          ],
+          if (districtId != null) OrderDraftField.district,
+          if (address != null) OrderDraftField.address,
+          if (desiredDate != null || clearDesiredDate) OrderDraftField.date,
+          if (budgetInput != null) OrderDraftField.budget,
+        }),
+        validationAttempt: state.validationAttempt,
       ),
     );
     _schedulePersist();
@@ -361,19 +492,29 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
     source.photos,
   ]);
 
-  Future<void> publish() async {
+  Future<void> publish({
+    Set<String>? serviceIds,
+    Set<String>? cityIds,
+  }) async {
     if (state.publishing) return;
     // Публикация — точка выхода из формы: сначала дописываем черновик.
     _flushPersist();
-    if (!state.canPublish) {
-      emit(state.copyWith(validationError: true));
+    final invalid = _invalidFields(serviceIds: serviceIds, cityIds: cityIds);
+    if (invalid.isNotEmpty) {
+      _emitFieldErrors({for (final field in invalid) field: null});
       return;
     }
     if (!_authCubit.state.isAuthenticated) {
       emit(state.copyWith(authRequired: true));
       return;
     }
-    emit(state.copyWith(publishing: true, authRequired: false));
+    emit(
+      state.copyWith(
+        publishing: true,
+        authRequired: false,
+        fieldErrors: const {},
+      ),
+    );
     final budget = parseMoney(state.budgetInput);
     final fingerprint = _publishFingerprint(state, budget: budget);
     // Смена аккаунта: прежний ключ чужим пользователем не переиспользуем —
@@ -416,7 +557,21 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       _persistDirty = false;
       await _prefs.remove(draftKey);
       if (isClosed) return;
-      emit(OrderDraftState(publishedOrder: order));
+      // Шаг сохраняем: пока экран уходит, под ним не должен мелькнуть первый.
+      emit(OrderDraftState(step: state.step, publishedOrder: order));
+    } on FileSystemException {
+      // Снимок из черновика система уже удалила: без перехвата кнопка
+      // крутилась бы вечно.
+      if (isClosed) return;
+      _emitFieldErrors({OrderDraftField.photos: null});
+    } on ValidationFailure catch (failure) {
+      if (isClosed) return;
+      final errors = _serverFieldErrors(failure);
+      if (errors.isEmpty) {
+        emit(state.copyWith(publishing: false, error: failure));
+      } else {
+        _emitFieldErrors(errors);
+      }
     } on Failure catch (failure) {
       // Ключ сохраняется: повтор уйдёт с тем же ключом, backend вернёт тот же
       // заказ, а не создаст второй.
@@ -424,6 +579,16 @@ class OrderDraftCubit extends Cubit<OrderDraftState> {
       emit(state.copyWith(publishing: false, error: failure));
     }
   }
+
+  /// Отказ сервера по конкретным полям — к этим же полям на экране.
+  Map<OrderDraftField, String?> _serverFieldErrors(ValidationFailure failure) =>
+      {
+        for (final field in OrderDraftField.values)
+          for (final MapEntry(:key, :value) in failure.errors.entries)
+            if (field.apiKeys.contains(key.split('.').first) &&
+                value.any((text) => text.trim().isNotEmpty))
+              field: value.firstWhere((text) => text.trim().isNotEmpty).trim(),
+      };
 
   void clearAuthRequired() => emit(state.copyWith(authRequired: false));
 

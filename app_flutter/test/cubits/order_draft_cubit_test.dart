@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/di/injection.dart';
@@ -8,6 +10,28 @@ import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.da
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/harness.dart';
+import '../support/demo/demo_orders_repository.dart';
+import '../support/demo/demo_store.dart';
+
+/// Снимок из черновика система уже удалила: так падает MultipartFile.fromFile.
+class _MissingPhotoOrders extends DemoOrdersRepository {
+  _MissingPhotoOrders(super.store);
+
+  @override
+  Future<Order> create({
+    required String categoryId,
+    required String cityId,
+    String? districtId,
+    required String title,
+    required String description,
+    double? budget,
+    String? addressText,
+    DateTime? desiredDate,
+    required Urgency urgency,
+    List<String> photoPaths = const [],
+    String? idempotencyKey,
+  }) async => throw PathNotFoundException(photoPaths.first, const OSError());
+}
 
 void main() {
   setUp(() => setupDemoDependencies());
@@ -122,6 +146,63 @@ void main() {
       await cubit.publish();
       expect(cubit.state.validationError, isTrue);
       expect(cubit.state.authRequired, isFalse);
+    });
+
+    test('каждая неудачная попытка меняет состояние и ведёт на первый шаг '
+        'с ошибкой', () async {
+      final cubit = createCubit();
+      cubit.setCategory('sub-plumber');
+      cubit.setStep(2);
+      await cubit.publish();
+      expect(cubit.state.step, 1);
+      expect(cubit.state.fieldErrors.keys, {
+        OrderDraftField.title,
+        OrderDraftField.description,
+        OrderDraftField.city,
+      });
+      final attempt = cubit.state.validationAttempt;
+      expect(cubit.nextStep(), isFalse);
+      expect(cubit.state.validationAttempt, attempt + 1);
+    });
+
+    test('услуга, которой больше нет в каталоге, дальше не пускает', () {
+      final cubit = createCubit();
+      cubit.setCategory('sub-gone');
+      expect(cubit.nextStep(serviceIds: {'sub-plumber'}), isFalse);
+      expect(cubit.state.fieldErrors, contains(OrderDraftField.category));
+      cubit.setCategory('sub-plumber');
+      expect(cubit.nextStep(serviceIds: {'sub-plumber'}), isTrue);
+      expect(cubit.state.step, 1);
+    });
+
+    test('правка места во время публикации не разблокирует кнопку', () async {
+      final cubit = createCubit();
+      fillDraft(cubit);
+      await loginDemo();
+      final publishing = cubit.publish();
+      expect(cubit.state.publishing, isTrue);
+      cubit.updatePlace(address: 'другой адрес');
+      expect(cubit.state.publishing, isTrue);
+      await publishing;
+      expect(cubit.state.publishedOrder, isNotNull);
+    });
+
+    test('удалённое с телефона фото: ошибка у фото, а не вечный спиннер', () async {
+      final cubit = OrderDraftCubit(
+        _MissingPhotoOrders(getIt<DemoStore>()),
+        getIt<AuthCubit>(),
+        getIt<SharedPreferences>(),
+      );
+      fillDraft(cubit);
+      cubit.addPhoto('/tmp/gone.jpg');
+      await loginDemo();
+      await cubit.publish();
+      expect(cubit.state.publishing, isFalse);
+      expect(cubit.state.step, 1);
+      expect(cubit.state.fieldErrors.keys, {OrderDraftField.photos});
+      cubit.removePhoto('/tmp/gone.jpg');
+      expect(cubit.state.validationError, isFalse);
+      await cubit.close();
     });
 
     test('смена города сбрасывает район', () {

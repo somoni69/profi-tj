@@ -129,8 +129,7 @@ class AppL10nRu extends AppL10n {
   String get otpInvalid => 'Неверный код';
 
   @override
-  String get otpExpired =>
-      'Код истёк. Запросите новый.';
+  String get otpExpired => 'Код истёк. Запросите новый.';
 
   @override
   String get verifyCode => 'Подтвердить';
@@ -200,6 +199,9 @@ class AppL10nRu extends AppL10n {
   String get searchNothingFound => 'Ничего не найдено';
 
   @override
+  String get searchClear => 'Очистить';
+
+  @override
   String get createOrder => 'Создать заказ';
 
   @override
@@ -225,6 +227,13 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get noSpecialists => 'В этой категории пока нет мастеров';
+
+  @override
+  String get noSpecialistsInCity =>
+      'В этом городе пока нет мастеров по этой услуге';
+
+  @override
+  String get showAllCities => 'Показать все города';
 
   @override
   String get passportVerified => 'Проверено';
@@ -334,6 +343,18 @@ class AppL10nRu extends AppL10n {
   String get orderDescriptionHint => 'Что нужно сделать, детали, материалы…';
 
   @override
+  String get orderCategoryRequired => 'Выберите услугу';
+
+  @override
+  String get orderTitleRequired => 'Напишите заголовок';
+
+  @override
+  String get orderDescriptionRequired => 'Опишите задачу';
+
+  @override
+  String get orderCityRequired => 'Выберите город';
+
+  @override
   String get addPhotos => 'Добавить фото (до 5)';
 
   @override
@@ -349,6 +370,22 @@ class AppL10nRu extends AppL10n {
   String get photoCompressed => 'Фото сжимается до 300 КБ';
 
   @override
+  String get photosUnavailable =>
+      'Часть фото больше не найдена на телефоне. Удалите их и добавьте заново';
+
+  @override
+  String get photoPickFailed =>
+      'Не удалось открыть фото. Проверьте доступ к камере и галерее';
+
+  @override
+  String openPhoto(int index, int total) {
+    return 'Открыть фото $index из $total';
+  }
+
+  @override
+  String get photoLoadFailed => 'Фото не загрузилось';
+
+  @override
   String get addressLabel => 'Адрес';
 
   @override
@@ -359,6 +396,12 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get pickDate => 'Выбрать дату';
+
+  @override
+  String get clearDate => 'Убрать дату';
+
+  @override
+  String get orderDatePast => 'Эта дата уже прошла — выберите другую';
 
   @override
   String get urgencyLabel => 'Срочность';
@@ -379,6 +422,9 @@ class AppL10nRu extends AppL10n {
   String get budgetHint => 'Например 300 (необязательно)';
 
   @override
+  String get orderBudgetInvalid => 'Введите сумму цифрами, например 300';
+
+  @override
   String get publishOrder => 'Опубликовать заказ';
 
   @override
@@ -386,6 +432,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get publishRequiresAuth => 'Для публикации нужен вход';
+
+  @override
+  String get publishAfterLogin => 'Вы вошли. Осталось опубликовать заказ';
 
   @override
   String get orderPublished => 'Заказ опубликован! Мастера скоро откликнутся.';
@@ -438,6 +487,14 @@ class AppL10nRu extends AppL10n {
   String get chooseSpecialist => 'Выбрать мастера';
 
   @override
+  String chooseSpecialistConfirm(String name) {
+    return 'Выбрать мастера $name? Вы увидите телефоны друг друга, а остальные отклики закроются. Для вас это бесплатно.';
+  }
+
+  @override
+  String get openProfile => 'Открыть анкету';
+
+  @override
   String get cancelOrder => 'Отменить заказ';
 
   @override
@@ -456,6 +513,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get openContactsAction => 'Открыть контакты';
+
+  @override
+  String get openContactsHint =>
+      'Вы и мастер увидите телефоны друг друга. Для вас это бесплатно';
 
   @override
   String get contactsOpened => 'Контакты открыты — телефон мастера доступен';
@@ -480,6 +541,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get completeOrder => 'Завершить заказ';
+
+  @override
+  String get completeOrderConfirm =>
+      'Работа выполнена? Вернуть завершённый заказ в работу нельзя.';
 
   @override
   String get orderCompleted => 'Заказ завершён';
@@ -781,9 +846,6 @@ class AppL10nRu extends AppL10n {
   @override
   String get photoAccessDenied =>
       'Нет доступа к фото. Разрешите его в настройках телефона.';
-
-  @override
-  String get photoPickFailed => 'Не удалось взять фото. Попробуйте ещё раз.';
 
   @override
   String get submitVerification => 'Отправить на проверку';

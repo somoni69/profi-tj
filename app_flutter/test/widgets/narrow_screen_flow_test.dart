@@ -374,7 +374,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('order_title_field')), findsNothing);
-      expect(find.text('Заполните обязательные поля'), findsOneWidget);
+      // Причина у самого поля, а не общее «заполните поля».
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('field_error_category')))
+            .data,
+        'Выберите услугу',
+      );
     });
   });
 

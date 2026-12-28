@@ -28,24 +28,6 @@ class MyOrdersPage extends StatelessWidget {
       appBar: LiquidGlassAppBar(
         title: Text(l10n.myOrdersTitle),
       ),
-      floatingActionButton: BlocBuilder<AuthCubit, AuthState>(
-        bloc: getIt<AuthCubit>(),
-        builder: (context, auth) {
-          if (!auth.isAuthenticated) return const SizedBox.shrink();
-          // Слот FAB не знает о нижней капсуле (extendBody) — поднимаем вручную.
-          return Padding(
-            padding: EdgeInsets.only(
-              bottom: LiquidGlassInsets.bottomBarExtent(context),
-            ),
-            child: LiquidGlassFab(
-              key: const Key('my_orders_create_button'),
-              onPressed: () => context.push('/order/create'),
-              icon: Icons.add,
-              label: Text(l10n.createOrder),
-            ),
-          );
-        },
-      ),
       body: BlocBuilder<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
         builder: (context, auth) {
@@ -62,8 +44,51 @@ class MyOrdersPage extends StatelessWidget {
   }
 }
 
-class _MyOrdersList extends StatelessWidget {
+class _MyOrdersList extends StatefulWidget {
   const _MyOrdersList();
+
+  @override
+  State<_MyOrdersList> createState() => _MyOrdersListState();
+}
+
+class _MyOrdersListState extends State<_MyOrdersList> {
+  static const _path = '/home/second';
+
+  GoRouterDelegate? _delegate;
+  bool _onTop = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final delegate = GoRouter.maybeOf(context)?.routerDelegate;
+    if (identical(delegate, _delegate)) return;
+    _delegate?.removeListener(_onRouteChanged);
+    _delegate = delegate;
+    if (delegate == null) return;
+    _onTop = _isOnTop(delegate);
+    delegate.addListener(_onRouteChanged);
+  }
+
+  @override
+  void dispose() {
+    _delegate?.removeListener(_onRouteChanged);
+    super.dispose();
+  }
+
+  bool _isOnTop(GoRouterDelegate delegate) {
+    final matches = delegate.currentConfiguration;
+    return matches.isNotEmpty && matches.last.matchedLocation == _path;
+  }
+
+  /// Вкладка живёт постоянно, и список сам не узнаёт о новом заказе: после
+  /// публикации из «+» человек видел «У вас пока нет заказов». Перечитываем
+  /// каждый раз, когда экран снова оказался сверху.
+  void _onRouteChanged() {
+    final onTop = _isOnTop(_delegate!);
+    final returned = onTop && !_onTop;
+    _onTop = onTop;
+    if (returned && mounted) context.read<MyOrdersCubit>().load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +140,12 @@ class _MyOrdersList extends StatelessWidget {
         key: const ValueKey('my-orders-empty'),
         message: l10n.noOrders,
         icon: Icons.assignment_outlined,
+        action: FilledButton.icon(
+          key: const Key('my_orders_empty_create'),
+          onPressed: () => context.push('/order/create'),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.createOrder),
+        ),
       );
     }
     return RefreshIndicator(
@@ -147,10 +178,8 @@ class _MyOrdersList extends StatelessWidget {
           final card = Card(
             child: ListTile(
               key: Key('my_order_${order.id}'),
-              onTap: () async {
-                await context.push('/order/${order.id}');
-                if (context.mounted) context.read<MyOrdersCubit>().load();
-              },
+              // Возврат обновит список сам — см. _onRouteChanged.
+              onTap: () => context.push('/order/${order.id}'),
               title: Text(order.title),
               subtitle: Text(
                 '${orderStatusLabel(l10n, order.status)}'

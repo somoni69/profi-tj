@@ -5,6 +5,31 @@ import '../../../../core/errors/failures.dart';
 import '../../domain/catalog_repository.dart';
 import '../../domain/entities.dart';
 
+/// Запрос и названия приводятся к одному виду: регистр не важен, а таджикские
+/// буквы можно набирать русской раскладкой («чустучу» находит «ҷустуҷӯ»).
+String normalizeSearch(String value) {
+  const folded = {
+    'ғ': 'г',
+    'ӣ': 'и',
+    'й': 'и',
+    'қ': 'к',
+    'ӯ': 'у',
+    'ҳ': 'х',
+    'ҷ': 'ч',
+    'ё': 'е',
+  };
+  final lower = value.toLowerCase();
+  final buffer = StringBuffer();
+  for (final char in lower.split('')) {
+    buffer.write(folded[char] ?? char);
+  }
+  // Знаки препинания и повторные пробелы на совпадение не влияют.
+  return buffer
+      .toString()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+      .trim();
+}
+
 class CatalogState extends Equatable {
   const CatalogState({
     this.loading = true,
@@ -22,12 +47,14 @@ class CatalogState extends Equatable {
 
   /// Поиск по услугам: совпадения в поддереве (ru + tg имена).
   List<Category> get searchMatches {
-    final q = query.trim().toLowerCase();
+    final q = normalizeSearch(query);
     if (q.isEmpty) return const [];
-    return flattenCategories(categories)
-        .where((c) =>
-            c.nameRu.toLowerCase().contains(q) || c.nameTg.toLowerCase().contains(q))
-        .toList();
+    // Каждое слово запроса, в любом порядке: «квартиры уборка» тоже находит.
+    final words = q.split(' ');
+    return flattenCategories(categories).where((c) {
+      final names = '${normalizeSearch(c.nameRu)} ${normalizeSearch(c.nameTg)}';
+      return words.every(names.contains);
+    }).toList();
   }
 
   CatalogState copyWith({

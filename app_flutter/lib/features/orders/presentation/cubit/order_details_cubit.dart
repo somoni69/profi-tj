@@ -123,7 +123,12 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       if (bidsLoaded) await _markBidsViewed();
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loading: false, error: failure));
+      // Обновление не удалось, а заказ уже на экране: сообщаем снекбаром.
+      emit(
+        state.order == null
+            ? state.copyWith(loading: false, error: failure)
+            : state.copyWith(loading: false, actionError: failure),
+      );
     }
   }
 

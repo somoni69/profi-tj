@@ -25,6 +25,7 @@ import '../cubit/order_details_cubit.dart';
 import '../master_bids_session.dart';
 import '../widgets/bid_card.dart';
 import '../widgets/bid_sheet.dart';
+import '../widgets/photo_viewer.dart';
 
 /// Детали заказа: описание, фото, отклики (клиент), действия по статусу.
 class OrderDetailsPage extends StatelessWidget {
@@ -47,10 +48,24 @@ class OrderDetailsPage extends StatelessWidget {
   }
 }
 
-class _OrderDetailsView extends StatelessWidget {
+class _OrderDetailsView extends StatefulWidget {
   const _OrderDetailsView({required this.orderId});
 
   final String orderId;
+
+  @override
+  State<_OrderDetailsView> createState() => _OrderDetailsViewState();
+}
+
+class _OrderDetailsViewState extends State<_OrderDetailsView> {
+  String get orderId => widget.orderId;
+
+  /// Чат уже открывается: второй тап открыл бы его дважды.
+  bool _openingChat = false;
+
+  /// Набранный отзыв живёт дольше диалога: сбой сети или случайный тап мимо
+  /// окна не должны его стирать.
+  final _reviewDraft = _ReviewDraft();
 
   /// Открыть переписку по этому заказу.
   ///
@@ -62,6 +77,8 @@ class _OrderDetailsView extends StatelessWidget {
     BuildContext context,
     String specialistId,
   ) async {
+    if (_openingChat) return;
+    _openingChat = true;
     final l10n = context.l10n;
     try {
       final thread = await dependencyOr<ChatRepository>(
@@ -79,6 +96,8 @@ class _OrderDetailsView extends StatelessWidget {
       if (context.mounted) {
         showAppSnackBar(context, failure.localized(l10n));
       }
+    } finally {
+      _openingChat = false;
     }
   }
 
@@ -113,10 +132,51 @@ class _OrderDetailsView extends StatelessWidget {
     }
   }
 
-  Future<void> _choose(BuildContext context, String bidId) async {
+  /// Подтверждение действия, которое нельзя отменить.
+  Future<bool> _confirm(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required Key confirmKey,
+  }) async {
     final l10n = context.l10n;
-    final ok = await context.read<OrderDetailsCubit>().choose(bidId);
-    if (ok && context.mounted) showAppSnackBar(context, l10n.specialistChosen, success: true);
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        insetPadding: EdgeInsets.zero,
+        scrollable: true,
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.back),
+          ),
+          FilledButton(
+            key: confirmKey,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.confirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _choose(BuildContext context, Bid bid) async {
+    final l10n = context.l10n;
+    // Выбор необратим: остальные отклики закрываются, с мастера идёт списание.
+    final confirmed = await _confirm(
+      context,
+      title: l10n.chooseSpecialist,
+      message: l10n.chooseSpecialistConfirm(bid.specialist?.name ?? ''),
+      confirmKey: const Key('confirm_choose_bid'),
+    );
+    if (!confirmed || !context.mounted) return;
+    final ok = await context.read<OrderDetailsCubit>().choose(bid.id);
+    if (ok && context.mounted) {
+      showAppSnackBar(context, l10n.specialistChosen, success: true);
+    }
   }
 
   Future<void> _openContact(BuildContext context, String bidId) async {
@@ -128,6 +188,13 @@ class _OrderDetailsView extends StatelessWidget {
   Future<void> _complete(BuildContext context) async {
     final l10n = context.l10n;
     final cubit = context.read<OrderDetailsCubit>();
+    final confirmed = await _confirm(
+      context,
+      title: l10n.completeOrder,
+      message: l10n.completeOrderConfirm,
+      confirmKey: const Key('confirm_complete_order'),
+    );
+    if (!confirmed) return;
     final ok = await cubit.complete();
     if (!ok || !context.mounted) return;
     showAppSnackBar(context, l10n.orderCompleted, success: true);
@@ -139,7 +206,7 @@ class _OrderDetailsView extends StatelessWidget {
     final cubit = context.read<OrderDetailsCubit>();
     final review = await showGlassDialog<(int, String)>(
       context: context,
-      builder: (_) => const _ReviewDialog(),
+      builder: (_) => _ReviewDialog(draft: _reviewDraft),
     );
     if (review != null) {
       final sent = await cubit.leaveReview(
@@ -191,7 +258,7 @@ class _OrderDetailsView extends StatelessWidget {
                     child: LoadingView(key: ValueKey('order-loading'), shape: SkeletonShape.details),
                   );
                 }
-                if (state.error != null && state.order == null) {
+                if (state.order == null && state.error != null) {
                   return AppStateSwitcher(
                     child: ErrorView(
                       key: const ValueKey('order-error'),
@@ -203,6 +270,14 @@ class _OrderDetailsView extends StatelessWidget {
                 final order = state.order!;
                 final user = auth.user;
                 final isOwner = user != null && order.clientId == user.id;
+                // Выбранный мастер — первым: его телефон и чат нужны до конца
+                // работы, а в общем порядке он терялся среди отклонённых.
+                final bids = [
+                  for (final bid in state.bids)
+                    if (bid.status == BidStatus.accepted) bid,
+                  for (final bid in state.bids)
+                    if (bid.status != BidStatus.accepted) bid,
+                ];
                 final address = order.addressText?.trim() ?? '';
                 final area = [
                   locale == 'tg' && order.cityNameTg.isNotEmpty
@@ -215,8 +290,15 @@ class _OrderDetailsView extends StatelessWidget {
                 // Смена состояния (спиннер → содержимое) — плавным перекрёстным
                 // затуханием, а не скачком.
                 return AppStateSwitcher(
+                  // Клиент ждёт отклики на этом экране — их нужно чем-то
+                  // подтянуть, не выходя из заказа.
+                  child: RefreshIndicator(
+                  key: const ValueKey('order-refresh'),
+                  displacement: LiquidGlassInsets.top(context) + 40,
+                  onRefresh: () => context.read<OrderDetailsCubit>().load(),
                   child: CustomScrollView(
                     key: const ValueKey('order-content'),
+                    physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
                       SliverPadding(
                         padding: LiquidGlassInsets.content(context),
@@ -314,7 +396,15 @@ class _OrderDetailsView extends StatelessWidget {
                                       itemCount: order.attachments.length,
                                       separatorBuilder: (_, _) =>
                                           const SizedBox(width: 8),
-                                      itemBuilder: (context, index) => ClipRRect(
+                                      itemBuilder: (context, index) =>
+                                          PhotoThumbnail(
+                                        key: Key('order_photo_$index'),
+                                        sources: [
+                                          for (final photo in order.attachments)
+                                            photo.url,
+                                        ],
+                                        index: index,
+                                        child: ClipRRect(
                                         borderRadius: BorderRadius.circular(12),
                                         child: SizedBox(
                                           width: 96,
@@ -323,6 +413,7 @@ class _OrderDetailsView extends StatelessWidget {
                                             url: order.attachments[index].url,
                                             logicalWidth: 96,
                                           ),
+                                        ),
                                         ),
                                       ),
                                     ),
@@ -335,13 +426,13 @@ class _OrderDetailsView extends StatelessWidget {
                               SliverList(
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) {
-                                    final bid = state.bids[index];
+                                    final bid = bids[index];
                                     return BidCardWidget(
                                       bid: bid,
                                       busy: state.busy,
                                       onChoose:
                                           order.status == OrderStatus.published
-                                              ? () => _choose(context, bid.id)
+                                              ? () => _choose(context, bid)
                                               : null,
                                       onOpenContact:
                                           (order.status == OrderStatus.published ||
@@ -353,6 +444,11 @@ class _OrderDetailsView extends StatelessWidget {
                                               ? () =>
                                                   _openContact(context, bid.id)
                                               : null,
+                                      onOpenProfile: bid.specialist == null
+                                          ? null
+                                          : () => context.push(
+                                              '/specialist/${bid.specialist!.id}',
+                                            ),
                                       onWrite: bid.specialist == null
                                           ? null
                                           : () => _writeToSpecialist(
@@ -361,7 +457,7 @@ class _OrderDetailsView extends StatelessWidget {
                                             ),
                                     );
                                   },
-                                  childCount: state.bids.length,
+                                  childCount: bids.length,
                                 ),
                               ),
                             SliverList(
@@ -470,27 +566,22 @@ class _OrderDetailsView extends StatelessWidget {
                                           : null,
                                     ),
                                   if (order.clientPhone != null) ...[
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.phone_outlined, size: 20),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            order.clientPhone!,
-                                            key: const Key('client_phone_text'),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
+                                    PhoneRow(
+                                      phone: order.clientPhone!,
+                                      phoneKey: const Key('client_phone_text'),
+                                      button:
                                         FilledButton.icon(
                                           key: const Key('call_client_button'),
+                                          // В Row ширина «на весь экран» из темы
+                                          // бесконечна, и экран ломался.
+                                          style: FilledButton.styleFrom(
+                                            minimumSize: const Size(0, 48),
+                                          ),
                                           onPressed: () =>
                                               callPhone(context, order.clientPhone!),
                                           icon: const Icon(Icons.call, size: 18),
                                           label: Text(l10n.callAction),
                                         ),
-                                      ],
                                     ),
                                     const SizedBox(height: 16),
                                   ],
@@ -502,6 +593,7 @@ class _OrderDetailsView extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
                   ),
                 );
               },
@@ -665,16 +757,25 @@ class _RespondSection extends StatelessWidget {
   }
 }
 
+class _ReviewDraft {
+  int rating = 5;
+  String comment = '';
+}
+
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog();
+  const _ReviewDialog({required this.draft});
+
+  final _ReviewDraft draft;
 
   @override
   State<_ReviewDialog> createState() => _ReviewDialogState();
 }
 
 class _ReviewDialogState extends State<_ReviewDialog> {
-  int _rating = 5;
-  final _commentController = TextEditingController();
+  late int _rating = widget.draft.rating;
+  late final _commentController = TextEditingController(
+    text: widget.draft.comment,
+  );
 
   @override
   void dispose() {
@@ -688,6 +789,8 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
       insetPadding: EdgeInsets.zero,
+      // С клавиатурой и крупным шрифтом содержимое не помещается.
+      scrollable: true,
       title: Text(l10n.leaveReview),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -703,7 +806,11 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                     i <= _rating ? Icons.star : Icons.star_border,
                     color: scheme.secondary,
                   ),
-                  onPressed: () => setState(() => _rating = i),
+                  tooltip: '$i / 5',
+                  onPressed: () => setState(() {
+                    _rating = i;
+                    widget.draft.rating = i;
+                  }),
                 ),
             ],
           ),
@@ -711,6 +818,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             key: const Key('review_comment_field'),
             controller: _commentController,
             maxLines: 3,
+            // Предел сервера.
+            maxLength: 2000,
+            onChanged: (value) => widget.draft.comment = value,
             decoration: InputDecoration(labelText: l10n.reviewComment),
           ),
         ],

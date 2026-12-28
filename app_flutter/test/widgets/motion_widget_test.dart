@@ -135,7 +135,16 @@ void main() {
       expect(opacities.first.opacity, lessThan(1.0));
 
       await tester.pumpAndSettle();
-      expect(find.text('Сантехника и электрика'), findsOneWidget);
+      // Ниша найдена сама и подписана под своей услугой «Сантехник».
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is ListTile &&
+              w.title is Text &&
+              (w.title! as Text).data == 'Сантехника и электрика',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
