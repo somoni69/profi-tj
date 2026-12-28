@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders\Services;
 
+use App\Enums\BidStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\IdempotencyRecord;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderBid;
 use BackedEnum;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -159,6 +162,36 @@ class IdempotencyStore
             $this->assertSameFingerprint($existing, $operation, $payload, $fingerprint);
 
             return new IdempotentCall(true, $existing->http_status, $existing->response_body ?? []);
+        }
+    }
+
+    /**
+     * Стереть сохранённые ответы с данными удалённого аккаунта: его собственные
+     * (телефон, адрес и координаты заказа, текст отклика) и ответы open-contact
+     * его клиентов — в них телефон мастера.
+     *
+     * Второго списания это не открывает: по открытому контакту защищают статус
+     * отклика и строка ledger, а не эта запись.
+     */
+    public function forgetDeletedAccount(string $userId): void
+    {
+        IdempotencyRecord::query()->where('user_id', $userId)->delete();
+
+        $openedBids = OrderBid::query()
+            ->where('specialist_id', $userId)
+            ->whereIn('status', [BidStatus::ContactsExchanged, BidStatus::Accepted]);
+
+        $clientIds = Order::query()
+            ->whereIn('id', (clone $openedBids)->select('order_id'))
+            ->select('client_id');
+
+        // Id списком, а не подзапросом: на PostgreSQL text из json не
+        // сравнивается с uuid-колонкой.
+        foreach ($openedBids->pluck('id')->chunk(500) as $bidIds) {
+            IdempotencyRecord::query()
+                ->whereIn('user_id', $clientIds)
+                ->whereIn('response_body->data->id', $bidIds->values()->all())
+                ->delete();
         }
     }
 

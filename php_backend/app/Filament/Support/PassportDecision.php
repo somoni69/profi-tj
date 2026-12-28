@@ -172,8 +172,13 @@ final class PassportDecision
      *
      * @param  array<string, mixed>  $data
      */
-    private static function notify(User $user, string $type, string $title, string $body, array $data = []): void
+    private static function notify(?User $user, string $type, string $title, string $body, array $data = []): void
     {
+        // Аккаунт удалён, пока заявка ждала решения: сообщать некому.
+        if ($user === null) {
+            return;
+        }
+
         app(NotificationFeed::class)->record($user, $type, $title, $body, $data);
 
         if (! app()->bound(PushNotifierInterface::class)) {

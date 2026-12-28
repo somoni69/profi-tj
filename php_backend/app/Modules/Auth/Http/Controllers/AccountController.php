@@ -49,7 +49,7 @@ class AccountController
 
     public function updateFcmToken(UpdateFcmTokenRequest $request): Response
     {
-        $request->user()->update(['fcm_token' => $request->validated('fcm_token')]);
+        $this->accounts->updateFcmToken($request->user(), $request->validated('fcm_token'));
 
         return response()->noContent();
     }

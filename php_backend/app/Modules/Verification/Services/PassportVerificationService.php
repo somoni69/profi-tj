@@ -7,12 +7,14 @@ namespace App\Modules\Verification\Services;
 use App\Enums\VerificationStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Verification\Models\PassportVerification;
+use App\Support\Media\StoredFiles;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * KYC-верификация паспорта (wave-2, агент H).
@@ -41,16 +43,8 @@ class PassportVerificationService
     {
         $existing = $this->latestFor($user);
 
-        if ($existing !== null && $existing->status === VerificationStatus::Pending) {
-            throw ValidationException::withMessages([
-                'passport' => 'Документы уже на проверке.',
-            ]);
-        }
-
-        if ($existing !== null && $existing->status === VerificationStatus::Approved) {
-            throw ValidationException::withMessages([
-                'passport' => 'Паспорт уже проверен.',
-            ]);
+        if ($existing !== null) {
+            $this->assertCanResubmit($existing);
         }
 
         $disk = Storage::disk('private_kyc');
@@ -74,13 +68,23 @@ class PassportVerificationService
             ]);
         }
 
-        $oldKeys = $existing !== null
-            ? array_filter([$existing->passport_front_s3_key, $existing->passport_selfie_s3_key])
-            : [];
+        /** @var list<string> $oldKeys */
+        $oldKeys = [];
 
         try {
-            $result = DB::transaction(function () use ($user, $existing, $frontKey, $selfieKey): PassportVerification {
+            $result = DB::transaction(function () use ($user, $existing, $frontKey, $selfieKey, &$oldKeys): PassportVerification {
                 if ($existing !== null) {
+                    // Повторная проверка под блокировкой: параллельная подача
+                    // могла уже записать свои фото. Перезаписав её ключи, мы
+                    // оставили бы те фото в бакете навсегда.
+                    $existing = PassportVerification::query()->whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                    $this->assertCanResubmit($existing);
+
+                    $oldKeys = array_values(array_filter([
+                        $existing->passport_front_s3_key,
+                        $existing->passport_selfie_s3_key,
+                    ]));
+
                     $existing->update([
                         'passport_front_s3_key' => $frontKey,
                         'passport_selfie_s3_key' => $selfieKey,
@@ -116,9 +120,7 @@ class PassportVerificationService
 
         // Старые фото удаляем ТОЛЬКО после коммита (аудит M13): иначе сбой
         // БД оставлял запись со ссылками на уже удалённые файлы.
-        if ($oldKeys !== []) {
-            $disk->delete($oldKeys);
-        }
+        StoredFiles::delete('private_kyc', $oldKeys);
 
         return $result;
     }
@@ -181,7 +183,12 @@ class PassportVerificationService
             return;
         }
 
-        Storage::disk('private_kyc')->delete($keys);
+        // Диск настроен с throw = false: отказ бакета приходит как false. Ключи
+        // стираем только после настоящего удаления, иначе фото паспорта уже
+        // никто не найдёт. Исключение нужно очереди: по нему она повторит.
+        if (! Storage::disk('private_kyc')->delete($keys)) {
+            throw new RuntimeException('private_kyc не удалил фото удалённого аккаунта.');
+        }
 
         PassportVerification::query()
             ->where('user_id', $userId)
@@ -189,6 +196,19 @@ class PassportVerificationService
                 'passport_front_s3_key' => null,
                 'passport_selfie_s3_key' => null,
             ]);
+    }
+
+    private function assertCanResubmit(PassportVerification $verification): void
+    {
+        $message = match ($verification->status) {
+            VerificationStatus::Pending => 'Документы уже на проверке.',
+            VerificationStatus::Approved => 'Паспорт уже проверен.',
+            VerificationStatus::Rejected => null,
+        };
+
+        if ($message !== null) {
+            throw ValidationException::withMessages(['passport' => $message]);
+        }
     }
 
     private function latestFor(User $user): ?PassportVerification

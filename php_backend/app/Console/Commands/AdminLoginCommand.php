@@ -8,6 +8,7 @@ use App\Enums\AdminRole;
 use App\Modules\Auth\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Учётка админки с логином и паролем. Пароль генерируется здесь и печатается
@@ -56,7 +57,9 @@ class AdminLoginCommand extends Command
         $user->tokens()->delete();
 
         $this->info("Логин:  {$login}");
-        $this->line('Пароль: '.$password, 'info');
+        // Без разметки: «\<», «\>» и «\» в конце пароля консоль приняла бы за
+        // экранирование тегов и напечатала бы другой пароль.
+        $this->output->writeln('Пароль: '.$password, OutputInterface::OUTPUT_RAW);
         $this->warn('Сохраните пароль сейчас: второй раз он не показывается.');
 
         return self::SUCCESS;

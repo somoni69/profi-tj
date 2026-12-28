@@ -37,6 +37,25 @@ class AccountService
     }
 
     /**
+     * Токен FCM принадлежит устройству: на нём работает тот, кто вошёл
+     * последним. У прежнего владельца токен снимаем: выход без сети или
+     * истёкшая сессия его не стирают, и чужие push приходили бы сюда.
+     */
+    public function updateFcmToken(User $user, ?string $token): void
+    {
+        DB::transaction(function () use ($user, $token): void {
+            if ($token !== null) {
+                User::query()
+                    ->where('fcm_token', $token)
+                    ->whereKeyNot($user->id)
+                    ->update(['fcm_token' => null]);
+            }
+
+            $user->update(['fcm_token' => $token]);
+        }, 3);
+    }
+
+    /**
      * Анонимизация + softDelete + отзыв всех токенов. Идемпотентно:
      * повторный вызов для уже удалённого аккаунта — no-op (аудит B-L8).
      *
