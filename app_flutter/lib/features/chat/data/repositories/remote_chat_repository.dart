@@ -36,7 +36,7 @@ class RemoteChatRepository implements ChatRepository {
         .map((e) => ChatMessageModel.fromJson(e).toEntity())
         .toList();
     // Сервер отдаёт свежие сверху (desc), UI рендерит старые→новые.
-    messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    messages.sort(compareChatMessages);
     final meta = body['meta'];
     return pageFrom(
       messages,

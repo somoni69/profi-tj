@@ -73,6 +73,33 @@ class ChatListCubit extends Cubit<ChatListState> {
     }
   }
 
+  /// Тихое обновление первой страницы: непрочитанные и последнее сообщение.
+  /// Сбой не показываем — человек его не запрашивал, список остаётся прежним.
+  Future<void> refresh() async {
+    if (state.loading) return;
+    // Прошлая загрузка не удалась: тихо обновлять нечего.
+    if (state.error != null && state.threads.isEmpty) return load();
+    final generation = _generation;
+    try {
+      final result = await _repository.threads();
+      if (isClosed || generation != _generation) return;
+      final fresh = {for (final thread in result.items) thread.id};
+      final paged = state.page > result.currentPage;
+      emit(state.copyWith(
+        // Догруженные страницы оставляем: прокрутка не должна прыгать.
+        threads: [
+          ...result.items,
+          if (paged)
+            ...state.threads.where((thread) => !fresh.contains(thread.id)),
+        ],
+        hasMore: paged ? state.hasMore : result.hasMore,
+        page: paged ? state.page : result.currentPage,
+      ));
+    } on Failure {
+      // Следующий возврат на экран повторит запрос.
+    }
+  }
+
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
     final generation = _generation;
@@ -80,9 +107,14 @@ class ChatListCubit extends Cubit<ChatListState> {
     try {
       final result = await _repository.threads(page: state.page + 1);
       if (isClosed || generation != _generation) return;
+      // Новое сообщение сдвигает страницы: чат с прошлой придёт ещё раз.
+      final shown = {for (final thread in state.threads) thread.id};
       emit(state.copyWith(
         loadingMore: false,
-        threads: [...state.threads, ...result.items],
+        threads: [
+          ...state.threads,
+          ...result.items.where((thread) => !shown.contains(thread.id)),
+        ],
         hasMore: result.hasMore,
         page: result.currentPage,
       ));

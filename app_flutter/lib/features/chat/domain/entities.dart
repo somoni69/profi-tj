@@ -62,6 +62,13 @@ class ChatThread extends Equatable {
   ];
 }
 
+/// Порядок переписки: старые → новые. Время с сервера приходит с точностью до
+/// секунды, поэтому сообщения одной секунды различает id (UUID v7 растёт).
+int compareChatMessages(ChatMessage a, ChatMessage b) {
+  final byTime = a.createdAt.compareTo(b.createdAt);
+  return byTime != 0 ? byTime : a.id.compareTo(b.id);
+}
+
 class ChatMessage extends Equatable {
   const ChatMessage({
     required this.id,
