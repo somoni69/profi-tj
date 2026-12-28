@@ -164,91 +164,27 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
-  testWidgets('паспорт: оба снимка в форме, копий на диске нет', (
-    tester,
-  ) async {
-    final passport = photo('scaled_passport.jpg');
-    final original = photo('original.jpg');
-    final gallery = Directory(
-      '${cache.path}/0f8fad5b-d9cb-469f-a165-70867728950e',
-    )..createSync();
-    final copy = File('${gallery.path}/selfie.jpg')..writeAsBytesSync([1]);
-    final selfie = photo('scaled_selfie.jpg');
-    final app = await launch(
-      tester,
-      role: 'specialist',
-      prefs: {
-        'photo_request': _request('selfie', data: {'passport': passport.path}),
-        'kyc_files': [passport.path],
-      },
-      found: selfie.path,
-    );
-
-    expect(app.location, '/verification');
-    expect(find.text(ru.attachBothPhotos), findsNothing);
-    expect(original.existsSync(), isFalse);
-    expect(copy.existsSync(), isFalse);
-    expect(passport.existsSync(), isTrue);
-
-    // Ушли с формы — документов на телефоне не осталось.
-    app.router.pop();
-    await app.settle();
-    await app.settleIo();
-    await app.settleIo();
-    expect(passport.existsSync(), isFalse);
-    expect(selfie.existsSync(), isFalse);
-    expect(getIt<SharedPreferences>().getStringList('kyc_files'), isEmpty);
-  });
-
-  testWidgets('выбор паспорта из галереи: исходника на диске не остаётся', (
-    tester,
-  ) async {
-    final order = photo('draft.jpg')
-      ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 1)));
-    final app = await launch(tester, role: 'specialist', prefs: const {});
-    final copy = photo('original.jpg');
-    final path = FakePicker.install();
-    await app.open('/verification');
-    await app.tap('passport_gallery_button');
-    for (var i = 0; i < 3; i++) {
-      await app.settleIo();
-    }
-    expect(copy.existsSync(), isFalse);
-    expect(File(path).existsSync(), isTrue);
-    // Снимки черновика заказа лежат там же, их уборка не касается.
-    expect(order.existsSync(), isTrue);
-  });
-
   for (final (name, owner, age) in [
     ('чужой', 'u-2', const Duration(minutes: 1)),
     ('старый', 'u-1', const Duration(hours: 2)),
   ]) {
-    testWidgets('$name снимок паспорта стирается и никуда не попадает', (
-      tester,
-    ) async {
-      final passport = photo('scaled_passport.jpg');
-      final selfie = photo('scaled_selfie.jpg');
+    testWidgets('$name снимок стирается и никуда не попадает', (tester) async {
+      final lost = photo('scaled_1.jpg');
       final app = await launch(
         tester,
         role: 'specialist',
         prefs: {
-          'photo_request': _request(
-            'selfie',
-            owner: owner,
-            age: age,
-            data: {'passport': passport.path},
-          ),
-          'kyc_files': [passport.path],
+          'photo_request': _request('portfolio', owner: owner, age: age),
         },
-        found: selfie.path,
+        found: lost.path,
       );
       expect(app.location, '/home/main');
-      expect(passport.existsSync(), isFalse);
-      expect(selfie.existsSync(), isFalse);
+      expect(lost.existsSync(), isFalse);
+      expect(server.portfolio, hasLength(1));
     });
   }
 
-  testWidgets('снимка паспорта система не вернула: форма и объяснение', (
+  testWidgets('запись о съёмке прежней версии приложения запуску не мешает', (
     tester,
   ) async {
     final app = await launch(
@@ -256,60 +192,42 @@ void main() {
       role: 'specialist',
       prefs: {'photo_request': _request('passport')},
     );
-    expect(app.location, '/verification');
-    expect(
-      find.text(ru.photosLost),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('приложение закрыли с открытой формой: снимки стёрты', (
-    tester,
-  ) async {
-    final passport = photo('scaled_passport.jpg');
-    final app = await launch(
-      tester,
-      role: 'specialist',
-      prefs: {
-        'kyc_files': [passport.path],
-      },
-    );
     expect(app.location, '/home/main');
-    expect(passport.existsSync(), isFalse);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('запись о съёмке делается до открытия камеры', (tester) async {
-    server = FakeServer(role: 'specialist');
-    await setupServerDependencies(server);
+  testWidgets('запись о съёмке делается до открытия галереи', (tester) async {
+    server = FakeServer();
+    await setupServerDependencies(
+      server,
+      prefs: {'onboarding_done': true, 'order_draft': '{"step":1}'},
+    );
     getIt
       ..unregister<ImagePickerService>()
       ..registerSingleton<ImagePickerService>(_Killed());
     final app = await AppDriver.start(tester);
-    await app.open('/verification');
-    await app.tap('passport_camera_button');
+    await app.open('/order/create');
+    await app.tap('add_photo_button');
     final saved = getIt<SharedPreferences>().getString('photo_request')!;
-    expect(saved, contains('"target":"passport"'));
+    expect(saved, contains('"target":"order"'));
     expect(saved, contains('"owner":"u-1"'));
   });
 
-  testWidgets('вернулись из камеры как обычно: записи не остаётся', (
+  testWidgets('вернулись из галереи как обычно: записи не остаётся', (
     tester,
   ) async {
-    server = FakeServer(role: 'specialist');
-    await setupServerDependencies(server);
+    server = FakeServer();
+    await setupServerDependencies(
+      server,
+      prefs: {'onboarding_done': true, 'order_draft': '{"step":1}'},
+    );
     FakePicker.install();
     final app = await AppDriver.start(tester);
-    await app.open('/verification');
-    await app.tap('passport_camera_button');
+    await app.open('/order/create');
+    await app.tap('add_photo_button');
     await app.settleIo();
-    expect(
-      getIt<SharedPreferences>().getString('photo_request'),
-      isNull,
-    );
-    expect(
-      getIt<SharedPreferences>().getStringList('kyc_files'),
-      hasLength(1),
-    );
+    expect(find.byKey(const Key('draft_photo_0')), findsOneWidget);
+    expect(getIt<SharedPreferences>().getString('photo_request'), isNull);
   });
 
   testWidgets('настоящий запуск приложения разбирает прерванную съёмку', (

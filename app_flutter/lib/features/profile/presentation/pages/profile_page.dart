@@ -32,6 +32,13 @@ class ProfilePage extends StatelessWidget {
         MaterialPageRoute<void>(builder: (_) => const ChatsPage()),
       );
 
+  /// Первое включение роли мастера, а не повторное и не вход в аккаунт, где
+  /// она уже включена.
+  static bool _becameMaster(AuthState previous, AuthState current) =>
+      previous.pendingRole == UserRole.specialist &&
+      previous.user?.isSpecialistActivated == false &&
+      current.user?.isSpecialistActivated == true;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -40,14 +47,29 @@ class ProfilePage extends StatelessWidget {
       appBar: LiquidGlassAppBar(
         title: Text(l10n.profileTitle),
       ),
-      body: BlocListener<AuthCubit, AuthState>(
-        bloc: getIt<AuthCubit>(),
-        listenWhen: (previous, current) =>
-            previous.user?.activeRole == UserRole.client &&
-            current.user?.activeRole == UserRole.specialist,
-        // Вкладки сменились молча: первый раз непонятно, где теперь заказы.
-        listener: (context, _) =>
-            showAppSnackBar(context, l10n.roleSpecialistOn, success: true),
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<AuthCubit, AuthState>(
+            bloc: getIt<AuthCubit>(),
+            listenWhen: (previous, current) =>
+                previous.user?.activeRole == UserRole.client &&
+                current.user?.activeRole == UserRole.specialist &&
+                !_becameMaster(previous, current),
+            // Вкладки сменились молча: непонятно, где теперь заказы.
+            listener: (context, _) =>
+                showAppSnackBar(context, l10n.roleSpecialistOn, success: true),
+          ),
+          BlocListener<AuthCubit, AuthState>(
+            bloc: getIt<AuthCubit>(),
+            listenWhen: _becameMaster,
+            // Сначала соцсети для знака «Проверено», а где заказы — после них.
+            listener: (context, _) async {
+              await context.push('/verification?first=1');
+              if (!context.mounted) return;
+              showAppSnackBar(context, l10n.roleSpecialistOn, success: true);
+            },
+          ),
+        ],
         child: BlocConsumer<AuthCubit, AuthState>(
         bloc: getIt<AuthCubit>(),
         listener: (context, state) {

@@ -15,6 +15,9 @@ class WebhookQuarantine extends Model
 {
     use HasVersion7Uuids;
 
+    /** Инвойс завис в pending: брошенное пополнение, а не расхождение платежа. */
+    public const REASON_PENDING_TIMEOUT = 'pending_timeout';
+
     protected $table = 'payment_webhook_quarantines';
 
     protected $fillable = [

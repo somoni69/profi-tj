@@ -171,11 +171,6 @@ class Walk {
       if (visitor.index >= Visitor.newMaster.index) {
         store.switchRole(UserRole.specialist);
       }
-      if (visitor == Visitor.newMaster) {
-        store.currentUser = store.currentUser!.copyWith(
-          isSpecialistActivated: false,
-        );
-      }
       await auth.onLoggedIn(
         AuthSession(
           token: session.token,
@@ -533,20 +528,21 @@ class Walk {
   }
 
   Future<void> _newMaster() async {
-    await look('лента закрыта');
-    await open('/verification');
-    await look('проверка');
-    await tap('passport_gallery_button');
-    await tap('selfie_gallery_button');
-    await look('проверка, фото выбраны');
-    await tap('submit_verification_button');
-    await look('проверка идёт');
+    await look('лента нового мастера');
+    await open('/verification?first=1');
+    await look('знак, первый шаг');
+    await tap('socials_save_button');
+    await look('знак, соцсети не указаны');
+    await type('instagram_field', 'usto.karim');
+    await type('telegram_field', 'usto_karim');
+    await tap('socials_save_button');
+    await look('знак получен');
     await waitSnackBar();
-    store.verification = const VerificationInfo(
-      status: VerificationStatus.rejected,
-      rejectionReason: 'Фото размыто',
+    store.socials = const SocialLinks(
+      instagram: 'usto.karim',
+      revokedReason: 'Профиль принадлежит другому человеку',
     );
     await open('/verification');
-    await look('проверка отклонена');
+    await look('знак снят');
   }
 }

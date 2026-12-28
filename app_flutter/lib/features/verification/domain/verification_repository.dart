@@ -1,11 +1,11 @@
 import 'entities.dart';
 
 abstract interface class VerificationRepository {
-  Future<VerificationInfo> status();
+  Future<SocialLinks> socials();
 
-  /// Фото паспорта + селфи → private_kyc, статус pending.
-  Future<VerificationInfo> submit({
-    required String passportPhotoPath,
-    required String selfiePhotoPath,
+  /// Имя, @имя или ссылка на профиль; null убирает соцсеть.
+  Future<SocialLinks> saveSocials({
+    required String? instagram,
+    required String? telegram,
   });
 }

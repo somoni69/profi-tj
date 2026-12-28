@@ -18,6 +18,7 @@ use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
 use App\Modules\Chat\DTOs\BidChat;
 use App\Modules\Orders\Events\OrderPublished;
+use App\Modules\Orders\Exceptions\ContactPaymentFailedException;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderAttachment;
@@ -137,6 +138,28 @@ class OrderService
     }
 
     /**
+     * Удалить загруженные фото, на которые не ссылается ни одно вложение:
+     * внешняя транзакция откатилась уже после create(). Best-effort.
+     *
+     * @param  list<string>  $keys
+     */
+    public function discardOrphanPhotos(array $keys): void
+    {
+        if ($keys === []) {
+            return;
+        }
+
+        rescue(function () use ($keys): void {
+            $attached = OrderAttachment::query()->whereIn('s3_key', $keys)->pluck('s3_key')->all();
+            $orphans = array_values(array_diff($keys, $attached));
+
+            if ($orphans !== []) {
+                Storage::disk('public_media')->delete($orphans);
+            }
+        });
+    }
+
+    /**
      * Платный отклик мастера. Списывает lead_price через WalletService,
      * создаёт OrderBid, открывает чат, пуш клиенту.
      *
@@ -235,6 +258,24 @@ class OrderService
     }
 
     /**
+     * Владелец просмотрел отклики: sent → viewed_by_client. Возвращает число
+     * отмеченных.
+     */
+    public function markBidsViewed(Order $order): int
+    {
+        return DB::transaction(function () use ($order): int {
+            // Сначала заказ, потом отклики — тот же порядок, что в choose() и
+            // cancel(): обратный порядок даёт взаимную блокировку.
+            Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            return OrderBid::query()
+                ->where('order_id', $order->id)
+                ->where('status', BidStatus::Sent)
+                ->update(['status' => BidStatus::ViewedByClient]);
+        }, 3);
+    }
+
+    /**
      * Клиент выбрал мастера: заказ in_progress, bid accepted (контакты открыты),
      * остальные rejected, пуши выбранному и отклонённым мастерам.
      *
@@ -261,51 +302,57 @@ class OrderService
         // адресатов пуша из БД уже не восстановить.
         $rejectedBids = collect();
 
-        DB::transaction(function () use ($order, $bid, &$rejectedBids): void {
-            /** @var Order $locked */
-            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+        try {
+            DB::transaction(function () use ($order, $bid, &$rejectedBids): void {
+                /** @var Order $locked */
+                $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            // Перепроверка ПОД блокировкой (аудит H3): параллельный choose()
-            // мог уже закрыть заказ, пока эта транзакция ждала блокировку.
-            if ($locked->status !== OrderStatus::Published) {
-                throw ValidationException::withMessages(['order' => 'Выбрать мастера можно только в опубликованном заказе.']);
-            }
+                // Перепроверка ПОД блокировкой (аудит H3): параллельный choose()
+                // мог уже закрыть заказ, пока эта транзакция ждала блокировку.
+                if ($locked->status !== OrderStatus::Published) {
+                    throw ValidationException::withMessages(['order' => 'Выбрать мастера можно только в опубликованном заказе.']);
+                }
 
-            /** @var OrderBid $lockedBid */
-            $lockedBid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
+                /** @var OrderBid $lockedBid */
+                $lockedBid = OrderBid::query()->whereKey($bid->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($lockedBid->status, [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::ContactsExchanged], true)) {
-                throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
-            }
+                if (! in_array($lockedBid->status, [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::ContactsExchanged], true)) {
+                    throw ValidationException::withMessages(['bid_id' => 'Отклик уже обработан.']);
+                }
 
-            // Заблокированного или удалённого мастера выбрать нельзя.
-            $this->assertSpecialistAvailable($bid);
+                // Заблокированного или удалённого мастера выбрать нельзя.
+                $this->assertSpecialistAvailable($bid);
 
-            if ($lockedBid->status !== BidStatus::ContactsExchanged) {
-                $this->chargeContactOpen($locked, $lockedBid);
-            }
+                if ($lockedBid->status !== BidStatus::ContactsExchanged) {
+                    $this->chargeContactOpen($locked, $lockedBid);
+                }
 
-            $locked->forceFill([
-                'status' => OrderStatus::InProgress,
-                'chosen_specialist_id' => $lockedBid->specialist_id,
-            ])->save();
+                $locked->forceFill([
+                    'status' => OrderStatus::InProgress,
+                    'chosen_specialist_id' => $lockedBid->specialist_id,
+                ])->save();
 
-            $lockedBid->forceFill(['status' => BidStatus::Accepted])->save();
+                $lockedBid->forceFill(['status' => BidStatus::Accepted])->save();
 
-            $rejectedBids = OrderBid::query()
-                ->where('order_id', $locked->id)
-                ->whereKeyNot($lockedBid->id)
-                ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
-                ->get(['id', 'specialist_id']);
+                $rejectedBids = OrderBid::query()
+                    ->where('order_id', $locked->id)
+                    ->whereKeyNot($lockedBid->id)
+                    ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
+                    ->get(['id', 'specialist_id']);
 
-            // Только ещё не открытые отклики → rejected. ContactsExchanged
-            // не трогаем: иначе cancel вернёт деньги за уже открытый контакт.
-            OrderBid::query()
-                ->where('order_id', $locked->id)
-                ->whereKeyNot($lockedBid->id)
-                ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
-                ->update(['status' => BidStatus::Rejected]);
-        }, 3);
+                // Только ещё не открытые отклики → rejected. ContactsExchanged
+                // не трогаем: иначе cancel вернёт деньги за уже открытый контакт.
+                OrderBid::query()
+                    ->where('order_id', $locked->id)
+                    ->whereKeyNot($lockedBid->id)
+                    ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient])
+                    ->update(['status' => BidStatus::Rejected]);
+            }, 3);
+        } catch (ContactPaymentFailedException $e) {
+            $this->notifyContactPaymentFailed($e->bid, $order);
+
+            throw $e;
+        }
 
         $specialist = $bid->specialist;
         if ($specialist !== null) {
@@ -348,7 +395,13 @@ class OrderService
      */
     public function openContact(User $client, Order $order, string $bidId): OrderBid
     {
-        $exchange = $this->exchangeContacts($client, $order, $bidId);
+        try {
+            $exchange = $this->exchangeContacts($client, $order, $bidId);
+        } catch (ContactPaymentFailedException $e) {
+            $this->notifyContactPaymentFailed($e->bid, $order);
+
+            throw $e;
+        }
 
         if ($exchange['changed']) {
             $this->notifyContactOpened($exchange['bid'], $order);
@@ -359,6 +412,8 @@ class OrderService
 
     /**
      * Списание за открытие контакта и смена статуса. Пуш — после коммита.
+     * ContactPaymentFailedException: мастера предупреждает вызывающий, когда
+     * откатится его внешняя транзакция (notifyContactPaymentFailed).
      *
      * @return array{bid: OrderBid, changed: bool}
      */
@@ -421,7 +476,9 @@ class OrderService
      */
     private function chargeContactOpen(Order $order, OrderBid $bid): void
     {
-        $pricing = $this->catalog->pricing($order->category_id);
+        // Категорию могли отключить уже после публикации: живой заказ клиент
+        // всё равно должен довести до конца.
+        $pricing = $this->catalog->pricingForExistingOrder($order->category_id);
 
         if ($pricing === null) {
             throw ValidationException::withMessages(['order' => 'Категория заказа недоступна.']);
@@ -445,10 +502,35 @@ class OrderService
         } catch (InsufficientBalanceException) {
             // Списание идёт с кошелька МАСТЕРА, а вызывает его КЛИЕНТ
             // (аудит M4): 402 «пополните кошелёк» он исправить не может.
-            throw ValidationException::withMessages([
-                'bid_id' => 'Мастер не может оплатить открытие контакта: на его балансе недостаточно средств.',
-            ]);
+            throw ContactPaymentFailedException::forBid($bid);
         }
+    }
+
+    /**
+     * Мастеру не хватило денег на открытие контакта: иначе он не узнает, что
+     * теряет заказ. Вызывать после отката транзакции, запись внутри неё стёрлась бы.
+     *
+     * Ключ — отклик и день: повторные нажатия клиента не спамят, а завтрашняя
+     * попытка напомнит ещё раз. Best-effort: ответ клиенту остаётся 422.
+     */
+    public function notifyContactPaymentFailed(OrderBid $bid, Order $order): void
+    {
+        rescue(function () use ($bid, $order): void {
+            $specialist = $bid->specialist;
+
+            if ($specialist === null) {
+                return;
+            }
+
+            $this->notify(
+                $specialist,
+                'contact_payment_failed',
+                ['Пополните баланс', "Клиент хочет выбрать вас для заказа «{$order->title}», но на балансе не хватает денег на открытие контакта. Пополните баланс."],
+                ['Тавозунро пур кунед', "Фармоишдиҳанда мехоҳад шуморо барои фармоиши «{$order->title}» интихоб кунад, аммо маблағи тавозун барои кушодани тамос намерасад. Тавозунро пур кунед."],
+                ['order_id' => $order->id, 'bid_id' => $bid->id],
+                dedupeKey: "bid:{$bid->id}:contact_payment_failed:".now()->toDateString(),
+            );
+        });
     }
 
     public function notifyContactOpened(OrderBid $bid, Order $order): void
@@ -588,6 +670,9 @@ class OrderService
             $refundable = OrderBid::query()
                 ->where('order_id', $locked->id)
                 ->whereIn('status', [BidStatus::Sent, BidStatus::ViewedByClient, BidStatus::Rejected])
+                // Кошельки блокируются по одному: общий порядок исключает взаимную
+                // блокировку двух отмен с одними и теми же мастерами.
+                ->orderBy('specialist_id')
                 ->get();
 
             foreach ($refundable as $bid) {

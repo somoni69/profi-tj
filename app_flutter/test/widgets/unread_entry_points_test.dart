@@ -283,26 +283,6 @@ void main() {
       expect(dotIn(bar), findsOneWidget);
     });
 
-    testWidgets('мастер без проверки паспорта тоже видит колокольчик', (
-      tester,
-    ) async {
-      await configure();
-      final store = getIt<DemoStore>();
-      final user = store
-          .login('+992901234567')
-          .user
-          .copyWith(activeRole: UserRole.specialist);
-      await getIt<AuthCubit>().onLoggedIn(
-        AuthSession(token: 't', user: user, isNewUser: false),
-      );
-      await pumpApp(tester);
-      expect(
-        find.byKey(const Key('specialist_activation_cta')),
-        findsOneWidget,
-      );
-      expect(bell, findsOneWidget);
-    });
-
     testWidgets('точка едет вместе с иконкой, без неё панель прежняя', (
       tester,
     ) async {

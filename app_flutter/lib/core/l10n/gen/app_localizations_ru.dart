@@ -79,7 +79,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get onboardingSubtitle =>
-      'Сантехники, электрики, уборка, репетиторы в вашем городе. У мастеров с проверенным паспортом — знак «Проверено».';
+      'Сантехники, электрики, уборка, репетиторы в вашем городе. Мастера со знаком «Проверено» указали нам свои соцсети.';
 
   @override
   String get chooseLanguage => 'Выберите язык';
@@ -799,33 +799,37 @@ class AppL10nRu extends AppL10n {
   String get topupLinkOpenFailed => 'Не удалось открыть ссылку на оплату';
 
   @override
-  String get specialistFeedLockedTitle => 'Сначала проверим ваш паспорт';
-
-  @override
-  String get specialistFeedLockedMessage =>
-      'Лента заказов откроется после проверки. Нужны два фото: паспорт и вы с паспортом в руках.';
-
-  @override
-  String get specialistFeedLockedCta => 'Отправить фото на проверку';
-
-  @override
-  String get verificationTitle => 'Проверка паспорта';
+  String get verificationTitle => 'Знак «Проверено»';
 
   @override
   String get verificationIntro =>
-      'Нужны два фото: паспорт РТ и вы с паспортом в руках. Их видит только сотрудник, который проверяет. Клиенты увидят в анкете знак «Проверено».';
+      'Укажите Instagram или Telegram, хотя бы одно: в вашей анкете появится знак «Проверено».';
 
   @override
-  String get verificationStatusNone => 'Не отправлено';
+  String get verificationPrivacy =>
+      'Можно вставить имя или ссылку на профиль. Их видит только администрация, клиенты не видят.';
 
   @override
-  String get verificationStatusPending => 'На проверке';
+  String get verificationOff => 'Знака «Проверено» пока нет';
 
   @override
-  String get verificationStatusApproved => 'Проверено';
+  String get verificationRevoked => 'Администратор снял знак «Проверено»';
 
   @override
-  String get verificationStatusRejected => 'Отклонено';
+  String get verificationRevokedHint =>
+      'Вернуть знак может только администратор.';
+
+  @override
+  String get socialsRequired => 'Укажите Instagram или Telegram';
+
+  @override
+  String get socialsSaved => 'Ссылки сохранены';
+
+  @override
+  String get skip => 'Пропустить';
+
+  @override
+  String get continueAction => 'Продолжить';
 
   @override
   String rejectionReason(String reason) {
@@ -833,28 +837,8 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
-  String get verificationHintPending =>
-      'Мы проверяем фото. Решение появится на этом экране, ничего отправлять не нужно.';
-
-  @override
   String get verificationHintApproved =>
       'Клиенты видят в вашей анкете знак «Проверено».';
-
-  @override
-  String get verificationHintRejected =>
-      'Сделайте новые фото и отправьте ещё раз.';
-
-  @override
-  String get passportPhoto => 'Фото паспорта';
-
-  @override
-  String get selfiePhoto => 'Вы с паспортом в руках';
-
-  @override
-  String get pickFromGallery => 'Из галереи';
-
-  @override
-  String get takePhoto => 'Снять камерой';
 
   @override
   String get cameraAccessDenied =>
@@ -863,15 +847,6 @@ class AppL10nRu extends AppL10n {
   @override
   String get photoAccessDenied =>
       'Нет доступа к фото. Разрешите его в настройках телефона.';
-
-  @override
-  String get submitVerification => 'Отправить на проверку';
-
-  @override
-  String get verificationSubmitted => 'Фото отправлены на проверку';
-
-  @override
-  String get attachBothPhotos => 'Добавьте оба фото';
 
   @override
   String get photosLost =>
@@ -1025,7 +1000,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Телефон, имя и фото паспорта удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.';
+      'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.';
 
   @override
   String get accountDeleted => 'Аккаунт удалён';

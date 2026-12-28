@@ -226,7 +226,7 @@ abstract class AppL10n {
   /// No description provided for @onboardingSubtitle.
   ///
   /// In ru, this message translates to:
-  /// **'Сантехники, электрики, уборка, репетиторы в вашем городе. У мастеров с проверенным паспортом — знак «Проверено».'**
+  /// **'Сантехники, электрики, уборка, репетиторы в вашем городе. Мастера со знаком «Проверено» указали нам свои соцсети.'**
   String get onboardingSubtitle;
 
   /// No description provided for @chooseLanguage.
@@ -1453,59 +1453,65 @@ abstract class AppL10n {
   /// **'Не удалось открыть ссылку на оплату'**
   String get topupLinkOpenFailed;
 
-  /// No description provided for @specialistFeedLockedTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сначала проверим ваш паспорт'**
-  String get specialistFeedLockedTitle;
-
-  /// No description provided for @specialistFeedLockedMessage.
-  ///
-  /// In ru, this message translates to:
-  /// **'Лента заказов откроется после проверки. Нужны два фото: паспорт и вы с паспортом в руках.'**
-  String get specialistFeedLockedMessage;
-
-  /// No description provided for @specialistFeedLockedCta.
-  ///
-  /// In ru, this message translates to:
-  /// **'Отправить фото на проверку'**
-  String get specialistFeedLockedCta;
-
   /// No description provided for @verificationTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Проверка паспорта'**
+  /// **'Знак «Проверено»'**
   String get verificationTitle;
 
   /// No description provided for @verificationIntro.
   ///
   /// In ru, this message translates to:
-  /// **'Нужны два фото: паспорт РТ и вы с паспортом в руках. Их видит только сотрудник, который проверяет. Клиенты увидят в анкете знак «Проверено».'**
+  /// **'Укажите Instagram или Telegram, хотя бы одно: в вашей анкете появится знак «Проверено».'**
   String get verificationIntro;
 
-  /// No description provided for @verificationStatusNone.
+  /// No description provided for @verificationPrivacy.
   ///
   /// In ru, this message translates to:
-  /// **'Не отправлено'**
-  String get verificationStatusNone;
+  /// **'Можно вставить имя или ссылку на профиль. Их видит только администрация, клиенты не видят.'**
+  String get verificationPrivacy;
 
-  /// No description provided for @verificationStatusPending.
+  /// No description provided for @verificationOff.
   ///
   /// In ru, this message translates to:
-  /// **'На проверке'**
-  String get verificationStatusPending;
+  /// **'Знака «Проверено» пока нет'**
+  String get verificationOff;
 
-  /// No description provided for @verificationStatusApproved.
+  /// No description provided for @verificationRevoked.
   ///
   /// In ru, this message translates to:
-  /// **'Проверено'**
-  String get verificationStatusApproved;
+  /// **'Администратор снял знак «Проверено»'**
+  String get verificationRevoked;
 
-  /// No description provided for @verificationStatusRejected.
+  /// No description provided for @verificationRevokedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Отклонено'**
-  String get verificationStatusRejected;
+  /// **'Вернуть знак может только администратор.'**
+  String get verificationRevokedHint;
+
+  /// No description provided for @socialsRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите Instagram или Telegram'**
+  String get socialsRequired;
+
+  /// No description provided for @socialsSaved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ссылки сохранены'**
+  String get socialsSaved;
+
+  /// No description provided for @skip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пропустить'**
+  String get skip;
+
+  /// No description provided for @continueAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Продолжить'**
+  String get continueAction;
 
   /// No description provided for @rejectionReason.
   ///
@@ -1513,47 +1519,11 @@ abstract class AppL10n {
   /// **'Причина: {reason}'**
   String rejectionReason(String reason);
 
-  /// No description provided for @verificationHintPending.
-  ///
-  /// In ru, this message translates to:
-  /// **'Мы проверяем фото. Решение появится на этом экране, ничего отправлять не нужно.'**
-  String get verificationHintPending;
-
   /// No description provided for @verificationHintApproved.
   ///
   /// In ru, this message translates to:
   /// **'Клиенты видят в вашей анкете знак «Проверено».'**
   String get verificationHintApproved;
-
-  /// No description provided for @verificationHintRejected.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сделайте новые фото и отправьте ещё раз.'**
-  String get verificationHintRejected;
-
-  /// No description provided for @passportPhoto.
-  ///
-  /// In ru, this message translates to:
-  /// **'Фото паспорта'**
-  String get passportPhoto;
-
-  /// No description provided for @selfiePhoto.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вы с паспортом в руках'**
-  String get selfiePhoto;
-
-  /// No description provided for @pickFromGallery.
-  ///
-  /// In ru, this message translates to:
-  /// **'Из галереи'**
-  String get pickFromGallery;
-
-  /// No description provided for @takePhoto.
-  ///
-  /// In ru, this message translates to:
-  /// **'Снять камерой'**
-  String get takePhoto;
 
   /// No description provided for @cameraAccessDenied.
   ///
@@ -1566,24 +1536,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Нет доступа к фото. Разрешите его в настройках телефона.'**
   String get photoAccessDenied;
-
-  /// No description provided for @submitVerification.
-  ///
-  /// In ru, this message translates to:
-  /// **'Отправить на проверку'**
-  String get submitVerification;
-
-  /// No description provided for @verificationSubmitted.
-  ///
-  /// In ru, this message translates to:
-  /// **'Фото отправлены на проверку'**
-  String get verificationSubmitted;
-
-  /// No description provided for @attachBothPhotos.
-  ///
-  /// In ru, this message translates to:
-  /// **'Добавьте оба фото'**
-  String get attachBothPhotos;
 
   /// No description provided for @photosLost.
   ///
@@ -1834,7 +1786,7 @@ abstract class AppL10n {
   /// No description provided for @deleteAccountConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Телефон, имя и фото паспорта удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.'**
+  /// **'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.'**
   String get deleteAccountConfirm;
 
   /// No description provided for @accountDeleted.

@@ -35,7 +35,7 @@ beforeEach(function (): void {
 
 it('does not open contacts for an order in a root category (no pricing)', function (): void {
     // Заказ живёт только в конечной категории: у корня нет цены открытия
-    // контакта (pricing() → null), поэтому контакт не открывается и деньги
+    // контакта (pricingForExistingOrder() → null), поэтому контакт не открывается и деньги
     // не двигаются.
     $category = Category::factory()->create([
         'parent_id' => null,

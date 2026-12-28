@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\MasterLeadResource;
 use App\Filament\Resources\OrderResource;
-use App\Filament\Resources\PassportVerificationResource;
 use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Resources\UserResource;
@@ -18,8 +17,7 @@ use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Specialist\Models\MasterLead;
-use App\Modules\Verification\Models\PassportVerification;
-use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
 | Рендер страниц list/create/edit/view всех ресурсов админки (HTTP 200).
@@ -34,7 +32,6 @@ it('renders the list page of every resource', function (string $resource) {
 })->with([
     'categories' => CategoryResource::class,
     'users' => UserResource::class,
-    'passport verifications' => PassportVerificationResource::class,
     'orders' => OrderResource::class,
     'wallet transactions' => WalletTransactionResource::class,
     'payment invoices' => PaymentInvoiceResource::class,
@@ -56,15 +53,13 @@ it('renders user view and edit pages', function () {
     $this->get(UserResource::getUrl('edit', ['record' => $user]))->assertOk();
 });
 
-it('renders passport verification view page with local disk fallback', function () {
-    Storage::fake('private_kyc');
+it('shows the master instagram and telegram on the user page', function () {
+    $profile = CreatesMasters::make(['instagram_username' => 'usto.ali', 'telegram_username' => 'usto_ali_tj']);
 
-    $verification = PassportVerification::factory()->create();
-
-    $this->get(PassportVerificationResource::getUrl('view', ['record' => $verification]))
+    $this->get(UserResource::getUrl('view', ['record' => $profile->user]))
         ->assertOk()
-        ->assertSee('Паспорт (лицевая сторона)')
-        ->assertSee('Селфи с паспортом');
+        ->assertSee('usto.ali')
+        ->assertSee('usto_ali_tj');
 });
 
 it('renders order view page', function () {

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders\Http\Controllers;
 
-use App\Enums\BidStatus;
 use App\Modules\Orders\Http\Requests\StoreBidRequest;
 use App\Modules\Orders\Http\Resources\BidResource;
 use App\Modules\Orders\Models\Order;
@@ -139,11 +138,7 @@ class OrderBidController
         // Чужой заказ — как будто не существует: 404, а не 403 (B-L1).
         abort_unless($order->client_id === $request->user()->id, 404, 'Заказ не найден.');
 
-        $viewed = $order->bids()
-            ->where('status', BidStatus::Sent)
-            ->update(['status' => BidStatus::ViewedByClient]);
-
-        return response()->json(['data' => ['viewed' => $viewed]]);
+        return response()->json(['data' => ['viewed' => $this->orders->markBidsViewed($order)]]);
     }
 
     public function my(Request $request): AnonymousResourceCollection

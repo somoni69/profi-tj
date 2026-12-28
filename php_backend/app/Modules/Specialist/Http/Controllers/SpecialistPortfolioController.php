@@ -31,39 +31,43 @@ class SpecialistPortfolioController
         $photos = $request->file('photos', []);
         $disk = Storage::disk('public_media');
 
+        // Дешёвая проверка до загрузки: заведомо лишние файлы в бакет не шлём.
+        // Точный лимит держит повторный подсчёт под блокировкой ниже.
+        $this->assertFits($this->countItems($user->id), count($photos));
+
         /** @var list<string> $storedKeys */
         $storedKeys = [];
 
         try {
-            $created = DB::transaction(function () use ($user, $photos, $disk, &$storedKeys): array {
+            // Загрузка — вне транзакции: блокировка строки users на время похода
+            // в S3 задерживала бы отклики, ledger и уведомления мастера (их
+            // внешний ключ ссылается на эту строку).
+            foreach ($photos as $photo) {
+                PhotoMetadata::strip($photo);
+                $key = $photo->store("portfolio/{$user->id}", 'public_media');
+
+                // store() отдаёт false при ошибке записи (аудит M1):
+                // раньше false сохранялся как s3_key.
+                if ($key === false) {
+                    throw ValidationException::withMessages([
+                        'photos' => 'Не удалось сохранить фото. Попробуйте ещё раз.',
+                    ]);
+                }
+
+                $storedKeys[] = $key;
+            }
+
+            $created = DB::transaction(function () use ($user, $disk, $storedKeys): array {
                 // Строка мастера — точка сериализации: счётчик и вставка идут
                 // под одной блокировкой (аудит M1), а не «посчитали → вставили».
                 User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-                $currentCount = SpecialistPortfolioItem::query()->where('user_id', $user->id)->count();
-
-                if ($currentCount + count($photos) > self::MAX_ITEMS) {
-                    throw ValidationException::withMessages([
-                        'photos' => 'В портфолио может быть не более '.self::MAX_ITEMS.' фото.',
-                    ]);
-                }
+                $currentCount = $this->countItems($user->id);
+                $this->assertFits($currentCount, count($storedKeys));
 
                 $created = [];
 
-                foreach ($photos as $index => $photo) {
-                    PhotoMetadata::strip($photo);
-                    $key = $photo->store("portfolio/{$user->id}", 'public_media');
-
-                    // store() отдаёт false при ошибке записи (аудит M1):
-                    // раньше false сохранялся как s3_key.
-                    if ($key === false) {
-                        throw ValidationException::withMessages([
-                            'photos' => 'Не удалось сохранить фото. Попробуйте ещё раз.',
-                        ]);
-                    }
-
-                    $storedKeys[] = $key;
-
+                foreach ($storedKeys as $index => $key) {
                     $item = SpecialistPortfolioItem::query()->create([
                         'user_id' => $user->id,
                         's3_key' => $key,
@@ -76,10 +80,10 @@ class SpecialistPortfolioController
                 return $created;
             });
         } catch (Throwable $e) {
-            // Откат транзакции: уже записанные объекты удаляем, чтобы в бакете
-            // не остались сироты без строки в БД.
+            // Строк в БД нет: уже записанные объекты удаляем, чтобы в бакете не
+            // остались сироты. Сбой удаления не должен подменить причину отказа.
             if ($storedKeys !== []) {
-                $disk->delete($storedKeys);
+                rescue(fn (): bool => $disk->delete($storedKeys));
             }
 
             throw $e;
@@ -102,5 +106,19 @@ class SpecialistPortfolioController
         $item->delete();
 
         return response()->json(null, 204);
+    }
+
+    private function countItems(string $userId): int
+    {
+        return SpecialistPortfolioItem::query()->where('user_id', $userId)->count();
+    }
+
+    private function assertFits(int $current, int $adding): void
+    {
+        if ($current + $adding > self::MAX_ITEMS) {
+            throw ValidationException::withMessages([
+                'photos' => 'В портфолио может быть не более '.self::MAX_ITEMS.' фото.',
+            ]);
+        }
     }
 }

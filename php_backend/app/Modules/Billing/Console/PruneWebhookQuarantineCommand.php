@@ -21,7 +21,7 @@ class PruneWebhookQuarantineCommand extends Command
     {
         $deleted = $pruner->prune();
 
-        $this->info("Карантин вебхуков: удалено {$deleted} строк (TTL {$pruner->ttlHours()} ч, максимум {$pruner->maxRows()} строк).");
+        $this->info("Карантин вебхуков: удалено {$deleted} строк (TTL {$pruner->ttlHours()} ч, максимум {$pruner->maxRows()} расхождений и {$pruner->maxPendingRows()} зависших инвойсов).");
 
         return self::SUCCESS;
     }

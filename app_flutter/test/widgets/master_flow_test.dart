@@ -116,21 +116,28 @@ class _TemplatePayments extends Fake implements WalletRepository {
 
 class _Verification extends Fake implements VerificationRepository {
   Failure? failure = const NetworkFailure();
-  VerificationInfo info = const VerificationInfo(
-    status: VerificationStatus.pending,
-  );
+  SocialLinks links = const SocialLinks(instagram: 'usto', verified: true);
 
   @override
-  Future<VerificationInfo> status() async {
+  Future<SocialLinks> socials() async {
     if (failure case final failure?) throw failure;
-    return info;
+    return links;
+  }
+
+  @override
+  Future<SocialLinks> saveSocials({
+    required String? instagram,
+    required String? telegram,
+  }) async {
+    if (failure case final failure?) throw failure;
+    return links;
   }
 }
 
-class _DeniedCamera implements ImagePickerService {
+class _DeniedGallery implements ImagePickerService {
   @override
   Future<String?> pick(ImageSource source) async =>
-      throw const PhotoPickFailure(code: 'camera_access_denied');
+      throw const PhotoPickFailure(code: 'photo_access_denied');
 }
 
 void _replace<T extends Object>(T value) {
@@ -418,6 +425,27 @@ void main() {
   });
 
   group('Экран заказа', () {
+    testWidgets('об отклике сообщил сервер — платной кнопки нет нигде', (
+      tester,
+    ) async {
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) => store.orders = [
+          store
+              .orderById(_orderId)
+              .copyWith(myBidStatus: BidStatus.viewedByClient),
+        ],
+      );
+      expect(_respond, findsNothing);
+      expect(
+        find.byKey(const Key('responded_order_$_orderId')),
+        findsOneWidget,
+      );
+      await _push(tester, router, '/order/$_orderId');
+      expect(find.byKey(const Key('feed_order_bid_button')), findsNothing);
+      expect(find.byKey(const Key('order_already_responded')), findsOneWidget);
+    });
+
     testWidgets('отклик уже есть — вместо платной кнопки пояснение и чат', (
       tester,
     ) async {
@@ -641,36 +669,46 @@ void main() {
     });
   });
 
-  group('Проверка паспорта', () {
-    testWidgets('без связи не показывает «Не отправлено», повтор даёт статус', (
-      tester,
-    ) async {
-      final verification = _Verification();
+  group('Знак «Проверено»', () {
+    final save = find.byKey(const Key('socials_save_button'));
+    String text(WidgetTester tester, String field) =>
+        tester.widget<TextField>(find.byKey(Key(field))).controller!.text;
+
+    Future<_Verification> open(WidgetTester tester, {Failure? failure}) async {
+      final verification = _Verification()..failure = failure;
       final router = await _pumpMaster(
         tester,
         arrange: (_) => _replace<VerificationRepository>(verification),
       );
       await _push(tester, router, '/verification');
-      expect(find.text('Не отправлено'), findsNothing);
-      expect(find.byKey(const Key('submit_verification_button')), findsNothing);
+      return verification;
+    }
+
+    testWidgets('без связи не показывает «знака нет», повтор даёт состояние', (
+      tester,
+    ) async {
+      final verification = await open(tester, failure: const NetworkFailure());
+      expect(find.byKey(const Key('verification_status_card')), findsNothing);
+      expect(save, findsNothing);
 
       verification.failure = null;
       await tester.tap(find.text('Повторить'));
       await tester.pumpAndSettle();
-      expect(find.text('На проверке'), findsOneWidget);
-      expect(find.textContaining('Решение появится'), findsOneWidget);
+      expect(find.text('Проверено'), findsOneWidget);
+      expect(text(tester, 'instagram_field'), 'usto');
     });
 
-    testWidgets('решение модератора видно без перезахода', (tester) async {
-      final verification = _Verification()..failure = null;
-      final router = await _pumpMaster(
-        tester,
-        arrange: (_) => _replace<VerificationRepository>(verification),
+    testWidgets('снятый знак виден без перезахода, набранное цело', (
+      tester,
+    ) async {
+      final verification = await open(tester);
+      await tester.enterText(
+        find.byKey(const Key('telegram_field')),
+        'usto_karim',
       );
-      await _push(tester, router, '/verification');
-      verification.info = const VerificationInfo(
-        status: VerificationStatus.rejected,
-        rejectionReason: 'Фото нечитаемое',
+      verification.links = const SocialLinks(
+        instagram: 'usto',
+        revokedReason: 'Чужой профиль',
       );
       await tester.drag(
         find.byKey(const Key('verification_status_card')),
@@ -678,22 +716,34 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Фото нечитаемое'), findsOneWidget);
-      expect(
-        find.byKey(const Key('submit_verification_button')),
-        findsOneWidget,
-      );
+      expect(find.text('Причина: Чужой профиль'), findsOneWidget);
+      expect(text(tester, 'telegram_field'), 'usto_karim');
     });
 
-    testWidgets('запрет камеры объяснён', (tester) async {
-      final router = await _pumpMaster(
-        tester,
-        arrange: (_) => _replace<ImagePickerService>(_DeniedCamera()),
+    testWidgets('после сохранения в полях имя из ссылки, отказ — под полем', (
+      tester,
+    ) async {
+      final verification = await open(tester);
+      final field = find.byKey(const Key('instagram_field'));
+      await tester.enterText(field, 'https://instagram.com/usto');
+      verification.failure = const ValidationFailure(
+        errors: {
+          'instagram': ['Проверьте имя в Instagram.'],
+        },
       );
-      await _push(tester, router, '/verification');
-      await tester.tap(find.byKey(const Key('passport_camera_button')));
+      await tester.tap(save);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Нет доступа к камере'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(field).decoration!.errorText,
+        'Проверьте имя в Instagram.',
+      );
+      expect(text(tester, 'instagram_field'), 'https://instagram.com/usto');
+
+      verification.failure = null;
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(text(tester, 'instagram_field'), 'usto');
+      expect(find.text('Ссылки сохранены'), findsOneWidget);
     });
   });
 
@@ -711,6 +761,16 @@ void main() {
       await _push(tester, router, '/profile/edit');
       return router;
     }
+
+    testWidgets('запрет галереи объяснён', (tester) async {
+      await open(tester);
+      _replace<ImagePickerService>(_DeniedGallery());
+      final add = find.byKey(const Key('add_portfolio_button'));
+      await _reveal(tester, add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Нет доступа к фото'), findsOneWidget);
+    });
 
     testWidgets('«назад» с несохранёнными правками переспрашивает', (
       tester,

@@ -150,6 +150,12 @@ void main() {
       }
       await tester.tap(find.text('Я специалист'));
       await tester.pumpAndSettle();
+      // Первое включение роли предлагает указать соцсети.
+      final skip = find.byKey(const Key('verification_skip_button'));
+      await tester.ensureVisible(skip);
+      await tester.pumpAndSettle();
+      await tester.tap(skip);
+      await tester.pumpAndSettle();
       orders.requests.clear();
 
       await tester.tap(find.byKey(const Key('nav_tab_1')));

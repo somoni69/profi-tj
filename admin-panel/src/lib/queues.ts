@@ -20,7 +20,6 @@ export function newRequestsCount(data: AdminData): string | number {
 export function queueCounts(data: AdminData, stats: DeskStats): Partial<Record<string, string | number>> {
   return {
     "/requests": newRequestsCount(data),
-    "/verifications": stats.pendingKyc,
     "/reports": stats.openReports,
     "/leads": newLeadsCount(data),
   };

@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Доступ к камере нужен для съёмки паспорта и селфи при верификации, а также фотографий заказов и профиля.</string>
+	<string>Доступ к камере нужен, чтобы снимать фотографии для заказов, чата и анкеты.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Доступ к галерее нужен для выбора фото паспорта, селфи, фотографий заказов и профиля.</string>
+	<string>Доступ к галерее нужен, чтобы выбирать фотографии для заказов, чата и анкеты.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

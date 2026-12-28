@@ -79,16 +79,19 @@ class OrdersServiceProvider extends ServiceProvider
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                // Блокировка на 30 минут, а не на сутки по умолчанию: если деплой убьёт
+                // планировщик посреди команды, она вернётся в расписание в тот же час.
+
                 // Брошенные заказы: без отмены деньги за отклики зависают.
                 $schedule->command('orders:cancel-stale')
                     ->hourly()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
 
                 // Записи идемпотентности — по сроку хранения (ежедневно):
                 // без чистки таблица растёт на каждый денежный POST.
                 $schedule->command('orders:prune-idempotency-records')
                     ->daily()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
             });
         }
     }

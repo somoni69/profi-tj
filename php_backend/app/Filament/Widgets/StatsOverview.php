@@ -6,27 +6,22 @@ namespace App\Filament\Widgets;
 
 use App\Enums\InvoiceStatus;
 use App\Enums\ReportStatus;
-use App\Enums\VerificationStatus;
 use App\Filament\Resources\OrderResource;
-use App\Filament\Resources\PassportVerificationResource;
 use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Support\AdminAccess;
 use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
-use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminTime;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
- * Дашборд: новые KYC-заявки, заказы за сегодня, пополнения за сегодня,
- * открытые жалобы.
+ * Дашборд: заказы за сегодня, пополнения за сегодня, открытые жалобы.
  *
- * Роли (M15): модератор видит только заказы и жалобы; KYC-заявки и
- * пополнения (финансы) — только админу, поэтому запросы к этим таблицам
- * для модератора вообще не выполняются.
+ * Роли (M15): модератор видит только заказы и жалобы; пополнения (финансы) —
+ * только админу, поэтому запрос к ним для модератора вообще не выполняется.
  */
 class StatsOverview extends StatsOverviewWidget
 {
@@ -42,18 +37,6 @@ class StatsOverview extends StatsOverviewWidget
         [$todayStart, $todayEnd] = AdminTime::today();
 
         $stats = [];
-
-        if ($isAdmin) {
-            $pendingKyc = PassportVerification::query()
-                ->where('status', VerificationStatus::Pending)
-                ->count();
-
-            $stats[] = Stat::make('Новые заявки на проверку', (string) $pendingKyc)
-                ->description('Ожидают проверки')
-                ->icon('heroicon-o-identification')
-                ->color('warning')
-                ->url(PassportVerificationResource::getUrl('index'));
-        }
 
         $ordersToday = Order::query()
             ->where('created_at', '>=', $todayStart)

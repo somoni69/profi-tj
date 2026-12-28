@@ -16,6 +16,9 @@ use Illuminate\Console\Command;
  * (user_id, type, reference_type, reference_id, balance_type) не даёт
  * зачислить дважды, а статус инвойса меняется только из допустимого перехода.
  *
+ * Необработанные события (processed_at IS NULL) не удаляются: это принятая, но
+ * не зачисленная оплата, и её тело нужно для разбора.
+ *
  * Срок хранения — config('profi.records.webhook_event_retention_days'),
  * по умолчанию 30 дней. Команда идемпотентна.
  */
@@ -24,7 +27,7 @@ class PruneWebhookEventsCommand extends Command
     protected $signature = 'billing:prune-webhook-events
         {--days= : Сколько дней хранить события (по умолчанию — из config)}';
 
-    protected $description = 'Удалить устаревшие события платёжных вебхуков';
+    protected $description = 'Удалить устаревшие обработанные события платёжных вебхуков';
 
     public function handle(): int
     {
@@ -35,6 +38,7 @@ class PruneWebhookEventsCommand extends Command
         }
 
         $deleted = PaymentWebhookEvent::query()
+            ->whereNotNull('processed_at')
             ->where('created_at', '<', now()->subDays($days))
             ->delete();
 

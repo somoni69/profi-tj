@@ -61,21 +61,31 @@ class OrderController
                 ->header('Idempotent-Replay', 'false');
         }
 
-        $outcome = $this->idempotency->once(
-            $request->user(),
-            $key,
-            IdempotencyStore::OP_ORDER_CREATE,
-            IdempotencyStore::orderCreatePayload($attributes),
-            function () use ($request, $attributes, $photos): array {
-                $order = $this->orders->create($request->user(), $attributes, $photos);
-                $order->load(['category', 'city', 'district', 'client', 'attachments']);
+        /** @var list<string> $storedKeys */
+        $storedKeys = [];
 
-                return [
-                    'status' => 201,
-                    'body' => ['data' => (new OrderResource($order, ownerView: true))->resolve($request)],
-                ];
-            },
-        );
+        try {
+            $outcome = $this->idempotency->once(
+                $request->user(),
+                $key,
+                IdempotencyStore::OP_ORDER_CREATE,
+                IdempotencyStore::orderCreatePayload($attributes),
+                function () use ($request, $attributes, $photos, &$storedKeys): array {
+                    $order = $this->orders->create($request->user(), $attributes, $photos);
+                    $order->load(['category', 'city', 'district', 'client', 'attachments']);
+                    $storedKeys = [...$storedKeys, ...$order->attachments->pluck('s3_key')->all()];
+
+                    return [
+                        'status' => 201,
+                        'body' => ['data' => (new OrderResource($order, ownerView: true))->resolve($request)],
+                    ];
+                },
+            );
+        } finally {
+            // Параллельный повтор с тем же ключом мог выиграть: наш заказ
+            // откатился вместе с once(), а его файлы остались в бакете.
+            $this->orders->discardOrphanPhotos($storedKeys);
+        }
 
         return response()->json($outcome->body, $outcome->status)
             ->header('Idempotent-Replay', $outcome->replay ? 'true' : 'false');
@@ -173,6 +183,17 @@ class OrderController
 
         $paginator = $query->latest()->paginate(20)->withQueryString();
 
+        // Статус своего отклика — одним запросом на страницу.
+        $myStatuses = OrderBid::query()
+            ->where('specialist_id', $user->id)
+            ->whereIn('order_id', $paginator->getCollection()->pluck('id'))
+            ->toBase()
+            ->pluck('status', 'order_id');
+
+        $paginator->getCollection()->each(
+            fn (Order $order) => $order->setAttribute('my_bid_status', $myStatuses->get($order->id))
+        );
+
         return OrderCardResource::collection($paginator);
     }
 
@@ -214,6 +235,8 @@ class OrderController
 
         $exchanged = $bid !== null
             && in_array($bid->status, [BidStatus::ContactsExchanged, BidStatus::Accepted], true);
+
+        $order->setAttribute('my_bid_status', $bid?->status->value);
 
         return (new OrderResource($order, ownerView: false, contactsExchanged: $exchanged))->response();
     }

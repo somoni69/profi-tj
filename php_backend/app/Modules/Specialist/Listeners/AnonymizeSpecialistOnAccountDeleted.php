@@ -15,9 +15,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Обезличивание анкеты мастера удалённого аккаунта (api-contract.md:16).
  *
- * Профиль мастера — ПДн: bio, фото портфолио (public_media, доступны по
- * прямой ссылке), услуги и базовые координаты обезличиваются. Рейтинг и
- * счётчики остаются — это бизнес-данные (как оценка в отзыве).
+ * Профиль мастера — ПДн: bio, Instagram и Telegram, фото портфолио
+ * (public_media, доступны по прямой ссылке), услуги и базовые координаты
+ * обезличиваются. Рейтинг и счётчики остаются — это бизнес-данные (как оценка
+ * в отзыве).
  */
 class AnonymizeSpecialistOnAccountDeleted
 {
@@ -44,6 +45,11 @@ class AnonymizeSpecialistOnAccountDeleted
             'base_longitude' => null,
             'service_radius_km' => 0,
             'is_verified_passport' => false,
+            'instagram_username' => null,
+            'telegram_username' => null,
+            'socials_added_at' => null,
+            'badge_revoked_at' => null,
+            'badge_revoked_reason' => null,
             'is_available' => false,
         ]);
 

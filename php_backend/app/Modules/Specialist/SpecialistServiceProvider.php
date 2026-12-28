@@ -11,10 +11,7 @@ use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Listeners\AnonymizeSpecialistOnAccountDeleted;
 use App\Modules\Specialist\Listeners\ApplySpecialistRating;
 use App\Modules\Specialist\Listeners\CreateSpecialistProfile;
-use App\Modules\Specialist\Listeners\UpdateBadgeOnVerification;
 use App\Modules\Specialist\Services\EloquentSpecialistDirectory;
-use App\Modules\Verification\Events\VerificationApproved;
-use App\Modules\Verification\Events\VerificationRevoked;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -38,8 +35,6 @@ class SpecialistServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Event::listen(VerificationApproved::class, UpdateBadgeOnVerification::class);
-        Event::listen(VerificationRevoked::class, UpdateBadgeOnVerification::class);
         Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
         Event::listen(SpecialistRatingUpdated::class, ApplySpecialistRating::class);
         Event::listen(AccountDeleted::class, AnonymizeSpecialistOnAccountDeleted::class);
@@ -49,6 +44,9 @@ class SpecialistServiceProvider extends ServiceProvider
         RateLimiter::for('portfolio-upload', fn (Request $request): Limit => Limit::perMinute(
             (int) config('profi.rate_limits.portfolio_upload_per_minute', 10)
         )->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('specialist-socials', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by($request->user()?->id ?: $request->ip()));
 
         Route::middleware('api')
             ->prefix('api/v1')

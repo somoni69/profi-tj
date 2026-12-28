@@ -63,7 +63,7 @@ void main() {
       FakeAdapter((_) async => jsonResponse(200, {'data': 'x'})),
     );
     await expectLater(
-      RemoteVerificationRepository(broken).status(),
+      RemoteVerificationRepository(broken).socials(),
       throwsA(isA<ServerFailure>()),
     );
   });

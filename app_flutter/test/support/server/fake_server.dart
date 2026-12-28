@@ -69,7 +69,9 @@ class FakeServer {
   String locale = 'ru';
   bool activated = true;
   bool deleted = false;
-  String verification = 'none';
+  String? instagram;
+  String? telegram;
+  String? revokedReason;
   String userId = 'u-1';
 
   /// Действующий токен; null — сессия закрыта сервером.
@@ -155,7 +157,6 @@ class FakeServer {
   int invoices = 0;
   int otpSent = 0;
   int logins = 0;
-  int passports = 0;
   final Map<String, dynamic> _replays = {};
 
   Json get _card => {
@@ -328,6 +329,7 @@ class FakeServer {
         return (200, {'data': _user});
       case 'PATCH /auth/role':
         role = data['active_role'] as String;
+        if (role == 'specialist') activated = true;
         return (200, {'data': _user});
       case 'PATCH /auth/locale':
         locale = data['locale'] as String;
@@ -524,15 +526,24 @@ class FakeServer {
           'created_at': '2026-12-20T13:00:${(messages.length).toString().padLeft(2, '0')}Z',
         });
         return (201, {'data': messages.last});
-      case 'GET /verification/status':
-        return (200, {'data': {'status': verification}});
-      case 'POST /verification/passport':
-        if (verification == 'pending') {
-          return invalid('passport_front', 'Документы уже на проверке.');
+      case 'GET /specialist/socials':
+        return (200, {'data': _socials});
+      case 'PUT /specialist/socials':
+        final names = <String, String?>{};
+        for (final field in const ['instagram', 'telegram']) {
+          // Имя, @имя или ссылка: остаётся имя.
+          final name = (data[field] as String?)
+              ?.split('/')
+              .last
+              .replaceFirst('@', '');
+          if (name != null && !RegExp(r'^[\w.]+$').hasMatch(name)) {
+            return invalid(field, 'Проверьте имя профиля.');
+          }
+          names[field] = name;
         }
-        passports++;
-        verification = 'pending';
-        return (201, {'data': {'status': verification}});
+        instagram = names['instagram'];
+        telegram = names['telegram'];
+        return (200, {'data': _socials});
       case 'GET /notifications':
         final page = options.queryParameters['page'] as int? ?? 1;
         final size = notificationsPerPage;
@@ -561,6 +572,14 @@ class FakeServer {
     }
     throw StateError('Неизвестный запрос $request');
   }
+
+  Json get _socials => {
+    'instagram': instagram,
+    'telegram': telegram,
+    'verified':
+        revokedReason == null && (instagram != null || telegram != null),
+    'revoked_reason': revokedReason,
+  };
 
   Json get _profile => {
     ..._card,

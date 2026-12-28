@@ -1,23 +1,33 @@
 import 'package:equatable/equatable.dart';
 
-enum VerificationStatus { none, pending, approved, rejected }
-
-VerificationStatus verificationStatusFromApi(String value) => switch (value) {
-      'pending' => VerificationStatus.pending,
-      'approved' => VerificationStatus.approved,
-      'rejected' => VerificationStatus.rejected,
-      _ => VerificationStatus.none,
-    };
-
-class VerificationInfo extends Equatable {
-  const VerificationInfo({
-    this.status = VerificationStatus.none,
-    this.rejectionReason,
+/// Соцсети мастера и знак «Проверено», который они дают.
+class SocialLinks extends Equatable {
+  const SocialLinks({
+    this.instagram,
+    this.telegram,
+    this.verified = false,
+    this.revokedReason,
   });
 
-  final VerificationStatus status;
-  final String? rejectionReason;
+  factory SocialLinks.fromJson(Map<String, dynamic> json) => SocialLinks(
+    instagram: json['instagram'] as String?,
+    telegram: json['telegram'] as String?,
+    verified: json['verified'] as bool,
+    revokedReason: json['revoked_reason'] as String?,
+  );
+
+  /// Имя пользователя без «@»: ссылку сервер разбирает сам.
+  final String? instagram;
+  final String? telegram;
+
+  /// В анкете есть знак «Проверено».
+  final bool verified;
+
+  /// Почему администратор снял знак; null — не снимал.
+  final String? revokedReason;
+
+  bool get isEmpty => instagram == null && telegram == null;
 
   @override
-  List<Object?> get props => [status, rejectionReason];
+  List<Object?> get props => [instagram, telegram, verified, revokedReason];
 }

@@ -301,7 +301,8 @@ class _RespondAction extends StatelessWidget {
     final l10n = context.l10n;
     return ValueListenableBuilder<Set<String>>(
       valueListenable: MasterBidsSession.current().respondedOrderIds,
-      builder: (context, responded, _) => responded.contains(order.id)
+      builder: (context, responded, _) =>
+          order.myBidStatus != null || responded.contains(order.id)
           ? OutlinedButton.icon(
               key: Key('responded_order_${order.id}'),
               onPressed: () => context.push('/order/${order.id}'),

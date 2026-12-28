@@ -5,6 +5,7 @@ import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
 import 'package:profi_tj/features/catalog/domain/entities.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/wallet/data/repositories/remote_wallet_repository.dart';
 
 import '../helpers/fake_http.dart';
@@ -18,6 +19,38 @@ class _FakeCatalogRepository implements CatalogRepository {
 }
 
 void main() {
+  test('my_bid_status: свой отклик виден в ленте и в заказе', () async {
+    Map<String, dynamic> order(String id, [Map<String, dynamic>? extra]) => {
+      'id': id,
+      'category': {'id': 'sub', 'name_ru': '', 'name_tg': ''},
+      ...?extra,
+    };
+    final repo = RemoteOrdersRepository(
+      fakeApi(
+        FakeAdapter(
+          (options) async => jsonResponse(200, {
+            'data': options.path == '/orders/feed'
+                ? [
+                    order('o-1', {'my_bid_status': 'viewed_by_client'}),
+                    order('o-2', {'my_bid_status': null}),
+                    order('o-3'),
+                  ]
+                : order('o-1', {'my_bid_status': 'refunded'}),
+          }),
+        ),
+      ),
+      _FakeCatalogRepository(),
+    );
+
+    final feed = await repo.feed();
+    expect(feed.items.map((item) => item.myBidStatus), [
+      BidStatus.viewedByClient,
+      null,
+      null,
+    ]);
+    expect((await repo.byId('o-1')).myBidStatus, BidStatus.refunded);
+  });
+
   group('GET /orders/{id}/bids — конверт {data, links, meta}', () {
     test('meta сохраняется: hasMore и currentPage', () async {
       final adapter = FakeAdapter((options) async => jsonResponse(200, {

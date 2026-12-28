@@ -14,6 +14,7 @@ export type DeskListName = (typeof DESK_LISTS)[number];
 export type UserStatus = "active" | "blocked" | "deleted";
 export type UserRole = "client" | "specialist";
 export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled";
+/** `pending` остался только у заявок с паспортом, пока бэкенд не обновлён. */
 export type KycStatus = "pending" | "approved" | "rejected";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type LeadStatus = "new" | "contacted";
@@ -63,6 +64,9 @@ export interface KycRow {
   id: string;
   userName: string;
   phone: string;
+  /** Ники видны только в панели. Прежний бэкенд этих ключей не присылает. */
+  instagram?: string | null;
+  telegram?: string | null;
   status: KycStatus;
   submittedOn: string;
   reason: string | null;
@@ -171,7 +175,6 @@ export interface AdminData {
 }
 
 export interface DeskStats {
-  pendingKyc: number;
   ordersToday: number;
   topupsToday: string;
   openReports: number;

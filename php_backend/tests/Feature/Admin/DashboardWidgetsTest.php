@@ -2,27 +2,21 @@
 
 declare(strict_types=1);
 
-use App\Filament\Widgets\LatestPassportVerifications;
 use App\Filament\Widgets\StatsOverview;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
-use App\Modules\Verification\Models\PassportVerification;
 use Filament\Facades\Filament;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 /*
-| Дашборд: счётчики KYC/заказы/пополнения/жалобы + таблица последних заявок.
+| Дашборд: счётчики заказов, пополнений и жалоб.
 */
 
 beforeEach(function () {
     $this->actingAs(User::factory()->admin()->create());
-
-    // 3 pending KYC + 1 approved (не считается).
-    PassportVerification::factory()->count(3)->create();
-    PassportVerification::factory()->create(['status' => 'approved']);
 
     // Сегодня созданы 3 заказа (отменённый тоже считается) + 1 вчера.
     Order::factory()->count(2)->create(['status' => 'published']);
@@ -50,32 +44,20 @@ it('computes dashboard stats correctly', function () {
         return $this->getStats();
     })->call($widget);
 
-    expect($stats[0]->getValue())->toBe('3')      // pending KYC
-        ->and($stats[1]->getValue())->toBe('3')   // заказы за сегодня
-        ->and($stats[2]->getValue())->toBe('120.00 TJS') // пополнения за сегодня
-        ->and($stats[3]->getValue())->toBe('4');  // открытые жалобы
+    expect($stats)->toHaveCount(3)
+        ->and($stats[0]->getValue())->toBe('3')   // заказы за сегодня
+        ->and($stats[1]->getValue())->toBe('120.00 TJS') // пополнения за сегодня
+        ->and($stats[2]->getValue())->toBe('4');  // открытые жалобы
 });
 
 it('renders the stats widget on the dashboard', function () {
     Livewire::test(StatsOverview::class)
         ->assertOk()
-        ->assertSee('Новые заявки на проверку')
         ->assertSee('Заказы за сегодня')
         ->assertSee('120.00 TJS')
         ->assertSee('Открытые жалобы');
 
-    $this->get('/admin')
-        ->assertOk()
-        ->assertSee('Последние заявки на проверку');
-});
-
-it('lists latest KYC applications in the dashboard table widget', function () {
-    $latest = PassportVerification::query()->latest()->first();
-
-    Livewire::test(LatestPassportVerifications::class)
-        ->assertOk()
-        ->assertCanSeeTableRecords([$latest])
-        ->assertSee($latest->user->name);
+    $this->get('/admin')->assertOk();
 });
 
 it('counts today by Dushanbe time and matches the JSON desk', function () {
@@ -89,7 +71,7 @@ it('counts today by Dushanbe time and matches the JSON desk', function () {
 
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $stats = (fn (): array => $this->getStats())->call(new StatsOverview);
-    expect($stats[1]->getValue())->toBe('1');
+    expect($stats[0]->getValue())->toBe('1');
 
     Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
 

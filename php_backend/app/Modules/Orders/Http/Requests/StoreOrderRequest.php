@@ -36,7 +36,8 @@ class StoreOrderRequest extends FormRequest
             'address_text' => ['nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'desired_date' => ['nullable', 'date'],
+            // Вчера допускается: у клиента в UTC+5 дата может отличаться от серверной.
+            'desired_date' => ['bail', 'nullable', 'date', 'after_or_equal:yesterday'],
             'urgency' => ['required', Rule::enum(OrderUrgency::class)],
             'photos' => ['nullable', 'array', 'max:5'],
             'photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -50,7 +51,10 @@ class StoreOrderRequest extends FormRequest
      */
     public function messages(): array
     {
-        return $this->idempotencyKeyMessages();
+        return [
+            'desired_date.after_or_equal' => 'Желаемая дата уже прошла. Укажите сегодняшний день или позже.',
+            ...$this->idempotencyKeyMessages(),
+        ];
     }
 
     public function withValidator(Validator $validator): void

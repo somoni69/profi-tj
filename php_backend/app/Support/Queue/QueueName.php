@@ -19,6 +19,6 @@ final class QueueName
     /** Ждёт человек или деньги: код входа, зачисление оплаты. */
     public const HIGH = 'high';
 
-    /** Массовое и не срочное: push-уведомления. */
+    /** Массовое и не срочное: рассылка push о новом заказе. Личные push — в default. */
     public const LOW = 'low';
 }

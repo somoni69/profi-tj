@@ -30,9 +30,9 @@ export const orderStatusLabel: Record<OrderStatus, string> = {
 };
 
 export const kycStatusLabel: Record<KycStatus, string> = {
-  pending: "На проверке",
+  pending: "Старая заявка",
   approved: "Проверено",
-  rejected: "Отклонён",
+  rejected: "Снято",
 };
 
 export const reportStatusLabel: Record<ReportStatus, string> = {
@@ -77,9 +77,9 @@ export const adminActionLabels: Record<AdminActionCode, string> = {
   "category.delete": "Удаление категории",
   "category.toggle": "Включение/выключение категории",
   "order.cancel": "Отмена заказа",
-  "kyc.approve": "Проверено",
-  "kyc.reject": "Проверка отклонена",
-  "kyc.revoke": "Бейдж отозван",
+  "kyc.approve": "«Проверено» выдано",
+  "kyc.reject": "Отказ в «Проверено»",
+  "kyc.revoke": "«Проверено» снято",
   "report.resolve": "Жалоба решена",
   "report.dismiss": "Жалоба отклонена",
   "lead.contacted": "Связь с лидом",

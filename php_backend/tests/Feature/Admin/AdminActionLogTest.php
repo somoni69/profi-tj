@@ -2,16 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Enums\VerificationStatus;
-use App\Filament\Resources\PassportVerificationResource\Pages\ViewPassportVerification;
 use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Filament\Support\AdminAccess;
 use App\Modules\Auth\Models\User;
-use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminAction;
 use App\Support\Admin\AdminActionLog;
 use App\Support\Admin\AdminTime;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
@@ -93,51 +89,6 @@ it('does not log an action that failed', function (): void {
     $this->postJson("/api/v1/admin/users/{$client->id}/block")->assertStatus(422);
 
     expect(AdminAction::query()->count())->toBe(0);
-});
-
-it('records a filament page action in the same journal', function (): void {
-    // Фото паспорта в карточке заявки тянутся из private_kyc — в тестах диск
-    // подменяем, иначе страница уходит в S3.
-    Storage::fake('private_kyc');
-
-    $admin = User::factory()->admin()->create();
-    $verification = PassportVerification::factory()->create();
-
-    $this->actingAs($admin);
-
-    Livewire::test(ViewPassportVerification::class, ['record' => $verification->id])
-        ->callAction('approve')
-        ->assertNotified();
-
-    $row = AdminAction::query()->sole();
-
-    expect($row->action)->toBe('kyc.approve')
-        ->and($row->target_type)->toBe('verification')
-        ->and($row->target_id)->toBe($verification->id)
-        ->and($row->actor_id)->toBe($admin->id);
-});
-
-it('records the badge revocation in the journal', function (): void {
-    // Фото паспорта тянутся из private_kyc — в тестах диск подменяем.
-    Storage::fake('private_kyc');
-
-    $admin = User::factory()->admin()->create();
-    $verification = PassportVerification::factory()->create([
-        'status' => VerificationStatus::Approved,
-    ]);
-
-    $this->actingAs($admin);
-
-    Livewire::test(ViewPassportVerification::class, ['record' => $verification->id])
-        ->callAction('revoke', ['rejection_reason' => 'Фото подменено'])
-        ->assertNotified();
-
-    $row = AdminAction::query()->sole();
-
-    expect($row->action)->toBe('kyc.revoke')
-        ->and($row->target_type)->toBe('verification')
-        ->and($row->target_id)->toBe($verification->id)
-        ->and($row->meta['reason'])->toBe('Фото подменено');
 });
 
 it('keeps the journal row when the admin account is deleted', function (): void {

@@ -8,8 +8,6 @@ use App\Enums\InvoiceStatus;
 use App\Enums\OrderStatus;
 use App\Enums\ReportStatus;
 use App\Enums\UserStatus;
-use App\Filament\Support\KycPhoto;
-use App\Filament\Support\PassportDecision;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Models\PaymentInvoice;
 use App\Modules\Billing\Models\WalletTransaction;
@@ -21,7 +19,8 @@ use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\MasterLead;
-use App\Modules\Verification\Models\PassportVerification;
+use App\Modules\Specialist\Models\SpecialistProfile;
+use App\Modules\Specialist\Services\SpecialistSocialsService;
 use App\Support\Admin\AdminActionLog;
 use App\Support\Admin\AdminTime;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,6 +45,7 @@ class AdminDeskController
     public function __construct(
         private readonly OrderService $orders,
         private readonly AdminActionLog $actions,
+        private readonly SpecialistSocialsService $socials,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -54,7 +54,7 @@ class AdminDeskController
         [$todayStart, $todayEnd] = AdminTime::today();
 
         // Модератору админ-коллекции не отдаём — их totals не светим (0),
-        // как pendingKyc/topups в stats ниже.
+        // как topupsToday в stats ниже.
         $this->totals = [
             'users' => 0,
             'categories' => 0,
@@ -71,7 +71,6 @@ class AdminDeskController
             'data' => [
                 'role' => $admin ? 'admin' : 'moderator',
                 'stats' => [
-                    'pendingKyc' => $admin ? PassportVerification::query()->where('status', 'pending')->count() : 0,
                     'ordersToday' => Order::query()
                         ->where('created_at', '>=', $todayStart)
                         ->where('created_at', '<', $todayEnd)
@@ -139,17 +138,36 @@ class AdminDeskController
     }
 
     /**
+     * Мастера, указавшие Instagram или Telegram: свежие сверху.
+     *
+     * @return Builder<SpecialistProfile>
+     */
+    public static function verificationQuery(): Builder
+    {
+        return SpecialistProfile::query()
+            ->with('user')
+            ->whereHas('user')
+            ->where(fn (Builder $handles) => $handles
+                ->whereNotNull('instagram_username')
+                ->orWhereNotNull('telegram_username'))
+            ->orderByDesc('socials_added_at')
+            ->orderByDesc('user_id');
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    public static function verificationRow(PassportVerification $row): array
+    public static function verificationRow(SpecialistProfile $row): array
     {
         return [
-            'id' => $row->id,
+            'id' => $row->user_id,
             'userName' => $row->user?->name ?? '',
             'phone' => $row->user?->phone ?? '',
-            'status' => $row->status->value,
-            'submittedOn' => AdminTime::date($row->created_at) ?? '',
-            'reason' => $row->rejection_reason,
+            'instagram' => $row->instagram_username,
+            'telegram' => $row->telegram_username,
+            'status' => $row->badge_revoked_at === null ? 'approved' : 'rejected',
+            'submittedOn' => AdminTime::date($row->socials_added_at) ?? '',
+            'reason' => $row->badge_revoked_reason,
         ];
     }
 
@@ -326,39 +344,30 @@ class AdminDeskController
     }
 
     /**
-     * Фото паспорта и селфи: подписанные ссылки на 5 минут (AGENTS.md, п. 9).
-     * null — файла нет или хранилище не отвечает.
+     * Вернуть отозванный бейдж «Проверено».
      */
-    public function kycPhotos(PassportVerification $verification): JsonResponse
+    public function approveKyc(Request $request, User $user): JsonResponse
     {
-        return response()->json([
-            'data' => [
-                'front' => KycPhoto::url($verification->passport_front_s3_key),
-                'selfie' => KycPhoto::url($verification->passport_selfie_s3_key),
-                'expires_in' => 300,
-            ],
-        ])->header('Cache-Control', 'no-store, private');
-    }
-
-    public function approveKyc(Request $request, PassportVerification $verification): JsonResponse
-    {
-        if (! PassportDecision::approve($verification)) {
-            throw ValidationException::withMessages(['verification' => 'Заявка уже обработана.']);
+        if (! $this->socials->restore($user->id)) {
+            throw ValidationException::withMessages(['verification' => 'Бейдж не отозван или мастер убрал Instagram и Telegram.']);
         }
 
-        $this->actions->record($this->actor($request), 'kyc.approve', 'verification', $verification->id);
+        $this->actions->record($this->actor($request), 'kyc.approve', 'verification', $user->id);
 
         return response()->json(['data' => ['ok' => true]]);
     }
 
-    public function rejectKyc(Request $request, PassportVerification $verification): JsonResponse
+    /**
+     * Отозвать бейдж «Проверено».
+     */
+    public function rejectKyc(Request $request, User $user): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
-        if (! PassportDecision::reject($verification, $data['reason'])) {
-            throw ValidationException::withMessages(['verification' => 'Заявка уже обработана.']);
+        if (! $this->socials->revoke($user->id, $data['reason'])) {
+            throw ValidationException::withMessages(['verification' => 'У мастера нет бейджа «Проверено».']);
         }
 
-        $this->actions->record($this->actor($request), 'kyc.reject', 'verification', $verification->id, [
+        $this->actions->record($this->actor($request), 'kyc.revoke', 'verification', $user->id, [
             'reason' => $data['reason'],
         ]);
 
@@ -503,12 +512,12 @@ class AdminDeskController
      */
     private function verifications(): array
     {
-        $query = self::waitingFirst(PassportVerification::query()->with('user'), 'pending');
+        $query = self::verificationQuery();
 
         $this->totals['verifications'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (PassportVerification $row): array => self::verificationRow($row))
+            ->map(fn (SpecialistProfile $row): array => self::verificationRow($row))
             ->all();
     }
 

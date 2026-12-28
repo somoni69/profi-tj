@@ -111,6 +111,14 @@ class RemoteOrdersRepository implements OrdersRepository {
     }
   }
 
+  /// my_bid_status читается мимо freezed-модели: поле необязательное.
+  static Order _seenByMaster(Map<String, dynamic> json) {
+    final status = json['my_bid_status'] as String?;
+    return OrderModel.fromApiJson(json).toEntity().copyWith(
+      myBidStatus: status == null ? null : bidStatusFromApi(status),
+    );
+  }
+
   @override
   Future<Order> create({
     required String categoryId,
@@ -178,7 +186,7 @@ class RemoteOrdersRepository implements OrdersRepository {
     final body = cache == null
         ? await _api.getBody('/orders/feed', query: query)
         : await cache.getOrFetch(key, () => _api.getBody('/orders/feed', query: query));
-    final orders = jsonItems(body['data'], (e) => OrderModel.fromApiJson(e).toEntity());
+    final orders = jsonItems(body['data'], _seenByMaster);
     if (orders.isNotEmpty) await prices;
     final priced = await Future.wait(orders.map(_withCategoryPrices));
     return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
@@ -193,8 +201,7 @@ class RemoteOrdersRepository implements OrdersRepository {
     return _withCategoryPrices(
       jsonItem(
         data,
-        (json) => OrderModel.fromApiJson(json)
-            .toEntity()
+        (json) => _seenByMaster(json)
             .copyWith(hasReview: json['has_review'] as bool?),
       ),
     );

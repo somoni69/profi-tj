@@ -514,27 +514,23 @@ final _cases = <_Case>[
     once: (server) => server.messages.length == 2,
   ),
   _Case(
-    'GET /verification/status',
+    'GET /specialist/socials',
     role: 'specialist',
     act: (app) => app.open('/verification'),
-    shown: [ru.verificationStatusNone],
+    shown: [ru.verificationOff],
   ),
   _Case(
-    'POST /verification/passport',
+    'PUT /specialist/socials',
     role: 'specialist',
-    photo: true,
     before: (app) async {
       await app.open('/verification');
-      await app.tap('passport_gallery_button');
-      await app.tap('selfie_gallery_button');
-      await app.scrollTo('submit_verification_button', 'verification-content');
+      await app.enter('instagram_field', 'usto_farhod');
     },
-    act: (app) => app.tap('submit_verification_button'),
-    success: ru.verificationSubmitted,
-    kept: (app) =>
-        !app.texts.contains(ru.attachBothPhotos),
-    retry: (app) => app.tap('submit_verification_button'),
-    once: (server) => server.passports == 1,
+    act: (app) => app.tap('socials_save_button'),
+    success: ru.socialsSaved,
+    kept: (app) => _field(app, 'instagram_field') == 'usto_farhod',
+    retry: (app) => app.tap('socials_save_button'),
+    once: (server) => server.instagram == 'usto_farhod',
   ),
   _Case(
     'GET /notifications',

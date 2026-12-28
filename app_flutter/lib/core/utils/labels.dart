@@ -1,5 +1,4 @@
 import '../../features/orders/domain/entities.dart';
-import '../../features/verification/domain/entities.dart';
 import '../../features/wallet/domain/entities.dart';
 import '../l10n/gen/app_localizations.dart';
 
@@ -31,14 +30,6 @@ String transactionTypeLabel(AppL10n l10n, TransactionType type) => switch (type)
       TransactionType.bidRefund => l10n.txBidRefund,
       TransactionType.vipBoost => l10n.txVipBoost,
       TransactionType.subscription => l10n.txSubscription,
-    };
-
-String verificationStatusLabel(AppL10n l10n, VerificationStatus status) =>
-    switch (status) {
-      VerificationStatus.none => l10n.verificationStatusNone,
-      VerificationStatus.pending => l10n.verificationStatusPending,
-      VerificationStatus.approved => l10n.verificationStatusApproved,
-      VerificationStatus.rejected => l10n.verificationStatusRejected,
     };
 
 String priceUnitLabel(AppL10n l10n, String unit) => switch (unit) {

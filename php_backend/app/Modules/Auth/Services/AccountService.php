@@ -8,8 +8,10 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
+use App\Modules\Auth\Jobs\FinishAccountDeletionJob;
 use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Профильные операции аккаунта: переключение роли (первая активация мастера
@@ -99,8 +101,21 @@ class AccountService
         }
 
         // KYC-фото и обезличивание заказов/отзывов — listeners агентов H/D.
-        // Событие уходит один раз; повторная доставка события обязана
-        // быть безопасна у listener'ов (идемпотентность, B-L8).
-        AccountDeleted::dispatch($user);
+        // Повторная доставка события обязана быть безопасна у listener'ов
+        // (идемпотентность, B-L8).
+        try {
+            AccountDeleted::dispatch($user);
+        } catch (Throwable $e) {
+            // Listener'ы идут подряд: сбой одного обрывает остальные, а повторить
+            // удаление нельзя — аккаунт уже Deleted, токены отозваны. Доделывает
+            // очередь, пользователю удаление подтверждаем.
+            report($e);
+
+            // Тело без return: PendingDispatch ставит задачу в деструкторе, и он
+            // должен сработать внутри rescue().
+            rescue(function () use ($user): void {
+                FinishAccountDeletionJob::dispatch($user->id);
+            });
+        }
     }
 }

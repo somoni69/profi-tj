@@ -78,10 +78,6 @@ export function DashboardView() {
   const status = useAdminStatus();
   const isAdmin = useAdminRole() === "admin";
 
-  const passports = data.verifications
-    .filter((row) => row.status === "pending")
-    .slice(0, PREVIEW)
-    .map((row) => ({ id: row.id, title: row.userName || "Без имени", meta: `Подана ${row.submittedOn}` }));
   const reports = data.reports
     .filter((row) => row.status === "pending")
     .slice(0, PREVIEW)
@@ -101,12 +97,9 @@ export function DashboardView() {
       <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
-        <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-4" : "max-w-xl"}`}>
+        <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-3" : "max-w-xl"}`}>
           {isAdmin ? (
             <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
-          ) : null}
-          {isAdmin ? (
-            <QueueCard href="/verifications" title="Проверка" count={stats.pendingKyc} rows={passports} empty="Всё проверено." />
           ) : null}
           <QueueCard href="/reports" title="Жалобы" count={stats.openReports} rows={reports} empty="Открытых жалоб нет." />
           {isAdmin ? (

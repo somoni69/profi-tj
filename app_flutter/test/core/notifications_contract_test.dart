@@ -110,7 +110,7 @@ void main() {
       ('verification_approved', kyc, '/verification', _master),
       ('verification_rejected', kyc, '/verification', _master),
       ('verification_revoked', kyc, '/verification', _master),
-      // Push о паспорте приходит без type.
+      // Push о знаке «Проверено» приходит без type.
       (null, kyc, '/verification', _master),
       ('chat_message', {'chat_id': 'c1', 'order_id': 'o1'}, '/chat/c1', null),
     ]) {

@@ -25,7 +25,6 @@ import '../../features/profile/presentation/pages/settings_page.dart';
 import '../../features/specialist/presentation/pages/profile_edit_page.dart';
 import '../../features/specialist/presentation/pages/specialist_page.dart';
 import '../../features/specialist/presentation/pages/specialists_page.dart';
-import '../../features/verification/presentation/pages/specialist_activation_page.dart';
 import '../../features/verification/presentation/pages/verification_page.dart';
 import '../../features/wallet/presentation/pages/topup_page.dart';
 import '../../features/wallet/presentation/pages/wallet_page.dart';
@@ -153,13 +152,7 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                   bloc: authCubit,
                   builder: (context, auth) => _RoleContentSwitcher(
                     child: auth.role == UserRole.specialist
-                        // Лента заказов — только активированному мастеру:
-                        // до проверки паспорта вместо неё экран верификации.
-                        ? auth.canBrowseOrderFeed
-                            ? const FeedPage(key: ValueKey('feed'))
-                            : const SpecialistActivationPage(
-                                key: ValueKey('feed-activation'),
-                              )
+                        ? const FeedPage(key: ValueKey('feed'))
                         : const CategoriesPage(key: ValueKey('categories')),
                   ),
                 ),
@@ -236,7 +229,12 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
       ),
       GoRoute(
         path: '/verification',
-        builder: (_, state) => _private(state, const VerificationPage()),
+        builder: (_, state) => _private(
+          state,
+          VerificationPage(
+            firstStep: state.uri.queryParameters['first'] == '1',
+          ),
+        ),
       ),
       GoRoute(
         path: '/wallet/topup',

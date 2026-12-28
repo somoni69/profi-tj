@@ -7,7 +7,6 @@ namespace App\Modules\Orders\Jobs;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Services\Push\PushDeliveryRegistry;
 use App\Support\Contracts\PushNotifierInterface;
-use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,6 +15,10 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Отправка push через PushNotifierInterface (log в local/testing, FCM в проде).
+ *
+ * Очередь — обычная (default): личное уведомление («вас выбрали») не должно
+ * ждать массовую рассылку. Рассылку о новом заказе MatchSpecialistsJob сам
+ * отправляет в low.
  *
  * dedupeKey (необязательный) — ключ доставки в реестре push_deliveries.
  * С ним джоба не отправляет дубль: уже доставленный push (status = sent)
@@ -48,9 +51,7 @@ class SendPushJob implements ShouldQueue
         public string $body,
         public array $data = [],
         public ?string $dedupeKey = null,
-    ) {
-        $this->onQueue(QueueName::LOW);
-    }
+    ) {}
 
     public function handle(PushNotifierInterface $notifier, PushDeliveryRegistry $registry): void
     {

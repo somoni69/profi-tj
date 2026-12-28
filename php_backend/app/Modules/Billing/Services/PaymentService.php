@@ -412,7 +412,7 @@ class PaymentService
 
     /**
      * Уведомление о зачислении: лента и push. Best-effort: деньги уже в ledger,
-     * сбой не должен ронять обработку вебхука (как PassportDecision).
+     * сбой не должен ронять обработку вебхука.
      */
     private function pushTopupCredited(PaymentInvoice $invoice): void
     {

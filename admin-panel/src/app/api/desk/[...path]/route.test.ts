@@ -60,12 +60,12 @@ describe("GET /api/desk", () => {
   const get = (path: string[], query = "") =>
     GET(new Request(`http://panel.test/api/desk/${path.join("/")}${query}`), { params: Promise.resolve({ path }) });
 
-  it("пропускает только поиск и фото паспорта", async () => {
+  it("пропускает только поиск, а фото паспорта больше нет", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     jar.set("profi_admin_token", "t");
 
-    for (const path of [["wallets"], ["users", "1"], ["verifications", "1", "photos"], ["actions"]]) {
+    for (const path of [["wallets"], ["users", "1"], ["verifications", "018f5a10-7c2a-7a11-8b01-000000000001", "photos"], ["actions"]]) {
       expect((await get(path)).status).toBe(404);
     }
     expect(fetchMock).not.toHaveBeenCalled();

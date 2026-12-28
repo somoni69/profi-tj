@@ -2,34 +2,33 @@
 
 declare(strict_types=1);
 
-use App\Enums\VerificationStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
-use App\Modules\Verification\Models\PassportVerification;
 use App\Support\Admin\AdminAction;
-use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| Мастер подал паспорт и удалил аккаунт: заявка остаётся в очереди модерации.
-| Решение по ней сохранялось, но панель получала 500, а журнал — ничего.
+| Мастер удалил аккаунт: имена стёрты, строки в проверках нет, а решение
+| с устаревшей страницы получает 404, а не 500.
 */
 
-it('closes the verification of a deleted account without an error', function (string $action, array $payload, string $logged, VerificationStatus $status): void {
-    Storage::fake('private_kyc');
+it('drops a deleted master from the verification list', function (string $action, array $payload): void {
+    $profile = CreatesMasters::make([
+        'telegram_username' => 'usto_ali',
+        'socials_added_at' => now(),
+        'is_verified_passport' => true,
+    ]);
 
-    $admin = User::factory()->admin()->create();
-    $token = $admin->createToken('admin-panel', ['panel'])->plainTextToken;
-    $master = User::factory()->specialist()->create();
-    $verification = PassportVerification::factory()->create(['user_id' => $master->id]);
+    app(AccountService::class)->deleteAccount($profile->user);
 
-    app(AccountService::class)->deleteAccount($master);
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
 
-    $this->postJson("/api/v1/admin/verifications/{$verification->id}/{$action}", $payload, ['Authorization' => 'Bearer '.$token])
-        ->assertOk();
+    $this->getJson('/api/v1/admin/verifications')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->postJson("/api/v1/admin/verifications/{$profile->user_id}/{$action}", $payload)->assertNotFound();
 
-    expect($verification->fresh()->status)->toBe($status)
-        ->and(AdminAction::query()->where('action', $logged)->where('target_id', $verification->id)->count())->toBe(1);
+    expect(AdminAction::query()->count())->toBe(0);
 })->with([
-    'reject' => ['reject', ['reason' => 'Аккаунт удалён'], 'kyc.reject', VerificationStatus::Rejected],
-    'approve' => ['approve', [], 'kyc.approve', VerificationStatus::Approved],
+    'reject' => ['reject', ['reason' => 'Аккаунт удалён']],
+    'approve' => ['approve', []],
 ]);

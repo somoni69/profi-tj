@@ -8,16 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'image_picker_service.dart';
 
 /// Кто ждёт снимок.
-enum PhotoTarget {
-  order,
-  portfolio,
-  chat,
-  passport,
-  selfie;
-
-  /// Документы: такой снимок либо вернулся владельцу, либо стёрт.
-  bool get isKyc => this == passport || this == selfie;
-}
+enum PhotoTarget { order, portfolio, chat }
 
 /// Снимок, который ждали, когда Android закрыл приложение.
 class LostPhoto {
@@ -110,14 +101,7 @@ class LostPhotos {
   }
 
   /// Разобрать прерванную съёмку. Чужой и старый снимок стирается.
-  ///
-  /// [onDocument] зовётся для снимка документа с началом съёмки: рядом могли
-  /// остаться его необработанные копии.
-  Future<LostPhoto?> recover({
-    required String? owner,
-    required Future<void> Function(DateTime since, Set<String> keep)
-    onDocument,
-  }) async {
+  Future<LostPhoto?> recover({required String? owner}) async {
     final request = _decode(_prefs.getString(_key));
     if (request == null) return null;
     await _prefs.remove(_key);
@@ -132,7 +116,6 @@ class LostPhotos {
         photoOwner == owner && clock().difference(at).abs() <= _maxAge;
     if (!valid) {
       if (path != null) await _delete(path);
-      if (target.isKyc) await onDocument(at, const {});
       return null;
     }
     if (path != null) {
@@ -141,13 +124,6 @@ class LostPhotos {
       } on FileSystemException {
         path = null;
       }
-    }
-    if (target.isKyc) {
-      await onDocument(at, {
-        ?path,
-        for (final value in data.values)
-          if (value is String) value,
-      });
     }
     return _found = LostPhoto(target: target, data: data, path: path);
   }

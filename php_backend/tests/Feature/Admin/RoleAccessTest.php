@@ -8,7 +8,6 @@ use App\Filament\Resources\MasterLeadResource;
 use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\OrderResource\Pages\ViewOrder;
 use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
-use App\Filament\Resources\PassportVerificationResource;
 use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Resources\UserResource;
@@ -108,7 +107,6 @@ it('hides users and finance from a moderator', function (string $resource): void
     'users' => UserResource::class,
     'wallet transactions' => WalletTransactionResource::class,
     'payment invoices' => PaymentInvoiceResource::class,
-    'passport verifications' => PassportVerificationResource::class,
     'master leads' => MasterLeadResource::class,
     'categories' => CategoryResource::class,
 ]);
@@ -121,7 +119,6 @@ it('lets an admin open every resource', function (string $resource): void {
     'users' => UserResource::class,
     'wallet transactions' => WalletTransactionResource::class,
     'payment invoices' => PaymentInvoiceResource::class,
-    'passport verifications' => PassportVerificationResource::class,
     'master leads' => MasterLeadResource::class,
     'categories' => CategoryResource::class,
     'orders' => OrderResource::class,
@@ -268,17 +265,15 @@ it('shows only moderation sections in the moderator navigation', function (): vo
         ->assertSee('Заказы')
         ->assertDontSee('Ledger (операции)')
         ->assertDontSee('Инвойсы')
-        ->assertDontSee('/admin/passport-verifications')
         ->assertDontSee('Предрегистрации');
 });
 
-it('hides kyc and finance stats from a moderator', function (): void {
+it('hides finance stats from a moderator', function (): void {
     $this->actingAs(roleUser('moderator'));
 
     $this->get('/admin')
         ->assertOk()
         ->assertSee('Заказы за сегодня')
         ->assertSee('Открытые жалобы')
-        ->assertDontSee('Пополнения за сегодня')
-        ->assertDontSee('Новые заявки на проверку');
+        ->assertDontSee('Пополнения за сегодня');
 });

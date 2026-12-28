@@ -51,7 +51,7 @@ it('creates a published order with attachments and dispatches OrderPublished', f
     $response = $this->actingAs($this->client, 'sanctum')
         ->post('/api/v1/orders', orderPayload($this->leaf, $this->city, [
             'district_id' => $district->id,
-            'desired_date' => '2026-12-01T10:00:00+05:00',
+            'desired_date' => now()->addDays(3)->toIso8601String(),
             'photos' => [
                 UploadedFile::fake()->image('problem1.jpg'),
                 UploadedFile::fake()->image('problem2.jpg'),

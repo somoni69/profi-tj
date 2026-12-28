@@ -35,7 +35,9 @@ class TelegramGatewaySender implements OtpSenderInterface
         try {
             $response = Http::withToken((string) $token)
                 ->acceptJson()
-                ->timeout(10)
+                // Вход ждёт этот ответ: шлюз молчит — быстрее уйти на SMS.
+                ->connectTimeout(2)
+                ->timeout(4)
                 ->post(self::ENDPOINT, [
                     // Gateway ждёт E.164, то есть с «+».
                     'phone_number' => $phone,

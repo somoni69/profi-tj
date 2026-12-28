@@ -78,12 +78,12 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 | Очередь | Задачи |
 |---|---|
 | `high` | `SendOtpJob` (SMS с кодом входа), `ProcessPaymentWebhookJob` (зачисление оплаты) |
-| `default` | всё остальное: `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото |
-| `low` | push: `SendPushJob`, `DeliverPushJob` |
+| `default` | всё остальное: личные push (`SendPushJob`, `DeliverPushJob`: отклик, выбор мастера, чат, паспорт, пополнение), `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото, доделка удаления аккаунта (`FinishAccountDeletionJob`) |
+| `low` | массовая рассылка: push о новом заказе, те же `SendPushJob`, но поставленные из `MatchSpecialistsJob` |
 
-Воркер один. Перед каждой задачей он смотрит очереди слева направо, поэтому код входа ждёт только уже начатую задачу и другие `high`, а не всю рассылку. Приоритет строгий: пока есть `high` и `default`, push ждут. Имена `high` и `low` заданы в `app/Support/Queue/QueueName.php`. Имя `default` берётся из `REDIS_QUEUE`, и `start-worker.sh` читает ту же переменную.
+Воркер один. Перед каждой задачей он смотрит очереди слева направо, поэтому код входа ждёт только уже начатую задачу и другие `high`, а не всю рассылку. Личный push («вас выбрали») рассылку о новом заказе тоже не ждёт. Приоритет строгий: пока есть `high` и `default`, рассылка стоит. Имена `high` и `low` заданы в `app/Support/Queue/QueueName.php`. Имя `default` берётся из `REDIS_QUEUE`, и `start-worker.sh` читает ту же переменную.
 
-**Выкатка: `queue-worker` первым.** Старый воркер слушает только `default`. Если новый `api-core` поднимется раньше, SMS с кодами, зачисления и push лягут в `high` и `low` и будут ждать нового воркера. Они не теряются, но код живёт 5 минут и может устареть.
+**Выкатка: `queue-worker` первым.** Старый воркер слушает только `default`. Если новый `api-core` поднимется раньше, SMS с кодами, зачисления и рассылка о новых заказах лягут в `high` и `low` и будут ждать нового воркера. Они не теряются, но код живёт 5 минут и может устареть.
 
 1. Выкатить `queue-worker`. Проверить во вкладке Console сервиса: `ps -o pid,args | grep queue:work` показывает `--queue=high,default,low`. В логе имён очередей нет. Новый воркер совместим со старым API.
 2. Затем `api-core` и `scheduler`.
@@ -322,7 +322,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 - `api-core`: в логах нет ошибки migrate, далее FrankenPHP слушает порт. `GET /up` стабильно `200`. `GET /api/v1/catalog/cities` отдаёт города после сида.
 - `api-core`, диагностика зависимостей: `GET /health` (вне `/api/v1`, без троттлинга) → `200 {"data":{"status":"ok","checks":{"database":"ok","cache":"ok","storage":"ok","queue":"ok","worker":"ok","scheduler":"ok"}}}`. `status: "degraded"` с кодом 503 = упала БД или кэш; `status: "degraded"` с кодом 200 и `storage: "fail"` = недоступно хранилище (сервис при этом работает, но файлы не сохраняются); `worker: "fail"` или `scheduler: "fail"` = процесс не отмечался больше 5 минут, смотреть его логи (первую минуту после первого деплоя это нормально). Детали падения — в логах по `request_id` из ответа.
 - `queue-worker`: в логах `backends ready`, а `ps -o pid,args | grep queue:work` во вкладке Console показывает `--queue=high,default,low`. Строки с именами очередей в логах нет. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
-- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
+- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids`, `billing:reconcile-pending-invoices` и `billing:retry-webhook-events` (повтор принятых, но не обработанных вебхуков оплаты). Блокировка от параллельного запуска живёт 30 минут: если деплой убил планировщик посреди команды, она вернётся в расписание в тот же час. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (обработанные события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
 - Filament: `GET /admin` отдаёт страницу входа, не 500 и не 419. Отправка формы входа не должна отвечать `419 Page Expired`.
 
 ## Если старт упал
@@ -342,7 +342,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 | `backends not ready (30/30)` | За минуту не поднялись DNS или порты PostGIS/Redis. Сервисы базы должны быть healthy и в том же проекте. `DB_URL` / `REDIS_URL` — приватные ссылки, не `127.0.0.1`. В сообщении только тип ошибки (`postgres:` / `redis:`) — хост и порт в лог не пишутся, сверяться с переменными. |
 | `FCM json is missing` или `not valid base64` | В `FCM_CREDENTIALS_BASE64` не весь JSON или попал префикс `data:`. Перекодировать файл: содержимое JSON → base64, одна строка. |
 | Воркер молчит, а `POST` оплаты отвечает 200, деньги не на кошельке | `queue-worker` не запущен или у него другой Redis. Вебхук только сохраняет событие; зачисление делает `ProcessPaymentWebhookJob`. |
-| SMS с кодами, зачисления и push стоят, а матчинг работает | Воркер старый или в Start Command своя команда `queue:work` без `--queue`: слушается только `default`. Выкатить `queue-worker` с `sh docker/start-worker.sh`. |
+| SMS с кодами, зачисления и push о новых заказах стоят, а матчинг и личные push работают | Воркер старый или в Start Command своя команда `queue:work` без `--queue`: слушается только `default`. Выкатить `queue-worker` с `sh docker/start-worker.sh`. |
 | Отклики отменённых заказов не возвращаются | Нет `scheduler`, либо у него не тот `DB_URL`. Команда сама по себе в API не тикает. |
 | `curl: not found` в Docker HEALTHCHECK | На ответ Railway это не влияет, если его HTTP-проверка `/up` зелёная. Образ FrankenPHP обычно содержит `curl`. Отдельный пакет ставить только если падает сама проверка Railway. |
 | `php artisan filament:assets` или `package:discover` падает на сборке без `.env` | Ключ на этапе сборки не запекается в runtime-конфиг. Если команда требует `APP_KEY` уже в `docker build`, добавить в Dockerfile перед `composer dump-autoload` временный `ENV APP_KEY=base64:...` из 32 байт. Боевой ключ по-прежнему только в переменных Railway: `config:cache` выполняется при старте и перезаписывает конфиг. |

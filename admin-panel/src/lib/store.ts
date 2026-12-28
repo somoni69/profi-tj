@@ -25,7 +25,6 @@ const emptyData: AdminData = {
 };
 
 const emptyStats: DeskStats = {
-  pendingKyc: 0,
   ordersToday: 0,
   topupsToday: "0.00",
   openReports: 0,
@@ -285,7 +284,7 @@ export const adminActions = {
     void mutate(`orders:${id}`, `/api/desk/orders/${id}/cancel`, "POST", {}, `«${title}» отменён.`);
   },
   approveKyc(id: string, name = "Мастер") {
-    void mutate(`verifications:${id}`, `/api/desk/verifications/${id}/approve`, "POST", {}, `${name}: проверено.`);
+    void mutate(`verifications:${id}`, `/api/desk/verifications/${id}/approve`, "POST", {}, `${name}: «Проверено» возвращено.`);
   },
   rejectKyc(id: string, reason: string, name = "Мастер") {
     const trimmed = reason.trim();
@@ -295,7 +294,7 @@ export const adminActions = {
       `/api/desk/verifications/${id}/reject`,
       "POST",
       { reason: trimmed },
-      `${name}: проверка отклонена.`,
+      `${name}: «Проверено» снято.`,
     );
   },
   resolveReport(id: string) {

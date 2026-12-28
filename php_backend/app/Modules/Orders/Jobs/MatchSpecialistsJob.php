@@ -9,6 +9,7 @@ use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Catalog\DTOs\CategoryPricing;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
+use App\Support\Queue\QueueName;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -72,10 +73,12 @@ class MatchSpecialistsJob implements ShouldQueue
 
             // Ключ доставки — на пару (заказ, мастер): повторный запуск джобы
             // (ретрай) не должен слать второе уведомление тому же мастеру.
+            // Очередь low: рассылка на сотни мастеров не должна задерживать
+            // личные уведомления.
             SendPushJob::dispatch($master, $title, $body, [
                 'type' => 'order_published',
                 'order_id' => $order->id,
-            ], dedupeKey: "order:{$order->id}:order_published:{$master->id}");
+            ], dedupeKey: "order:{$order->id}:order_published:{$master->id}")->onQueue(QueueName::LOW);
         }
     }
 

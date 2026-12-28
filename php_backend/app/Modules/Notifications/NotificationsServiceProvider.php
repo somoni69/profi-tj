@@ -37,9 +37,11 @@ class NotificationsServiceProvider extends ServiceProvider
             $this->commands([PruneNotificationsCommand::class]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                // Блокировка на 30 минут, а не на сутки по умолчанию: если деплой убьёт
+                // планировщик посреди команды, она вернётся в расписание в тот же час.
                 $schedule->command('notifications:prune')
                     ->daily()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
             });
         }
     }

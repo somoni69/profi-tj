@@ -5,35 +5,38 @@ import { useDeskList } from "@/lib/desk-list";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import type { KycRow } from "@/lib/types";
-import { PassportPhotos } from "./passport-photos";
 import { toneForKyc } from "./view-tones";
 import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
 
-function KycDecision({ id, name, refreshing }: { id: string; name: string; refreshing: boolean }) {
-  const [seen, setSeen] = useState(false);
+/** Ник пишет сам мастер: в ссылку попадает только имя, в котором есть буква или цифра. */
+const USERNAME_PATTERN = /^(?=.*[A-Za-z0-9])[A-Za-z0-9._]+$/;
+
+function SocialLink({ network, username }: { network: "Instagram" | "Telegram"; username?: string | null }) {
+  if (!username) return <span className="text-muted">—</span>;
+  if (!USERNAME_PATTERN.test(username)) return <span className="break-all">{username}</span>;
+  const href = network === "Instagram" ? `https://www.instagram.com/${username}/` : `https://t.me/${username}`;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${network}: ${username}, откроется в новой вкладке`}
+      className="font-semibold break-all text-primary hover:underline"
+    >
+      {username}
+    </a>
+  );
+}
+
+function RemoveBadge({ id, name, busy }: { id: string; name: string; busy: boolean }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
   const errorId = useId();
-  const busy = useAdminPending().has(`verifications:${id}`) || refreshing;
 
   return (
     <div className="flex w-full flex-col items-stretch gap-2">
-      <PassportPhotos id={id} name={name} onSeen={() => setSeen(true)} />
-      <Button
-        disabled={busy}
-        onClick={() => {
-          const question = seen
-            ? `Одобрить «${name}»? В профиле появится «Проверено».`
-            : `Вы не посмотрели оба фото. Всё равно одобрить «${name}»? В профиле появится «Проверено».`;
-          if (window.confirm(question)) {
-            adminActions.approveKyc(id, name);
-          }
-        }}
-      >
-        Одобрить
-      </Button>
       <label className="block w-full text-left text-xs text-muted md:max-w-xs">
-        Причина отказа
+        Причина снятия
         <input
           value={reason}
           maxLength={500}
@@ -54,17 +57,41 @@ function KycDecision({ id, name, refreshing }: { id: string; name: string; refre
             setMissing(true);
             return;
           }
-          adminActions.rejectKyc(id, reason, name);
+          if (window.confirm(`Снять «Проверено» у «${name}»? Отметка пропадёт из анкеты.`)) {
+            adminActions.rejectKyc(id, reason, name);
+          }
         }}
       >
-        Отклонить
+        Снять
       </Button>
-      {missing ? <p id={errorId} role="alert" className="text-xs text-danger-text">Напишите причину отказа.</p> : null}
+      {missing ? <p id={errorId} role="alert" className="text-xs text-danger-text">Напишите причину снятия.</p> : null}
     </div>
   );
 }
 
-const searchText = (row: KycRow) => [row.userName, row.phone];
+function BadgeAction({ row, refreshing }: { row: KycRow; refreshing: boolean }) {
+  const busy = useAdminPending().has(`verifications:${row.id}`) || refreshing;
+  const name = row.userName || row.phone || "Мастер";
+
+  if (row.status === "approved") return <RemoveBadge id={row.id} name={name} busy={busy} />;
+  if (row.status === "rejected") {
+    return (
+      <Button
+        disabled={busy}
+        onClick={() => {
+          if (window.confirm(`Вернуть «Проверено» мастеру «${name}»? Отметка снова появится в анкете.`)) {
+            adminActions.approveKyc(row.id, name);
+          }
+        }}
+      >
+        Вернуть
+      </Button>
+    );
+  }
+  return <span className="text-muted">—</span>;
+}
+
+const searchText = (row: KycRow) => [row.userName, row.phone, row.instagram, row.telegram];
 
 export function VerificationsView() {
   const { verifications, totals } = useAdminData();
@@ -74,7 +101,7 @@ export function VerificationsView() {
   const status = useAdminStatus();
   return (
     <>
-      <PageHeader title="Проверка" hint="Откройте фото, сверьте паспорт с селфи и примите решение. Ссылка на фото живёт 5 минут." />
+      <PageHeader title="Проверка" hint="«Проверено» мастер получает сам, когда указывает Instagram или Telegram при регистрации. Ники видны только здесь." />
       <SearchBox label="Найти по имени или телефону мастера" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
       <ListStatus list={list} />
@@ -84,32 +111,32 @@ export function VerificationsView() {
             <tr>
               <Th>Мастер</Th>
               <Th>Телефон</Th>
-              <Th>Подана</Th>
+              <Th>Instagram</Th>
+              <Th>Telegram</Th>
+              <Th>Дата</Th>
               <Th>Статус</Th>
-              <Th>Решение</Th>
+              <Th>Действие</Th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>{emptyListText(list, "Заявок на проверку нет.")}</Td>
+                <Td label="Результат" colSpan={7}>{emptyListText(list, "Проверенных мастеров пока нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
               <tr key={row.id}>
                 <Td label="Мастер">{row.userName || <span className="text-muted">Без имени</span>}</Td>
                 <Td label="Телефон"><PhoneLink phone={row.phone} /></Td>
-                <Td label="Подана">{row.submittedOn}</Td>
+                <Td label="Instagram"><SocialLink network="Instagram" username={row.instagram} /></Td>
+                <Td label="Telegram"><SocialLink network="Telegram" username={row.telegram} /></Td>
+                <Td label="Дата">{row.submittedOn}</Td>
                 <Td label="Статус">
-                  <Badge tone={toneForKyc(row.status)}>{kycStatusLabel[row.status]}</Badge>
+                  <Badge tone={toneForKyc(row.status)}>{kycStatusLabel[row.status] ?? row.status}</Badge>
                   {row.reason ? <p className="mt-1 text-xs text-muted">{row.reason}</p> : null}
                 </Td>
-                <Td label="Решение">
-                  {canWrite && row.status === "pending" ? (
-                    <KycDecision id={row.id} name={row.userName || row.phone || "Мастер"} refreshing={list.refreshing} />
-                  ) : (
-                    <span className="text-muted">Решение принято</span>
-                  )}
+                <Td label="Действие">
+                  {canWrite ? <BadgeAction row={row} refreshing={list.refreshing} /> : <span className="text-muted">—</span>}
                 </Td>
               </tr>
             ))}

@@ -307,7 +307,7 @@ void main() {
 
     test('ничего не обещаем сверх сервиса', () {
       for (final l10n in [ru, tg]) {
-        // Анкета без проверенного паспорта в каталоге бывает: знак — у проверенных.
+        // Анкета без знака в каталоге бывает: сказано, что он значит.
         expect(l10n.onboardingSubtitle, contains(l10n.passportVerified));
         // Приветственного бонуса нет (AGENTS.md п. 5).
         expect(l10n.becomeSpecialistPromo('').contains('100'), isFalse);

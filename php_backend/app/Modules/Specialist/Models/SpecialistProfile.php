@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Анкета мастера. PK = user_id (1:1 с users).
+ * is_verified_passport — бейдж «Проверено», меняет его SpecialistSocialsService.
  * Гео: base_latitude/base_longitude decimal; на pgsql дополнительно base_location GEOGRAPHY.
  */
 class SpecialistProfile extends Model
@@ -39,7 +40,6 @@ class SpecialistProfile extends Model
         'user_id',
         'bio',
         'experience_years',
-        'is_verified_passport',
         'rating_avg',
         'reviews_count',
         'completed_orders_count',
@@ -47,6 +47,17 @@ class SpecialistProfile extends Model
         'base_longitude',
         'service_radius_km',
         'is_available',
+    ];
+
+    /**
+     * Имена в соцсетях клиентам не показываем: видят их сам мастер и админ.
+     */
+    protected $hidden = [
+        'instagram_username',
+        'telegram_username',
+        'socials_added_at',
+        'badge_revoked_at',
+        'badge_revoked_reason',
     ];
 
     protected function casts(): array
@@ -61,6 +72,8 @@ class SpecialistProfile extends Model
             'base_longitude' => 'decimal:7',
             'service_radius_km' => 'integer',
             'is_available' => 'boolean',
+            'socials_added_at' => 'datetime',
+            'badge_revoked_at' => 'datetime',
         ];
     }
 

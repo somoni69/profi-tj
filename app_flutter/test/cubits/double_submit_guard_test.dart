@@ -15,9 +15,6 @@ import 'package:profi_tj/features/orders/presentation/cubit/order_details_cubit.
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/specialist/presentation/cubit/profile_edit_cubit.dart';
-import 'package:profi_tj/features/verification/domain/entities.dart';
-import 'package:profi_tj/features/verification/domain/verification_repository.dart';
-import 'package:profi_tj/features/verification/presentation/cubit/verification_cubit.dart';
 import 'package:profi_tj/features/wallet/domain/entities.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
@@ -208,27 +205,6 @@ class _StubSpecialistRepository implements SpecialistRepository {
       throw UnimplementedError();
 }
 
-/// Репозиторий верификации: отправка паспорта висит на [gate].
-class _StubVerificationRepository implements VerificationRepository {
-  Completer<void>? gate;
-  int submitCalls = 0;
-
-  @override
-  Future<VerificationInfo> submit({
-    required String passportPhotoPath,
-    required String selfiePhotoPath,
-  }) async {
-    submitCalls++;
-    final pending = gate;
-    if (pending != null) await pending.future;
-    return const VerificationInfo(status: VerificationStatus.pending);
-  }
-
-  @override
-  Future<VerificationInfo> status() async =>
-      const VerificationInfo(status: VerificationStatus.none);
-}
-
 /// Репозиторий кошелька: пополнение висит на [gate].
 class _StubWalletRepository implements WalletRepository {
   Completer<void>? gate;
@@ -411,29 +387,6 @@ void main() {
       gate.complete();
       await first;
       expect(cubit.state.saving, isFalse);
-    });
-  });
-
-  group('VerificationCubit: отправка паспорта уже в полёте', () {
-    test('повторный submit не уходит в сеть', () async {
-      final repo = _StubVerificationRepository();
-      final gate = Completer<void>();
-      repo.gate = gate;
-      final cubit = VerificationCubit(repo);
-      addTearDown(cubit.close);
-      cubit.setPassport('/tmp/passport.jpg');
-      cubit.setSelfie('/tmp/selfie.jpg');
-
-      final first = cubit.submit();
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.submitting, isTrue);
-
-      await cubit.submit();
-      expect(repo.submitCalls, 1);
-
-      gate.complete();
-      await first;
-      expect(cubit.state.submitting, isFalse);
     });
   });
 

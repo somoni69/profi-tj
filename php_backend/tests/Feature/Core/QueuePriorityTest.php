@@ -5,13 +5,17 @@ declare(strict_types=1);
 use App\Modules\Auth\Jobs\SendOtpJob;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Jobs\ProcessPaymentWebhookJob;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\MatchSpecialistsJob;
 use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
+use App\Modules\Specialist\Models\SpecialistService;
 use App\Support\Push\DeliverPushJob;
 use App\Support\Queue\QueueName;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
 | Приоритеты очередей: high → default → low.
@@ -62,31 +66,50 @@ it('puts payment crediting on the high queue', function (): void {
         ->and($job->eventId)->toBe('event-1');
 });
 
-it('puts order pushes on the low queue', function (): void {
+it('puts personal order pushes on the default queue', function (): void {
+    config(['queue.connections.database.queue' => 'default']);
     $user = User::factory()->create();
 
     SendPushJob::dispatch($user, 'Заголовок', 'Текст', ['type' => 'test'], dedupeKey: 'key-1');
 
     [$queue, $job] = queuePriorityStoredJob();
 
-    expect($queue)->toBe('low')
+    expect($queue)->toBe('default')
         ->and($job)->toBeInstanceOf(SendPushJob::class)
         ->and($job->user->id)->toBe($user->id)
         ->and($job->data)->toBe(['type' => 'test'])
         ->and($job->dedupeKey)->toBe('key-1');
 });
 
-it('puts shared pushes on the low queue', function (): void {
+it('puts shared pushes on the default queue', function (): void {
+    config(['queue.connections.database.queue' => 'default']);
     $user = User::factory()->create();
 
     DeliverPushJob::dispatch($user, 'Заголовок', 'Текст', ['type' => 'test']);
 
     [$queue, $job] = queuePriorityStoredJob();
 
-    expect($queue)->toBe('low')
+    expect($queue)->toBe('default')
         ->and($job)->toBeInstanceOf(DeliverPushJob::class)
         ->and($job->user->id)->toBe($user->id)
         ->and($job->data)->toBe(['type' => 'test']);
+});
+
+it('puts mass new order pushes on the low queue', function (): void {
+    $city = City::factory()->create();
+    $category = Category::factory()->create();
+    $order = Order::factory()->create(['city_id' => $city->id, 'category_id' => $category->id]);
+    $master = CreatesMasters::make([], ['city_id' => $city->id]);
+    SpecialistService::factory()->create(['user_id' => $master->user_id, 'category_id' => $category->id]);
+
+    (new MatchSpecialistsJob($order))->handle();
+
+    [$queue, $job] = queuePriorityStoredJob();
+
+    expect($queue)->toBe('low')
+        ->and($job)->toBeInstanceOf(SendPushJob::class)
+        ->and($job->user->id)->toBe($master->user_id)
+        ->and($job->data['type'])->toBe('order_published');
 });
 
 it('keeps matching on the default queue of the connection', function (string $defaultQueue): void {

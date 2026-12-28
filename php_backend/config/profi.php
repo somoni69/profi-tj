@@ -59,11 +59,10 @@ return [
         'webhooks_per_minute' => (int) env('WEBHOOKS_RATE_LIMIT', 30),
         // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
         'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),
-        // Загрузка файлов (портфолио, фото паспорта): дорогой запрос — файлы
+        // Загрузка файлов (портфолио): дорогой запрос — файлы
         // уходят в хранилище, строки пишутся в БД. Без своего потолка общий лимит
         // API (60/мин) допускал бы десятки мегабайт в минуту на аккаунт.
         'portfolio_upload_per_minute' => (int) env('PORTFOLIO_UPLOAD_RATE_LIMIT', 10),
-        'verification_upload_per_minute' => (int) env('VERIFICATION_UPLOAD_RATE_LIMIT', 5),
     ],
 
     'billing' => [
@@ -100,6 +99,9 @@ return [
         // Без этого таблица карантина растёт бесконечно.
         'webhook_quarantine_ttl_hours' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS', 168),
         'webhook_quarantine_max_rows' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS', 1000),
+        // Отметки о брошенных пополнениях (pending_timeout) считаются отдельно:
+        // в общем потолке они вытесняли бы настоящие расхождения платежей.
+        'webhook_quarantine_max_pending_rows' => 1000,
         'providers' => [
             'smartpay' => [
                 'merchant_id' => env('SMARTPAY_MERCHANT_ID'),

@@ -150,7 +150,7 @@ void main() {
   });
 
   group('Экраны со сменой состояния', () {
-    testWidgets('Верификация: экран отрисовывается, форма и статус на месте',
+    testWidgets('Знак «Проверено»: экран отрисовывается, форма и статус на месте',
         (tester) async {
       await setupDemoDependencies();
       addTearDown(tearDownDependencies);
@@ -160,9 +160,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('verification_status_card')), findsOneWidget);
-      expect(find.byKey(const Key('submit_verification_button')), findsOneWidget);
-      expect(find.byKey(const Key('passport_gallery_button')), findsOneWidget);
-      expect(find.byKey(const Key('selfie_camera_button')), findsOneWidget);
+      expect(find.byKey(const Key('socials_save_button')), findsOneWidget);
+      expect(find.byKey(const Key('instagram_field')), findsOneWidget);
+      expect(find.byKey(const Key('telegram_field')), findsOneWidget);
+      // Открыли сами, а не после включения роли: пропускать нечего.
+      expect(find.byKey(const Key('verification_skip_button')), findsNothing);
     });
 
     testWidgets('Анкета мастера: экран отрисовывается, форма и кнопка на месте',

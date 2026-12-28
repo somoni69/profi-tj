@@ -19,10 +19,10 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
-import '../../../verification/presentation/pick_photo.dart';
 import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 import '../cubit/profile_edit_cubit.dart';
+import '../pick_photo.dart';
 
 /// Редактирование анкеты мастера.
 class ProfileEditPage extends StatelessWidget {

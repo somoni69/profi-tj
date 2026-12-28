@@ -86,11 +86,9 @@ export function isAllowedDeskAction(method: "POST" | "PATCH", path: string[]): b
 
 const LIST_RESOURCES: readonly string[] = DESK_LISTS;
 
-/** Чтение помимо самого стола: поиск по всей базе и фото паспорта. */
+/** Чтение помимо самого стола: поиск по всей базе. */
 export function isAllowedDeskRead(path: string[]): boolean {
-  if (path.length === 1) return LIST_RESOURCES.includes(path[0]);
-  const [resource, id, action] = path;
-  return path.length === 3 && resource === "verifications" && UUID_PATTERN.test(id) && action === "photos";
+  return path.length === 1 && LIST_RESOURCES.includes(path[0]);
 }
 
 export function apiBase(): string | null {

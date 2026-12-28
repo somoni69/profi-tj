@@ -16,7 +16,7 @@ const rows = {
   users: [{ id: "u1", name: "", phone: PHONE, role: "client", status: "active", city: "Душанбе", verified: false, isAdmin: false, panel: false }],
   categories: [{ id: "c1", nameRu: "Сантехника", nameTg: "Сантехника", slug: "plumbing", leadPrice: "5.00", contactPrice: "10.00", active: true }],
   orders: [{ id: "o1", title: "Кран", clientName: "Мехрона", category: "Сантехника", city: "Душанбе", status: "published", budget: null, createdOn: "2026-12-28" }],
-  verifications: [{ id: "v1", userName: "Фаррух", phone: PHONE, status: "pending", submittedOn: "2026-12-28", reason: null }],
+  verifications: [{ id: "v1", userName: "Фаррух", phone: PHONE, instagram: "farrukh.usto", telegram: "farrukh_usto", status: "approved", submittedOn: "2026-12-28", reason: null }],
   reports: [{ id: "p1", target: "Мастер Образцов", reason: "fraud", status: "pending", comment: "Просит предоплату", createdOn: "2026-12-28" }],
   leads: [{ id: "l1", name: "Рустам", phone: PHONE, city: "dushanbe", category: "plumbing", status: "new", createdOn: "2026-12-28" }],
   requests: [{ id: "r1", phone: PHONE, description: "Течёт кран", city: "Душанбе", category: "Сантехника", status: "new", createdOn: "2026-12-28" }],
@@ -42,7 +42,7 @@ beforeEach(async () => {
     return Response.json({
       data: {
         role,
-        stats: { pendingKyc: 1, ordersToday: 1, topupsToday: "0.00", openReports: 1 },
+        stats: { ordersToday: 1, topupsToday: "0.00", openReports: 1 },
         ...rows, invoices: [], ledger: [],
         totals: { reports: 120 },
       },
@@ -119,24 +119,81 @@ describe("списки не вводят в заблуждение", () => {
   });
 });
 
-describe("проверка паспорта", () => {
-  it("без причины не отклоняет и объясняет это программе чтения", async () => {
+describe("проверка мастера", () => {
+  const show = async (row: object) => {
+    search = () => Response.json({ data: [row], meta: { last_page: 1, total: 1 } });
     render(<VerificationsView />);
-    await userEvent.click(screen.getByRole("button", { name: "Отклонить" }));
+    await userEvent.type(screen.getByRole("searchbox"), "Сайёра");
+    await screen.findByText("Сайёра");
+  };
+  const found = { ...rows.verifications[0], userName: "Сайёра" };
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Напишите причину отказа.");
-    expect(screen.getByRole("textbox", { name: "Причина отказа" })).toHaveAccessibleDescription("Напишите причину отказа.");
+  it("ники ведут на профили в новой вкладке", () => {
+    render(<VerificationsView />);
+    const instagram = screen.getByRole("link", { name: /^Instagram: farrukh\.usto/ });
+    expect(instagram).toHaveAttribute("href", "https://www.instagram.com/farrukh.usto/");
+    expect(screen.getByRole("link", { name: /^Telegram: farrukh_usto/ })).toHaveAttribute("href", "https://t.me/farrukh_usto");
+    expect(instagram).toHaveAttribute("target", "_blank");
+    expect(instagram).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("подозрительный ник остаётся текстом", async () => {
+    await show({ ...found, instagram: "../evil?x=1", telegram: ".." });
+    expect(screen.getByText("../evil?x=1")).toBeInTheDocument();
+    expect(screen.getByText("..")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Instagram|Telegram/ })).not.toBeInTheDocument();
+  });
+
+  it("без причины не снимает и объясняет это программе чтения", async () => {
+    render(<VerificationsView />);
+    await userEvent.click(screen.getByRole("button", { name: "Снять" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Напишите причину снятия.");
+    expect(screen.getByRole("textbox", { name: "Причина снятия" })).toHaveAccessibleDescription("Напишите причину снятия.");
+    expect(confirm).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
+  });
+
+  it("снимает с причиной только после подтверждения", async () => {
+    render(<VerificationsView />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Причина снятия" }), "Чужой профиль");
+    confirm.mockReturnValue(false);
+    await userEvent.click(screen.getByRole("button", { name: "Снять" }));
+    expect(confirm.mock.calls[0][0]).toContain("Фаррух");
+    expect(calls).toEqual([]);
+
+    confirm.mockReturnValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "Снять" }));
+    expect(calls).toEqual(['POST /api/desk/verifications/v1/reject {"reason":"Чужой профиль"}']);
+  });
+
+  it("возвращает снятую отметку после подтверждения", async () => {
+    await show({ ...found, status: "rejected", reason: "Чужой профиль" });
+    expect(screen.getByText("Снято")).toBeInTheDocument();
+    expect(screen.getByText("Чужой профиль")).toBeInTheDocument();
+
+    confirm.mockReturnValue(false);
+    await userEvent.click(screen.getByRole("button", { name: "Вернуть" }));
+    expect(calls).toEqual([]);
+    confirm.mockReturnValue(true);
+    await userEvent.click(screen.getByRole("button", { name: "Вернуть" }));
+    expect(calls).toEqual(["POST /api/desk/verifications/v1/approve {}"]);
+  });
+
+  it("строка прежнего бэкенда не ломает страницу и не даёт решать заявку", async () => {
+    await show({ id: "v9", userName: "Сайёра", phone: PHONE, status: "pending", submittedOn: "2026-12-20", reason: null });
+    expect(screen.getByText("Старая заявка")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Снять|Вернуть/ })).not.toBeInTheDocument();
   });
 
   it("набранная причина переживает неудачное обновление стола", async () => {
     render(<VerificationsView />);
-    await userEvent.type(screen.getByRole("textbox", { name: "Причина отказа" }), "Фото размыто");
+    await userEvent.type(screen.getByRole("textbox", { name: "Причина снятия" }), "Чужой профиль");
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({}, { status: 500 })));
 
     await loadDesk();
 
-    expect(screen.getByRole("textbox", { name: "Причина отказа" })).toHaveValue("Фото размыто");
+    expect(screen.getByRole("textbox", { name: "Причина снятия" })).toHaveValue("Чужой профиль");
   });
 });
 

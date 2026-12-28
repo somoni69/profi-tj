@@ -60,6 +60,10 @@ return [
             'report' => false,
         ],
 
+        // У обоих бакетов ниже заданы таймауты: без них зависшее хранилище держит
+        // воркер Octane бессрочно. 20 секунд хватает на файл 5 МБ даже при 2 Мбит/с,
+        // retries — одна повторная попытка вместо трёх по умолчанию в SDK.
+        //
         // Фото заказов, портфолио и чата (Railway Bucket). Бакет закрытый,
         // поэтому ссылка ведёт на GET /media/{ключ} (MediaController), а он
         // перенаправляет на временную подписанную ссылку.
@@ -73,6 +77,8 @@ return [
             'endpoint' => env('STORAGE_ENDPOINT'),
             'use_path_style_endpoint' => env('STORAGE_PATH_STYLE', false),
             'visibility' => 'private',
+            'http' => ['connect_timeout' => 3, 'timeout' => 20],
+            'retries' => 1,
             'throw' => false,
             'report' => false,
         ],
@@ -88,6 +94,8 @@ return [
             'endpoint' => env('STORAGE_ENDPOINT'),
             'use_path_style_endpoint' => env('STORAGE_PATH_STYLE', false),
             'visibility' => 'private',
+            'http' => ['connect_timeout' => 3, 'timeout' => 20],
+            'retries' => 1,
             'throw' => false,
             'report' => false,
         ],

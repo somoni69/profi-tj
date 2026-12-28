@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -15,9 +14,6 @@ import 'package:profi_tj/features/orders/presentation/cubit/my_bids_cubit.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/specialist/presentation/cubit/profile_edit_cubit.dart';
-import 'package:profi_tj/features/verification/domain/entities.dart';
-import 'package:profi_tj/features/verification/domain/verification_repository.dart';
-import 'package:profi_tj/features/verification/presentation/cubit/verification_cubit.dart';
 import 'package:profi_tj/features/wallet/domain/entities.dart';
 import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
@@ -31,8 +27,6 @@ class _Catalog extends Mock implements CatalogRepository {}
 class _Wallet extends Mock implements WalletRepository {}
 
 class _Specialists extends Mock implements SpecialistRepository {}
-
-class _Verification extends Mock implements VerificationRepository {}
 
 final _date = DateTime(2026, 12, 20);
 
@@ -185,66 +179,6 @@ void main() {
       catalogDown = true;
       now = now.add(const Duration(hours: 1));
       expect((await repo.byId('order-1')).categoryLeadPrice, 5);
-    });
-  });
-
-  group('Проверка паспорта', () {
-    late _Verification repo;
-    late VerificationCubit cubit;
-
-    void answerSubmit(Future<VerificationInfo> Function() answer) => when(
-      () => repo.submit(
-        passportPhotoPath: any(named: 'passportPhotoPath'),
-        selfiePhotoPath: any(named: 'selfiePhotoPath'),
-      ),
-    ).thenAnswer((_) => answer());
-
-    setUp(() {
-      repo = _Verification();
-      cubit = VerificationCubit(repo)
-        ..setPassport('/tmp/нет-такого-паспорта.jpg')
-        ..setSelfie('/tmp/нет-такого-селфи.jpg');
-      addTearDown(cubit.close);
-    });
-
-    test('файлы стёрты системой — просим новые, а не крутим вечно', () async {
-      answerSubmit(() async => throw const PathNotFoundException('x', OSError()));
-      await cubit.submit();
-      expect(cubit.state.submitting, isFalse);
-      expect(cubit.state.photosLost, isTrue);
-      expect(cubit.state.canSubmit, isFalse);
-    });
-
-    test('первая отправка дошла, ответ потерялся: показываем статус', () async {
-      answerSubmit(
-        () async => throw const ValidationFailure(
-          errors: {
-            'passport': ['Документы уже на проверке.'],
-          },
-        ),
-      );
-      when(repo.status).thenAnswer(
-        (_) async => const VerificationInfo(status: VerificationStatus.pending),
-      );
-      await cubit.submit();
-      expect(cubit.state.info.status, VerificationStatus.pending);
-      expect(cubit.state.submitting, isFalse);
-    });
-
-    test('после отправки пути стёртых фото забыты', () async {
-      answerSubmit(
-        () async => const VerificationInfo(status: VerificationStatus.pending),
-      );
-      await cubit.submit();
-      expect(cubit.state.submitted, isTrue);
-      expect(cubit.state.canSubmit, isFalse);
-    });
-
-    test('обрыв связи: выбранные фото остаются для повтора', () async {
-      answerSubmit(() async => throw const NetworkFailure());
-      await cubit.submit();
-      expect(cubit.state.error, isA<NetworkFailure>());
-      expect(cubit.state.canSubmit, isTrue);
     });
   });
 

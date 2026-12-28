@@ -10,9 +10,9 @@ export function toneForOrder(status: OrderStatus) {
   return "danger";
 }
 export function toneForKyc(status: KycStatus) {
-  if (status === "pending") return "warning";
   if (status === "approved") return "success";
-  return "danger";
+  if (status === "rejected") return "danger";
+  return "neutral";
 }
 export function toneForReport(status: ReportStatus) {
   if (status === "pending") return "warning";

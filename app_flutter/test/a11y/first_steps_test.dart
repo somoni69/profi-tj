@@ -27,6 +27,9 @@ void main() {
     expect(find.textContaining('Выберите «Я специалист» выше'), findsOneWidget);
     await tester.tap(find.text('Я специалист'));
     await walk.settle();
+    // Сначала соцсети для знака «Проверено», подсказка — после них.
+    expect(find.textContaining('Теперь вы мастер'), findsNothing);
+    await walk.tap('verification_skip_button');
     expect(find.textContaining('Теперь вы мастер'), findsOneWidget);
 
     // Обратно и при открытии профиля мастера подсказки нет.

@@ -13,7 +13,6 @@ async function load(role: "admin" | "moderator") {
     orders: [],
     verifications: [
       { id: "v1", userName: "Фаррух", phone: "", status: "pending", submittedOn: "2026-12-22", reason: null },
-      { id: "v2", userName: "Уже проверен", phone: "", status: "approved", submittedOn: "2026-12-01", reason: null },
     ],
     reports: [],
     leads: [lead("1"), lead("2")],
@@ -37,9 +36,9 @@ describe("DashboardView", () => {
     render(<DashboardView />);
 
     expect(within(screen.getByRole("region", { name: "Заявки клиентов" })).getByText("Течёт кран")).toBeInTheDocument();
-    const passports = screen.getByRole("region", { name: "Проверка" });
-    expect(within(passports).getByText("Фаррух")).toBeInTheDocument();
-    expect(within(passports).queryByText("Уже проверен")).not.toBeInTheDocument();
+    // Прежний бэкенд ещё шлёт pendingKyc и заявки pending: очереди из них больше нет.
+    expect(screen.queryByRole("region", { name: "Проверка" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Фаррух")).not.toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Лиды" })).getByText("2+")).toBeInTheDocument();
   });
 

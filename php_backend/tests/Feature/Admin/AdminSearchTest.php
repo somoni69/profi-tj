@@ -10,13 +10,11 @@ use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Specialist\Models\MasterLead;
-use App\Modules\Verification\Models\PassportVerification;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| Поиск по всей базе (деск показывает только последние 50 строк)
-| и фото паспорта в JSON-панели.
+| Поиск по всей базе (деск показывает только последние 50 строк).
 */
 
 it('finds an old user that the desk no longer shows', function (): void {
@@ -80,21 +78,6 @@ it('lets a moderator search orders but never by phone', function (): void {
     $this->getJson('/api/v1/admin/orders?q=907654321')->assertOk()->assertJsonPath('data.0.id', $order->id);
 });
 
-it('gives passport photo links to an admin only', function (): void {
-    Storage::fake('private_kyc');
-    $verification = PassportVerification::factory()->create();
-
-    Sanctum::actingAs(User::factory()->create(['role' => 'moderator']), ['panel']);
-    $this->getJson("/api/v1/admin/verifications/{$verification->id}/photos")->assertForbidden();
-
-    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
-    $response = $this->getJson("/api/v1/admin/verifications/{$verification->id}/photos")->assertOk();
-
-    expect($response->json('data.front'))->toBeString()
-        ->and($response->json('data.selfie'))->toBeString()
-        ->and($response->headers->get('Cache-Control'))->toContain('no-store');
-});
-
 it('finds an old row of every section by what the operator knows', function (string $section, string $term, Closure $make): void {
     $id = $make();
 
@@ -110,10 +93,14 @@ it('finds an old row of every section by what the operator knows', function (str
         ->assertJsonPath('meta.total', 0);
 })->with([
     'проверка по телефону' => ['verifications', '90 765 43 21', function (): string {
-        PassportVerification::factory()->create();
+        CreatesMasters::make(['telegram_username' => 'other_master']);
 
-        return PassportVerification::factory()
-            ->create(['user_id' => User::factory()->specialist()->create(['phone' => '+992907654321'])->id])->id;
+        return CreatesMasters::make(['telegram_username' => 'usto_ali'], ['phone' => '+992907654321'])->user_id;
+    }],
+    'проверка по Instagram' => ['verifications', '@Santehnik.TJ', function (): string {
+        CreatesMasters::make(['instagram_username' => 'elektrik.tj']);
+
+        return CreatesMasters::make(['instagram_username' => 'santehnik.tj'])->user_id;
     }],
     'лид по городу' => ['leads', 'Худжанд', function (): string {
         City::factory()->create(['slug' => 'khujand', 'name_ru' => 'Худжанд']);

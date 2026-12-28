@@ -21,6 +21,22 @@ class EloquentCatalogReader implements CatalogReader
             return null;
         }
 
+        return $this->toPricing($category);
+    }
+
+    public function pricingForExistingOrder(string $categoryId): ?CategoryPricing
+    {
+        $category = Category::query()->find($categoryId);
+
+        if ($category === null || $category->parent_id === null) {
+            return null;
+        }
+
+        return $this->toPricing($category);
+    }
+
+    private function toPricing(Category $category): CategoryPricing
+    {
         return new CategoryPricing(
             id: $category->id,
             parentId: $category->parent_id,

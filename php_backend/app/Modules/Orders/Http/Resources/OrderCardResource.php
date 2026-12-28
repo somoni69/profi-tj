@@ -10,6 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Карточка заказа в ленте мастера (docs/api-contract.md §Orders).
  * Телефон клиента СКРЫТ: client только {name}.
+ * my_bid_status — статус отклика самого мастера; есть только там, где его
+ * проставил контроллер (лента и просмотр заказа мастером).
  */
 class OrderCardResource extends JsonResource
 {
@@ -18,7 +20,7 @@ class OrderCardResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        $data = [
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
@@ -48,5 +50,11 @@ class OrderCardResource extends JsonResource
                 'name' => $this->client?->name ?? 'Удалённый аккаунт',
             ],
         ];
+
+        if (array_key_exists('my_bid_status', $this->resource->getAttributes())) {
+            $data['my_bid_status'] = $this->resource->getAttribute('my_bid_status');
+        }
+
+        return $data;
     }
 }

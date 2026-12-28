@@ -1,0 +1,155 @@
+name: Stress
+
+# Стресс-тест API: гонки денег и статусов, нагрузка чтением.
+# Запуск только вручную: Actions → Stress → Run workflow. Триггера push нет
+# намеренно: Railway ждёт все проверки коммита, и упавший стресс-тест не должен
+# держать деплой. Всё живёт на раннере: production и секреты не участвуют.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stress:
+    name: Стресс-тест API (PostgreSQL + Redis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: php_backend
+    services:
+      postgres:
+        # Тот же образ, что в джобе backend-pgsql (ci.yml).
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+        env:
+          POSTGRES_USER: profi
+          POSTGRES_PASSWORD: profi
+          POSTGRES_DB: profi_stress
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U profi -d profi_stress"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        # Кэш, счётчики лимитов и очередь — в Redis 7, как в проде.
+        # Digest в репозитории нигде не записан, поэтому здесь тег.
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Переменные окружения сильнее .env, который копируется из .env.example.
+      # local: вход по коду идёт через LogOtpSender, наружу ничего не уходит.
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8000
+      LOG_CHANNEL: single
+      LOG_LEVEL: warning
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: profi_stress
+      DB_USERNAME: profi
+      DB_PASSWORD: profi
+      DB_URL: ""
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: array
+      BROADCAST_CONNECTION: log
+      MAIL_MAILER: log
+      # Внешние сервисы выключены: push пишется в лог, оплата — шаблон, ключей
+      # SMS и Telegram нет. Диски фото и паспортов всегда S3, переменной для
+      # локального диска у них нет: адрес ведёт в никуда, а файлов тест не шлёт.
+      PUSH_DRIVER: log
+      PAYMENTS_MODE: template
+      TELEGRAM_GATEWAY_TOKEN: ""
+      OSONSMS_LOGIN: ""
+      FILESYSTEM_DISK: local
+      STORAGE_ENDPOINT: http://127.0.0.1:9
+      # Лимиты подняты только здесь: проверяются гонки, а не 429.
+      API_RATE_LIMIT: 1000000
+      ORDERS_RATE_LIMIT: 1000000
+      CHAT_MESSAGES_RATE_LIMIT: 1000000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, pgsql, redis, mbstring, intl, bcmath, gd, zip, pcntl, opcache
+          coverage: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: |
+          cp .env.example .env
+          php artisan key:generate --force
+      # config:cache — как в docker/start-api.sh; после ключа, иначе он пустой.
+      - name: Миграции, справочники и данные стресс-теста
+        run: |
+          set -euo pipefail
+          php artisan config:cache
+          php artisan migrate --force
+          php artisan db:seed --force
+          php tools/stress/seed.php seed "$RUNNER_TEMP/stress-users.json"
+      # 16 независимых процессов PHP — запросы и транзакции идут параллельно.
+      # Это та же команда, что внутри artisan serve, но без его обёртки: она
+      # разбирает вывод сервера и при нескольких процессах может упасть сама.
+      # Octane/FrankenPHP не берём: его бинарник пришлось бы качать отдельно.
+      - name: Запуск API и воркера очереди
+        run: |
+          set -euo pipefail
+          router="$PWD/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+          test -f "$router"
+          nohup php artisan queue:work redis --queue=high,default,low \
+            --sleep=1 --tries=3 --timeout=60 > "$RUNNER_TEMP/worker.log" 2>&1 &
+          cd public
+          PHP_CLI_SERVER_WORKERS=16 nohup php -S 127.0.0.1:8000 "$router" \
+            > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8000/up; then
+              echo 'API отвечает'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo '::error::API не поднялся за 60 секунд'
+          exit 1
+      - name: Стресс-тест
+        run: node tools/stress/stress.mjs "$RUNNER_TEMP/stress-users.json" "$RUNNER_TEMP/stress-report.json"
+      - name: Логи сервера, воркера и PostgreSQL
+        if: failure()
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          echo '--- laravel.log'
+          tail -n 200 storage/logs/laravel.log || true
+          echo '--- сервер PHP (без строк об обычных запросах)'
+          grep -avE 'URI: |Accepted$|Closing$|\[(200|201|402|422)\]' "$RUNNER_TEMP/server.log" | tail -n 100 || true
+          echo '--- воркер очереди'
+          grep -a 'FAIL' "$RUNNER_TEMP/worker.log" | tail -n 50 || true
+          echo '--- PostgreSQL: взаимные блокировки'
+          docker logs "$POSTGRES_CONTAINER" 2>&1 | grep -a -A 8 'deadlock detected' | tail -n 100 || true
+      # Файл с токенами в артефакт не попадает.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stress-report
+          path: ${{ runner.temp }}/stress-report.json
+          if-no-files-found: warn
+          retention-days: 30

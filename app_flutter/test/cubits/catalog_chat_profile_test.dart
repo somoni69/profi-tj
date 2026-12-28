@@ -92,7 +92,7 @@ void main() {
       );
     });
 
-    test('у demo-мастеров есть рейтинг и паспортный бейдж', () async {
+    test('у demo-мастеров есть рейтинг и знак «Проверено»', () async {
       final repo = getIt<SpecialistRepository>();
       final list = await repo.list();
       expect(list.items.length, greaterThanOrEqualTo(8));

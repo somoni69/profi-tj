@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * KYC-проверка паспорта. Фото только в диске private_kyc (S3),
- * доступ из админки через temporaryUrl(+5 min).
+ * Проверка паспорта — архив: новых заявок нет, старые фото лежат в диске
+ * private_kyc (S3) и удаляются вместе с аккаунтом.
  */
 class PassportVerification extends Model
 {

@@ -14,7 +14,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Specialist\Models\MasterLead;
-use App\Modules\Verification\Models\PassportVerification;
+use App\Modules\Specialist\Models\SpecialistProfile;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -91,20 +91,26 @@ class AdminSearchController
     }
 
     /**
-     * GET /api/v1/admin/verifications — только admin.
+     * GET /api/v1/admin/verifications — только admin. Ищем по имени, телефону,
+     * Instagram и Telegram.
      */
     public function verifications(Request $request): JsonResponse
     {
-        $query = PassportVerification::query()->with('user');
+        $query = AdminDeskController::verificationQuery();
         $term = $this->term($request);
 
         if ($term !== null) {
-            $query->whereHas('user', fn (Builder $user) => $this->matchPerson($user, $term));
+            $handle = $this->like(ltrim($term, '@'));
+
+            $query->where(fn (Builder $match) => $match
+                ->whereLike('instagram_username', $handle, caseSensitive: false)
+                ->orWhereLike('telegram_username', $handle, caseSensitive: false)
+                ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
         }
 
         return $this->respond(
-            AdminDeskController::waitingFirst($query, 'pending')->paginate(self::PER_PAGE),
-            fn (PassportVerification $row): array => AdminDeskController::verificationRow($row),
+            $query->paginate(self::PER_PAGE),
+            fn (SpecialistProfile $row): array => AdminDeskController::verificationRow($row),
         );
     }
 

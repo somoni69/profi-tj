@@ -10,6 +10,7 @@ use App\Modules\Billing\Console\PruneWebhookEventsCommand;
 use App\Modules\Billing\Console\PruneWebhookQuarantineCommand;
 use App\Modules\Billing\Console\ReconcilePendingInvoicesCommand;
 use App\Modules\Billing\Console\RefundExpiredBidsCommand;
+use App\Modules\Billing\Console\RetryWebhookEventsCommand;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Billing\Listeners\CloseWalletOnAccountDeleted;
 use App\Modules\Billing\Services\Payments\PaymentProviderRegistry;
@@ -62,35 +63,44 @@ class BillingServiceProvider extends ServiceProvider
                 ReconcilePendingInvoicesCommand::class,
                 PruneWebhookQuarantineCommand::class,
                 PruneWebhookEventsCommand::class,
+                RetryWebhookEventsCommand::class,
                 AuditWalletsCommand::class,
             ]);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                // Блокировка на 30 минут, а не на сутки по умолчанию: если деплой убьёт
+                // планировщик посреди команды, она вернётся в расписание в тот же час.
                 $schedule->command('billing:refund-expired-bids')
                     ->hourly()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
 
                 $schedule->command('billing:reconcile-pending-invoices')
                     ->hourly()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
+
+                // Принятые, но не обработанные вебхуки: провайдер получил 200 и
+                // сам не повторит, без этой команды оплата осталась бы незачисленной.
+                $schedule->command('billing:retry-webhook-events')
+                    ->hourly()
+                    ->withoutOverlapping(30);
 
                 // Очистка карантина вебхуков: TTL + лимит строк (B-L3).
                 $schedule->command('billing:prune-webhook-quarantine')
                     ->hourly()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
 
-                // События вебхуков — по сроку хранения (ежедневно): без чистки
+                // Обработанные события вебхуков — по сроку хранения (ежедневно): без чистки
                 // таблица растёт бесконечно. Повтор старого вебхука безопасен:
                 // зачисление защищено уникальным индексом ledger.
                 $schedule->command('billing:prune-webhook-events')
                     ->daily()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
 
                 // Сверка балансов с ledger: расхождение видно в логе на
                 // следующий день, а не после жалобы мастера.
                 $schedule->command('billing:audit-wallets')
                     ->daily()
-                    ->withoutOverlapping();
+                    ->withoutOverlapping(30);
             });
         }
     }

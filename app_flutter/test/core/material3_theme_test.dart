@@ -54,7 +54,7 @@ void main() {
   });
 
   testWidgets(
-    'бейдж паспорта в тёмной теме берёт tertiary, не светлый зелёный',
+    'знак «Проверено» в тёмной теме берёт tertiary, не светлый зелёный',
     (tester) async {
       final dark = AppTheme.dark();
       await tester.pumpWidget(

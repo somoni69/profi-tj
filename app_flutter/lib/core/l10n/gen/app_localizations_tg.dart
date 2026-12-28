@@ -79,7 +79,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get onboardingSubtitle =>
-      'Сантехникҳо, барқчиҳо, тозакунӣ, репетиторҳо дар шаҳри шумо. Устоҳое, ки шиносномаашон санҷида шудааст, нишони «Санҷида шуд» доранд.';
+      'Сантехникҳо, барқчиҳо, тозакунӣ, репетиторҳо дар шаҳри шумо. Устоҳое, ки нишони «Санҷида шуд» доранд, шабакаҳои иҷтимоии худро ба мо нишон додаанд.';
 
   @override
   String get chooseLanguage => 'Забонро интихоб кунед';
@@ -793,33 +793,37 @@ class AppL10nTg extends AppL10n {
   String get topupLinkOpenFailed => 'Пайванди пардохт кушода нашуд';
 
   @override
-  String get specialistFeedLockedTitle => 'Аввал шиносномаи шуморо месанҷем';
-
-  @override
-  String get specialistFeedLockedMessage =>
-      'Лентаи фармоишҳо пас аз санҷиш кушода мешавад. Ду акс лозим аст: шиноснома ва шумо бо шиноснома дар даст.';
-
-  @override
-  String get specialistFeedLockedCta => 'Фиристодани аксҳо ба санҷиш';
-
-  @override
-  String get verificationTitle => 'Санҷиши шиноснома';
+  String get verificationTitle => 'Нишони «Санҷида шуд»';
 
   @override
   String get verificationIntro =>
-      'Ду акс лозим аст: шиносномаи ҶТ ва шумо бо шиноснома дар даст. Онҳоро танҳо корманде мебинад, ки месанҷад. Мизоҷон дар анкета нишони «Санҷида шуд»-ро мебинанд.';
+      'Ақаллан якеро нависед, Instagram ё Telegram: дар анкетаи шумо нишони «Санҷида шуд» пайдо мешавад.';
 
   @override
-  String get verificationStatusNone => 'Фиристода нашуда';
+  String get verificationPrivacy =>
+      'Ном ё пайванди профилро гузоштан мумкин аст. Онҳоро танҳо маъмурият мебинад, мизоҷон намебинанд.';
 
   @override
-  String get verificationStatusPending => 'Дар санҷиш';
+  String get verificationOff => 'Ҳоло нишони «Санҷида шуд» нест';
 
   @override
-  String get verificationStatusApproved => 'Санҷида шуд';
+  String get verificationRevoked => 'Маъмурият нишони «Санҷида шуд»-ро гирифт';
 
   @override
-  String get verificationStatusRejected => 'Рад шуд';
+  String get verificationRevokedHint =>
+      'Нишонро танҳо маъмур баргардонда метавонад.';
+
+  @override
+  String get socialsRequired => 'Instagram ё Telegram-ро нависед';
+
+  @override
+  String get socialsSaved => 'Пайвандҳо нигоҳ дошта шуданд';
+
+  @override
+  String get skip => 'Гузаштан';
+
+  @override
+  String get continueAction => 'Идома додан';
 
   @override
   String rejectionReason(String reason) {
@@ -827,28 +831,8 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
-  String get verificationHintPending =>
-      'Мо аксҳоро месанҷем. Қарор дар ҳамин экран пайдо мешавад, чизе фиристодан лозим нест.';
-
-  @override
   String get verificationHintApproved =>
       'Мизоҷон дар анкетаи шумо нишони «Санҷида шуд»-ро мебинанд.';
-
-  @override
-  String get verificationHintRejected =>
-      'Аксҳои нав гиред ва бори дигар фиристед.';
-
-  @override
-  String get passportPhoto => 'Акси шиноснома';
-
-  @override
-  String get selfiePhoto => 'Шумо бо шиноснома дар даст';
-
-  @override
-  String get pickFromGallery => 'Аз галерея';
-
-  @override
-  String get takePhoto => 'Бо камера гирифтан';
 
   @override
   String get cameraAccessDenied =>
@@ -857,15 +841,6 @@ class AppL10nTg extends AppL10n {
   @override
   String get photoAccessDenied =>
       'Ба аксҳо дастрасӣ нест. Онро дар танзимоти телефон иҷозат диҳед.';
-
-  @override
-  String get submitVerification => 'Ба санҷиш фиристодан';
-
-  @override
-  String get verificationSubmitted => 'Аксҳо ба санҷиш фиристода шуданд';
-
-  @override
-  String get attachBothPhotos => 'Ҳарду аксро илова кунед';
 
   @override
   String get photosLost =>
@@ -1016,7 +991,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Телефон, ном ва акси шиноснома нест мешаванд, паёмҳо ва посухҳо пок мешаванд, фармоишҳои фаъол бекор мешаванд. Пули дар ҳисоб буда аз байн меравад. Ҳисобро барқарор кардан мумкин нест.';
+      'Телефон, ном, пайвандҳои Instagram ва Telegram нест мешаванд, паёмҳо ва посухҳо пок мешаванд, фармоишҳои фаъол бекор мешаванд. Пули дар ҳисоб буда аз байн меравад. Ҳисобро барқарор кардан мумкин нест.';
 
   @override
   String get accountDeleted => 'Ҳисоб нест шуд';

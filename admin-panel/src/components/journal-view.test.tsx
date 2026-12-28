@@ -37,7 +37,7 @@ function deskPayload(role: "admin" | "moderator") {
   return {
     data: {
       role,
-      stats: { pendingKyc: 0, ordersToday: 0, topupsToday: "0.00", openReports: 0 },
+      stats: { ordersToday: 0, topupsToday: "0.00", openReports: 0 },
       ...EMPTY_DESK,
     },
   };

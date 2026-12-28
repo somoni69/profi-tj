@@ -46,6 +46,19 @@ it('returns null for a deactivated root category', function () {
     expect(app(CatalogReader::class)->pricing($root->id))->toBeNull();
 });
 
+it('keeps the pricing of a deactivated leaf for existing orders only', function () {
+    $leaf = Category::factory()->create([
+        'contact_open_price_tjs' => '12.00',
+        'is_active' => false,
+    ]);
+    $catalog = app(CatalogReader::class);
+
+    expect($catalog->pricing($leaf->id))->toBeNull()
+        ->and($catalog->pricingForExistingOrder($leaf->id)?->contactOpenPriceTjs)->toBe('12.00')
+        // У корневой категории цены нет и для живых заказов.
+        ->and($catalog->pricingForExistingOrder($leaf->parent_id))->toBeNull();
+});
+
 it('returns null for an unknown category', function () {
     expect(app(CatalogReader::class)->pricing('01999999-9999-7999-8999-999999999999'))->toBeNull();
 });

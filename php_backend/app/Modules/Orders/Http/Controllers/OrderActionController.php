@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders\Http\Controllers;
 
+use App\Modules\Orders\Exceptions\ContactPaymentFailedException;
 use App\Modules\Orders\Http\Requests\ChooseBidRequest;
 use App\Modules\Orders\Http\Resources\BidResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
@@ -53,25 +54,32 @@ class OrderActionController
 
         $changed = false;
 
-        $outcome = $this->idempotency->once(
-            $request->user(),
-            $key,
-            IdempotencyStore::OP_OPEN_CONTACT,
-            [
-                'order_id' => $order->id,
-                'bid_id' => $bidId,
-            ],
-            function () use ($request, $order, $bidId, &$changed): array {
-                $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
-                $changed = $exchange['changed'];
-                $this->prepareBid($exchange['bid']);
+        try {
+            $outcome = $this->idempotency->once(
+                $request->user(),
+                $key,
+                IdempotencyStore::OP_OPEN_CONTACT,
+                [
+                    'order_id' => $order->id,
+                    'bid_id' => $bidId,
+                ],
+                function () use ($request, $order, $bidId, &$changed): array {
+                    $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
+                    $changed = $exchange['changed'];
+                    $this->prepareBid($exchange['bid']);
 
-                return [
-                    'status' => 200,
-                    'body' => ['data' => (new BidResource($exchange['bid'], forClient: true))->resolve($request)],
-                ];
-            },
-        );
+                    return [
+                        'status' => 200,
+                        'body' => ['data' => (new BidResource($exchange['bid'], forClient: true))->resolve($request)],
+                    ];
+                },
+            );
+        } catch (ContactPaymentFailedException $e) {
+            // Здесь откатилась и транзакция once(): запись в ленте уже не пропадёт.
+            $this->orders->notifyContactPaymentFailed($e->bid, $order);
+
+            throw $e;
+        }
 
         if (! $outcome->replay && $changed) {
             $bid = OrderBid::query()->findOrFail($outcome->body['data']['id']);

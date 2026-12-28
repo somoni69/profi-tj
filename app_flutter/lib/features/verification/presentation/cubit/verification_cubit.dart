@@ -1,11 +1,7 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
-import '../../data/kyc_files.dart';
 import '../../domain/entities.dart';
 import '../../domain/verification_repository.dart';
 
@@ -13,187 +9,137 @@ class VerificationState extends Equatable {
   const VerificationState({
     this.loading = true,
     this.loaded = false,
-    this.info = const VerificationInfo(),
-    this.passportPath,
-    this.selfiePath,
-    this.submitting = false,
-    this.submitted = false,
-    this.photosLost = false,
+    this.socials = const SocialLinks(),
+    this.saving = false,
+    this.saved = false,
+    this.linkMissing = false,
     this.error,
   });
 
   final bool loading;
 
-  /// Статус хоть раз получен с сервера. До этого [info] — заглушка «не
-  /// отправлено», и показывать её мастеру с заявкой на проверке нельзя.
+  /// Ответ сервера хоть раз получен. До этого [socials] — заглушка.
   final bool loaded;
-  final VerificationInfo info;
-  final String? passportPath;
-  final String? selfiePath;
-  final bool submitting;
-  final bool submitted;
+  final SocialLinks socials;
+  final bool saving;
+  final bool saved;
 
-  /// Система стёрла выбранные фото из временной папки: нужны новые.
-  final bool photosLost;
+  /// Сохраняли пустую форму: нужна хотя бы одна соцсеть.
+  final bool linkMissing;
   final Failure? error;
 
-  bool get canSubmit => passportPath != null && selfiePath != null;
+  /// Отказ сервера по одному полю: `instagram` или `telegram`.
+  ValidationFailure? fieldFailure(String field) => switch (error) {
+    ValidationFailure(errors: final errors)
+        when errors[field]?.isNotEmpty ?? false =>
+      ValidationFailure(errors: {field: errors[field]!}),
+    _ => null,
+  };
 
+  /// [saved], [linkMissing] и [error] живут, пока их передают явно.
   VerificationState copyWith({
     bool? loading,
     bool? loaded,
-    VerificationInfo? info,
-    String? passportPath,
-    String? selfiePath,
-    bool? submitting,
-    bool? submitted,
+    SocialLinks? socials,
+    bool? saving,
+    bool saved = false,
+    bool linkMissing = false,
     Failure? error,
-  }) =>
-      VerificationState(
-        loading: loading ?? this.loading,
-        loaded: loaded ?? this.loaded,
-        info: info ?? this.info,
-        passportPath: passportPath ?? this.passportPath,
-        selfiePath: selfiePath ?? this.selfiePath,
-        submitting: submitting ?? this.submitting,
-        submitted: submitted ?? this.submitted,
-        error: error,
-      );
+  }) => VerificationState(
+    loading: loading ?? this.loading,
+    loaded: loaded ?? this.loaded,
+    socials: socials ?? this.socials,
+    saving: saving ?? this.saving,
+    saved: saved,
+    linkMissing: linkMissing,
+    error: error,
+  );
 
   @override
   List<Object?> get props => [
-        loading,
-        loaded,
-        info,
-        passportPath,
-        selfiePath,
-        submitting,
-        submitted,
-        photosLost,
-        error,
-      ];
+    loading,
+    loaded,
+    socials,
+    saving,
+    saved,
+    linkMissing,
+    error,
+  ];
 }
 
+/// Instagram и Telegram мастера: за них анкета получает знак «Проверено».
 class VerificationCubit extends Cubit<VerificationState> {
-  /// [passportPath] и [selfiePath] — снимки, с которыми форму закрыла система.
-  VerificationCubit(
-    this._repository, {
-    KycFiles? files,
-    String? passportPath,
-    String? selfiePath,
-  }) : _files = files ?? KycFiles(),
-       super(
-         VerificationState(passportPath: passportPath, selfiePath: selfiePath),
-       );
+  VerificationCubit(this._repository) : super(const VerificationState());
 
   final VerificationRepository _repository;
-  final KycFiles _files;
+
+  /// Растёт с каждым сохранением: ответ на чтение, запрошенный раньше, устарел.
+  int _revision = 0;
 
   Future<void> load() async {
+    final revision = _revision;
     emit(state.copyWith(loading: true));
     try {
-      final info = await _repository.status();
+      final socials = await _repository.socials();
       if (isClosed) return;
-      emit(state.copyWith(loading: false, loaded: true, info: info));
+      emit(
+        revision == _revision
+            ? state.copyWith(loading: false, loaded: true, socials: socials)
+            : state.copyWith(loading: false, error: state.error),
+      );
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
     }
   }
 
-  void setPassport(String path) {
-    unawaited(_replace(state.passportPath, path));
-    if (!isClosed) emit(state.copyWith(passportPath: path));
+  /// Поле правят: прежняя ошибка уже не про него.
+  void edited() {
+    if (state.error != null || state.linkMissing) emit(state.copyWith());
   }
 
-  void setSelfie(String path) {
-    unawaited(_replace(state.selfiePath, path));
-    if (!isClosed) emit(state.copyWith(selfiePath: path));
-  }
-
-  /// Прежний снимок больше не нужен, а если формы уже нет, то и новый.
-  Future<void> _replace(String? old, String path) async {
-    if (isClosed) return _files.delete(path);
-    await _files.remember(path);
-    if (old != path) await _files.delete(old);
-  }
-
-  /// Форму закрыли: снимки паспорта на телефоне не остаются. Если они ещё
-  /// уходят на сервер, их сотрёт [submit].
-  @override
-  Future<void> close() {
-    if (!state.submitting) unawaited(_erase());
-    return super.close();
-  }
-
-  Future<void> _erase() async {
-    await _files.delete(state.passportPath);
-    await _files.delete(state.selfiePath);
-  }
-
-  /// null — документы приняты. Причину сбоя возвращаем и закрытому экрану: ему
+  /// null — сохранено. Причину сбоя возвращаем и закрытому экрану: ему
   /// показать состояние уже негде.
-  Future<Failure?> submit() async {
-    // Отправка паспорта уже идёт: второй запрос создал бы вторую заявку
-    // на верификацию.
-    if (state.submitting) return null;
-    if (!state.canSubmit) {
-      const failure = ValidationFailure();
-      emit(state.copyWith(error: failure));
-      return failure;
+  Future<Failure?> save({
+    required String instagram,
+    required String telegram,
+  }) async {
+    if (state.saving) return null;
+    final instagramLink = _orNull(instagram);
+    final telegramLink = _orNull(telegram);
+    // Сохранённые ссылки убрать можно, а пустую форму отправлять незачем.
+    if (instagramLink == null &&
+        telegramLink == null &&
+        state.socials.isEmpty) {
+      emit(state.copyWith(linkMissing: true));
+      return const ValidationFailure();
     }
-    emit(state.copyWith(submitting: true, submitted: false));
+    _revision++;
+    emit(state.copyWith(saving: true));
     try {
-      final passportPath = state.passportPath;
-      final selfiePath = state.selfiePath;
-      final info = await _repository.submit(
-        passportPhotoPath: passportPath!,
-        selfiePhotoPath: selfiePath!,
+      final socials = await _repository.saveSocials(
+        instagram: instagramLink,
+        telegram: telegramLink,
       );
-      await _files.delete(passportPath);
-      await _files.delete(selfiePath);
       if (isClosed) return null;
-      // Пути стёртых фото не держим: после отказа модератора форма
-      // предложила бы отправить файлы, которых уже нет.
-      emit(VerificationState(
-        loading: false,
-        loaded: true,
-        submitted: true,
-        info: info,
-      ));
+      _revision++;
+      emit(
+        state.copyWith(
+          saving: false,
+          saved: true,
+          loaded: true,
+          socials: socials,
+        ),
+      );
       return null;
-    } on FileSystemException {
-      if (isClosed) return const PhotoLostFailure();
-      emit(VerificationState(
-        loading: false,
-        loaded: state.loaded,
-        info: state.info,
-        photosLost: true,
-      ));
-      return const PhotoLostFailure();
-    } on ValidationFailure catch (failure) {
-      if (isClosed) return failure;
-      emit(state.copyWith(submitting: false, error: failure));
-      // «Документы уже на проверке»: первая отправка дошла, а ответ
-      // потерялся. Показываем настоящий статус, а не форму.
-      await _syncStatus();
-      return failure;
     } on Failure catch (failure) {
-      if (isClosed) return failure;
-      emit(state.copyWith(submitting: false, error: failure));
+      if (!isClosed) emit(state.copyWith(saving: false, error: failure));
       return failure;
-    } finally {
-      if (isClosed) await _erase();
     }
   }
 
-  Future<void> _syncStatus() async {
-    try {
-      final info = await _repository.status();
-      if (isClosed) return;
-      emit(state.copyWith(loaded: true, info: info));
-    } on Failure {
-      // Ошибка отправки уже показана.
-    }
+  static String? _orNull(String value) {
+    final text = value.trim();
+    return text.isEmpty ? null : text;
   }
 }

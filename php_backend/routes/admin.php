@@ -42,9 +42,8 @@ Route::prefix('admin')->group(function (): void {
             Route::post('users/{user}/unblock', [AdminDeskController::class, 'unblock'])->whereUuid('user');
             Route::patch('categories/{category}', [AdminDeskController::class, 'toggleCategory'])->whereUuid('category');
             Route::post('orders/{order}/cancel', [AdminDeskController::class, 'cancelOrder'])->whereUuid('order');
-            Route::get('verifications/{verification}/photos', [AdminDeskController::class, 'kycPhotos'])->whereUuid('verification');
-            Route::post('verifications/{verification}/approve', [AdminDeskController::class, 'approveKyc'])->whereUuid('verification');
-            Route::post('verifications/{verification}/reject', [AdminDeskController::class, 'rejectKyc'])->whereUuid('verification');
+            Route::post('verifications/{user}/approve', [AdminDeskController::class, 'approveKyc'])->whereUuid('user');
+            Route::post('verifications/{user}/reject', [AdminDeskController::class, 'rejectKyc'])->whereUuid('user');
             Route::post('reports/{report}/resolve', [AdminDeskController::class, 'resolveReport'])->whereUuid('report');
             Route::post('reports/{report}/dismiss', [AdminDeskController::class, 'dismissReport'])->whereUuid('report');
             Route::post('leads/{lead}/contacted', [AdminDeskController::class, 'contactLead'])->whereUuid('lead');

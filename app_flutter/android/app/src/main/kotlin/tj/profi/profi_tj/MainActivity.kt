@@ -8,7 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // FLAG_SECURE для чувствительных экранов (KYC, чат) — аудит L29.
+        // FLAG_SECURE для экрана чата — аудит L29.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "profi/secure")
             .setMethodCallHandler { call, result ->
                 if (call.method == "setSecure") {

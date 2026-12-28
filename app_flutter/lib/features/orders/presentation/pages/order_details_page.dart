@@ -808,7 +808,8 @@ class _RespondSection extends StatelessWidget {
           ),
         ValueListenableBuilder<Set<String>>(
           valueListenable: MasterBidsSession.current().respondedOrderIds,
-          builder: (context, responded, _) => responded.contains(order.id)
+          builder: (context, responded, _) =>
+              order.myBidStatus != null || responded.contains(order.id)
               ? const _AlreadyRespondedNotice()
               : FilledButton(
                   key: const Key('feed_order_bid_button'),

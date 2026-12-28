@@ -13,7 +13,8 @@ use Illuminate\Pagination\AbstractPaginator;
 
 /**
  * Отклик мастера: {id, specialist: SpecialistCardResource, proposed_price_tjs,
- * message, status, created_at}. В /bids/my дополнительно order.
+ * message, status, created_at}. В /bids/my дополнительно order — карточка
+ * заказа со статусом.
  * specialist_phone — только клиенту-владельцу (forClient) после обмена контактами.
  */
 class BidResource extends JsonResource
@@ -64,7 +65,12 @@ class BidResource extends JsonResource
         }
 
         if ($this->resource->relationLoaded('order')) {
-            $data['order'] = new OrderCardResource($this->resource->order);
+            $order = $this->resource->order;
+
+            $data['order'] = $order !== null ? [
+                ...(new OrderCardResource($order))->resolve($request),
+                'status' => $order->status->value,
+            ] : null;
         }
 
         return $data;

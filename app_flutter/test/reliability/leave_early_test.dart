@@ -191,24 +191,16 @@ void main() {
     });
   });
 
-  testWidgets('паспорт: ушли, не дождавшись, — сбой назван', (tester) async {
+  testWidgets('соцсети: ушли, не дождавшись, — сбой назван', (tester) async {
     final app = await start(tester, role: 'specialist');
-    mockPathProvider();
-    FakePicker.install();
     await app.open('/verification');
-    await app.tap('passport_gallery_button');
-    await app.settleIo();
-    await app.tap('selfie_gallery_button');
-    await app.settleIo();
-    await app.scrollTo('submit_verification_button', 'verification-content');
-    server.delays['POST /verification/passport'] = const Duration(seconds: 3);
-    server.fail('POST /verification/passport', Fault.e503);
-    await app.tap('submit_verification_button');
-    await app.settleIo();
+    await app.enter('telegram_field', 'usto');
+    server.delays['PUT /specialist/socials'] = const Duration(seconds: 3);
+    server.fail('PUT /specialist/socials', Fault.e503);
+    await app.tap('socials_save_button');
     await back(tester, app);
     await app.settle(const Duration(seconds: 3));
-    await app.settleIo();
-    expect(find.textContaining('«${ru.submitVerification}»'), findsOneWidget);
+    expect(find.textContaining('«${ru.save}»'), findsOneWidget);
   });
 
   testWidgets('код входа ушёл, а ответ потерялся: его есть куда ввести', (
@@ -357,25 +349,17 @@ void main() {
       );
     });
 
-    testWidgets('паспорт: «Отправить» можно нажать сразу', (tester) async {
+    testWidgets('соцсети: «Сохранить» можно нажать сразу', (tester) async {
       final app = await start(tester, role: 'specialist');
-      mockPathProvider();
-      FakePicker.install();
-      await app.open('/verification');
-      await app.tap('passport_gallery_button');
-      await app.settleIo();
-      await app.tap('selfie_gallery_button');
-      await app.settleIo();
+      await app.open('/verification?first=1');
+      await app.enter('telegram_field', 'usto');
       await _toEnd(tester, 'verification-content');
-      server.fail('POST /verification/passport', Fault.e500);
-      await app.tap('submit_verification_button');
-      await app.settleIo();
+      server.fail('PUT /specialist/socials', Fault.e500);
+      await app.tap('socials_save_button');
       expect(
         snack(tester).top,
         greaterThanOrEqualTo(
-          tester
-              .getRect(find.byKey(const Key('submit_verification_button')))
-              .bottom,
+          tester.getRect(find.byKey(const Key('socials_save_button'))).bottom,
         ),
       );
     });

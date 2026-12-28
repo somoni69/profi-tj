@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Filament\Support\PassportDecision;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Contracts\WalletServiceInterface;
 use App\Modules\Catalog\Models\Category;
@@ -12,7 +11,7 @@ use App\Modules\Orders\Jobs\SendPushJob;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Models\SpecialistService;
-use App\Modules\Verification\Models\PassportVerification;
+use App\Modules\Specialist\Services\SpecialistSocialsService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
@@ -88,15 +87,14 @@ it('names the master in the client\'s entry, so it is erased with the account', 
         ->and($entry->body)->toContain($master->name);
 });
 
-it('records passport decisions', function (string $decision, string $type): void {
-    $verification = PassportVerification::factory()->create(['status' => 'pending']);
+it('records badge decisions', function (): void {
+    $master = CreatesMasters::make()->user;
+    $socials = app(SpecialistSocialsService::class);
+    $socials->update($master->id, 'usto.ali', null);
 
-    $decision === 'approve'
-        ? PassportDecision::approve($verification)
-        : PassportDecision::reject($verification, 'Фото размыто');
+    $socials->revoke($master->id, 'Чужой аккаунт');
+    expect(($this->typesOf)($master))->toBe(['verification_revoked']);
 
-    expect(($this->typesOf)($verification->user))->toBe([$type]);
-})->with([
-    ['approve', 'verification_approved'],
-    ['reject', 'verification_rejected'],
-]);
+    $socials->restore($master->id);
+    expect(($this->typesOf)($master))->toEqualCanonicalizing(['verification_revoked', 'verification_approved']);
+});

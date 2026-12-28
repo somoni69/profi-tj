@@ -13,7 +13,7 @@ class NotificationTarget extends Equatable {
 
   /// `null` — открывать нечего: тип незнаком или нет нужного id.
   static NotificationTarget? of(String? type, Map<String, String> data) {
-    // В push о решении по паспорту сервер кладёт только verification_id и
+    // В push о знаке «Проверено» сервер кладёт только verification_id и
     // status, без type.
     final known = type == null && data.containsKey('verification_id')
         ? 'verification_approved'

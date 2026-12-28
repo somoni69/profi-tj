@@ -9,7 +9,7 @@ import 'package:profi_tj/core/errors/failures.dart';
 import 'demo_data.dart';
 
 /// Мутабельное in-memory состояние demo-режима: имитирует бэкенд
-/// (ledger с бонусным списанием первым, отклики, чаты, KYC).
+/// (ledger с бонусным списанием первым, отклики, чаты, соцсети мастера).
 class DemoStore {
   final List<Category> categories = DemoData.categories;
   final List<City> cities = DemoData.cities;
@@ -34,7 +34,7 @@ class DemoStore {
 
   double balance = 50;
   double bonusBalance = 0;
-  VerificationInfo verification = const VerificationInfo();
+  SocialLinks socials = const SocialLinks();
   SpecialistProfile? mySpecialistProfile;
   final List<Map<String, String>> reports = [];
 
@@ -489,12 +489,5 @@ class DemoStore {
           t,
     ];
     return message;
-  }
-
-  // ---------- Verification ----------
-
-  VerificationInfo submitVerification() {
-    verification = const VerificationInfo(status: VerificationStatus.pending);
-    return verification;
   }
 }

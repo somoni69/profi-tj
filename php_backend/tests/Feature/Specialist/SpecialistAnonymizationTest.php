@@ -23,6 +23,11 @@ it('anonymizes the specialist profile on account deletion', function () {
         'base_longitude' => '68.7870000',
         'service_radius_km' => 25,
         'is_verified_passport' => true,
+        'instagram_username' => 'usto.ali',
+        'telegram_username' => 'usto_ali',
+        'socials_added_at' => now(),
+        'badge_revoked_at' => now(),
+        'badge_revoked_reason' => 'Чужой аккаунт',
     ]);
 
     $category = Category::factory()->create();
@@ -48,6 +53,11 @@ it('anonymizes the specialist profile on account deletion', function () {
         ->and($fresh->base_longitude)->toBeNull()
         ->and((int) $fresh->service_radius_km)->toBe(0)
         ->and($fresh->is_verified_passport)->toBeFalse()
+        ->and($fresh->instagram_username)->toBeNull()
+        ->and($fresh->telegram_username)->toBeNull()
+        ->and($fresh->socials_added_at)->toBeNull()
+        ->and($fresh->badge_revoked_at)->toBeNull()
+        ->and($fresh->badge_revoked_reason)->toBeNull()
         ->and($fresh->is_available)->toBeFalse();
 
     expect(SpecialistService::query()->where('user_id', $profile->user_id)->count())->toBe(0)

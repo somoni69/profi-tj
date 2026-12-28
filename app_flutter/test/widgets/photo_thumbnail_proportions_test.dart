@@ -40,32 +40,28 @@ void main() {
     ('лёжа', 1600, 1200),
     ('стоя', 1200, 1600),
   ]) {
-    for (final (screen, limit) in [('черновик', 220), ('паспорт', 420)]) {
-      testWidgets('$screen: снимок $name', (tester) async {
-        final passport = screen == 'паспорт';
-        await setupServerDependencies(
-          FakeServer(role: passport ? 'specialist' : 'client'),
-          prefs: {'onboarding_done': true, 'order_draft': '{"step":1}'},
-        );
-        mockPathProvider();
-        final path = await _photo(tester, width, height);
-        getIt
-          ..unregister<ImagePickerService>()
-          ..registerSingleton<ImagePickerService>(FakePicker(path));
-        final app = await AppDriver.start(tester);
-        await app.open(passport ? '/verification' : '/order/create');
-        await app.tap(passport ? 'passport_gallery_button' : 'add_photo_button');
+    testWidgets('черновик: снимок $name', (tester) async {
+      await setupServerDependencies(
+        FakeServer(),
+        prefs: {'onboarding_done': true, 'order_draft': '{"step":1}'},
+      );
+      mockPathProvider();
+      final path = await _photo(tester, width, height);
+      getIt
+        ..unregister<ImagePickerService>()
+        ..registerSingleton<ImagePickerService>(FakePicker(path));
+      final app = await AppDriver.start(tester);
+      await app.open('/order/create');
+      await app.tap('add_photo_button');
 
-        final image = await _decoded(tester, app);
-        expect(image.width / image.height, closeTo(width / height, 0.02));
-        expect(image.width * image.height, lessThan(limit * limit));
-        // Резкости хватает: короткая сторона не меньше места на экране.
-        final slot = passport ? 140 : 88;
-        expect(
-          image.width < image.height ? image.width : image.height,
-          greaterThanOrEqualTo(passport ? slot * 3 ~/ 4 : slot),
-        );
-      });
-    }
+      final image = await _decoded(tester, app);
+      expect(image.width / image.height, closeTo(width / height, 0.02));
+      expect(image.width * image.height, lessThan(220 * 220));
+      // Резкости хватает: короткая сторона не меньше места на экране.
+      expect(
+        image.width < image.height ? image.width : image.height,
+        greaterThanOrEqualTo(88),
+      );
+    });
   }
 }
