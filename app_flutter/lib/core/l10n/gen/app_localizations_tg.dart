@@ -184,9 +184,6 @@ class AppL10nTg extends AppL10n {
   String get tabMyBids => 'Посухҳо';
 
   @override
-  String get tabWallet => 'Ҳамён';
-
-  @override
   String get searchHint => 'Кадом хизмат лозим аст?';
 
   @override
@@ -283,10 +280,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get reportAction => 'Шикоят кардан';
-
-  @override
-  String get specialistOrderHint =>
-      'Аввал фармоиш эҷод кунед. Вақте усто посух медиҳад, ба ӯ навишта метавонед, вақте ӯро интихоб мекунед — рақами телефонашро мебинед';
 
   @override
   String get chatOpensAfterBid =>
@@ -529,11 +522,6 @@ class AppL10nTg extends AppL10n {
       'Тамосҳо кушода шуданд — рақами усто дастрас аст';
 
   @override
-  String contactOpenCostNotice(String amount) {
-    return 'Агар мизоҷ тамосҳоро кушояд ё шуморо интихоб кунад, боз $amount сомонӣ хориҷ мешавад';
-  }
-
-  @override
   String proposedPrice(String amount) {
     return 'Нарх: $amount сомонӣ';
   }
@@ -548,10 +536,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get completeOrder => 'Анҷом додани фармоиш';
-
-  @override
-  String get completeOrderConfirm =>
-      'Кор иҷро шуд? Фармоиши анҷомёфтаро ба кор баргардондан мумкин нест.';
 
   @override
   String get orderCompleted => 'Фармоиш анҷом ёфт';
@@ -599,28 +583,10 @@ class AppL10nTg extends AppL10n {
   String get bidAction => 'Посух додан';
 
   @override
-  String bidActionWithPrice(String amount) {
-    return 'Посух додан — $amount сомонӣ';
-  }
-
-  @override
   String get bidAlreadySent => 'Шумо ба ин фармоиш аллакай посух додаед';
 
   @override
   String get bidTitle => 'Посух ба фармоиш';
-
-  @override
-  String bidCostNotice(String amount) {
-    return 'Барои посух $amount сомонӣ хориҷ мешавад';
-  }
-
-  @override
-  String get bidRefundNotice =>
-      'Агар мизоҷ тамосҳоро накушода, устои дигарро интихоб кунад ё фармоишро бекор кунад, маблағ бармегардад';
-
-  @override
-  String get bidCostUnknown =>
-      'Нархи посух маълум нашуд. Формаро пӯшед ва фармоишро навсозӣ кунед: бе нарх посух фиристода намешавад.';
 
   @override
   String get bidPriceLabel => 'Нархи шумо, сомонӣ';
@@ -643,17 +609,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get bidSent => 'Посух фиристода шуд!';
-
-  @override
-  String get insufficientBalanceTitle => 'Маблағ кофӣ нест';
-
-  @override
-  String insufficientBalanceForBid(String amount) {
-    return 'Посух $amount сомонӣ арзиш дорад, дар ҳисоб камтар аст. Маблағ хориҷ нашуд, матни посух нигоҳ дошта мешавад.';
-  }
-
-  @override
-  String get topupAction => 'Пур кардан';
 
   @override
   String get myBidsTitle => 'Посухҳои ман';
@@ -697,66 +652,6 @@ class AppL10nTg extends AppL10n {
       'Мизоҷ шуморо интихоб кард. Телефони ӯ дар фармоиш аст';
 
   @override
-  String bidHintRejected(String amount) {
-    return 'Мизоҷ устои дигарро интихоб кард. Агар ӯ тамосҳоро накушода бошад, $amount сомонӣ 48 соат пас аз посух бармегардад';
-  }
-
-  @override
-  String bidHintRefunded(String amount) {
-    return '$amount сомонӣ ба ҳисоби шумо баргашт';
-  }
-
-  @override
-  String bidPaid(String amount) {
-    return 'Хориҷ шуд: $amount сомонӣ';
-  }
-
-  @override
-  String get walletTitle => 'Ҳамён';
-
-  @override
-  String get realBalance => 'Ҳисоби асосӣ';
-
-  @override
-  String get bonusBalance => 'Ҳисоби бонусӣ';
-
-  @override
-  String get bonusFirstNotice => 'Агар бонус бошад, аввал он хориҷ мешавад';
-
-  @override
-  String get transactionsTitle => 'Таърихи амалиётҳо';
-
-  @override
-  String get noTransactions => 'Ҳоло амалиёт нест';
-
-  @override
-  String get txTopup => 'Пуркунӣ';
-
-  @override
-  String get txBidCharge => 'Пардохти посух';
-
-  @override
-  String get txContactOpen => 'Кушодани тамосҳо';
-
-  @override
-  String get txBidRefund => 'Баргардонидани посух';
-
-  @override
-  String get txVipBoost => 'Пешбурди VIP';
-
-  @override
-  String get txSubscription => 'Обуна';
-
-  @override
-  String get topupTitle => 'Пуркунии ҳисоб';
-
-  @override
-  String get topupAmountLabel => 'Маблағ, сомонӣ';
-
-  @override
-  String get topupProviderLabel => 'Тарзи пардохт';
-
-  @override
   String get providerSmartpay => 'Smartpay';
 
   @override
@@ -767,30 +662,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get providerEskhata => 'Эсхата';
-
-  @override
-  String get topupPay => 'Гузаштан ба пардохт';
-
-  @override
-  String get topupDemoNotice =>
-      'Пардохт ҳангоми оғози хизматрасонӣ пайдо мешавад. Ҳоло реҷаи намоишӣ.';
-
-  @override
-  String get topupMinAmount => 'Ҳадди ақали маблағ — 10 сомонӣ';
-
-  @override
-  String get topupUnavailableTitle => 'Ҳоло пур кардан мумкин нест';
-
-  @override
-  String get topupUnavailableMessage =>
-      'Қабули пардохт ҳоло кор намекунад. Маблағ хориҷ нашуд, ҳисобнома сохта нашуд. Дертар кӯшиш кунед. Агар дар ҳисоб маблағ бошад, метавонед мисли пештара посух диҳед.';
-
-  @override
-  String get topupUnsafeUrl =>
-      'Пайванди пардохт шубҳанок аст, онро накушодем. Маблағ хориҷ нашуд';
-
-  @override
-  String get topupLinkOpenFailed => 'Пайванди пардохт кушода нашуд';
 
   @override
   String get verificationTitle => 'Нишони «Санҷида шуд»';
@@ -1177,9 +1048,6 @@ class AppL10nTg extends AppL10n {
   String get errorNetwork => 'Алоқа нест. Интернетро санҷед';
 
   @override
-  String get errorInsufficientBalance => 'Маблағ дар ҳисоб кофӣ нест';
-
-  @override
   String get errorRateLimit => 'Кӯшишҳо аз ҳад зиёд. Як дақиқа интизор шавед.';
 
   @override
@@ -1264,4 +1132,154 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get splashRepair => 'Таъмири хурд';
+
+  @override
+  String get tabResponses =>
+      'Посухҳо';
+
+  @override
+  String get errorPaymentRequired =>
+      'Аввал пардохт лозим аст';
+
+  @override
+  String get responsesTitle =>
+      'Посухҳо';
+
+  @override
+  String get responsesHint =>
+      'Барои як фармоиш як посух хориҷ мешавад. Чат ва тамосҳо пас аз посух ройгонанд.';
+
+  @override
+  String get plansTitle =>
+      'Бастаҳои посухҳо';
+
+  @override
+  String get buyPlan =>
+      'Харидан';
+
+  @override
+  String get openPlans =>
+      'Дидани бастаҳо';
+
+  @override
+  String get paymentsUnavailable =>
+      'Қабули пардохт ҳанӯз танзим нашудааст. Дертар кӯшиш кунед.';
+
+  @override
+  String get companyTitle =>
+      'Тариф барои ширкатҳо';
+
+  @override
+  String get companyHint =>
+      'Посухҳо бе маҳдудият. Нарх шартномавӣ: дархост гузоред, мо занг мезанем.';
+
+  @override
+  String get companyRequest =>
+      'Гузоштани дархост';
+
+  @override
+  String get companyComment =>
+      'Номи ширкат ва соҳаи фаъолият';
+
+  @override
+  String get companySent =>
+      'Дархост фиристода шуд. Мо занг мезанем';
+
+  @override
+  String get purchasesTitle =>
+      'Пардохтҳои ман';
+
+  @override
+  String get purchaseChat =>
+      'Чат бо усто';
+
+  @override
+  String get purchasePending =>
+      'Тасдиқро интизор аст';
+
+  @override
+  String get purchasePaid =>
+      'Пардохт шуд';
+
+  @override
+  String get purchaseRejected =>
+      'Рад шуд';
+
+  @override
+  String get purchaseSent =>
+      'Дархост сохта шуд. Маблағро ба суратҳисоби нишондодашуда гузаронед';
+
+  @override
+  String get paymentTransferTitle =>
+      'Маблағро ба ин суратҳисоб гузаронед';
+
+  @override
+  String get paymentTransferHint =>
+      'Мо интиқолро мебинем ва пардохтро тасдиқ мекунем. Огоҳинома меояд.';
+
+  @override
+  String get chatPaymentTitle =>
+      'Навиштан ба усто';
+
+  @override
+  String get chatPaymentPending =>
+      'Интиқоли шуморо интизорем. Пас аз тасдиқ чат кушода мешавад.';
+
+  @override
+  String get noResponsesTitle =>
+      'Посухҳо тамом шуданд';
+
+  @override
+  String get noResponsesMessage =>
+      'Барои посух додан баста харед. Матни посух нигоҳ дошта мешавад.';
+
+  @override
+  String get bidCostNotice =>
+      'Аз баста 1 посух хориҷ мешавад. Он барнамегардад.';
+
+  @override
+  String get bidHintRejected =>
+      'Мизоҷ устои дигарро интихоб кард';
+
+  @override
+  String get bidHintRefunded =>
+      'Маблағи посух баргашт';
+
+  @override
+  String responsesLeft(int count) {
+    return 'Посухҳои боқимонда: $count';
+  }
+
+  @override
+  String companyActive(String date) {
+    return 'Тарифи ширкат то $date';
+  }
+
+  @override
+  String paymentTransferAmount(String amount) {
+    return '$amount сомонӣ гузаронед';
+  }
+
+  @override
+  String chatPaymentIntro(String amount) {
+    return 'Барои навиштан ба ин усто як бор $amount сомонӣ пардохт кунед. Баъд мукотиба ройгон аст.';
+  }
+
+  @override
+  String chatPaymentAction(String amount) {
+    return 'Пардохти $amount сомонӣ';
+  }
+
+  @override
+  String planTerms(int count, String amount) {
+    return 'Посухҳо: $count. Нарх: $amount сомонӣ';
+  }
+
+  @override
+  String get completeOrderConfirm =>
+      'Кор иҷро шуд? Ба усто баҳо диҳед: бе баҳо фармоиш анҷом намеёбад. Баъд онро ба кор баргардондан мумкин нест.';
+
+  @override
+  String get specialistOrderHint =>
+      'Фармоиши ройгон эҷод кунед, усто худаш посух медиҳад. Ё ба ин усто нависед: чат як бор пардохт мешавад.';
 }

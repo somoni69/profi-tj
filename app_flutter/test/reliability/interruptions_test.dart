@@ -35,9 +35,6 @@ final _forms = [
   _Form('анкета', const {
     'profile_bio_field': 'Кладу плитку',
   }, (app) => app.open('/profile/edit'), role: 'specialist'),
-  _Form('пополнение', const {
-    'topup_amount_field': '75',
-  }, (app) => app.open('/wallet/topup'), role: 'specialist'),
   _Form('отклик', const {
     'bid_price_field': '80',
     'bid_message_field': 'Приеду завтра',

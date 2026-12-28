@@ -66,14 +66,11 @@ void main() {
     }
   });
 
-  test('имена и цены откликов совпадают с сидером', () {
+  test('имена совпадают с сидером', () {
     for (final root in DemoData.categories) {
       final backend = backendRoot(root.slug);
       expect(root.nameRu, backend['name_ru'], reason: root.slug);
       expect(root.nameTg, backend['name_tg'], reason: root.slug);
-      expect(root.leadPrice, double.parse(backend['lead_price_tjs'] as String));
-      expect(root.contactOpenPrice,
-          double.parse(backend['contact_open_price_tjs'] as String));
 
       final children =
           (backend['children'] as List).cast<Map<String, dynamic>>();
@@ -81,13 +78,6 @@ void main() {
         final expected = children.firstWhere((c) => c['slug'] == sub.slug);
         expect(sub.nameRu, expected['name_ru'], reason: sub.slug);
         expect(sub.nameTg, expected['name_tg'], reason: sub.slug);
-        expect(sub.leadPrice, double.parse(expected['lead_price_tjs'] as String),
-            reason: sub.slug);
-        expect(
-          sub.contactOpenPrice,
-          double.parse(expected['contact_open_price_tjs'] as String),
-          reason: sub.slug,
-        );
       }
     }
   });

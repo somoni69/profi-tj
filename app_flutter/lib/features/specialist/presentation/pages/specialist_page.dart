@@ -65,19 +65,23 @@ class _SpecialistViewState extends State<_SpecialistView> {
   /// Чат уже открывается: второй тап открыл бы его дважды.
   bool _openingChat = false;
 
-  Future<void> _writeMessage(BuildContext context) async {
+  Future<void> _writeMessage(BuildContext context, String name) async {
     if (_openingChat || !_requireAuth(context)) return;
     _openingChat = true;
     final l10n = context.l10n;
     try {
-      final thread = await dependencyOr<ChatRepository>(
+      final chatId = await dependencyOr<ChatRepository>(
         context,
         getIt<ChatRepository>(),
       ).openWithSpecialist(widget.specialistId);
       if (context.mounted) {
         context.push(
-          '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+          '/chat/$chatId?title=${Uri.encodeComponent(name)}',
         );
+      }
+    } on PaymentRequiredFailure {
+      if (context.mounted) {
+        context.push('/chat-payment/${widget.specialistId}');
       }
     } on Failure catch (failure) {
       if (context.mounted) {
@@ -88,8 +92,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
     }
   }
 
-  /// Чат и телефон сервер открывает только после отклика, поэтому путь к
-  /// мастеру начинается с заказа. Категорию подставляем, когда она одна.
+  /// Заказ бесплатный: мастера откликнутся сами. Категорию подставляем, когда она одна.
   void _createOrder(BuildContext context, SpecialistCard card) {
     final categories = {for (final s in card.services) s.categoryId};
     context.push(
@@ -393,7 +396,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   key: const Key('write_message_button'),
-                  onPressed: () => _writeMessage(context),
+                  onPressed: () => _writeMessage(context, card.name),
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: Text(l10n.writeMessage),
                 ),

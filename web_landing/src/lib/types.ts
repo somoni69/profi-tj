@@ -28,8 +28,6 @@ export interface Category {
   name_ru: string;
   name_tg?: string;
   icon_svg: string | null;
-  lead_price_tjs: string;
-  contact_open_price_tjs: string;
   sort_order: number;
   children: Category[];
 }

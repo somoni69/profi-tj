@@ -415,12 +415,6 @@ abstract class AppL10n {
   /// **'Мои отклики'**
   String get tabMyBids;
 
-  /// No description provided for @tabWallet.
-  ///
-  /// In ru, this message translates to:
-  /// **'Кошелёк'**
-  String get tabWallet;
-
   /// No description provided for @searchHint.
   ///
   /// In ru, this message translates to:
@@ -985,12 +979,6 @@ abstract class AppL10n {
   /// **'Контакты открыты — телефон мастера доступен'**
   String get contactsOpened;
 
-  /// No description provided for @contactOpenCostNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Если клиент откроет контакты или выберет вас, спишется ещё {amount} сомони'**
-  String contactOpenCostNotice(String amount);
-
   /// No description provided for @proposedPrice.
   ///
   /// In ru, this message translates to:
@@ -1105,12 +1093,6 @@ abstract class AppL10n {
   /// **'Откликнуться'**
   String get bidAction;
 
-  /// No description provided for @bidActionWithPrice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Откликнуться за {amount} сомони'**
-  String bidActionWithPrice(String amount);
-
   /// No description provided for @bidAlreadySent.
   ///
   /// In ru, this message translates to:
@@ -1122,24 +1104,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Отклик на заказ'**
   String get bidTitle;
-
-  /// No description provided for @bidCostNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Спишется {amount} сомони за отклик'**
-  String bidCostNotice(String amount);
-
-  /// No description provided for @bidRefundNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Вернутся, если клиент выберет другого мастера или отменит заказ, не открыв контакты'**
-  String get bidRefundNotice;
-
-  /// No description provided for @bidCostUnknown.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не удалось узнать цену отклика. Закройте форму и обновите заказ: без цены отклик не отправится.'**
-  String get bidCostUnknown;
 
   /// No description provided for @bidPriceLabel.
   ///
@@ -1182,24 +1146,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Отклик отправлен!'**
   String get bidSent;
-
-  /// No description provided for @insufficientBalanceTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Недостаточно средств'**
-  String get insufficientBalanceTitle;
-
-  /// No description provided for @insufficientBalanceForBid.
-  ///
-  /// In ru, this message translates to:
-  /// **'Отклик стоит {amount} сомони, на балансе меньше. Деньги не списаны, текст отклика сохранится.'**
-  String insufficientBalanceForBid(String amount);
-
-  /// No description provided for @topupAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пополнить'**
-  String get topupAction;
 
   /// No description provided for @myBidsTitle.
   ///
@@ -1279,114 +1225,6 @@ abstract class AppL10n {
   /// **'Клиент выбрал вас. Его телефон — в заказе'**
   String get bidHintAccepted;
 
-  /// No description provided for @bidHintRejected.
-  ///
-  /// In ru, this message translates to:
-  /// **'Клиент выбрал другого мастера. Если он не открывал контакты, {amount} сомони вернутся через 48 часов после отклика'**
-  String bidHintRejected(String amount);
-
-  /// No description provided for @bidHintRefunded.
-  ///
-  /// In ru, this message translates to:
-  /// **'{amount} сомони вернулись на ваш баланс'**
-  String bidHintRefunded(String amount);
-
-  /// No description provided for @bidPaid.
-  ///
-  /// In ru, this message translates to:
-  /// **'Списано: {amount} сомони'**
-  String bidPaid(String amount);
-
-  /// No description provided for @walletTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Кошелёк'**
-  String get walletTitle;
-
-  /// No description provided for @realBalance.
-  ///
-  /// In ru, this message translates to:
-  /// **'Основной баланс'**
-  String get realBalance;
-
-  /// No description provided for @bonusBalance.
-  ///
-  /// In ru, this message translates to:
-  /// **'Бонусный баланс'**
-  String get bonusBalance;
-
-  /// No description provided for @bonusFirstNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Если есть бонусы, сначала спишутся они'**
-  String get bonusFirstNotice;
-
-  /// No description provided for @transactionsTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'История операций'**
-  String get transactionsTitle;
-
-  /// No description provided for @noTransactions.
-  ///
-  /// In ru, this message translates to:
-  /// **'Операций пока нет'**
-  String get noTransactions;
-
-  /// No description provided for @txTopup.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пополнение'**
-  String get txTopup;
-
-  /// No description provided for @txBidCharge.
-  ///
-  /// In ru, this message translates to:
-  /// **'Оплата отклика'**
-  String get txBidCharge;
-
-  /// No description provided for @txContactOpen.
-  ///
-  /// In ru, this message translates to:
-  /// **'Открытие контактов'**
-  String get txContactOpen;
-
-  /// No description provided for @txBidRefund.
-  ///
-  /// In ru, this message translates to:
-  /// **'Возврат за отклик'**
-  String get txBidRefund;
-
-  /// No description provided for @txVipBoost.
-  ///
-  /// In ru, this message translates to:
-  /// **'VIP-продвижение'**
-  String get txVipBoost;
-
-  /// No description provided for @txSubscription.
-  ///
-  /// In ru, this message translates to:
-  /// **'Абонемент'**
-  String get txSubscription;
-
-  /// No description provided for @topupTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пополнение баланса'**
-  String get topupTitle;
-
-  /// No description provided for @topupAmountLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Сумма, сомони'**
-  String get topupAmountLabel;
-
-  /// No description provided for @topupProviderLabel.
-  ///
-  /// In ru, this message translates to:
-  /// **'Способ оплаты'**
-  String get topupProviderLabel;
-
   /// No description provided for @providerSmartpay.
   ///
   /// In ru, this message translates to:
@@ -1410,48 +1248,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Эсхата'**
   String get providerEskhata;
-
-  /// No description provided for @topupPay.
-  ///
-  /// In ru, this message translates to:
-  /// **'Перейти к оплате'**
-  String get topupPay;
-
-  /// No description provided for @topupDemoNotice.
-  ///
-  /// In ru, this message translates to:
-  /// **'Оплата появится при запуске сервиса. Сейчас демо-режим.'**
-  String get topupDemoNotice;
-
-  /// No description provided for @topupMinAmount.
-  ///
-  /// In ru, this message translates to:
-  /// **'Минимальная сумма — 10 сомони'**
-  String get topupMinAmount;
-
-  /// No description provided for @topupUnavailableTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пополнить пока нельзя'**
-  String get topupUnavailableTitle;
-
-  /// No description provided for @topupUnavailableMessage.
-  ///
-  /// In ru, this message translates to:
-  /// **'Приём оплаты сейчас не работает. Деньги не списаны, счёт не создан. Попробуйте позже. Если на балансе есть средства, откликаться можно как обычно.'**
-  String get topupUnavailableMessage;
-
-  /// No description provided for @topupUnsafeUrl.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ссылка на оплату выглядит небезопасно, мы её не открыли. Деньги не списаны'**
-  String get topupUnsafeUrl;
-
-  /// No description provided for @topupLinkOpenFailed.
-  ///
-  /// In ru, this message translates to:
-  /// **'Не удалось открыть ссылку на оплату'**
-  String get topupLinkOpenFailed;
 
   /// No description provided for @verificationTitle.
   ///
@@ -2125,12 +1921,6 @@ abstract class AppL10n {
   /// **'Нет связи. Проверьте интернет'**
   String get errorNetwork;
 
-  /// No description provided for @errorInsufficientBalance.
-  ///
-  /// In ru, this message translates to:
-  /// **'Недостаточно средств на балансе'**
-  String get errorInsufficientBalance;
-
   /// No description provided for @errorRateLimit.
   ///
   /// In ru, this message translates to:
@@ -2268,6 +2058,210 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Мелкий ремонт'**
   String get splashRepair;
+
+  /// No description provided for @tabResponses.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклики'**
+  String get tabResponses;
+
+  /// No description provided for @errorPaymentRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сначала нужна оплата'**
+  String get errorPaymentRequired;
+
+  /// No description provided for @responsesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклики'**
+  String get responsesTitle;
+
+  /// No description provided for @responsesHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Один заказ стоит один отклик. Чат и контакты после отклика бесплатные.'**
+  String get responsesHint;
+
+  /// No description provided for @plansTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пакеты откликов'**
+  String get plansTitle;
+
+  /// No description provided for @buyPlan.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купить'**
+  String get buyPlan;
+
+  /// No description provided for @openPlans.
+  ///
+  /// In ru, this message translates to:
+  /// **'Посмотреть пакеты'**
+  String get openPlans;
+
+  /// No description provided for @paymentsUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приём оплаты ещё не настроен. Попробуйте позже.'**
+  String get paymentsUnavailable;
+
+  /// No description provided for @companyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тариф для компаний'**
+  String get companyTitle;
+
+  /// No description provided for @companyHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклики без лимита. Цена договорная: оставьте заявку, и мы позвоним.'**
+  String get companyHint;
+
+  /// No description provided for @companyRequest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оставить заявку'**
+  String get companyRequest;
+
+  /// No description provided for @companyComment.
+  ///
+  /// In ru, this message translates to:
+  /// **'Название компании и чем занимаетесь'**
+  String get companyComment;
+
+  /// No description provided for @companySent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заявка отправлена. Мы позвоним'**
+  String get companySent;
+
+  /// No description provided for @purchasesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мои оплаты'**
+  String get purchasesTitle;
+
+  /// No description provided for @purchaseChat.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чат с мастером'**
+  String get purchaseChat;
+
+  /// No description provided for @purchasePending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ждёт подтверждения'**
+  String get purchasePending;
+
+  /// No description provided for @purchasePaid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплачено'**
+  String get purchasePaid;
+
+  /// No description provided for @purchaseRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклонено'**
+  String get purchaseRejected;
+
+  /// No description provided for @purchaseSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заявка создана. Переведите деньги по реквизитам'**
+  String get purchaseSent;
+
+  /// No description provided for @paymentTransferTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переведите деньги по реквизитам'**
+  String get paymentTransferTitle;
+
+  /// No description provided for @paymentTransferHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы увидим перевод и подтвердим оплату. Придёт уведомление.'**
+  String get paymentTransferHint;
+
+  /// No description provided for @chatPaymentTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Написать мастеру'**
+  String get chatPaymentTitle;
+
+  /// No description provided for @chatPaymentPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ждём ваш перевод. После подтверждения чат откроется.'**
+  String get chatPaymentPending;
+
+  /// No description provided for @noResponsesTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклики закончились'**
+  String get noResponsesTitle;
+
+  /// No description provided for @noResponsesMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купите пакет, чтобы откликнуться. Текст отклика сохранится.'**
+  String get noResponsesMessage;
+
+  /// No description provided for @bidCostNotice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Спишется 1 отклик из пакета. Он не возвращается.'**
+  String get bidCostNotice;
+
+  /// No description provided for @bidHintRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент выбрал другого мастера'**
+  String get bidHintRejected;
+
+  /// No description provided for @bidHintRefunded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата за отклик возвращена'**
+  String get bidHintRefunded;
+
+  /// No description provided for @responsesLeft.
+  ///
+  /// In ru, this message translates to:
+  /// **'Осталось откликов: {count}'**
+  String responsesLeft(int count);
+
+  /// No description provided for @companyActive.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тариф компании до {date}'**
+  String companyActive(String date);
+
+  /// No description provided for @paymentTransferAmount.
+  ///
+  /// In ru, this message translates to:
+  /// **'Переведите {amount} сомони'**
+  String paymentTransferAmount(String amount);
+
+  /// No description provided for @chatPaymentIntro.
+  ///
+  /// In ru, this message translates to:
+  /// **'Чтобы написать этому мастеру, заплатите {amount} сомони один раз. Дальше переписка бесплатная.'**
+  String chatPaymentIntro(String amount);
+
+  /// No description provided for @chatPaymentAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплатить {amount} сомони'**
+  String chatPaymentAction(String amount);
+
+  /// No description provided for @planTerms.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откликов: {count}. Цена: {amount} сомони'**
+  String planTerms(int count, String amount);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

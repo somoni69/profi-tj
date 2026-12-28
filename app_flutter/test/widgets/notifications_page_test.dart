@@ -294,7 +294,7 @@ void main() {
 
     for (final (type, path) in [
       ('bid_rejected', '/home/second'),
-      ('bid_refunded', '/home/third'),
+      ('purchase_paid', '/home/third'),
       ('verification_rejected', '/verification'),
     ]) {
       testWidgets('мастеру $type → $path', (tester) async {
@@ -311,7 +311,7 @@ void main() {
       tester,
     ) async {
       final router = await pumpFeed(tester, [
-        _item('a', type: 'bid_refunded'),
+        _item('a', type: 'purchase_paid'),
       ]);
       await tester.tap(card('a'));
       await tester.pumpAndSettle();

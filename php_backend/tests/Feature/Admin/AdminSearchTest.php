@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
@@ -113,15 +112,15 @@ it('finds an old row of every section by what the operator knows', function (str
 
         return ClientRequest::factory()->create(['description' => 'Не греет бойлер'])->id;
     }],
-    'счёт по номеру банка' => ['invoices', 'BANK-777', function (): string {
-        PaymentInvoice::factory()->create();
+    'оплата по комментарию' => ['purchases', '4821', function (): string {
+        Purchase::factory()->create();
 
-        return PaymentInvoice::factory()->create(['provider_invoice_id' => 'BANK-777'])->id;
+        return Purchase::factory()->create(['comment' => 'Карта на 4821'])->id;
     }],
-    'движение по описанию' => ['ledger', 'Ремонт печи', function (): string {
-        WalletTransaction::factory()->create();
+    'мастер по имени' => ['masters', 'Далер', function (): string {
+        CreatesMasters::make();
 
-        return WalletTransaction::factory()->create(['description' => 'Отклик на заказ «Ремонт печи»'])->id;
+        return CreatesMasters::make([], ['name' => 'Далер Усто'])->user_id;
     }],
     'жалоба по названию заказа' => ['reports', 'Подозрительный', function (): string {
         $make = fn (string $title): string => Report::factory()->create([
@@ -156,4 +155,4 @@ it('opens only complaints to a moderator', function (string $section): void {
 
     $this->getJson('/api/v1/admin/reports')->assertOk();
     $this->getJson("/api/v1/admin/{$section}")->assertForbidden();
-})->with(['verifications', 'leads', 'requests', 'invoices', 'ledger']);
+})->with(['verifications', 'leads', 'requests', 'purchases']);

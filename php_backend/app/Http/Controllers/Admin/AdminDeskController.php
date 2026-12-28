@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Enums\InvoiceStatus;
 use App\Enums\OrderStatus;
+use App\Enums\PurchaseKind;
+use App\Enums\PurchaseStatus;
 use App\Enums\ReportStatus;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
+use App\Modules\Billing\Services\PurchaseService;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
@@ -18,8 +19,11 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
+use App\Modules\Reviews\Services\ReviewService;
 use App\Modules\Specialist\Models\MasterLead;
 use App\Modules\Specialist\Models\SpecialistProfile;
+use App\Modules\Specialist\Models\SpecialistService;
+use App\Modules\Specialist\Services\SpecialistApprovalService;
 use App\Modules\Specialist\Services\SpecialistSocialsService;
 use App\Support\Admin\AdminActionLog;
 use App\Support\Admin\AdminTime;
@@ -54,7 +58,7 @@ class AdminDeskController
         [$todayStart, $todayEnd] = AdminTime::today();
 
         // Модератору админ-коллекции не отдаём — их totals не светим (0),
-        // как topupsToday в stats ниже.
+        // как paidToday в stats ниже.
         $this->totals = [
             'users' => 0,
             'categories' => 0,
@@ -63,8 +67,8 @@ class AdminDeskController
             'reports' => 0,
             'leads' => 0,
             'requests' => 0,
-            'invoices' => 0,
-            'ledger' => 0,
+            'masters' => 0,
+            'purchases' => 0,
         ];
 
         return response()->json([
@@ -75,11 +79,11 @@ class AdminDeskController
                         ->where('created_at', '>=', $todayStart)
                         ->where('created_at', '<', $todayEnd)
                         ->count(),
-                    'topupsToday' => $admin
-                        ? number_format((float) PaymentInvoice::query()
-                            ->where('status', InvoiceStatus::Paid)
-                            ->where('paid_at', '>=', $todayStart)
-                            ->where('paid_at', '<', $todayEnd)
+                    'paidToday' => $admin
+                        ? number_format((float) Purchase::query()
+                            ->where('status', PurchaseStatus::Paid)
+                            ->where('decided_at', '>=', $todayStart)
+                            ->where('decided_at', '<', $todayEnd)
                             ->sum('amount_tjs'), 2, '.', '')
                         : '0.00',
                     'openReports' => Report::query()->where('status', ReportStatus::Pending)->count(),
@@ -91,8 +95,8 @@ class AdminDeskController
                 'reports' => $this->reports(),
                 'leads' => $admin ? $this->leads() : [],
                 'requests' => $admin ? $this->clientRequests() : [],
-                'invoices' => $admin ? $this->invoices() : [],
-                'ledger' => $admin ? $this->ledger() : [],
+                'masters' => $this->masters($admin),
+                'purchases' => $admin ? $this->purchases() : [],
                 'totals' => $this->totals,
             ],
         ]);
@@ -188,6 +192,8 @@ class AdminDeskController
                     : "без текста, оценка {$target->rating}"),
                 default => $target !== null ? 'Объект' : 'Объект удалён',
             },
+            // Кнопка «Скрыть отзыв»: жалоба на отзыв, который ещё виден.
+            'canHideReview' => $target instanceof Review && $target->hidden_at === null,
             'reason' => $report->reason->value,
             'status' => $report->status->value,
             'comment' => $report->comment ?? '',
@@ -237,33 +243,73 @@ class AdminDeskController
     }
 
     /**
-     * @return array<string, mixed>
+     * Анкеты мастеров: ждущие решения первыми.
+     *
+     * @return Builder<SpecialistProfile>
      */
-    public static function invoiceRow(PaymentInvoice $invoice): array
+    public static function masterQuery(): Builder
     {
-        return [
-            'id' => $invoice->id,
-            'userName' => $invoice->user?->name ?? '',
-            'provider' => $invoice->provider,
-            'amount' => number_format((float) $invoice->amount_tjs, 2, '.', ''),
-            'status' => $invoice->status->value,
-            'paidOn' => AdminTime::date($invoice->paid_at),
-        ];
+        return SpecialistProfile::query()
+            ->with('user.city')
+            ->whereHas('user', fn (Builder $user) => $user->where('is_specialist_activated', true))
+            ->orderByRaw('CASE WHEN approved_at IS NULL AND declined_at IS NULL THEN 0 ELSE 1 END')
+            ->latest()
+            ->orderByDesc('user_id');
+    }
+
+    /**
+     * Сразу все строки: услуги берутся одним запросом. Телефон — только админу.
+     *
+     * @param  Collection<int, SpecialistProfile>  $rows
+     * @return list<array<string, mixed>>
+     */
+    public static function masterRows(Collection $rows, bool $admin): array
+    {
+        $services = SpecialistService::query()
+            ->with('category')
+            ->whereIn('user_id', $rows->pluck('user_id'))
+            ->get()
+            ->groupBy('user_id');
+
+        return $rows
+            ->map(fn (SpecialistProfile $row): array => [
+                'id' => $row->user_id,
+                'name' => $row->user?->name ?? '',
+                'phone' => $admin ? ($row->user?->phone ?? '') : '',
+                'city' => $row->user?->city?->name_ru ?? '',
+                'services' => $services->get($row->user_id, collect())
+                    ->map(fn (SpecialistService $service): string => $service->category?->name_ru ?? '')
+                    ->filter()
+                    ->values()
+                    ->all(),
+                'experienceYears' => (int) $row->experience_years,
+                'bio' => $row->bio ?? '',
+                'status' => $row->approvalStatus(),
+                'reason' => $row->decline_reason,
+                'createdOn' => AdminTime::date($row->created_at) ?? '',
+            ])
+            ->values()
+            ->all();
     }
 
     /**
      * @return array<string, mixed>
      */
-    public static function ledgerRow(WalletTransaction $row): array
+    public static function purchaseRow(Purchase $row): array
     {
         return [
             'id' => $row->id,
-            'userName' => $row->user?->name ?? '',
-            'type' => $row->type->value,
-            'amount' => number_format((float) $row->amount_tjs, 2, '.', ''),
-            'balanceType' => $row->balance_type->value,
-            'balanceAfter' => number_format((float) $row->balance_after_tjs, 2, '.', ''),
-            'description' => $row->description ?? '',
+            'userName' => $row->user?->name ?? 'Удалённый аккаунт',
+            'phone' => $row->user?->phone ?? '',
+            'kind' => $row->kind->value,
+            'planCode' => $row->plan_code,
+            'specialistName' => $row->specialist?->name,
+            'amount' => $row->amount_tjs,
+            'responses' => $row->responses,
+            'periodDays' => $row->period_days,
+            'comment' => $row->comment ?? '',
+            'status' => $row->status->value,
+            'reason' => $row->reject_reason,
             'createdOn' => AdminTime::date($row->created_at) ?? '',
         ];
     }
@@ -370,6 +416,86 @@ class AdminDeskController
         $this->actions->record($this->actor($request), 'kyc.revoke', 'verification', $user->id, [
             'reason' => $data['reason'],
         ]);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    public function approveMaster(Request $request, User $user, SpecialistApprovalService $approvals): JsonResponse
+    {
+        if (! $approvals->approve($user->id)) {
+            throw ValidationException::withMessages(['master' => 'Анкета уже одобрена или её нет.']);
+        }
+
+        $this->actions->record($this->actor($request), 'master.approve', 'user', $user->id);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    public function declineMaster(Request $request, User $user, SpecialistApprovalService $approvals): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+
+        if (! $approvals->decline($user->id, $data['reason'])) {
+            throw ValidationException::withMessages(['master' => 'Анкета уже отклонена или её нет.']);
+        }
+
+        $this->actions->record($this->actor($request), 'master.decline', 'user', $user->id, ['reason' => $data['reason']]);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    /**
+     * Перевод пришёл. Цена и срок нужны только для тарифа компании.
+     */
+    public function payPurchase(Request $request, Purchase $purchase, PurchaseService $purchases): JsonResponse
+    {
+        $company = $purchase->kind === PurchaseKind::Company;
+        $data = $request->validate([
+            'amount_tjs' => [$company ? 'required' : 'prohibited', 'numeric', 'decimal:0,2', 'min:1', 'max:1000000'],
+            'period_days' => [$company ? 'required' : 'prohibited', 'integer', 'min:1', 'max:3660'],
+        ]);
+
+        $paid = $purchases->markPaid(
+            $purchase,
+            $request->user(),
+            isset($data['amount_tjs']) ? number_format((float) $data['amount_tjs'], 2, '.', '') : null,
+            isset($data['period_days']) ? (int) $data['period_days'] : null,
+        );
+
+        $this->actions->record($this->actor($request), 'purchase.paid', 'purchase', $paid->id, [
+            'kind' => $paid->kind->value,
+            'amount' => (string) $paid->amount_tjs,
+        ]);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    public function rejectPurchase(Request $request, Purchase $purchase, PurchaseService $purchases): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $purchases->reject($purchase, $request->user(), $data['reason']);
+
+        $this->actions->record($this->actor($request), 'purchase.reject', 'purchase', $purchase->id, ['reason' => $data['reason']]);
+
+        return response()->json(['data' => ['ok' => true]]);
+    }
+
+    /**
+     * Скрыть отзыв, на который жалуются, и закрыть жалобу.
+     */
+    public function hideReview(Request $request, Report $report, ReviewService $reviews): JsonResponse
+    {
+        $review = $report->reportable;
+
+        if (! $review instanceof Review || ! $reviews->hide($review)) {
+            throw ValidationException::withMessages(['report' => 'Отзыв уже скрыт или удалён.']);
+        }
+
+        $this->actions->record($this->actor($request), 'review.hide', 'review', $review->id);
+
+        if ($report->status === ReportStatus::Pending) {
+            return $this->decideReport($request, $report, ReportStatus::Resolved);
+        }
 
         return response()->json(['data' => ['ok' => true]]);
     }
@@ -486,8 +612,6 @@ class AdminDeskController
                 'nameRu' => $category->name_ru,
                 'nameTg' => $category->name_tg,
                 'slug' => $category->slug,
-                'leadPrice' => number_format((float) $category->lead_price_tjs, 2, '.', ''),
-                'contactPrice' => number_format((float) $category->contact_open_price_tjs, 2, '.', ''),
                 'active' => (bool) $category->is_active,
             ])
             ->all();
@@ -564,28 +688,26 @@ class AdminDeskController
     /**
      * @return list<array<string, mixed>>
      */
-    private function invoices(): array
+    private function masters(bool $admin): array
     {
-        $query = PaymentInvoice::query()->with('user')->latest()->orderByDesc('id');
+        $query = self::masterQuery();
 
-        $this->totals['invoices'] = (clone $query)->count();
+        $this->totals['masters'] = (clone $query)->count();
 
-        return $query->limit(50)->get()
-            ->map(fn (PaymentInvoice $invoice): array => self::invoiceRow($invoice))
-            ->all();
+        return self::masterRows($query->limit(50)->get(), $admin);
     }
 
     /**
      * @return list<array<string, mixed>>
      */
-    private function ledger(): array
+    private function purchases(): array
     {
-        $query = WalletTransaction::query()->with('user')->latest()->orderByDesc('id');
+        $query = self::waitingFirst(Purchase::query()->with(['user', 'specialist']), 'pending');
 
-        $this->totals['ledger'] = (clone $query)->count();
+        $this->totals['purchases'] = (clone $query)->count();
 
         return $query->limit(50)->get()
-            ->map(fn (WalletTransaction $row): array => self::ledgerRow($row))
+            ->map(fn (Purchase $row): array => self::purchaseRow($row))
             ->all();
     }
 }

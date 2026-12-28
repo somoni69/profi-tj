@@ -14,7 +14,6 @@ import 'package:profi_tj/features/orders/data/order_draft_prefs.dart';
 import 'package:profi_tj/features/orders/data/pending_bids_viewed.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/otp_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/harness.dart';
@@ -284,23 +283,6 @@ void main() {
       await auth.switchRole(UserRole.specialist);
       expect(auth.state.role, UserRole.specialist);
       expect(auth.state.user!.isSpecialistActivated, isTrue);
-    });
-
-    test('активация специалиста не начисляет деньги', () async {
-      await loginDemo();
-      final auth = getIt<AuthCubit>();
-      final walletRepo = getIt<WalletRepository>();
-      final before = await walletRepo.wallet();
-      expect(before.bonusBalance, 0);
-      expect(before.balance, 50);
-
-      await auth.switchRole(UserRole.specialist);
-      await auth.switchRole(UserRole.client);
-      await auth.switchRole(UserRole.specialist);
-
-      final after = await walletRepo.wallet();
-      expect(after.bonusBalance, before.bonusBalance);
-      expect(after.balance, before.balance);
     });
 
     test('logout очищает сессию и токен', () async {

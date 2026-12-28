@@ -22,8 +22,8 @@ import 'package:profi_tj/features/specialist/data/repositories/remote_specialist
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/verification/data/repositories/remote_verification_repository.dart';
 import 'package:profi_tj/features/verification/domain/verification_repository.dart';
-import 'package:profi_tj/features/wallet/data/repositories/remote_wallet_repository.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
+import 'package:profi_tj/features/purchases/data/remote_purchases_repository.dart';
+import 'package:profi_tj/features/purchases/domain/purchases_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fake_http.dart';
@@ -109,7 +109,6 @@ class FakeServer {
       'proposed_price_tjs': '90.00',
       'message': 'Сделаю сегодня',
       'status': 'sent',
-      'paid_amount_tjs': '5.00',
       'created_at': '2026-12-20T11:00:00Z',
     },
   ];
@@ -151,10 +150,10 @@ class FakeServer {
   int get unread =>
       notifications.where((item) => item['read_at'] == null).length;
   String bio = 'Опыт десять лет';
-  double balance = 20;
+  int responsesLeft = 20;
   int reports = 0;
   int reviews = 0;
-  int invoices = 0;
+  final List<Map<String, dynamic>> purchases = [];
   int otpSent = 0;
   int logins = 0;
   final Map<String, dynamic> _replays = {};
@@ -360,8 +359,6 @@ class FakeServer {
                     'slug': key,
                     'name_ru': title,
                     'name_tg': title,
-                    'lead_price_tjs': '5.00',
-                    'contact_open_price_tjs': '0.00',
                   },
               ],
             },
@@ -438,7 +435,7 @@ class FakeServer {
         if (bids.any((bid) => bid['mine'] == true && bid['order_id'] == id)) {
           return invalid('bid', 'Вы уже откликнулись.');
         }
-        balance -= 5;
+        responsesLeft--;
         bids.add({
           ...bids.first,
           'id': 'b-${bids.length + 1}',
@@ -467,7 +464,12 @@ class FakeServer {
         if (order()['status'] != 'in_progress') {
           return invalid('order', 'Заказ уже завершён.');
         }
+        if (data['rating'] == null) {
+          return invalid('rating', 'Оцените мастера, чтобы завершить заказ.');
+        }
         order()['status'] = 'completed';
+        order()['has_review'] = true;
+        reviews++;
         return (200, {'data': order()});
       case 'POST /orders/:id/cancel':
         if (order()['status'] == 'cancelled') {
@@ -482,29 +484,43 @@ class FakeServer {
         reviews++;
         order()['has_review'] = true;
         return (201, {'data': _review('r-9')});
-      case 'GET /wallet':
+      case 'GET /plans':
         return (200, {
           'data': {
-            'balance_tjs': balance.toStringAsFixed(2),
-            'bonus_balance_tjs': '0.00',
-            'transactions': _page([
+            'chat_price_tjs': '5.00',
+            'payments_enabled': true,
+            'plans': [
               {
-                'id': 'tx-1',
-                'type': 'topup',
-                'amount_tjs': '20.00',
-                'balance_type': 'real',
-                'balance_after_tjs': '20.00',
-                'description': 'Пополнение',
-                'created_at': '2026-12-20T10:00:00Z',
+                'code': 'usto',
+                'name_ru': 'Усто',
+                'name_tg': 'Усто',
+                'responses': 10,
+                'price_tjs': '100.00',
               },
-            ]),
+            ],
           },
         });
-      case 'POST /wallet/topup':
-        invoices++;
-        return (201, {
-          'data': {'invoice_id': 'inv-$invoices', 'amount_tjs': data['amount_tjs']},
+      case 'GET /purchases':
+        return (200, {
+          'data': {
+            'responses_left': responsesLeft,
+            'company_until': null,
+            'payment_details': 'Карта 1234',
+            'purchases': purchases,
+          },
         });
+      case 'POST /purchases':
+        final purchase = <String, dynamic>{
+          'id': 'purchase-${purchases.length + 1}',
+          'kind': data['kind'],
+          'plan_code': data['plan_code'],
+          'specialist_id': data['specialist_id'],
+          'amount_tjs': '100.00',
+          'status': 'pending',
+        };
+        // Как на сервере: повтор неразобранной заявки возвращает прежнюю.
+        if (purchases.isEmpty) purchases.add(purchase);
+        return (201, {'data': purchases.first});
       case 'GET /chats':
         return (200, _page([
           {
@@ -641,9 +657,9 @@ void registerRemoteRepositories(GetIt getIt, FakeServer server) {
     ..registerSingleton<AuthRepository>(RemoteAuthRepository(api))
     ..registerSingleton<SpecialistRepository>(RemoteSpecialistRepository(api))
     ..registerSingleton<OrdersRepository>(
-      RemoteOrdersRepository(api, catalog, cache),
+      RemoteOrdersRepository(api, cache),
     )
-    ..registerSingleton<WalletRepository>(RemoteWalletRepository(api))
+    ..registerSingleton<PurchasesRepository>(RemotePurchasesRepository(api))
     ..registerSingleton<ChatRepository>(RemoteChatRepository(api))
     ..registerSingleton<VerificationRepository>(
       RemoteVerificationRepository(api),

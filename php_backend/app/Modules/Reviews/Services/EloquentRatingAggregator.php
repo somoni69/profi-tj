@@ -17,6 +17,7 @@ class EloquentRatingAggregator implements RatingAggregator
     {
         $row = Review::query()
             ->where('specialist_id', $specialistId)
+            ->whereNull('hidden_at')
             ->selectRaw('COUNT(*) AS reviews_count, AVG(rating) AS rating_avg')
             ->first();
 

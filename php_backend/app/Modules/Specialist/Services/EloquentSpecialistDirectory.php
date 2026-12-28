@@ -25,11 +25,10 @@ class EloquentSpecialistDirectory implements SpecialistDirectory
         }
 
         $query = SpecialistProfile::query()
+            ->published()
             ->where('is_available', true)
             ->where('user_id', '!=', $exceptUserId)
             ->whereHas('user', fn ($userQuery) => $userQuery
-                ->where('status', 'active')
-                ->where('is_specialist_activated', true)
                 ->where('city_id', $cityId))
             ->whereIn('user_id', SpecialistService::query()
                 ->whereIn('category_id', $categoryIds)
@@ -66,6 +65,11 @@ class EloquentSpecialistDirectory implements SpecialistDirectory
             ->where('user_id', $userId)
             ->pluck('category_id')
             ->all();
+    }
+
+    public function isPublished(string $userId): bool
+    {
+        return SpecialistProfile::query()->whereKey($userId)->published()->exists();
     }
 
     public function incrementCompletedOrders(string $userId): void

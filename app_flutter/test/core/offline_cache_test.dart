@@ -45,8 +45,6 @@ const categoriesJson = [
     'name_ru': 'Сантехника и электрика',
     'name_tg': 'Сантехника ва барқ',
     'icon_svg': null,
-    'lead_price_tjs': '5.00',
-    'contact_open_price_tjs': '7.00',
     'sort_order': 1,
     'children': <Map<String, dynamic>>[],
   },
@@ -118,8 +116,6 @@ void main() {
       online = false;
       final offline = await repo.categories();
       expect(offline.single.id, 'cat-1');
-      expect(offline.single.leadPrice, 5);
-      expect(offline.single.contactOpenPrice, 7);
     });
 
     test('протухший кэш не выдаётся за свежий (M29: TTL)', () async {
@@ -189,7 +185,7 @@ void main() {
   });
 
   group('Офлайн-лента заказов', () {
-    test('лента отдаётся из кэша при обрыве сети, цены лида enrich-ятся', () async {
+    test('лента отдаётся из кэша при обрыве сети', () async {
       final cache = OfflineCache(prefs);
       var online = true;
       final adapter = FakeAdapter((options) async {
@@ -199,24 +195,17 @@ void main() {
             reason: 'no network',
           );
         }
-        if (options.path.contains('/catalog/categories')) {
-          return jsonResponse(200, {'data': categoriesJson});
-        }
         return jsonResponse(200, {'data': feedJson});
       });
       final api = clientWith(adapter);
-      final catalog = RemoteCatalogRepository(api, cache);
-      final repo = RemoteOrdersRepository(api, catalog, cache);
+      final repo = RemoteOrdersRepository(api, cache);
 
       final first = await repo.feed();
       expect(first.items.single.title, 'Починить стиральную машину Samsung');
-      expect(first.items.single.categoryLeadPrice, 5);
 
       online = false;
       final offline = await repo.feed();
       expect(offline.items.single.id, 'order-1');
-      expect(offline.items.single.categoryLeadPrice, 5);
-      expect(offline.items.single.categoryContactOpenPrice, 7);
     });
 
     test('разные фильтры ленты кэшируются раздельно', () async {
@@ -230,8 +219,7 @@ void main() {
         });
       });
       final api = clientWith(adapter);
-      final catalog = RemoteCatalogRepository(api, cache);
-      final repo = RemoteOrdersRepository(api, catalog, cache);
+      final repo = RemoteOrdersRepository(api, cache);
 
       await repo.feed(categoryId: 'cat-1');
       await repo.feed(categoryId: 'cat-2');

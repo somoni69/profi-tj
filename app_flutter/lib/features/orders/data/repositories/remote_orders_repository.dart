@@ -1,115 +1,19 @@
 import 'package:dio/dio.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/offline_cache.dart';
 import '../../../../core/network/paged.dart';
 import '../../../../core/utils/idempotency_key.dart';
 import '../../../../core/utils/json_helpers.dart';
-import '../../../catalog/domain/catalog_repository.dart';
-import '../../../catalog/domain/entities.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../models/order_models.dart';
 
 class RemoteOrdersRepository implements OrdersRepository {
-  RemoteOrdersRepository(
-    this._api,
-    this._catalog, [
-    this._cache,
-    this.clock = DateTime.now,
-  ]);
-
-  /// Часы подменяют тесты.
-  final DateTime Function() clock;
+  RemoteOrdersRepository(this._api, [this._cache]);
 
   final ApiClient _api;
-  final CatalogRepository _catalog;
   final OfflineCache? _cache;
-  Map<String, double>? _leadPrices;
-  Map<String, double>? _contactPrices;
-  Future<void>? _pricesFuture;
-  DateTime? _pricesAt;
-
-  /// Дольше цены каталога не держим: приложение живёт в памяти сутками, а
-  /// показанная цена отклика должна совпадать с той, что спишет сервер.
-  static const Duration _pricesTtl = Duration(minutes: 10);
-
-  /// Цены отклика и открытия контактов берутся из дерева каталога.
-  ///
-  /// Параллельные вызовы (список заказов догружает N карточек сразу) ждут
-  /// один и тот же запрос каталога, а не каждый бьёт в `GET /catalog/categories`.
-  /// Сбой не кэшируется: следующий вызов попробует снова.
-  Future<void> _ensurePrices() {
-    final loadedAt = _pricesAt;
-    if (_leadPrices != null &&
-        loadedAt != null &&
-        clock().difference(loadedAt) < _pricesTtl) {
-      return Future<void>.value();
-    }
-    final inFlight = _pricesFuture;
-    if (inFlight != null) return inFlight;
-    final future = _leadPrices == null ? _loadPrices() : _reloadPrices();
-    _pricesFuture = future;
-    return future;
-  }
-
-  /// Устаревшие цены лучше никаких: сбой каталога не прячет ленту.
-  Future<void> _reloadPrices() async {
-    try {
-      await _loadPrices();
-    } on Failure {
-      // Попробуем снова при следующем запросе.
-    }
-  }
-
-  Future<void> _loadPrices() async {
-    try {
-      final tree = await _catalog.categories();
-      final flat = flattenCategories(tree);
-      _leadPrices = {for (final c in flat) c.id: c.leadPrice};
-      _contactPrices = {for (final c in flat) c.id: c.contactOpenPrice};
-      _pricesAt = clock();
-    } finally {
-      _pricesFuture = null;
-    }
-  }
-
-  /// Явный refresh: цены перечитываются из каталога, иначе синглтон отдавал бы
-  /// цену отклика, отличную от той, что спишет бэкенд (аудит).
-  Future<void> refreshPrices() {
-    _leadPrices = null;
-    _contactPrices = null;
-    _pricesFuture = null;
-    return _ensurePrices();
-  }
-
-  /// Цены запрашиваем вместе с заказами, а не после них: на медленной сети
-  /// список ждал второго круга, а лента тянула каталог дважды — запрос экрана
-  /// к этому времени уже заканчивался. Сбой достаётся тому, кто их ждёт.
-  Future<void> _pricesAlongside() => _ensurePrices()..ignore();
-
-  Future<Order> _withCategoryPrices(Order order) async {
-    await _ensurePrices();
-    return order.copyWith(
-      categoryLeadPrice: _leadPrices![order.categoryId] ?? 0,
-      categoryContactOpenPrice: _contactPrices![order.categoryId] ?? 0,
-    );
-  }
-
-  /// Сервер действие уже выполнил, клиенту цена отклика не нужна: сбой каталога
-  /// не должен выдавать опубликованный заказ за неопубликованный.
-  Future<Order> _done(dynamic data) async {
-    final order = jsonItem(
-      data,
-      (json) => OrderModel.fromApiJson(json).toEntity(),
-    );
-    try {
-      return await _withCategoryPrices(order);
-    } on Failure {
-      return order;
-    }
-  }
 
   /// my_bid_status читается мимо freezed-модели: поле необязательное.
   static Order _seenByMaster(Map<String, dynamic> json) {
@@ -159,17 +63,17 @@ class RemoteOrdersRepository implements OrdersRepository {
       }
       data = await _api.postMultipart('/orders', form, headers: headers);
     }
-    return _done(data);
+    return jsonItem(
+      data,
+      (json) => OrderModel.fromApiJson(json).toEntity(),
+    );
   }
 
   @override
   Future<Page<Order>> myOrders({int page = 1}) async {
-    final prices = _pricesAlongside();
     final body = await _api.getBody('/orders/my', query: {'page': page});
     final orders = jsonItems(body['data'], (e) => OrderModel.fromApiJson(e).toEntity());
-    if (orders.isNotEmpty) await prices;
-    final priced = await Future.wait(orders.map(_withCategoryPrices));
-    return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
+    return pageFrom(orders, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
@@ -180,30 +84,23 @@ class RemoteOrdersRepository implements OrdersRepository {
       'district_id': ?districtId,
       'page': page,
     };
-    final prices = _pricesAlongside();
     final key = 'orders.feed:${categoryId ?? ''}:${cityId ?? ''}:${districtId ?? ''}:$page';
     final cache = _cache;
     final body = cache == null
         ? await _api.getBody('/orders/feed', query: query)
         : await cache.getOrFetch(key, () => _api.getBody('/orders/feed', query: query));
     final orders = jsonItems(body['data'], _seenByMaster);
-    if (orders.isNotEmpty) await prices;
-    final priced = await Future.wait(orders.map(_withCategoryPrices));
-    return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
+    return pageFrom(orders, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
   Future<Order> byId(String orderId) async {
-    final prices = _pricesAlongside();
     final data = await _api.get('/orders/$orderId');
-    await prices;
     // has_review читается мимо freezed-модели: поле необязательное.
-    return _withCategoryPrices(
-      jsonItem(
-        data,
-        (json) => _seenByMaster(json)
-            .copyWith(hasReview: json['has_review'] as bool?),
-      ),
+    return jsonItem(
+      data,
+      (json) =>
+          _seenByMaster(json).copyWith(hasReview: json['has_review'] as bool?),
     );
   }
 
@@ -265,23 +162,35 @@ class RemoteOrdersRepository implements OrdersRepository {
     final data = await _api.post(
       '/orders/$orderId/open-contact',
       body: {'bid_id': bidId},
-      // Списание contact_open_price: тот же bid_id с тем же ключом не спишет
-      // второй раз (docs/api-contract.md).
       headers: idempotencyHeaders(idempotencyKey),
     );
     return jsonItem(data, (json) => BidModel.fromJson(json).toEntity());
   }
 
   @override
-  Future<Order> complete(String orderId) async {
-    final data = await _api.post('/orders/$orderId/complete');
-    return _done(data);
+  Future<Order> complete(
+    String orderId, {
+    required int rating,
+    String? comment,
+  }) async {
+    final data = await _api.post(
+      '/orders/$orderId/complete',
+      body: {'rating': rating, 'comment': ?comment},
+    );
+    return jsonItem(
+      data,
+      (json) =>
+          OrderModel.fromApiJson(json).toEntity().copyWith(hasReview: true),
+    );
   }
 
   @override
   Future<Order> cancel(String orderId) async {
     final data = await _api.post('/orders/$orderId/cancel');
-    return _done(data);
+    return jsonItem(
+      data,
+      (json) => OrderModel.fromApiJson(json).toEntity(),
+    );
   }
 
   @override

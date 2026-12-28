@@ -417,7 +417,7 @@ void main() {
       await configure();
       await loginDemo();
       final router = await pumpApp(tester);
-      push.opened.add(message('bid_refunded', {'order_id': 'order-1'}));
+      push.opened.add(message('purchase_paid', {'purchase_id': 'p-1'}));
       await tester.pumpAndSettle();
       expect(find.text('Уведомление для мастера'), findsOneWidget);
       expect(stack(router), ['/home/main']);

@@ -12,9 +12,6 @@ import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/bid_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_details_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
-import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/harness.dart';
@@ -129,7 +126,7 @@ class _RecordingOrdersRepository implements OrdersRepository {
       throw UnimplementedError();
 
   @override
-  Future<Order> complete(String orderId) => throw UnimplementedError();
+  Future<Order> complete(String orderId, {required int rating, String? comment}) => throw UnimplementedError();
 
   @override
   Future<Order> cancel(String orderId) => throw UnimplementedError();
@@ -150,28 +147,6 @@ final _order = Order(
   categoryId: 'cat-1',
   createdAt: DateTime(2026, 1, 1),
 );
-
-/// Кошелёк-заглушка: записывает ключи пополнения и по флагу падает.
-class _RecordingWalletRepository implements WalletRepository {
-  bool failTopup = false;
-
-  final List<String> topupKeys = [];
-
-  @override
-  Future<TopupInvoice> topup({
-    required double amount,
-    required String provider,
-    required String idempotencyKey,
-  }) async {
-    topupKeys.add(idempotencyKey);
-    if (failTopup) throw const NetworkFailure();
-    return TopupInvoice(invoiceId: 'inv-1', checkoutUrl: null, amount: amount);
-  }
-
-  @override
-  Future<Wallet> wallet({int page = 1}) async =>
-      const Wallet(balance: 0, bonusBalance: 0);
-}
 
 void main() {
   group('BidCubit: ключ идемпотентности', () {
@@ -218,48 +193,6 @@ void main() {
 
       expect(repo.bidKeys, hasLength(2));
       expect(repo.bidKeys.last, isNot(repo.bidKeys.first));
-    });
-  });
-
-  group('WalletCubit: ключ идемпотентности', () {
-    test('повтор после сбоя уходит с тем же ключом', () async {
-      final repo = _RecordingWalletRepository()..failTopup = true;
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-
-      await cubit.topup(50, 'smartpay');
-      expect(cubit.state.error, isA<NetworkFailure>());
-
-      await cubit.topup(50, 'smartpay');
-      expect(repo.topupKeys, hasLength(2));
-      expect(repo.topupKeys.last, repo.topupKeys.first);
-    });
-
-    test('другая сумма или провайдер — новый ключ', () async {
-      final repo = _RecordingWalletRepository();
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-
-      await cubit.topup(50, 'smartpay');
-      await cubit.topup(70, 'smartpay');
-      await cubit.topup(50, 'alif');
-
-      expect(repo.topupKeys, hasLength(3));
-      expect(repo.topupKeys[1], isNot(repo.topupKeys[0]));
-      expect(repo.topupKeys[2], isNot(repo.topupKeys[0]));
-      expect(repo.topupKeys[2], isNot(repo.topupKeys[1]));
-    });
-
-    test('после успеха следующее пополнение получает новый ключ', () async {
-      final repo = _RecordingWalletRepository();
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-
-      await cubit.topup(50, 'smartpay');
-      await cubit.topup(50, 'smartpay');
-
-      expect(repo.topupKeys, hasLength(2));
-      expect(repo.topupKeys.last, isNot(repo.topupKeys.first));
     });
   });
 

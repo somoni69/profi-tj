@@ -16,9 +16,6 @@ import 'package:profi_tj/features/orders/presentation/cubit/feed_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/pages/feed_page.dart';
 import 'package:profi_tj/features/orders/presentation/pages/my_bids_page.dart';
 import 'package:profi_tj/features/orders/presentation/pages/my_orders_page.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
-import 'package:profi_tj/features/wallet/presentation/pages/wallet_page.dart';
 
 import '../helpers/harness.dart';
 
@@ -64,22 +61,6 @@ final _threads = Page<ChatThread>(
   ],
 );
 
-final _wallet = Wallet(
-  balance: 50,
-  bonusBalance: 0,
-  transactions: [
-    for (var i = 0; i < _count; i++)
-      WalletTransaction(
-        id: 'tx-$i',
-        type: TransactionType.topup,
-        amount: 50,
-        balanceType: 'real',
-        balanceAfter: 50,
-        createdAt: _date,
-      ),
-  ],
-);
-
 /// Первая загрузка отвечает сразу, повторная висит, пока тест не решит
 /// её исход через [reload].
 class _Gate {
@@ -119,16 +100,6 @@ class _ChatRepository extends Fake implements ChatRepository {
 
   @override
   Future<Page<ChatThread>> threads({int page = 1}) => _gate.reply(_threads);
-}
-
-class _WalletRepository extends Fake implements WalletRepository {
-  _WalletRepository(this._gate, this._value);
-
-  final _Gate _gate;
-  final Wallet _value;
-
-  @override
-  Future<Wallet> wallet({int page = 1}) => _gate.reply(_value);
 }
 
 /// Скелетон пульсирует бесконечно, поэтому во время загрузки вместо
@@ -171,11 +142,6 @@ void _replaceChats(_Gate gate) {
   getIt.registerSingleton<ChatRepository>(_ChatRepository(gate));
 }
 
-void _replaceWallet(_Gate gate, Wallet wallet) {
-  getIt.unregister<WalletRepository>();
-  getIt.registerSingleton<WalletRepository>(_WalletRepository(gate, wallet));
-}
-
 void main() {
   tearDown(tearDownDependencies);
 
@@ -184,10 +150,6 @@ void main() {
     'мои заказы': (page: const MyOrdersPage(), register: _replaceOrders),
     'мои отклики': (page: const MyBidsPage(), register: _replaceOrders),
     'чаты': (page: const ChatsPage(), register: _replaceChats),
-    'кошелёк': (
-      page: const WalletPage(),
-      register: (gate) => _replaceWallet(gate, _wallet),
-    ),
   };
 
   for (final MapEntry(key: name, value: testCase) in cases.entries) {
@@ -224,25 +186,6 @@ void main() {
       expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     });
   }
-
-  testWidgets('кошелёк с пустой историей: баланс виден во время обновления', (
-    tester,
-  ) async {
-    final gate = _Gate();
-    await _open(
-      tester,
-      const WalletPage(),
-      () => _replaceWallet(gate, const Wallet(balance: 50, bonusBalance: 0)),
-    );
-
-    unawaited(
-      tester.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh(),
-    );
-    await _pumpTransitions(tester);
-
-    expect(find.byType(LoadingView), findsNothing);
-    expect(find.byKey(const Key('real_balance_card')), findsOneWidget);
-  });
 
   testWidgets('лента: новый фильтр показывает скелетон, а сбой — ошибку '
       'с повтором', (tester) async {

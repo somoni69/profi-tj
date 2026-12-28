@@ -7,6 +7,7 @@ namespace App\Modules\Reviews;
 use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Reviews\Contracts\RatingAggregator;
 use App\Modules\Reviews\Contracts\ReviewFeed;
+use App\Modules\Reviews\Contracts\ReviewWriter;
 use App\Modules\Reviews\Events\ReviewCreated;
 use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
 use App\Modules\Reviews\Listeners\AnonymizeReviewsOnAccountDeleted;
@@ -29,6 +30,7 @@ class ReviewsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(Services\ReviewService::class);
+        $this->app->bind(ReviewWriter::class, Services\ReviewService::class);
         $this->app->bind(ReviewFeed::class, EloquentReviewFeed::class);
         $this->app->bind(RatingAggregator::class, Services\EloquentRatingAggregator::class);
     }

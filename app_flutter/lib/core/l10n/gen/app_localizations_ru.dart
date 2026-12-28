@@ -183,9 +183,6 @@ class AppL10nRu extends AppL10n {
   String get tabMyBids => 'Мои отклики';
 
   @override
-  String get tabWallet => 'Кошелёк';
-
-  @override
   String get searchHint => 'Какая услуга нужна?';
 
   @override
@@ -289,10 +286,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get reportAction => 'Пожаловаться';
-
-  @override
-  String get specialistOrderHint =>
-      'Сначала создайте заказ. Когда мастер откликнется, вы сможете написать ему, а когда выберете его — увидите телефон';
 
   @override
   String get chatOpensAfterBid =>
@@ -537,11 +530,6 @@ class AppL10nRu extends AppL10n {
   String get contactsOpened => 'Контакты открыты — телефон мастера доступен';
 
   @override
-  String contactOpenCostNotice(String amount) {
-    return 'Если клиент откроет контакты или выберет вас, спишется ещё $amount сомони';
-  }
-
-  @override
   String proposedPrice(String amount) {
     return 'Цена: $amount сомони';
   }
@@ -556,10 +544,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get completeOrder => 'Завершить заказ';
-
-  @override
-  String get completeOrderConfirm =>
-      'Работа выполнена? Вернуть завершённый заказ в работу нельзя.';
 
   @override
   String get orderCompleted => 'Заказ завершён';
@@ -607,28 +591,10 @@ class AppL10nRu extends AppL10n {
   String get bidAction => 'Откликнуться';
 
   @override
-  String bidActionWithPrice(String amount) {
-    return 'Откликнуться за $amount сомони';
-  }
-
-  @override
   String get bidAlreadySent => 'Вы уже откликнулись на этот заказ';
 
   @override
   String get bidTitle => 'Отклик на заказ';
-
-  @override
-  String bidCostNotice(String amount) {
-    return 'Спишется $amount сомони за отклик';
-  }
-
-  @override
-  String get bidRefundNotice =>
-      'Вернутся, если клиент выберет другого мастера или отменит заказ, не открыв контакты';
-
-  @override
-  String get bidCostUnknown =>
-      'Не удалось узнать цену отклика. Закройте форму и обновите заказ: без цены отклик не отправится.';
 
   @override
   String get bidPriceLabel => 'Ваша цена, сомони';
@@ -650,17 +616,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get bidSent => 'Отклик отправлен!';
-
-  @override
-  String get insufficientBalanceTitle => 'Недостаточно средств';
-
-  @override
-  String insufficientBalanceForBid(String amount) {
-    return 'Отклик стоит $amount сомони, на балансе меньше. Деньги не списаны, текст отклика сохранится.';
-  }
-
-  @override
-  String get topupAction => 'Пополнить';
 
   @override
   String get myBidsTitle => 'Мои отклики';
@@ -703,66 +658,6 @@ class AppL10nRu extends AppL10n {
   String get bidHintAccepted => 'Клиент выбрал вас. Его телефон — в заказе';
 
   @override
-  String bidHintRejected(String amount) {
-    return 'Клиент выбрал другого мастера. Если он не открывал контакты, $amount сомони вернутся через 48 часов после отклика';
-  }
-
-  @override
-  String bidHintRefunded(String amount) {
-    return '$amount сомони вернулись на ваш баланс';
-  }
-
-  @override
-  String bidPaid(String amount) {
-    return 'Списано: $amount сомони';
-  }
-
-  @override
-  String get walletTitle => 'Кошелёк';
-
-  @override
-  String get realBalance => 'Основной баланс';
-
-  @override
-  String get bonusBalance => 'Бонусный баланс';
-
-  @override
-  String get bonusFirstNotice => 'Если есть бонусы, сначала спишутся они';
-
-  @override
-  String get transactionsTitle => 'История операций';
-
-  @override
-  String get noTransactions => 'Операций пока нет';
-
-  @override
-  String get txTopup => 'Пополнение';
-
-  @override
-  String get txBidCharge => 'Оплата отклика';
-
-  @override
-  String get txContactOpen => 'Открытие контактов';
-
-  @override
-  String get txBidRefund => 'Возврат за отклик';
-
-  @override
-  String get txVipBoost => 'VIP-продвижение';
-
-  @override
-  String get txSubscription => 'Абонемент';
-
-  @override
-  String get topupTitle => 'Пополнение баланса';
-
-  @override
-  String get topupAmountLabel => 'Сумма, сомони';
-
-  @override
-  String get topupProviderLabel => 'Способ оплаты';
-
-  @override
   String get providerSmartpay => 'Smartpay';
 
   @override
@@ -773,30 +668,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get providerEskhata => 'Эсхата';
-
-  @override
-  String get topupPay => 'Перейти к оплате';
-
-  @override
-  String get topupDemoNotice =>
-      'Оплата появится при запуске сервиса. Сейчас демо-режим.';
-
-  @override
-  String get topupMinAmount => 'Минимальная сумма — 10 сомони';
-
-  @override
-  String get topupUnavailableTitle => 'Пополнить пока нельзя';
-
-  @override
-  String get topupUnavailableMessage =>
-      'Приём оплаты сейчас не работает. Деньги не списаны, счёт не создан. Попробуйте позже. Если на балансе есть средства, откликаться можно как обычно.';
-
-  @override
-  String get topupUnsafeUrl =>
-      'Ссылка на оплату выглядит небезопасно, мы её не открыли. Деньги не списаны';
-
-  @override
-  String get topupLinkOpenFailed => 'Не удалось открыть ссылку на оплату';
 
   @override
   String get verificationTitle => 'Знак «Проверено»';
@@ -1183,9 +1054,6 @@ class AppL10nRu extends AppL10n {
   String get errorNetwork => 'Нет связи. Проверьте интернет';
 
   @override
-  String get errorInsufficientBalance => 'Недостаточно средств на балансе';
-
-  @override
   String get errorRateLimit => 'Слишком много попыток. Подождите минуту.';
 
   @override
@@ -1268,4 +1136,154 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get splashRepair => 'Мелкий ремонт';
+
+  @override
+  String get tabResponses =>
+      'Отклики';
+
+  @override
+  String get errorPaymentRequired =>
+      'Сначала нужна оплата';
+
+  @override
+  String get responsesTitle =>
+      'Отклики';
+
+  @override
+  String get responsesHint =>
+      'Один заказ стоит один отклик. Чат и контакты после отклика бесплатные.';
+
+  @override
+  String get plansTitle =>
+      'Пакеты откликов';
+
+  @override
+  String get buyPlan =>
+      'Купить';
+
+  @override
+  String get openPlans =>
+      'Посмотреть пакеты';
+
+  @override
+  String get paymentsUnavailable =>
+      'Приём оплаты ещё не настроен. Попробуйте позже.';
+
+  @override
+  String get companyTitle =>
+      'Тариф для компаний';
+
+  @override
+  String get companyHint =>
+      'Отклики без лимита. Цена договорная: оставьте заявку, и мы позвоним.';
+
+  @override
+  String get companyRequest =>
+      'Оставить заявку';
+
+  @override
+  String get companyComment =>
+      'Название компании и чем занимаетесь';
+
+  @override
+  String get companySent =>
+      'Заявка отправлена. Мы позвоним';
+
+  @override
+  String get purchasesTitle =>
+      'Мои оплаты';
+
+  @override
+  String get purchaseChat =>
+      'Чат с мастером';
+
+  @override
+  String get purchasePending =>
+      'Ждёт подтверждения';
+
+  @override
+  String get purchasePaid =>
+      'Оплачено';
+
+  @override
+  String get purchaseRejected =>
+      'Отклонено';
+
+  @override
+  String get purchaseSent =>
+      'Заявка создана. Переведите деньги по реквизитам';
+
+  @override
+  String get paymentTransferTitle =>
+      'Переведите деньги по реквизитам';
+
+  @override
+  String get paymentTransferHint =>
+      'Мы увидим перевод и подтвердим оплату. Придёт уведомление.';
+
+  @override
+  String get chatPaymentTitle =>
+      'Написать мастеру';
+
+  @override
+  String get chatPaymentPending =>
+      'Ждём ваш перевод. После подтверждения чат откроется.';
+
+  @override
+  String get noResponsesTitle =>
+      'Отклики закончились';
+
+  @override
+  String get noResponsesMessage =>
+      'Купите пакет, чтобы откликнуться. Текст отклика сохранится.';
+
+  @override
+  String get bidCostNotice =>
+      'Спишется 1 отклик из пакета. Он не возвращается.';
+
+  @override
+  String get bidHintRejected =>
+      'Клиент выбрал другого мастера';
+
+  @override
+  String get bidHintRefunded =>
+      'Оплата за отклик возвращена';
+
+  @override
+  String responsesLeft(int count) {
+    return 'Осталось откликов: $count';
+  }
+
+  @override
+  String companyActive(String date) {
+    return 'Тариф компании до $date';
+  }
+
+  @override
+  String paymentTransferAmount(String amount) {
+    return 'Переведите $amount сомони';
+  }
+
+  @override
+  String chatPaymentIntro(String amount) {
+    return 'Чтобы написать этому мастеру, заплатите $amount сомони один раз. Дальше переписка бесплатная.';
+  }
+
+  @override
+  String chatPaymentAction(String amount) {
+    return 'Оплатить $amount сомони';
+  }
+
+  @override
+  String planTerms(int count, String amount) {
+    return 'Откликов: $count. Цена: $amount сомони';
+  }
+
+  @override
+  String get completeOrderConfirm =>
+      'Работа выполнена? Оцените мастера: без оценки заказ не завершить. Вернуть его в работу потом нельзя.';
+
+  @override
+  String get specialistOrderHint =>
+      'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.';
 }

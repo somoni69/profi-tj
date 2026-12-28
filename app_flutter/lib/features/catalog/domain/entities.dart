@@ -9,8 +9,6 @@ class Category extends Equatable with BilingualNames {
     required this.slug,
     required this.nameRu,
     required this.nameTg,
-    required this.leadPrice,
-    this.contactOpenPrice = 0,
     this.sortOrder = 0,
     this.children = const [],
   });
@@ -24,14 +22,12 @@ class Category extends Equatable with BilingualNames {
   final String nameTg;
 
   /// Стоимость отклика для мастера, TJS (3–10 по контракту).
-  final double leadPrice;
-  final double contactOpenPrice;
   final int sortOrder;
   final List<Category> children;
 
   @override
   List<Object?> get props =>
-      [id, parentId, slug, nameRu, nameTg, leadPrice, contactOpenPrice, sortOrder, children];
+      [id, parentId, slug, nameRu, nameTg, sortOrder, children];
 }
 
 class District extends Equatable with BilingualNames {

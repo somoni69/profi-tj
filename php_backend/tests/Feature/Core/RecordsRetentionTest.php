@@ -3,14 +3,12 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentWebhookEvent;
 use App\Modules\Orders\Models\IdempotencyRecord;
 
 /*
 | Сроки хранения служебных таблиц.
 |
-| idempotency_records и payment_webhook_events растут на каждый денежный POST
-| и на каждый вебхук — без чистки это бесконечная таблица. Команды удаляют
+| idempotency_records растёт на каждый создающий POST. Команда удаляет
 | записи старше срока из config('profi.records.*'); свежие записи не трогаются.
 */
 
@@ -43,31 +41,6 @@ it('prunes outdated idempotency records and keeps fresh ones', function (): void
         ->and(IdempotencyRecord::query()->whereKey($fresh->id)->exists())->toBeTrue();
 });
 
-it('prunes outdated webhook events and keeps fresh ones', function (): void {
-    $old = PaymentWebhookEvent::query()->create([
-        'provider' => 'smartpay',
-        'body_hash' => hash('sha256', 'old-body'),
-        'invoice_id' => null,
-        'raw_body' => '{}',
-        'processed_at' => now()->subDays(45),
-        'created_at' => now()->subDays(45),
-    ]);
-
-    $fresh = PaymentWebhookEvent::query()->create([
-        'provider' => 'smartpay',
-        'body_hash' => hash('sha256', 'fresh-body'),
-        'invoice_id' => null,
-        'raw_body' => '{}',
-        'processed_at' => now()->subDay(),
-        'created_at' => now()->subDay(),
-    ]);
-
-    $this->artisan('billing:prune-webhook-events')->assertSuccessful();
-
-    expect(PaymentWebhookEvent::query()->whereKey($old->id)->exists())->toBeFalse()
-        ->and(PaymentWebhookEvent::query()->whereKey($fresh->id)->exists())->toBeTrue();
-});
-
 it('is safe to run the prune commands twice', function (): void {
     $user = User::factory()->create();
 
@@ -83,8 +56,6 @@ it('is safe to run the prune commands twice', function (): void {
 
     $this->artisan('orders:prune-idempotency-records')->assertSuccessful();
     $this->artisan('orders:prune-idempotency-records')->assertSuccessful();
-    $this->artisan('billing:prune-webhook-events')->assertSuccessful();
-    $this->artisan('billing:prune-webhook-events')->assertSuccessful();
 
     expect(IdempotencyRecord::query()->count())->toBe(0);
 });

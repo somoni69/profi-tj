@@ -40,9 +40,9 @@ class DemoChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread> openWithSpecialist(String specialistId) async {
+  Future<String> openWithSpecialist(String specialistId) async {
     if (_store.currentUser == null) throw const UnauthorizedFailure();
-    return _store.openWithSpecialist(specialistId);
+    return _store.openWithSpecialist(specialistId).id;
   }
 
   @override

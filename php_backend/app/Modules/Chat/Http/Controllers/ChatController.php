@@ -42,6 +42,25 @@ class ChatController
     }
 
     /**
+     * POST /chats — написать мастеру из анкеты. Первый раз — платно: 402,
+     * пока оператор не подтвердит оплату (POST /purchases, kind=chat).
+     */
+    public function open(Request $request): JsonResponse
+    {
+        $data = $request->validate(['specialist_id' => ['required', 'uuid']]);
+        $chat = $this->chats->findBetween($request->user()->id, $data['specialist_id']);
+
+        if ($chat === null) {
+            return response()->json([
+                'message' => 'Чтобы написать мастеру, оплатите чат один раз.',
+                'errors' => ['chat' => ['Чат с этим мастером ещё не оплачен.']],
+            ], 402);
+        }
+
+        return response()->json(['data' => ['id' => $chat->id, 'order_id' => $chat->order_id]]);
+    }
+
+    /**
      * GET /chats/{chat}/messages — пагинация; входящие помечаются read.
      */
     public function messages(Request $request, Chat $chat): AnonymousResourceCollection

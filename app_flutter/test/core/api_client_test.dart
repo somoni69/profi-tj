@@ -111,13 +111,13 @@ void main() {
     expect(unauthorizedEvents, 1);
   });
 
-  test('402 → InsufficientBalanceFailure', () async {
+  test('402 → PaymentRequiredFailure', () async {
     final adapter = FakeAdapter(
         (_) async => jsonResponse(402, {'message': 'Insufficient balance.'}));
     final api = clientWith(adapter);
     await expectLater(
       api.post('/orders/order-1/bids', body: {'message': 'test'}),
-      throwsA(isA<InsufficientBalanceFailure>()),
+      throwsA(isA<PaymentRequiredFailure>()),
     );
   });
 
@@ -152,7 +152,7 @@ void main() {
         (_) async => jsonResponse(403, {'message': 'Аккаунт заблокирован.'}));
     final api = clientWith(adapter);
     try {
-      await api.get('/wallet');
+      await api.get('/purchases');
       fail('должно бросить ForbiddenFailure');
     } on ForbiddenFailure catch (failure) {
       expect(failure.message, 'Аккаунт заблокирован.');
@@ -180,7 +180,7 @@ void main() {
     var unauthorizedEvents = 0;
     events.onUnauthorized.listen((_) => unauthorizedEvents++);
 
-    await expectLater(api.get('/wallet'), throwsA(isA<ForbiddenFailure>()));
+    await expectLater(api.get('/purchases'), throwsA(isA<ForbiddenFailure>()));
     await Future<void>.delayed(Duration.zero);
     expect(unauthorizedEvents, 1);
   });
@@ -192,7 +192,7 @@ void main() {
     var unauthorizedEvents = 0;
     events.onUnauthorized.listen((_) => unauthorizedEvents++);
 
-    await expectLater(api.get('/wallet'), throwsA(isA<ForbiddenFailure>()));
+    await expectLater(api.get('/purchases'), throwsA(isA<ForbiddenFailure>()));
     await Future<void>.delayed(Duration.zero);
     expect(unauthorizedEvents, 0);
   });
@@ -273,7 +273,7 @@ void main() {
         FakeAdapter((_) async => jsonResponse(500, {'message': 'Server error'}));
     final api = clientWith(adapter);
     try {
-      await api.get('/wallet');
+      await api.get('/purchases');
       fail('должно бросить ServerFailure');
     } on ServerFailure catch (failure) {
       expect(failure.statusCode, 500);
@@ -289,7 +289,7 @@ void main() {
     );
     final api = clientWith(adapter);
     try {
-      await api.get('/wallet');
+      await api.get('/purchases');
       fail('должно бросить ServerFailure');
     } on ServerFailure catch (failure) {
       expect(failure.requestId, '01a2879b-c404-f70c8-9787-4c4cfa421fa4');
@@ -308,7 +308,7 @@ void main() {
     );
     final api = clientWith(adapter);
     try {
-      await api.get('/wallet');
+      await api.get('/purchases');
       fail('должно бросить ServerFailure');
     } on ServerFailure catch (failure) {
       expect(failure.requestId, '01a2879b-e6c8-7266-a6e2-b4536633beff');

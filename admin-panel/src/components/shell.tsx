@@ -25,7 +25,7 @@ interface AdminSession {
   role: "admin" | "moderator";
 }
 
-const MODERATOR_NAV = new Set(["/", "/orders", "/reports"]);
+const MODERATOR_NAV = new Set(["/", "/orders", "/reports", "/masters"]);
 
 // Разделы, где модератор должен увидеть «нет доступа», а не быть молча уведённым на «/».
 const ACCESS_MESSAGE_PAGES = new Set(["/journal"]);
@@ -184,7 +184,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
           ...group,
           items: group.items.filter((item) => MODERATOR_NAV.has(item.href)),
         })).filter((group) => group.items.length > 0);
-  const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · заказы и жалобы";
+  const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · мастера, заказы, жалобы";
 
   // Журнал действий грузится сам по себе, у него своя кнопка «Обновить».
   const loadedAt = pathname !== "/journal" && freshness.loadedAt !== null ? CLOCK.format(freshness.loadedAt) : null;

@@ -82,40 +82,15 @@ export function describeCounts(counts) {
   return Object.entries(counts).map(([key, count]) => `${key}×${count}`).join(', ') || 'нет ответов';
 }
 
-/** Строка ledger в виде «тип:сумма» — порядок строк для проверок не важен. */
-export const ledgerKey = (row) => `${row.type}:${row.amount_tjs}`;
-
-/** Сверка кошелька с его строками ledger: сумма по каждому balance_type и минусы. */
-export function walletProblems(wallet) {
-  const problems = [];
-  const balances = { real: wallet.balance_tjs, bonus: wallet.bonus_balance_tjs };
-
-  for (const [type, balance] of Object.entries(balances)) {
-    const sum = wallet.rows
-      .filter((row) => row.balance_type === type)
-      .reduce((total, row) => total + toCents(row.amount_tjs), 0);
-
-    if (sum !== toCents(balance)) problems.push(`${type}: баланс ${balance}, сумма ledger ${formatCents(sum)}`);
-    if (toCents(balance) < 0) problems.push(`${type}: отрицательный баланс ${balance}`);
-  }
-
-  const negative = wallet.rows.filter((row) => toCents(row.balance_after_tjs) < 0).length;
-  if (negative > 0) problems.push(`строк с отрицательным balance_after: ${negative}`);
-
-  return problems;
-}
-
 /**
  * Итог гонки choose/cancel. Отменять можно и заказ в работе (OrderService::cancel),
- * поэтому «выбор успел, затем отмена» — законный исход: контакт оплачен, возврата
- * выбранному нет. Два успешных выбора незаконны всегда.
+ * поэтому «выбор успел, затем отмена» — законный исход.
+ * Два успешных выбора незаконны всегда.
  *
- * @returns {{problems: string[], expected: Record<string, string[]>}} expected —
- *   какие строки ledger должен получить каждый мастер после гонки.
+ * @returns {string[]} нарушения
  */
-export function judgeDecision({ order, chosen, withCancel, cancelStatuses = [], prices }) {
+export function judgeDecision({ order, chosen, withCancel, cancelStatuses = [] }) {
   const problems = [];
-  const expected = {};
   const winner = chosen[0] ?? null;
 
   if (chosen.length > 1) problems.push(`успешных выборов ${chosen.length}, допустим один`);
@@ -133,15 +108,13 @@ export function judgeDecision({ order, chosen, withCancel, cancelStatuses = [], 
   for (const bid of order.bids) {
     const id = bid.specialist.id;
     const isWinner = id === winner;
-    const bidStatus = isWinner ? 'accepted' : withCancel ? 'refunded' : 'rejected';
+    // Отмена статусы не меняет: без выбора отклики остаются как были.
+    const allowed = isWinner ? ['accepted'] : winner ? ['rejected'] : ['sent', 'viewed_by_client'];
 
-    if (bid.status !== bidStatus) problems.push(`статус отклика ${bid.status}, ожидался ${bidStatus}`);
-
-    if (isWinner) expected[id] = [`bid_charge:-${prices.contact}`];
-    else expected[id] = withCancel ? [`bid_refund:${prices.lead}`] : [];
+    if (!allowed.includes(bid.status)) problems.push(`статус отклика ${bid.status}, ожидался ${allowed.join(' или ')}`);
   }
 
-  return { problems, expected };
+  return problems;
 }
 
 export function summarizeLoad(samples, seconds) {
@@ -353,47 +326,15 @@ const showOrder = async (owner, orderId) => must(await api('GET', `/orders/${ord
 const choose = (owner, orderId, bidId) => api('POST', `/orders/${orderId}/choose`, { token: owner.token, body: { bid_id: bidId } });
 const cancel = (owner, orderId) => api('POST', `/orders/${orderId}/cancel`, { token: owner.token });
 
-async function walletPage(user, page) {
-  const { data } = must(await api('GET', `/wallet?page=${page}`, { token: user.token }), 200, 'кошелёк');
-  return data;
-}
+const readLeft = async (user) => must(await api('GET', '/purchases', { token: user.token }), 200, 'остаток откликов').data.responses_left;
 
-/** Кошелёк целиком или только `count` самых свежих строк ledger. */
-async function readWallet(user, count = Infinity) {
-  const first = await walletPage(user, 1);
-  const rows = [...first.transactions.data];
-  const { last_page: lastPage, total } = first.transactions.meta;
+const snapshot = (users) => mapLimit(users, 16, readLeft);
 
-  for (let page = 2; page <= lastPage && rows.length < count; page++) {
-    rows.push(...(await walletPage(user, page)).transactions.data);
-  }
-
-  return { balance_tjs: first.balance_tjs, bonus_balance_tjs: first.bonus_balance_tjs, total, rows };
-}
-
-const snapshot = (users) => mapLimit(users, 16, (user) => readWallet(user, 1));
-
-/** Сверяет строки ledger, появившиеся после снимка, с ожидаемыми («тип:сумма»). */
-async function checkLedger(scenario, users, before, expectedFor) {
+/** Сверяет, сколько откликов списано у каждого мастера после снимка. */
+async function checkSpent(scenario, users, before, expected) {
   await mapLimit(users, 16, async (user, index) => {
-    const head = await readWallet(user, 1);
-    const added = head.total - before[index].total;
-    const wallet = added > head.rows.length ? await readWallet(user, added) : head;
-    const actual = countBy(wallet.rows.slice(0, added), ledgerKey);
-    const expectedRows = expectedFor(user);
-    const expected = countBy(expectedRows, (key) => key);
-
-    scenario.check(
-      sameCounts(actual, expected),
-      `кошелёк мастера: новые строки ledger [${describeCounts(actual)}], ожидались [${describeCounts(expected)}]`,
-    );
-
-    const change = toCents(wallet.balance_tjs) - toCents(before[index].balance_tjs);
-    const expectedChange = expectedRows.reduce((sum, key) => sum + toCents(key.split(':')[1]), 0);
-    scenario.check(
-      change === expectedChange,
-      `кошелёк мастера: баланс изменился на ${formatCents(change)}, ожидалось ${formatCents(expectedChange)}`,
-    );
+    const spent = before[index] - (await readLeft(user));
+    scenario.check(spent === expected, `списано откликов ${spent}, ожидалось ${expected}`);
   });
 }
 
@@ -414,11 +355,6 @@ function checkReplay(scenario, what, responses) {
 // Сценарии
 // ---------------------------------------------------------------------------
 
-const lead = () => seed.lead_price_tjs;
-const contact = () => seed.contact_price_tjs;
-const leadCharge = () => `bid_charge:-${lead()}`;
-const contactCharge = () => `bid_charge:-${contact()}`;
-
 /** Заказ с большим числом откликов: его читает нагрузочный сценарий. */
 let popularOrder = null;
 
@@ -436,7 +372,7 @@ async function manyBids(s) {
   const order = await showOrder(owner, orderId);
   s.check(order.bids_count === seed.masters.length, `bids_count = ${order.bids_count}, ожидалось ${seed.masters.length}`);
   s.check(order.bids.length === seed.masters.length, `откликов в заказе ${order.bids.length}, ожидалось ${seed.masters.length}`);
-  await checkLedger(s, seed.masters, before, () => [leadCharge()]);
+  await checkSpent(s, seed.masters, before, 1);
 }
 
 async function repeatedBid(s) {
@@ -451,7 +387,7 @@ async function repeatedBid(s) {
   checkReplay(s, 'один ключ', same);
   let order = await showOrder(owner, sameKeyOrder);
   s.check(order.bids_count === 1 && order.bids.length === 1, `один ключ: откликов ${order.bids.length}, bids_count ${order.bids_count}`);
-  await checkLedger(s, [master], before, () => [leadCharge()]);
+  await checkSpent(s, [master], before, 1);
 
   const otherKeysOrder = await createOrder(owner, 'Стресс 2: разные ключи');
   before = await snapshot([master]);
@@ -459,7 +395,7 @@ async function repeatedBid(s) {
   checkStatuses(s, 'разные ключи', different, { 201: 1, 422: 9 });
   order = await showOrder(owner, otherKeysOrder);
   s.check(order.bids_count === 1 && order.bids.length === 1, `разные ключи: откликов ${order.bids.length}, bids_count ${order.bids_count}`);
-  await checkLedger(s, [master], before, () => [leadCharge()]);
+  await checkSpent(s, [master], before, 1);
 }
 
 async function poorMaster(s) {
@@ -471,16 +407,13 @@ async function poorMaster(s) {
   const before = await snapshot([master]);
 
   const responses = await Promise.all(orders.map((order) => bid(master, order.id)));
-  checkStatuses(s, 'денег на 3 отклика из 20', responses, { 201: 3, 402: 17 });
+  checkStatuses(s, '3 отклика на 20 заказов', responses, { 201: 3, 402: 17 });
 
   const details = await mapLimit(orders, 10, (order) => showOrder(order.owner, order.id));
   const total = details.reduce((sum, order) => sum + order.bids_count, 0);
   s.check(total === 3, `сумма bids_count по заказам ${total}, ожидалось 3`);
 
-  await checkLedger(s, [master], before, () => [leadCharge(), leadCharge(), leadCharge()]);
-  const wallet = await readWallet(master);
-  s.check(wallet.balance_tjs === '0.00', `остаток ${wallet.balance_tjs}, ожидался 0.00`);
-  walletProblems(wallet).forEach((problem) => s.check(false, problem));
+  await checkSpent(s, [master], before, 3);
 }
 
 /** Общая часть гонок «выбор / отмена»: запрос, итоговое состояние, деньги. */
@@ -493,15 +426,14 @@ async function decisionRound(s, { owner, orderId, masters, race, withCancel }) {
 
   const chosen = chooses.filter(({ response }) => response.status === 200).map(({ master }) => master.id);
   const order = await showOrder(owner, orderId);
-  const { problems, expected } = judgeDecision({
+  const problems = judgeDecision({
     order,
     chosen,
     withCancel,
     cancelStatuses: cancels.map((response) => response.status),
-    prices: { lead: lead(), contact: contact() },
   });
   problems.forEach((problem) => s.check(false, problem));
-  await checkLedger(s, masters, before, (master) => expected[master.id] ?? []);
+  await checkSpent(s, masters, before, 0);
 
   return chosen.length;
 }
@@ -557,7 +489,7 @@ async function openContactRace(s) {
 
     const order = await showOrder(owner, orderId);
     s.check(order.bids[0]?.status === 'contacts_exchanged', `${what}: статус отклика ${order.bids[0]?.status}`);
-    await checkLedger(s, masters, before, () => [contactCharge()]);
+    await checkSpent(s, masters, before, 0);
   }
 }
 
@@ -599,8 +531,7 @@ async function doubleCancel(s) {
     const owners = [client(round), client(round + 1)];
     const orderIds = await Promise.all(owners.map((owner, index) => createOrder(owner, `Стресс 7: раунд ${round + 1}, заказ ${index + 1}`)));
 
-    // Отклики во встречном порядке: отмены берут кошельки навстречу друг другу,
-    // это худший случай для взаимной блокировки.
+    // Отклики во встречном порядке: худший случай для взаимной блокировки.
     await Promise.all([masters, [...masters].reverse()].map(async (queue, index) => {
       for (const master of queue) must(await bid(master, orderIds[index]), 201, 'отклик');
     }));
@@ -612,9 +543,9 @@ async function doubleCancel(s) {
       const order = await showOrder(owners[index], id);
       const statuses = countBy(order.bids, (item) => item.status);
       s.check(order.status === 'cancelled', `статус заказа ${order.status}, ожидался cancelled`);
-      s.check(sameCounts(statuses, { refunded: masters.length }), `статусы откликов ${describeCounts(statuses)}, ожидались refunded×${masters.length}`);
+      s.check(sameCounts(statuses, { sent: masters.length }), `статусы откликов ${describeCounts(statuses)}, ожидались sent×${masters.length}`);
     }
-    await checkLedger(s, masters, before, () => [`bid_refund:${lead()}`, `bid_refund:${lead()}`]);
+    await checkSpent(s, masters, before, 0);
   }
 }
 
@@ -702,20 +633,6 @@ async function readLoad(s, report) {
 }
 
 async function finalAudit(s, report) {
-  const users = [...seed.masters, seed.poor_master, ...seed.clients, seed.order_client];
-  await mapLimit(users, 16, async (user) => {
-    const wallet = await readWallet(user);
-    s.check(wallet.rows.length === wallet.total, `ledger: прочитано ${wallet.rows.length} строк из ${wallet.total}`);
-    walletProblems(wallet).forEach((problem) => s.check(false, `кошелёк ${user.id}: ${problem}`));
-  });
-
-  try {
-    const { stdout } = await run('php', ['artisan', 'billing:audit-wallets'], { cwd: BACKEND_ROOT });
-    s.notes.push(stdout.trim());
-  } catch (error) {
-    s.check(false, `billing:audit-wallets: ${(error.stdout || error.message).trim()}`);
-  }
-
   // То, чего не видно через API: сверка таблиц между собой (только SELECT).
   const { stdout } = await run('php', ['tools/stress/seed.php', 'verify'], { cwd: BACKEND_ROOT });
   const verified = JSON.parse(stdout);
@@ -794,7 +711,7 @@ async function main() {
   const scenarios = [
     ['1. 50 мастеров откликаются на один заказ', manyBids],
     ['2. Один отклик 10 раз: один ключ и разные ключи', repeatedBid],
-    ['3. Денег на 3 отклика, запросов 20', poorMaster],
+    ['3. Осталось 3 отклика, запросов 20', poorMaster],
     ['4. Выбор A, выбор B и отмена одновременно', chooseRace],
     ['5. open-contact 10 раз по одному отклику', openContactRace],
     ['6. bids/viewed вместе с выбором и отменой', viewedRace],
@@ -802,7 +719,7 @@ async function main() {
     ['8. POST /orders 10 раз с одним ключом', repeatedOrder],
     ['9. 20 сообщений в один чат', chatMessages],
     ['10. Нагрузка чтением', readLoad],
-    ['Итоговая сверка кошельков и таблиц', finalAudit],
+    ['Итоговая сверка откликов и таблиц', finalAudit],
   ];
   for (const [title, fn] of scenarios) await runScenario(report, title, fn);
 

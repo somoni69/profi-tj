@@ -54,7 +54,10 @@ class SpecialistProfileController
             'base_longitude' => $data['base_longitude'] ?? $profile->base_longitude,
             'service_radius_km' => $data['service_radius_km'] ?? $profile->service_radius_km,
             'is_available' => $data['is_available'] ?? $profile->is_available,
-        ])->save();
+        ]);
+
+        // Мастер исправил отклонённую анкету: она снова ждёт проверки.
+        $profile->forceFill(['declined_at' => null, 'decline_reason' => null])->save();
 
         if (array_key_exists('city_id', $data)) {
             $user->forceFill(['city_id' => $data['city_id']])->save();

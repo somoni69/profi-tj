@@ -21,14 +21,13 @@ import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 
 import '../helpers/harness.dart';
+import 'package:profi_tj/features/purchases/domain/purchases_repository.dart';
+import '../support/demo/demo_purchases_repository.dart';
 import '../support/demo/demo_chat_repository.dart';
 import '../support/demo/demo_orders_repository.dart';
 import '../support/demo/demo_store.dart';
-import '../support/demo/demo_wallet_repository.dart';
 
 typedef WalkMode = ({
   Size size,
@@ -74,17 +73,6 @@ class _Orders extends DemoOrdersRepository {
       idempotencyKey: idempotencyKey,
     );
   }
-}
-
-class _Wallet extends DemoWalletRepository {
-  _Wallet(super.store);
-
-  @override
-  Future<TopupInvoice> topup({
-    required double amount,
-    required String provider,
-    required String idempotencyKey,
-  }) => throw const ServerFailure(statusCode: 503);
 }
 
 class _Chat extends DemoChatRepository {
@@ -155,7 +143,7 @@ class Walk {
     getIt.allowReassignment = true;
     getIt
       ..registerSingleton<OrdersRepository>(_orders)
-      ..registerSingleton<WalletRepository>(_Wallet(store))
+      ..registerSingleton<PurchasesRepository>(DemoPurchasesRepository(store))
       ..registerSingleton<ChatRepository>(_Chat(store))
       ..registerSingleton<ImagePickerService>(_Picker());
     final auth = getIt<AuthCubit>();
@@ -432,10 +420,8 @@ class Walk {
     await waitSnackBar();
     await look('заказ в работе');
     await tap('complete_order_button');
-    await look('завершить?');
-    await tap('confirm_complete_order');
-    await look('отзыв');
-    await back();
+    await look('завершить и оценить');
+    await tap('review_submit_button');
     await waitSnackBar();
     await look('заказ завершён');
     await tab(2);
@@ -484,15 +470,15 @@ class Walk {
     await tap('bid_submit_button');
     await look('отклик, ошибка');
     await type('bid_message_field', 'Приеду сегодня');
-    _orders.bidFailure = const InsufficientBalanceFailure();
+    _orders.bidFailure = const PaymentRequiredFailure();
     await tap('bid_submit_button');
-    await look('не хватает денег');
-    await tap('bid_topup_button');
-    await look('пополнение');
-    await tap('topup_pay_button');
-    await look('пополнение недоступно');
-    await back();
+    await look('отклики закончились');
+    await tap('bid_plans_button');
+    await look('пакеты откликов');
+    await tab(0);
     _orders.bidFailure = null;
+    // Черновик отклика сохранился.
+    await tap('respond_order_order-101');
     await tap('bid_submit_button');
     await look('отклик отправлен', whole: false);
     await waitSnackBar();
@@ -503,7 +489,7 @@ class Walk {
     await tab(1);
     await look('мои отклики');
     await tab(2);
-    await look('кошелёк');
+    await look('отклики мастера');
     await tab(3);
     await look('профиль мастера');
     await tap('specialist_chats_tile');

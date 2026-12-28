@@ -6,7 +6,7 @@ final Random _random = Random.secure();
 ///
 /// Контракт (docs/api-contract.md): 8–80 символов `[A-Za-z0-9._:-]`, ключ
 /// уникален в паре с операцией (`orders.bid` / `orders.open-contact` /
-/// `wallet.topup`). UUID v4 (36 символов) контракту удовлетворяет.
+/// `orders.create`). UUID v4 (36 символов) контракту удовлетворяет.
 ///
 /// Ключ генерируется кубитом под конкретное действие (см.
 /// [IdempotencyKeyStore]), а не внутри репозитория: повтор того же действия

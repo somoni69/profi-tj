@@ -13,9 +13,9 @@ class UnauthorizedFailure extends Failure {
   const UnauthorizedFailure();
 }
 
-/// HTTP 402 — недостаточно средств на кошельке.
-class InsufficientBalanceFailure extends Failure {
-  const InsufficientBalanceFailure();
+/// HTTP 402 — сначала нужна оплата: пакет откликов или чат с мастером.
+class PaymentRequiredFailure extends Failure {
+  const PaymentRequiredFailure();
 }
 
 class ValidationFailure extends Failure {
@@ -123,7 +123,7 @@ extension FailureMessage on Failure {
   String localized(AppL10n l10n) => switch (this) {
         NetworkFailure() => l10n.errorNetwork,
         UnauthorizedFailure() => l10n.errorUnauthorized,
-        InsufficientBalanceFailure() => l10n.errorInsufficientBalance,
+        PaymentRequiredFailure() => l10n.errorPaymentRequired,
         ValidationFailure(:final fieldError, :final message) =>
           _readable(fieldError) ?? _readable(message) ?? l10n.errorValidation,
         RateLimitFailure(:final retryAfterSeconds) => switch (retryAfterSeconds) {

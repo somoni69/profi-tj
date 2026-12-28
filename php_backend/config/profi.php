@@ -55,8 +55,6 @@ return [
         'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),
         'orders_per_minute' => (int) env('ORDERS_RATE_LIMIT', 10),
         'chat_messages_per_minute' => (int) env('CHAT_MESSAGES_RATE_LIMIT', 20),
-        'wallet_topup_per_minute' => (int) env('WALLET_TOPUP_RATE_LIMIT', 10),
-        'webhooks_per_minute' => (int) env('WEBHOOKS_RATE_LIMIT', 30),
         // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
         'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),
         // Загрузка файлов (портфолио): дорогой запрос — файлы
@@ -66,15 +64,22 @@ return [
     ],
 
     'billing' => [
-        'bid_refund_after_hours' => 48,
-        'min_topup_tjs' => '10.00',
-        'pending_invoice_after_hours' => 24,
+        // Один раз за чат с одним мастером, платит клиент.
+        'chat_price_tjs' => '5.00',
+        // Пакеты откликов для мастеров.
+        'plans' => [
+            ['code' => 'usto', 'name_ru' => 'Усто', 'name_tg' => 'Усто', 'responses' => 10, 'price_tjs' => '100.00'],
+            ['code' => 'usto_plus', 'name_ru' => 'Усто+', 'name_tg' => 'Усто+', 'responses' => 15, 'price_tjs' => '150.00'],
+            ['code' => 'usto_pro', 'name_ru' => 'Усто Про', 'name_tg' => 'Усто Про', 'responses' => 30, 'price_tjs' => '250.00'],
+        ],
+        // Куда переводить деньги: карта или номер кошелька и имя получателя.
+        // Пусто — заявки на оплату не принимаются.
+        'payment_details' => env('PAYMENT_DETAILS'),
     ],
 
     'orders' => [
         // Через сколько дней после создания заказ без выбранного мастера
-        // отменяется сам (orders:cancel-stale), а отклики без открытых
-        // контактов возвращаются.
+        // отменяется сам (orders:cancel-stale).
         'stale_after_days' => (int) env('ORDER_STALE_AFTER_DAYS', 7),
     ],
 
@@ -84,46 +89,6 @@ return [
         // нужны для повтора с тем же ключом, дальше клиент всё равно приходит
         // с новым ключом.
         'idempotency_retention_days' => (int) env('IDEMPOTENCY_RETENTION_DAYS', 30),
-        // События платёжных вебхуков (дедупликация повторов).
-        'webhook_event_retention_days' => (int) env('WEBHOOK_EVENT_RETENTION_DAYS', 30),
-    ],
-
-    'payments' => [
-        // template — пополнение выключено: шаблонный checkout банка клиенту не отдаётся.
-        // live — только после сверки адаптера с документацией провайдера и непустых
-        // merchant_id, secret и base_url у этого провайдера.
-        'mode' => env('PAYMENTS_MODE', 'template'),
-        // Допустимое расхождение времени вебхука (сек) для защиты от replay.
-        'webhook_tolerance_seconds' => (int) env('PAYMENTS_WEBHOOK_TOLERANCE', 300),
-        // Карантин неопознанных/невалидных вебхуков: TTL и потолок по числу строк.
-        // Без этого таблица карантина растёт бесконечно.
-        'webhook_quarantine_ttl_hours' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS', 168),
-        'webhook_quarantine_max_rows' => (int) env('PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS', 1000),
-        // Отметки о брошенных пополнениях (pending_timeout) считаются отдельно:
-        // в общем потолке они вытесняли бы настоящие расхождения платежей.
-        'webhook_quarantine_max_pending_rows' => 1000,
-        'providers' => [
-            'smartpay' => [
-                'merchant_id' => env('SMARTPAY_MERCHANT_ID'),
-                'secret' => env('SMARTPAY_SECRET'),
-                'base_url' => env('SMARTPAY_BASE_URL', 'https://smartpay.tj'),
-            ],
-            'alif' => [
-                'merchant_id' => env('ALIF_MERCHANT_ID'),
-                'secret' => env('ALIF_SECRET'),
-                'base_url' => env('ALIF_BASE_URL', 'https://alif.tj'),
-            ],
-            'dcnext' => [
-                'merchant_id' => env('DCNEXT_MERCHANT_ID'),
-                'secret' => env('DCNEXT_SECRET'),
-                'base_url' => env('DCNEXT_BASE_URL', 'https://dcnext-ecom.dc.tj'),
-            ],
-            'eskhata' => [
-                'merchant_id' => env('ESKHATA_MERCHANT_ID'),
-                'secret' => env('ESKHATA_SECRET'),
-                'base_url' => env('ESKHATA_BASE_URL', 'https://www.eskhata.com'),
-            ],
-        ],
     ],
 
     'push' => [

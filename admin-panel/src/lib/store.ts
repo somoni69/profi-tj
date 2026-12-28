@@ -20,13 +20,10 @@ const emptyData: AdminData = {
   verifications: [],
   reports: [],
   leads: [],
-  invoices: [],
-  ledger: [],
 };
 
 const emptyStats: DeskStats = {
   ordersToday: 0,
-  topupsToday: "0.00",
   openReports: 0,
 };
 
@@ -302,6 +299,21 @@ export const adminActions = {
   },
   dismissReport(id: string) {
     void mutate(`reports:${id}`, `/api/desk/reports/${id}/dismiss`, "POST", {}, "Жалоба отклонена.");
+  },
+  hideReview(id: string) {
+    void mutate(`reports:${id}`, `/api/desk/reports/${id}/hide-review`, "POST", {}, "Отзыв скрыт, рейтинг пересчитан.");
+  },
+  approveMaster(id: string, name = "Мастер") {
+    void mutate(`masters:${id}`, `/api/desk/masters/${id}/approve`, "POST", {}, `${name}: анкета одобрена.`);
+  },
+  declineMaster(id: string, reason: string, name = "Мастер") {
+    void mutate(`masters:${id}`, `/api/desk/masters/${id}/decline`, "POST", { reason }, `${name}: анкета скрыта от клиентов.`);
+  },
+  payPurchase(id: string, terms: { amount_tjs?: string; period_days?: number } = {}) {
+    void mutate(`purchases:${id}`, `/api/desk/purchases/${id}/paid`, "POST", terms, "Оплата подтверждена, доступ открыт.");
+  },
+  rejectPurchase(id: string, reason: string) {
+    void mutate(`purchases:${id}`, `/api/desk/purchases/${id}/reject`, "POST", { reason }, "Заявка на оплату отклонена.");
   },
   contactLead(id: string, name = "мастером") {
     void mutate(`leads:${id}`, `/api/desk/leads/${id}/contacted`, "POST", {}, `С ${name} связались.`);

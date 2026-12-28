@@ -270,7 +270,6 @@ void main() {
         title: 'Течёт кран',
         description: 'Замена крана',
         categoryId: 'sub-plumber',
-        categoryLeadPrice: 5,
         createdAt: DateTime(2026, 1, 1),
         clientId: 'client-1',
       );

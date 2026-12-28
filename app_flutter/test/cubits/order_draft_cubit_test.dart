@@ -89,7 +89,6 @@ void main() {
       final order = cubit.state.publishedOrder;
       expect(order, isNotNull);
       expect(order!.title, 'Течёт кран');
-      expect(order.categoryLeadPrice, 5);
       expect(order.districtNameRu, 'Сино');
       expect(
         getIt<SharedPreferences>().getString(OrderDraftCubit.draftKey),

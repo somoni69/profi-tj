@@ -5,7 +5,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
-import 'package:profi_tj/features/catalog/domain/entities.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
@@ -14,17 +13,12 @@ import 'package:profi_tj/features/orders/presentation/cubit/my_bids_cubit.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/specialist/presentation/cubit/profile_edit_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
-import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
 
 import '../helpers/fake_http.dart';
 
 class _Orders extends Mock implements OrdersRepository {}
 
 class _Catalog extends Mock implements CatalogRepository {}
-
-class _Wallet extends Mock implements WalletRepository {}
 
 class _Specialists extends Mock implements SpecialistRepository {}
 
@@ -40,15 +34,6 @@ Order _order(String id) => Order(
 
 Bid _bid(String id) =>
     Bid(id: id, orderId: 'order-$id', message: '', createdAt: _date);
-
-WalletTransaction _tx(String id) => WalletTransaction(
-  id: id,
-  type: TransactionType.bidCharge,
-  amount: -5,
-  balanceType: 'real',
-  balanceAfter: 0,
-  createdAt: _date,
-);
 
 void main() {
   group('Страницы сдвинулись: повтор с прошлой страницы не показываем', () {
@@ -95,91 +80,6 @@ void main() {
       expect(cubit.state.bids, hasLength(2));
     });
 
-    test('история кошелька', () async {
-      final repo = _Wallet();
-      when(() => repo.wallet()).thenAnswer(
-        (_) async => Wallet(
-          balance: 0,
-          bonusBalance: 0,
-          transactions: [_tx('1'), _tx('2')],
-          transactionsHasMore: true,
-        ),
-      );
-      when(() => repo.wallet(page: 2)).thenAnswer(
-        (_) async => Wallet(
-          balance: 0,
-          bonusBalance: 0,
-          transactions: [_tx('2'), _tx('3')],
-          transactionsCurrentPage: 2,
-        ),
-      );
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-      await cubit.load();
-      await cubit.loadMoreTransactions();
-      expect(cubit.state.wallet!.transactions.map((t) => t.id), [
-        '1',
-        '2',
-        '3',
-      ]);
-    });
-  });
-
-  group('Цена отклика', () {
-    late DateTime now;
-    late double leadPrice;
-    late bool catalogDown;
-    late RemoteOrdersRepository repo;
-
-    setUp(() {
-      now = _date;
-      leadPrice = 5;
-      catalogDown = false;
-      final catalog = _Catalog();
-      when(catalog.categories).thenAnswer((_) async {
-        if (catalogDown) throw const NetworkFailure();
-        return [
-          Category(
-            id: 'sub',
-            slug: 'sub',
-            nameRu: 'Краны',
-            nameTg: 'Кранҳо',
-            leadPrice: leadPrice,
-          ),
-        ];
-      });
-      repo = RemoteOrdersRepository(
-        fakeApi(
-          FakeAdapter(
-            (_) async => jsonResponse(200, {
-              'data': {
-                'id': 'order-1',
-                'category': {'id': 'sub', 'name_ru': '', 'name_tg': ''},
-              },
-            }),
-          ),
-        ),
-        catalog,
-        null,
-        () => now,
-      );
-    });
-
-    test('через десять минут перечитывается из каталога', () async {
-      expect((await repo.byId('order-1')).categoryLeadPrice, 5);
-      leadPrice = 8;
-      now = now.add(const Duration(minutes: 9));
-      expect((await repo.byId('order-1')).categoryLeadPrice, 5);
-      now = now.add(const Duration(minutes: 2));
-      expect((await repo.byId('order-1')).categoryLeadPrice, 8);
-    });
-
-    test('сбой обновления цен не прячет заказ', () async {
-      await repo.byId('order-1');
-      catalogDown = true;
-      now = now.add(const Duration(hours: 1));
-      expect((await repo.byId('order-1')).categoryLeadPrice, 5);
-    });
   });
 
   group('Анкета', () {

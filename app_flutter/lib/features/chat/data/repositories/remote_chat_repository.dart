@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 
-import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/paged.dart';
 import '../../../../core/utils/json_helpers.dart';
@@ -77,14 +76,12 @@ class RemoteChatRepository implements ChatRepository {
   }
 
   @override
-  Future<ChatThread> openWithSpecialist(String specialistId) async {
-    // Контракт не содержит эндпоинта создания чата: сервер создаёт его после
-    // отклика. Тред ищется серверным фильтром specialist_id одним запросом;
-    // список отсортирован по last_message_at DESC, поэтому первый тред —
-    // самый свежий из переписки с этим мастером.
-    final result = await _threadsQuery({'specialist_id': specialistId});
-    if (result.items.isEmpty) throw const ChatNotOpenFailure();
-    return result.items.first;
+  Future<String> openWithSpecialist(String specialistId) async {
+    final data = await _api.post(
+      '/chats',
+      body: {'specialist_id': specialistId},
+    );
+    return jsonItem(data, (json) => json['id'] as String);
   }
 
   @override

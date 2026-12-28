@@ -464,7 +464,7 @@ void main() {
     testWidgets('«назад» с пополнения возвращает к заказу', (tester) async {
       final router = await openSheet(
         tester,
-        const InsufficientBalanceFailure(),
+        const PaymentRequiredFailure(),
       );
       await tester.enterText(
         find.byKey(const Key('bid_message_field')),
@@ -472,7 +472,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('bid_submit_button')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('bid_topup_button')));
+      await tester.tap(find.byKey(const Key('bid_plans_button')));
       await tester.pumpAndSettle();
       expect(find.text('Пополнение баланса'), findsOneWidget);
 

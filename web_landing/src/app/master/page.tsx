@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import MasterLeadForm from "@/components/MasterLeadForm";
 import MasterPath from "@/components/MasterPath";
+import MasterPlans from "@/components/MasterPlans";
 import MasterScene from "@/components/MasterScene";
-import MoneyCalculator from "@/components/MoneyCalculator";
 import { getSiteUrl } from "@/lib/config";
 import { buildStaticMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildStaticMetadata({
   title: "Мастерам — заказы рядом с домом | Profi TJ",
   description:
-    "Предрегистрация мастеров в Profi TJ: сантехники, электрики, ремонт техники, клининг, репетиторы. Отклики на заказы от 3 сомони.",
+    "Предрегистрация мастеров в Profi TJ: сантехники, электрики, ремонт техники, клининг, репетиторы. 10 откликов на заказы за 100 сомони.",
   path: "/master",
   siteUrl: getSiteUrl(),
   ogTitle: "Вы мастер? Заказы найдут вас",
@@ -51,10 +51,10 @@ export default function MasterPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
         <h2 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-6xl">
-          Посчитайте свой заказ
+          Сколько стоят отклики
         </h2>
         <div className="mt-8 sm:mt-10">
-          <MoneyCalculator />
+          <MasterPlans />
         </div>
       </section>
     </>

@@ -28,8 +28,6 @@ it('creates a subcategory with prices', function () {
             'name_ru' => 'Установка смесителя',
             'name_tg' => 'Насби омехтакунак',
             'slug' => 'ustanovka-smesitelya',
-            'lead_price_tjs' => '5.00',
-            'contact_open_price_tjs' => '10.00',
             'sort_order' => 3,
             'is_active' => true,
         ])
@@ -41,7 +39,6 @@ it('creates a subcategory with prices', function () {
     expect($category)->not->toBeNull()
         ->and($category->parent_id)->toBe($parent->id)
         ->and($category->name_tg)->toBe('Насби омехтакунак')
-        ->and($category->lead_price_tjs)->toBe('5.00')
         ->and($category->is_active)->toBeTrue();
 });
 
@@ -53,24 +50,22 @@ it('requires a unique slug', function () {
             'name_ru' => 'Дубль',
             'name_tg' => 'Дубль',
             'slug' => 'zanyatyj-slug',
-            'lead_price_tjs' => '5.00',
-            'contact_open_price_tjs' => '10.00',
         ])
         ->call('create')
         ->assertHasFormErrors(['slug']);
 });
 
-it('edits category prices and activity', function () {
-    $category = Category::factory()->create(['lead_price_tjs' => '5.00', 'is_active' => true]);
+it('edits category name and activity', function () {
+    $category = Category::factory()->create(['name_ru' => 'Старое', 'is_active' => true]);
 
     Livewire::test(EditCategory::class, ['record' => $category->id])
-        ->fillForm(['lead_price_tjs' => '7.00', 'is_active' => false])
+        ->fillForm(['name_ru' => 'Другое', 'is_active' => false])
         ->call('save')
         ->assertHasNoFormErrors();
 
     $fresh = $category->fresh();
 
-    expect($fresh->lead_price_tjs)->toBe('7.00')
+    expect($fresh->name_ru)->toBe('Другое')
         ->and($fresh->is_active)->toBeFalse();
 });
 
@@ -123,8 +118,6 @@ it('journals category creation, changes and deletion', function () {
             'name_ru' => 'Новая',
             'name_tg' => 'Нав',
             'slug' => 'novaya',
-            'lead_price_tjs' => '5.00',
-            'contact_open_price_tjs' => '10.00',
         ])
         ->call('create')
         ->assertHasNoFormErrors();
@@ -132,7 +125,7 @@ it('journals category creation, changes and deletion', function () {
     $category = Category::query()->where('slug', 'novaya')->sole();
 
     Livewire::test(EditCategory::class, ['record' => $category->id])
-        ->fillForm(['lead_price_tjs' => '7.00', 'is_active' => false])
+        ->fillForm(['name_ru' => 'Другое', 'is_active' => false])
         ->call('save')
         ->assertHasNoFormErrors();
 
@@ -141,6 +134,6 @@ it('journals category creation, changes and deletion', function () {
     $rows = AdminAction::query()->where('target_id', $category->id)->get()->keyBy('action');
 
     expect($rows->keys()->sort()->values()->all())->toBe(['category.create', 'category.delete', 'category.update'])
-        ->and($rows['category.update']->meta)->toEqual(['lead_price_tjs' => '5.00 → 7.00', 'is_active' => 'да → нет'])
-        ->and($rows['category.delete']->meta)->toBe(['name_ru' => 'Новая']);
+        ->and($rows['category.update']->meta)->toEqual(['name_ru' => 'Новая → Другое', 'is_active' => 'да → нет'])
+        ->and($rows['category.delete']->meta)->toBe(['name_ru' => 'Другое']);
 });

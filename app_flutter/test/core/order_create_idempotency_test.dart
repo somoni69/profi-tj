@@ -2,31 +2,10 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
-import 'package:profi_tj/features/catalog/domain/entities.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 
 import '../helpers/fake_http.dart';
-
-/// Создание заказа идемпотентно: клиент шлёт `Idempotency-Key`, повтор того
-/// же заказа после обрыва связи возвращает тот же заказ, а не создаёт второй.
-class _StubCatalog implements CatalogRepository {
-  @override
-  Future<List<Category>> categories() async => const [
-    Category(
-      id: 'cat-1',
-      slug: 'plumbing',
-      nameRu: 'Сантехника',
-      nameTg: 'Сантехника',
-      leadPrice: 5,
-      contactOpenPrice: 10,
-    ),
-  ];
-
-  @override
-  Future<List<City>> cities() async => const [];
-}
 
 Map<String, dynamic> _orderJson() => {
   'id': 'order-1',
@@ -56,7 +35,7 @@ void main() {
   });
 
   Future<RemoteOrdersRepository> repoWith(FakeAdapter adapter) async =>
-      RemoteOrdersRepository(fakeApi(adapter), _StubCatalog());
+      RemoteOrdersRepository(fakeApi(adapter));
 
   group('Создание заказа: заголовок Idempotency-Key', () {
     test('JSON-запрос несёт ключ вызывающего', () async {

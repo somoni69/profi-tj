@@ -1,7 +1,7 @@
 #!/bin/sh
 # Railway сервис scheduler: Start Command = sh docker/start-scheduler.sh
 # schedule:work сам запускает due-команды каждую минуту (system cron не нужен):
-# billing:refund-expired-bids и billing:reconcile-pending-invoices — hourly,
+# orders:cancel-stale — hourly,
 # push-deliveries:prune — daily (чистка реестра доставок push).
 #
 # Цикл по той же причине, что у воркера: чистый выход с кодом 0 Railway

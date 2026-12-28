@@ -21,6 +21,11 @@ Route::prefix('admin')->group(function (): void {
         Route::get('orders', [AdminSearchController::class, 'orders']);
         Route::get('reports', [AdminSearchController::class, 'reports']);
 
+        // Мастеров одобряют и админ, и модератор.
+        Route::get('masters', [AdminSearchController::class, 'masters']);
+        Route::post('masters/{user}/approve', [AdminDeskController::class, 'approveMaster'])->whereUuid('user');
+        Route::post('masters/{user}/decline', [AdminDeskController::class, 'declineMaster'])->whereUuid('user');
+
         // Журнал действий администраторов — только для роли admin: модератору
         // журнал закрыт (в контракте он пустой). Режим ':write' у
         // EnsurePanelRole — это как раз проверка «только admin», поэтому
@@ -33,8 +38,10 @@ Route::prefix('admin')->group(function (): void {
             Route::get('verifications', [AdminSearchController::class, 'verifications']);
             Route::get('leads', [AdminSearchController::class, 'leads']);
             Route::get('requests', [AdminSearchController::class, 'requests']);
-            Route::get('invoices', [AdminSearchController::class, 'invoices']);
-            Route::get('ledger', [AdminSearchController::class, 'ledger']);
+            Route::get('purchases', [AdminSearchController::class, 'purchases']);
+            Route::post('purchases/{purchase}/paid', [AdminDeskController::class, 'payPurchase'])->whereUuid('purchase');
+            Route::post('purchases/{purchase}/reject', [AdminDeskController::class, 'rejectPurchase'])->whereUuid('purchase');
+            Route::post('reports/{report}/hide-review', [AdminDeskController::class, 'hideReview'])->whereUuid('report');
 
             // whereUuid: не-UUID в параметре → 404 до похода в БД. На PostgreSQL
             // сравнение uuid-колонки с невалидной строкой даёт SQLSTATE 22P02 (500).

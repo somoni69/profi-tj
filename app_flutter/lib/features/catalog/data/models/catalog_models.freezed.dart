@@ -292,7 +292,7 @@ as String,
 /// @nodoc
 mixin _$CategoryModel {
 
- String get id; String? get parentId; String get slug; String get nameRu; String get nameTg; String? get iconSvg;@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double get leadPriceTjs;@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double get contactOpenPriceTjs; int get sortOrder; List<CategoryModel> get children;
+ String get id; String? get parentId; String get slug; String get nameRu; String get nameTg; String? get iconSvg; int get sortOrder; List<CategoryModel> get children;
 /// Create a copy of CategoryModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -306,20 +306,20 @@ $CategoryModelCopyWith<CategoryModel> get copyWith => _$CategoryModelCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as CategoryModel;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CategoryModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&(identical(other.slug, _this.slug) || other.slug == _this.slug)&&(identical(other.nameRu, _this.nameRu) || other.nameRu == _this.nameRu)&&(identical(other.nameTg, _this.nameTg) || other.nameTg == _this.nameTg)&&(identical(other.iconSvg, _this.iconSvg) || other.iconSvg == _this.iconSvg)&&(identical(other.leadPriceTjs, _this.leadPriceTjs) || other.leadPriceTjs == _this.leadPriceTjs)&&(identical(other.contactOpenPriceTjs, _this.contactOpenPriceTjs) || other.contactOpenPriceTjs == _this.contactOpenPriceTjs)&&(identical(other.sortOrder, _this.sortOrder) || other.sortOrder == _this.sortOrder)&&const DeepCollectionEquality().equals(other.children, _this.children));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CategoryModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&(identical(other.slug, _this.slug) || other.slug == _this.slug)&&(identical(other.nameRu, _this.nameRu) || other.nameRu == _this.nameRu)&&(identical(other.nameTg, _this.nameTg) || other.nameTg == _this.nameTg)&&(identical(other.iconSvg, _this.iconSvg) || other.iconSvg == _this.iconSvg)&&(identical(other.sortOrder, _this.sortOrder) || other.sortOrder == _this.sortOrder)&&const DeepCollectionEquality().equals(other.children, _this.children));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CategoryModel;
-  return Object.hash(runtimeType,_this.id,_this.parentId,_this.slug,_this.nameRu,_this.nameTg,_this.iconSvg,_this.leadPriceTjs,_this.contactOpenPriceTjs,_this.sortOrder,const DeepCollectionEquality().hash(_this.children));
+  return Object.hash(runtimeType,_this.id,_this.parentId,_this.slug,_this.nameRu,_this.nameTg,_this.iconSvg,_this.sortOrder,const DeepCollectionEquality().hash(_this.children));
 }
 
 @override
 String toString() {
   final _this = this as CategoryModel;
-  return 'CategoryModel(id: ${_this.id}, parentId: ${_this.parentId}, slug: ${_this.slug}, nameRu: ${_this.nameRu}, nameTg: ${_this.nameTg}, iconSvg: ${_this.iconSvg}, leadPriceTjs: ${_this.leadPriceTjs}, contactOpenPriceTjs: ${_this.contactOpenPriceTjs}, sortOrder: ${_this.sortOrder}, children: ${_this.children})';
+  return 'CategoryModel(id: ${_this.id}, parentId: ${_this.parentId}, slug: ${_this.slug}, nameRu: ${_this.nameRu}, nameTg: ${_this.nameTg}, iconSvg: ${_this.iconSvg}, sortOrder: ${_this.sortOrder}, children: ${_this.children})';
 }
 
 
@@ -330,7 +330,7 @@ abstract mixin class $CategoryModelCopyWith<$Res>  {
   factory $CategoryModelCopyWith(CategoryModel value, $Res Function(CategoryModel) _then) = _$CategoryModelCopyWithImpl;
 @useResult
 $Res call({
- String id, String? parentId, String slug, String nameRu, String nameTg, String? iconSvg,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double leadPriceTjs,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double contactOpenPriceTjs, int sortOrder, List<CategoryModel> children
+ String id, String? parentId, String slug, String nameRu, String nameTg, String? iconSvg, int sortOrder, List<CategoryModel> children
 });
 
 
@@ -347,7 +347,7 @@ class _$CategoryModelCopyWithImpl<$Res>
 
 /// Create a copy of CategoryModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? parentId = freezed,Object? slug = null,Object? nameRu = null,Object? nameTg = null,Object? iconSvg = freezed,Object? leadPriceTjs = null,Object? contactOpenPriceTjs = null,Object? sortOrder = null,Object? children = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? parentId = freezed,Object? slug = null,Object? nameRu = null,Object? nameTg = null,Object? iconSvg = freezed,Object? sortOrder = null,Object? children = null,}) {
   return _then(CategoryModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
@@ -355,9 +355,7 @@ as String?,slug: null == slug ? _self.slug : slug // ignore: cast_nullable_to_no
 as String,nameRu: null == nameRu ? _self.nameRu : nameRu // ignore: cast_nullable_to_non_nullable
 as String,nameTg: null == nameTg ? _self.nameTg : nameTg // ignore: cast_nullable_to_non_nullable
 as String,iconSvg: freezed == iconSvg ? _self.iconSvg : iconSvg // ignore: cast_nullable_to_non_nullable
-as String?,leadPriceTjs: null == leadPriceTjs ? _self.leadPriceTjs : leadPriceTjs // ignore: cast_nullable_to_non_nullable
-as double,contactOpenPriceTjs: null == contactOpenPriceTjs ? _self.contactOpenPriceTjs : contactOpenPriceTjs // ignore: cast_nullable_to_non_nullable
-as double,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as int,children: null == children ? _self.children : children // ignore: cast_nullable_to_non_nullable
 as List<CategoryModel>,
   ));
@@ -444,10 +442,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double leadPriceTjs, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double contactOpenPriceTjs,  int sortOrder,  List<CategoryModel> children)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg,  int sortOrder,  List<CategoryModel> children)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CategoryModel() when $default != null:
-return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.leadPriceTjs,_that.contactOpenPriceTjs,_that.sortOrder,_that.children);case _:
+return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.sortOrder,_that.children);case _:
   return orElse();
 
 }
@@ -465,10 +463,10 @@ return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double leadPriceTjs, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double contactOpenPriceTjs,  int sortOrder,  List<CategoryModel> children)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg,  int sortOrder,  List<CategoryModel> children)  $default,) {final _that = this;
 switch (_that) {
 case _CategoryModel():
-return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.leadPriceTjs,_that.contactOpenPriceTjs,_that.sortOrder,_that.children);case _:
+return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.sortOrder,_that.children);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -485,10 +483,10 @@ return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double leadPriceTjs, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double contactOpenPriceTjs,  int sortOrder,  List<CategoryModel> children)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? parentId,  String slug,  String nameRu,  String nameTg,  String? iconSvg,  int sortOrder,  List<CategoryModel> children)?  $default,) {final _that = this;
 switch (_that) {
 case _CategoryModel() when $default != null:
-return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.leadPriceTjs,_that.contactOpenPriceTjs,_that.sortOrder,_that.children);case _:
+return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_that.iconSvg,_that.sortOrder,_that.children);case _:
   return null;
 
 }
@@ -500,7 +498,7 @@ return $default(_that.id,_that.parentId,_that.slug,_that.nameRu,_that.nameTg,_th
 @JsonSerializable()
 
 class _CategoryModel implements CategoryModel {
-  const _CategoryModel({required this.id, this.parentId, this.slug = '', this.nameRu = '', this.nameTg = '', this.iconSvg, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) this.leadPriceTjs = 0, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) this.contactOpenPriceTjs = 0, this.sortOrder = 0,  List<CategoryModel> children = const <CategoryModel>[]}): _children = children;
+  const _CategoryModel({required this.id, this.parentId, this.slug = '', this.nameRu = '', this.nameTg = '', this.iconSvg, this.sortOrder = 0,  List<CategoryModel> children = const <CategoryModel>[]}): _children = children;
   factory _CategoryModel.fromJson(Map<String, dynamic> json) => _$CategoryModelFromJson(json);
 
 @override final  String id;
@@ -509,8 +507,6 @@ class _CategoryModel implements CategoryModel {
 @override@JsonKey() final  String nameRu;
 @override@JsonKey() final  String nameTg;
 @override final  String? iconSvg;
-@override@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) final  double leadPriceTjs;
-@override@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) final  double contactOpenPriceTjs;
 @override@JsonKey() final  int sortOrder;
  final  List<CategoryModel> _children;
 @override@JsonKey() List<CategoryModel> get children {
@@ -533,18 +529,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CategoryModel&&(identical(other.id, id) || other.id == id)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&(identical(other.slug, slug) || other.slug == slug)&&(identical(other.nameRu, nameRu) || other.nameRu == nameRu)&&(identical(other.nameTg, nameTg) || other.nameTg == nameTg)&&(identical(other.iconSvg, iconSvg) || other.iconSvg == iconSvg)&&(identical(other.leadPriceTjs, leadPriceTjs) || other.leadPriceTjs == leadPriceTjs)&&(identical(other.contactOpenPriceTjs, contactOpenPriceTjs) || other.contactOpenPriceTjs == contactOpenPriceTjs)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder)&&const DeepCollectionEquality().equals(other.children, _children));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CategoryModel&&(identical(other.id, id) || other.id == id)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&(identical(other.slug, slug) || other.slug == slug)&&(identical(other.nameRu, nameRu) || other.nameRu == nameRu)&&(identical(other.nameTg, nameTg) || other.nameTg == nameTg)&&(identical(other.iconSvg, iconSvg) || other.iconSvg == iconSvg)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder)&&const DeepCollectionEquality().equals(other.children, _children));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,parentId,slug,nameRu,nameTg,iconSvg,leadPriceTjs,contactOpenPriceTjs,sortOrder,const DeepCollectionEquality().hash(_children));
+    return Object.hash(runtimeType,id,parentId,slug,nameRu,nameTg,iconSvg,sortOrder,const DeepCollectionEquality().hash(_children));
 }
 
 @override
 String toString() {
-    return 'CategoryModel(id: $id, parentId: $parentId, slug: $slug, nameRu: $nameRu, nameTg: $nameTg, iconSvg: $iconSvg, leadPriceTjs: $leadPriceTjs, contactOpenPriceTjs: $contactOpenPriceTjs, sortOrder: $sortOrder, children: $children)';
+    return 'CategoryModel(id: $id, parentId: $parentId, slug: $slug, nameRu: $nameRu, nameTg: $nameTg, iconSvg: $iconSvg, sortOrder: $sortOrder, children: $children)';
 }
 
 
@@ -555,7 +551,7 @@ abstract mixin class _$CategoryModelCopyWith<$Res> implements $CategoryModelCopy
   factory _$CategoryModelCopyWith(_CategoryModel value, $Res Function(_CategoryModel) _then) = __$CategoryModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? parentId, String slug, String nameRu, String nameTg, String? iconSvg,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double leadPriceTjs,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double contactOpenPriceTjs, int sortOrder, List<CategoryModel> children
+ String id, String? parentId, String slug, String nameRu, String nameTg, String? iconSvg, int sortOrder, List<CategoryModel> children
 });
 
 
@@ -572,7 +568,7 @@ class __$CategoryModelCopyWithImpl<$Res>
 
 /// Create a copy of CategoryModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? parentId = freezed,Object? slug = null,Object? nameRu = null,Object? nameTg = null,Object? iconSvg = freezed,Object? leadPriceTjs = null,Object? contactOpenPriceTjs = null,Object? sortOrder = null,Object? children = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? parentId = freezed,Object? slug = null,Object? nameRu = null,Object? nameTg = null,Object? iconSvg = freezed,Object? sortOrder = null,Object? children = null,}) {
   return _then(_CategoryModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,parentId: freezed == parentId ? _self.parentId : parentId // ignore: cast_nullable_to_non_nullable
@@ -580,9 +576,7 @@ as String?,slug: null == slug ? _self.slug : slug // ignore: cast_nullable_to_no
 as String,nameRu: null == nameRu ? _self.nameRu : nameRu // ignore: cast_nullable_to_non_nullable
 as String,nameTg: null == nameTg ? _self.nameTg : nameTg // ignore: cast_nullable_to_non_nullable
 as String,iconSvg: freezed == iconSvg ? _self.iconSvg : iconSvg // ignore: cast_nullable_to_non_nullable
-as String?,leadPriceTjs: null == leadPriceTjs ? _self.leadPriceTjs : leadPriceTjs // ignore: cast_nullable_to_non_nullable
-as double,contactOpenPriceTjs: null == contactOpenPriceTjs ? _self.contactOpenPriceTjs : contactOpenPriceTjs // ignore: cast_nullable_to_non_nullable
-as double,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as int,children: null == children ? _self._children : children // ignore: cast_nullable_to_non_nullable
 as List<CategoryModel>,
   ));

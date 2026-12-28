@@ -22,8 +22,6 @@ import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
 import 'package:profi_tj/features/verification/domain/verification_repository.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
 
 import '../helpers/harness.dart';
 import '../support/demo/demo_orders_repository.dart';
@@ -100,18 +98,6 @@ class _Specialists extends DemoSpecialistRepository {
       baseLongitude: baseLongitude,
     );
   }
-}
-
-class _TemplatePayments extends Fake implements WalletRepository {
-  @override
-  Future<TopupInvoice> topup({
-    required double amount,
-    required String provider,
-    required String idempotencyKey,
-  }) async => throw const ServerFailure(
-    statusCode: 503,
-    message: 'Пополнение временно недоступно.',
-  );
 }
 
 class _Verification extends Fake implements VerificationRepository {
@@ -231,22 +217,17 @@ void main() {
   tearDown(tearDownDependencies);
 
   group('Платный отклик из ленты', () {
-    testWidgets('цена видна до нажатия, кнопку отправки не закрывает панель, '
+    testWidgets('кнопку отправки не закрывает панель, '
         'отклик и списание сразу видны на других вкладках', (tester) async {
       final router = await _pumpMaster(tester, arrange: _singleOrder);
-      final store = getIt<DemoStore>()..bids = [];
-      final price = store.orderById(_orderId).categoryLeadPrice;
+      getIt<DemoStore>().bids = [];
       // Вкладки уже открывали: они живут и помнят старое.
       await _go(tester, router, '/home/second');
       expect(find.byKey(const Key('my_bids_open_feed')), findsOneWidget);
       await _go(tester, router, '/home/third');
-      expect(find.text('50 сомони'), findsOneWidget);
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
       await _go(tester, router, '/home/main');
 
-      expect(
-        find.text('Откликнуться за ${price.toStringAsFixed(0)} сомони'),
-        findsOneWidget,
-      );
       await _openSheet(tester);
       await tester.enterText(_message, 'Приеду сегодня');
       await tester.tap(_submit);
@@ -263,10 +244,7 @@ void main() {
       await _go(tester, router, '/home/second');
       expect(find.text('Клиент ещё не смотрел отклик'), findsOneWidget);
       await _go(tester, router, '/home/third');
-      expect(
-        find.text('${(50 - price).toStringAsFixed(0)} сомони'),
-        findsOneWidget,
-      );
+      expect(find.text('Осталось откликов: 9'), findsOneWidget);
     });
 
     testWidgets('после обрыва связи текст и ключ идемпотентности целы', (
@@ -311,14 +289,14 @@ void main() {
           _replace<OrdersRepository>(orders = _Orders(store));
         },
       );
-      orders.failure = const InsufficientBalanceFailure();
+      orders.failure = const PaymentRequiredFailure();
       await _openSheet(tester);
       await tester.enterText(_message, 'Приеду сегодня');
       await tester.tap(_submit);
       await tester.pumpAndSettle();
       expect(find.textContaining('Отклик стоит 7 сомони'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('bid_topup_button')));
+      await tester.tap(find.byKey(const Key('bid_plans_button')));
       await tester.pumpAndSettle();
       expect(find.text('Пополнение баланса'), findsOneWidget);
       router.pop();
@@ -414,7 +392,7 @@ void main() {
       await _pumpMaster(
         tester,
         arrange: (store) => store.orders = [
-          store.orderById(_orderId).copyWith(categoryLeadPrice: 0),
+          store.orderById(_orderId).copyWith(),
         ],
       );
       await _openSheet(tester);
@@ -571,7 +549,6 @@ void main() {
               proposedPrice: 350,
               message: 'Приеду',
               status: status,
-              paidAmount: 5,
               createdAt: DateTime(2026, 12, 20),
             ),
         ],
@@ -588,86 +565,6 @@ void main() {
       expect(hints.where((h) => h!.contains('5 сомон')), hasLength(2));
     });
   }
-
-  group('Кошелёк', () {
-    testWidgets('плата за контакты отличается от платы за отклик', (
-      tester,
-    ) async {
-      WalletTransaction charge(String id, String description) =>
-          WalletTransaction(
-            id: id,
-            type: TransactionType.bidCharge,
-            amount: -5,
-            balanceType: 'real',
-            balanceAfter: 40,
-            description: description,
-            createdAt: DateTime(2026, 12, 20),
-          );
-      final router = await _pumpMaster(
-        tester,
-        textScale: 1.5,
-        arrange: (store) => store
-          ..balance = 12345.5
-          ..transactions = [
-            charge('1', 'Отклик на заказ «Кран» (5.00 TJS)'),
-            charge('2', 'Открытие контакта по заказу «Розетка» (5.00 TJS)'),
-          ],
-      );
-      await _go(tester, router, '/home/third');
-
-      final real = tester.getSize(find.byKey(const Key('real_balance_card')));
-      final bonus = tester.getSize(find.byKey(const Key('bonus_balance_card')));
-      expect(real, bonus);
-
-      final contact = find.byKey(const Key('transaction_2'));
-      await _reveal(tester, contact);
-      Finder inTile(Finder what) => find.descendant(of: contact, matching: what);
-      expect(inTile(find.text('Открытие контактов')), findsOneWidget);
-      expect(inTile(find.textContaining('«Розетка»')), findsOneWidget);
-    });
-
-    for (final locale in ['ru', 'tg']) {
-      testWidgets('оплата не подключена (503): причина остаётся на экране '
-          '($locale)', (tester) async {
-        final router = await _pumpMaster(
-          tester,
-          textScale: 1.5,
-          locale: Locale(locale),
-          arrange: (_) => _replace<WalletRepository>(_TemplatePayments()),
-        );
-        await _push(tester, router, '/wallet/topup');
-        await tester.tap(find.byKey(const Key('topup_pay_button')));
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('topup_unavailable')), findsOneWidget);
-        expect(
-          find.textContaining(
-            locale == 'ru' ? 'Деньги не списаны' : 'Маблағ хориҷ нашуд',
-          ),
-          findsOneWidget,
-        );
-        expect(find.byType(SnackBar), findsNothing);
-      });
-    }
-
-    testWidgets('сумма меньше минимума — ошибка у поля до исправления', (
-      tester,
-    ) async {
-      final router = await _pumpMaster(tester);
-      await _push(tester, router, '/wallet/topup');
-      final field = find.byKey(const Key('topup_amount_field'));
-      String? error() => tester.widget<TextField>(field).decoration!.errorText;
-
-      await tester.enterText(field, '5');
-      await tester.tap(find.byKey(const Key('topup_pay_button')));
-      await tester.pumpAndSettle();
-      expect(error(), 'Минимальная сумма — 10 сомони');
-
-      await tester.enterText(field, '50');
-      await tester.pumpAndSettle();
-      expect(error(), isNull);
-    });
-  });
 
   group('Знак «Проверено»', () {
     final save = find.byKey(const Key('socials_save_button'));

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use Illuminate\Support\Facades\Cache;
-use Tests\Feature\Auth\Support\FakeWalletService;
 
 const VERIFY_PHONE = '+992901234567';
 
@@ -13,9 +12,7 @@ function sendOtpFor(string $phone): void
     test()->postJson('/api/v1/auth/send-otp', ['phone' => $phone])->assertStatus(202);
 }
 
-it('создаёт user + wallet + sanctum token при первом входе', function () {
-    $wallets = FakeWalletService::bind();
-
+it('создаёт user + sanctum token при первом входе', function () {
     sendOtpFor(VERIFY_PHONE);
 
     $response = $this->postJson('/api/v1/auth/verify-otp', ['phone' => VERIFY_PHONE, 'code' => '1111'])
@@ -35,8 +32,7 @@ it('создаёт user + wallet + sanctum token при первом входе'
 
     $user = User::where('phone', VERIFY_PHONE)->firstOrFail();
 
-    expect($response->json('data.user.id'))->toBe($user->id)->toBeUuidV7()
-        ->and($wallets->createdWallets)->toBe([$user->id]);
+    expect($response->json('data.user.id'))->toBe($user->id)->toBeUuidV7();
 
     $this->assertDatabaseCount('personal_access_tokens', 1);
     $this->assertDatabaseHas('personal_access_tokens', ['tokenable_id' => $user->id, 'name' => 'api']);
@@ -51,7 +47,6 @@ it('создаёт user + wallet + sanctum token при первом входе'
 });
 
 it('пускает существующего пользователя без дубля (is_new_user=false)', function () {
-    $wallets = FakeWalletService::bind();
     $user = User::factory()->create(['phone' => VERIFY_PHONE, 'name' => 'Усто Карим']);
 
     sendOtpFor(VERIFY_PHONE);
@@ -62,11 +57,9 @@ it('пускает существующего пользователя без д
         ->assertJsonPath('data.user.name', 'Усто Карим');
 
     $this->assertDatabaseCount('users', 1);
-    expect($wallets->createdWallets)->toBe([$user->id]); // createWallet идемпотентен по контракту
 });
 
 it('принимает локаль tg из Accept-Language при регистрации', function () {
-    FakeWalletService::bind();
     sendOtpFor(VERIFY_PHONE);
 
     $this->postJson('/api/v1/auth/verify-otp', ['phone' => VERIFY_PHONE, 'code' => '1111'], ['Accept-Language' => 'tg'])
@@ -75,7 +68,6 @@ it('принимает локаль tg из Accept-Language при регист�
 });
 
 it('отклоняет неверный код (422)', function () {
-    FakeWalletService::bind();
     sendOtpFor(VERIFY_PHONE);
 
     $this->postJson('/api/v1/auth/verify-otp', ['phone' => VERIFY_PHONE, 'code' => '0000'])
@@ -86,7 +78,6 @@ it('отклоняет неверный код (422)', function () {
 });
 
 it('даёт максимум 5 попыток ввода, затем 429', function () {
-    FakeWalletService::bind();
     sendOtpFor(VERIFY_PHONE);
 
     for ($i = 0; $i < 5; $i++) {
@@ -103,7 +94,6 @@ it('даёт максимум 5 попыток ввода, затем 429', func
 });
 
 it('отклоняет истёкший код (ttl 300с)', function () {
-    FakeWalletService::bind();
     sendOtpFor(VERIFY_PHONE);
 
     $this->travel(301)->seconds();
@@ -114,8 +104,6 @@ it('отклоняет истёкший код (ttl 300с)', function () {
 });
 
 it('отклоняет verify без запрошенного OTP', function () {
-    FakeWalletService::bind();
-
     $this->postJson('/api/v1/auth/verify-otp', ['phone' => VERIFY_PHONE, 'code' => '1111'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('code');
@@ -136,7 +124,6 @@ it('валидирует phone и code в verify-otp', function () {
 });
 
 it('запрещает вход заблокированному аккаунту (403)', function () {
-    FakeWalletService::bind();
     User::factory()->blocked()->create(['phone' => VERIFY_PHONE]);
 
     sendOtpFor(VERIFY_PHONE);

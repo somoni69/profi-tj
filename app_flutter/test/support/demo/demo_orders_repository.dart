@@ -78,7 +78,8 @@ class DemoOrdersRepository implements OrdersRepository {
       _store.openContact(orderId, bidId);
 
   @override
-  Future<Order> complete(String orderId) async => _store.complete(orderId);
+  Future<Order> complete(String orderId, {required int rating, String? comment}) async =>
+      _store.complete(orderId, rating: rating, comment: comment);
 
   @override
   Future<Order> cancel(String orderId) async => _store.cancel(orderId);

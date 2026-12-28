@@ -8,11 +8,8 @@ use App\Enums\OrderUrgency;
 use App\Enums\PriceUnit;
 use App\Enums\UserRole;
 use App\Enums\VerificationStatus;
-use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
@@ -44,17 +41,15 @@ it('wires catalog relations', function () {
         ->and($root->children->contains($child))->toBeTrue();
 });
 
-it('wires user profile, wallet and verification relations', function () {
+it('wires user profile and verification relations', function () {
     $city = City::factory()->create();
     $specialist = User::factory()->specialist()->create(['city_id' => $city->id]);
     $profile = SpecialistProfile::factory()->create(['user_id' => $specialist->id]);
-    $wallet = Wallet::factory()->create(['user_id' => $specialist->id, 'bonus_balance_tjs' => '100.00']);
     $verification = PassportVerification::factory()->create(['user_id' => $specialist->id]);
 
     expect($specialist->city->is($city))->toBeTrue()
         ->and($specialist->specialistProfile->is($profile))->toBeTrue()
         ->and($profile->user->is($specialist))->toBeTrue()
-        ->and($wallet->user->is($specialist))->toBeTrue()
         ->and($verification->user->is($specialist))->toBeTrue()
         ->and($specialist->active_role)->toBe(UserRole::Specialist)
         ->and($verification->status)->toBe(VerificationStatus::Pending);
@@ -90,17 +85,9 @@ it('wires order graph: client, category, city, district, attachments, bids', fun
     ]);
     $attachment = OrderAttachment::factory()->create(['order_id' => $order->id]);
 
-    $tx = WalletTransaction::factory()->create([
-        'user_id' => $specialist->id,
-        'type' => 'bid_charge',
-        'amount_tjs' => '-5.00',
-        'balance_type' => 'bonus',
-        'balance_after_tjs' => '95.00',
-    ]);
     $bid = OrderBid::factory()->create([
         'order_id' => $order->id,
         'specialist_id' => $specialist->id,
-        'wallet_transaction_id' => $tx->id,
     ]);
 
     expect($order->client->is($client))->toBeTrue()
@@ -113,21 +100,17 @@ it('wires order graph: client, category, city, district, attachments, bids', fun
         ->and($specialist->bids->contains($bid))->toBeTrue()
         ->and($bid->order->is($order))->toBeTrue()
         ->and($bid->specialist->is($specialist))->toBeTrue()
-        ->and($bid->walletTransaction->is($tx))->toBeTrue()
         ->and($order->status)->toBe(OrderStatus::Published)
         ->and($order->urgency)->toBe(OrderUrgency::Flexible)
-        ->and($bid->status)->toBe(BidStatus::Sent)
-        ->and($tx->type)->toBe(WalletTransactionType::BidCharge);
+        ->and($bid->status)->toBe(BidStatus::Sent);
 });
 
 it('casts money as decimal strings', function () {
     $order = Order::factory()->create(['budget_tjs' => '100.00']);
-    $bid = OrderBid::factory()->create(['order_id' => $order->id, 'paid_amount_tjs' => '5.00']);
-    $wallet = Wallet::factory()->create(['balance_tjs' => '10.50']);
+    $purchase = Purchase::factory()->create();
 
     expect($order->budget_tjs)->toBe('100.00')
-        ->and($bid->paid_amount_tjs)->toBe('5.00')
-        ->and($wallet->balance_tjs)->toBe('10.50');
+        ->and($purchase->amount_tjs)->toBe('100.00');
 });
 
 it('wires chat and messages', function () {
@@ -166,11 +149,4 @@ it('wires review and report', function () {
         ->and($review->client->is($order->client))->toBeTrue()
         ->and($report->reporter)->toBeInstanceOf(User::class)
         ->and($report->reportable->is($order))->toBeTrue();
-});
-
-it('wires payment invoice to user', function () {
-    $invoice = PaymentInvoice::factory()->create();
-
-    expect($invoice->user)->toBeInstanceOf(User::class)
-        ->and($invoice->amount_tjs)->toBe('50.00');
 });

@@ -130,7 +130,7 @@ void main() {
     expect(_field(tester, 'bid_price_field'), '80');
     await app.tap('bid_submit_button');
     await app.settle();
-    expect(server.balance, 15);
+    expect(server.responsesLeft, 19);
     expect(find.byKey(const Key('bid_message_field')), findsNothing);
   });
 

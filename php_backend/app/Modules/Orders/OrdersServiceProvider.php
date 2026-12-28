@@ -8,14 +8,12 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Orders\Console\CancelStaleOrdersCommand;
 use App\Modules\Orders\Console\PruneIdempotencyRecordsCommand;
 use App\Modules\Orders\Contracts\CompletedOrderLookup;
-use App\Modules\Orders\Contracts\RefundExpiredBids;
 use App\Modules\Orders\Events\OrderPublished;
 use App\Modules\Orders\Jobs\MatchSpecialistsJob;
 use App\Modules\Orders\Listeners\AnonymizeOrdersOnAccountDeleted;
 use App\Modules\Orders\Services\EloquentCompletedOrderLookup;
 use App\Modules\Orders\Services\Push\FcmPushNotifier;
 use App\Modules\Orders\Services\Push\LogPushNotifier;
-use App\Modules\Orders\Services\RefundExpiredBidsAction;
 use App\Support\Contracts\PushNotifierInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -33,7 +31,7 @@ use Illuminate\Support\ServiceProvider;
  * Анкету мастера создаёт модуль Specialist.
  *
  * AccountDeleted (Auth): заказы не удаляются. Адрес и фото стираются,
- * published/in_progress отменяются с возвратом откликов, текст отклика
+ * published/in_progress отменяются, текст отклика
  * удалённого мастера заменяется заглушкой. Title/description остаются.
  */
 class OrdersServiceProvider extends ServiceProvider
@@ -46,7 +44,6 @@ class OrdersServiceProvider extends ServiceProvider
                 : $app->make(LogPushNotifier::class);
         });
 
-        $this->app->bind(RefundExpiredBids::class, RefundExpiredBidsAction::class);
         $this->app->bind(CompletedOrderLookup::class, EloquentCompletedOrderLookup::class);
     }
 
@@ -82,7 +79,7 @@ class OrdersServiceProvider extends ServiceProvider
                 // Блокировка на 30 минут, а не на сутки по умолчанию: если деплой убьёт
                 // планировщик посреди команды, она вернётся в расписание в тот же час.
 
-                // Брошенные заказы: без отмены деньги за отклики зависают.
+                // Брошенные заказы закрываются сами.
                 $schedule->command('orders:cancel-stale')
                     ->hourly()
                     ->withoutOverlapping(30);

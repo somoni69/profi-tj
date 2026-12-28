@@ -58,6 +58,7 @@ class ReviewController
         return ReviewResource::collection(
             Review::query()
                 ->where('specialist_id', $userId)
+                ->whereNull('hidden_at')
                 ->with('client:id,name')
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')

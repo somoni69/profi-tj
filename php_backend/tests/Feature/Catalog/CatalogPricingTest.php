@@ -11,54 +11,43 @@ use App\Modules\Catalog\Models\Category;
 | деактивированная админом цена не продаётся — в обоих случаях null.
 */
 
-it('returns the pricing of an active leaf category', function () {
+it('returns the name and parent of an active leaf category', function () {
     $root = Category::factory()->create(['parent_id' => null]);
     $leaf = Category::factory()->create([
         'parent_id' => $root->id,
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '12.00',
     ]);
 
-    $pricing = app(CatalogReader::class)->pricing($leaf->id);
+    $info = app(CatalogReader::class)->info($leaf->id);
 
-    expect($pricing)->not->toBeNull()
-        ->and($pricing->id)->toBe($leaf->id)
-        ->and($pricing->parentId)->toBe($root->id)
-        ->and($pricing->leadPriceTjs)->toBe('5.00')
-        ->and($pricing->contactOpenPriceTjs)->toBe('12.00');
+    expect($info)->not->toBeNull()
+        ->and($info->id)->toBe($leaf->id)
+        ->and($info->parentId)->toBe($root->id);
 });
 
 it('returns null for a root category', function () {
     $root = Category::factory()->create(['parent_id' => null]);
 
-    expect(app(CatalogReader::class)->pricing($root->id))->toBeNull();
+    expect(app(CatalogReader::class)->info($root->id))->toBeNull();
 });
 
 it('returns null for a deactivated leaf category', function () {
     $leaf = Category::factory()->create(['is_active' => false]);
 
-    expect(app(CatalogReader::class)->pricing($leaf->id))->toBeNull();
+    expect(app(CatalogReader::class)->info($leaf->id))->toBeNull();
 });
 
 it('returns null for a deactivated root category', function () {
     $root = Category::factory()->create(['parent_id' => null, 'is_active' => false]);
 
-    expect(app(CatalogReader::class)->pricing($root->id))->toBeNull();
+    expect(app(CatalogReader::class)->info($root->id))->toBeNull();
 });
 
-it('keeps the pricing of a deactivated leaf for existing orders only', function () {
-    $leaf = Category::factory()->create([
-        'contact_open_price_tjs' => '12.00',
-        'is_active' => false,
-    ]);
-    $catalog = app(CatalogReader::class);
+it('does not accept orders in a deactivated leaf', function () {
+    $leaf = Category::factory()->create(['is_active' => false]);
 
-    expect($catalog->pricing($leaf->id))->toBeNull()
-        ->and($catalog->pricingForExistingOrder($leaf->id)?->contactOpenPriceTjs)->toBe('12.00')
-        // У корневой категории цены нет и для живых заказов.
-        ->and($catalog->pricingForExistingOrder($leaf->parent_id))->toBeNull();
+    expect(app(CatalogReader::class)->acceptsOrders($leaf->id))->toBeFalse();
 });
 
 it('returns null for an unknown category', function () {
-    expect(app(CatalogReader::class)->pricing('01999999-9999-7999-8999-999999999999'))->toBeNull();
+    expect(app(CatalogReader::class)->info('01999999-9999-7999-8999-999999999999'))->toBeNull();
 });

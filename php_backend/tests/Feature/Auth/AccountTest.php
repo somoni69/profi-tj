@@ -6,10 +6,7 @@ use App\Modules\Auth\Events\AccountDeleted;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
 use Illuminate\Support\Facades\Event;
-use Tests\Feature\Auth\Support\FakeWalletService;
 
 /**
  * Авторизация реальным Sanctum-токеном (не actingAs — нужен currentAccessToken).
@@ -80,7 +77,6 @@ it('POST /auth/logout удаляет текущий токен (204)', function 
 
 it('первая активация specialist шлёт SpecialistActivated один раз', function () {
     Event::fake([SpecialistActivated::class]);
-    FakeWalletService::bind();
     [$user, $token] = authUser();
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))
@@ -96,7 +92,6 @@ it('первая активация specialist шлёт SpecialistActivated од
 
 it('повторное включение роли specialist не шлёт SpecialistActivated снова', function () {
     Event::fake([SpecialistActivated::class]);
-    FakeWalletService::bind();
     [$user, $token] = authUser();
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))->assertOk();
@@ -111,28 +106,11 @@ it('повторное включение роли specialist не шлёт Spec
 
 it('уже активированный мастер не получает событие при смене роли', function () {
     Event::fake([SpecialistActivated::class]);
-    FakeWalletService::bind();
     [$user, $token] = authUser(['active_role' => 'client', 'is_specialist_activated' => true]);
 
     $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))->assertOk();
 
     Event::assertNotDispatched(SpecialistActivated::class);
-});
-
-it('не начисляет приветственный бонус при активации мастера', function () {
-    [$user, $token] = authUser();
-
-    $this->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'], bearer($token))
-        ->assertOk();
-
-    expect(WalletTransaction::query()->where('user_id', $user->id)->count())->toBe(0);
-
-    $wallet = Wallet::query()->where('user_id', $user->id)->first();
-
-    if ($wallet !== null) {
-        expect($wallet->bonus_balance_tjs)->toBe('0.00')
-            ->and($wallet->balance_tjs)->toBe('0.00');
-    }
 });
 
 it('валидирует active_role', function () {
@@ -148,7 +126,6 @@ it('валидирует active_role', function () {
 
 it('DELETE /auth/account анонимизирует, отзывает токены, dispatch AccountDeleted', function () {
     Event::fake([AccountDeleted::class]);
-    FakeWalletService::bind();
     [$user, $token] = authUser([
         'name' => 'Усто Карим',
         'avatar_url' => 'https://cdn.example/avatar.jpg',
@@ -177,7 +154,6 @@ it('DELETE /auth/account анонимизирует, отзывает токен
 
 it('удаление аккаунта идемпотентно (повтор — no-op, без второго события)', function () {
     Event::fake([AccountDeleted::class]);
-    FakeWalletService::bind();
     [$user, $token] = authUser();
 
     $this->deleteJson('/api/v1/auth/account', [], bearer($token))->assertNoContent();
@@ -191,7 +167,6 @@ it('удаление аккаунта идемпотентно (повтор —
 
 it('после удаления номер можно зарегистрировать заново', function () {
     Event::fake([AccountDeleted::class]);
-    $wallets = FakeWalletService::bind();
     [$user, $token] = authUser();
     $phone = $user->phone;
 
@@ -204,7 +179,6 @@ it('после удаления номер можно зарегистриров
         ->assertJsonPath('data.user.phone', $phone);
 
     $this->assertDatabaseCount('users', 2); // старая анонимная строка + новый аккаунт
-    expect($wallets->createdWallets)->toHaveCount(1); // кошелёк только новому аккаунту
 });
 
 it('гость не может удалять/менять роль/разлогиниваться', function () {

@@ -25,4 +25,14 @@ class FakeChatService implements ChatServiceInterface
             ['client_id' => $bid->clientId],
         );
     }
+
+    public function openDirect(string $clientId, string $specialistId): Chat
+    {
+        return Chat::query()->firstOrCreate(['order_id' => null, 'client_id' => $clientId, 'specialist_id' => $specialistId]);
+    }
+
+    public function findBetween(string $clientId, string $specialistId): ?Chat
+    {
+        return Chat::query()->where('client_id', $clientId)->where('specialist_id', $specialistId)->first();
+    }
 }

@@ -94,7 +94,6 @@ abstract class BidModel with _$BidModel {
     double? proposedPriceTjs,
     @Default('') String message,
     @Default('sent') String status,
-    @Default(0) @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double paidAmountTjs,
     String? specialistPhone,
     DateTime? createdAt,
   }) = _BidModel;
@@ -111,7 +110,6 @@ extension BidModelX on BidModel {
         proposedPrice: proposedPriceTjs,
         message: message,
         status: bidStatusFromApi(status),
-        paidAmount: paidAmountTjs,
         specialistPhone: specialistPhone,
         createdAt: createdAt ?? DateTime.now(),
       );

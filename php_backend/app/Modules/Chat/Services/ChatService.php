@@ -56,6 +56,27 @@ class ChatService implements ChatServiceInterface
         }
     }
 
+    public function openDirect(string $clientId, string $specialistId): Chat
+    {
+        $pair = ['order_id' => null, 'client_id' => $clientId, 'specialist_id' => $specialistId];
+
+        try {
+            return Savepoint::run(fn (): Chat => Chat::query()->firstOrCreate($pair));
+        } catch (UniqueConstraintViolationException) {
+            return Chat::query()->where($pair)->firstOrFail();
+        }
+    }
+
+    public function findBetween(string $clientId, string $specialistId): ?Chat
+    {
+        return Chat::query()
+            ->where('client_id', $clientId)
+            ->where('specialist_id', $specialistId)
+            ->orderByRaw('last_message_at DESC NULLS LAST')
+            ->orderByDesc('id')
+            ->first();
+    }
+
     /**
      * Чаты пользователя (как клиента или как мастера), свежие сверху.
      * unread_count — входящие сообщения без read_at.
@@ -174,11 +195,11 @@ class ChatService implements ChatServiceInterface
                 $recipient,
                 $tg ? 'Паёми нав' : 'Новое сообщение',
                 Str::limit($pushBody, 100),
-                [
+                array_filter([
                     'type' => 'chat_message',
                     'chat_id' => $chat->id,
                     'order_id' => $chat->order_id,
-                ],
+                ]),
             );
         }, report: true);
 

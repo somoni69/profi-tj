@@ -28,10 +28,6 @@ abstract class CategoryModel with _$CategoryModel {
     @Default('') String nameRu,
     @Default('') String nameTg,
     String? iconSvg,
-    @Default(0) @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double leadPriceTjs,
-    @Default(0)
-    @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)
-    double contactOpenPriceTjs,
     @Default(0) int sortOrder,
     @Default(<CategoryModel>[]) List<CategoryModel> children,
   }) = _CategoryModel;
@@ -47,8 +43,6 @@ extension CategoryModelX on CategoryModel {
         slug: slug,
         nameRu: nameRu,
         nameTg: nameTg,
-        leadPrice: leadPriceTjs,
-        contactOpenPrice: contactOpenPriceTjs,
         sortOrder: sortOrder,
         children: children.map((c) => c.toEntity()).toList(),
       );

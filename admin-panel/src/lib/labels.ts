@@ -1,11 +1,11 @@
 import type {
   AdminActionCode,
   AdminActionTargetType,
-  InvoiceStatus,
   KycStatus,
   LeadStatus,
-  LedgerType,
+  MasterStatus,
   OrderStatus,
+  PurchaseStatus,
   ReportStatus,
   UserRole,
   UserStatus,
@@ -46,20 +46,22 @@ export const leadStatusLabel: Record<LeadStatus, string> = {
   contacted: "Связались",
 };
 
-export const invoiceStatusLabel: Record<InvoiceStatus, string> = {
-  pending: "Ожидает",
-  paid: "Оплачен",
-  failed: "Ошибка",
-  cancelled: "Отменён",
+export const masterStatusLabel: Record<MasterStatus, string> = {
+  pending: "Ждёт проверки",
+  approved: "Одобрен",
+  declined: "Отклонён",
 };
 
-export const ledgerTypeLabel: Record<LedgerType, string> = {
-  topup: "Пополнение",
-  bid_charge: "Отклик",
-  bid_refund: "Возврат отклика",
-  vip_boost: "Поднятие",
-  subscription: "Подписка",
-  account_closure: "Закрытие счёта",
+export const purchaseStatusLabel: Record<PurchaseStatus, string> = {
+  pending: "Ждёт оплаты",
+  paid: "Оплачено",
+  rejected: "Отклонено",
+};
+
+export const planLabel: Record<string, string> = {
+  usto: "Усто",
+  usto_plus: "Усто+",
+  usto_pro: "Усто Про",
 };
 
 export const reasonLabel = {
@@ -84,6 +86,11 @@ export const adminActionLabels: Record<AdminActionCode, string> = {
   "report.dismiss": "Жалоба отклонена",
   "lead.contacted": "Связь с лидом",
   "request.contacted": "Связь с клиентом",
+  "master.approve": "Мастер одобрен",
+  "master.decline": "Мастер отклонён",
+  "purchase.paid": "Оплата подтверждена",
+  "purchase.reject": "Оплата отклонена",
+  "review.hide": "Отзыв скрыт",
 };
 
 export const adminTargetLabels: Record<AdminActionTargetType, string> = {
@@ -94,6 +101,8 @@ export const adminTargetLabels: Record<AdminActionTargetType, string> = {
   report: "Жалоба",
   lead: "Лид",
   request: "Заявка клиента",
+  purchase: "Оплата",
+  review: "Отзыв",
 };
 
 export const adminActionCodes = [
@@ -111,6 +120,11 @@ export const adminActionCodes = [
   "report.dismiss",
   "lead.contacted",
   "request.contacted",
+  "master.approve",
+  "master.decline",
+  "purchase.paid",
+  "purchase.reject",
+  "review.hide",
 ] as const satisfies readonly AdminActionCode[];
 
 export const adminTargetTypes = [
@@ -121,6 +135,8 @@ export const adminTargetTypes = [
   "report",
   "lead",
   "request",
+  "purchase",
+  "review",
 ] as const satisfies readonly AdminActionTargetType[];
 
 /** Неизвестный код показываем как есть — журнал не должен молчать о новом действии. */
@@ -145,8 +161,8 @@ export const adminMetaLabels: Record<string, string> = {
   name_ru: "название",
   name_tg: "название (тадж.)",
   slug: "адрес",
-  lead_price_tjs: "цена отклика",
-  contact_open_price_tjs: "цена контакта",
+  kind: "вид",
+  amount: "сумма",
   sort_order: "порядок",
   parent_id: "раздел изменён",
   icon_svg: "иконка изменена",

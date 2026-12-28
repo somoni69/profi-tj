@@ -11,7 +11,9 @@ const POST_ACTIONS: Record<string, readonly string[]> = {
   users: ["block", "unblock"],
   orders: ["cancel"],
   verifications: ["approve", "reject"],
-  reports: ["resolve", "dismiss"],
+  reports: ["resolve", "dismiss", "hide-review"],
+  masters: ["approve", "decline"],
+  purchases: ["paid", "reject"],
   leads: ["contacted"],
   requests: ["contacted"],
 };

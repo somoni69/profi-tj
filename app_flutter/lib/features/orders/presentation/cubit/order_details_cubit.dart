@@ -89,7 +89,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   final PendingBidsViewedQueue? _pendingViewed;
 
   /// Ключ идемпотентности открытия контактов: повтор того же открытия после
-  /// обрыва связи уходит с тем же ключом и не списывает цену второй раз.
+  /// обрыва связи уходит с тем же ключом.
   final IdempotencyKeyStore _idempotency = IdempotencyKeyStore();
 
   Future<void> load() async {
@@ -288,7 +288,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
 
   Future<bool> choose(String bidId) async {
     // Действие уже в полёте: повторный тап не должен уйти вторым запросом
-    // (списание контактов, смена мастера — только один раз).
+    // (смена мастера — только один раз).
     if (state.busy) return false;
     _lastFailure = null;
     emit(state.copyWith(busy: true));
@@ -461,15 +461,20 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     );
   }
 
-  Future<bool> complete() async {
+  /// Завершение вместе с оценкой: без неё сервер заказ не закроет.
+  Future<bool> complete(int rating, String? comment) async {
     // Завершение уже в полёте: повторный тап ушёл бы вторым запросом.
     if (state.busy) return false;
     _lastFailure = null;
     emit(state.copyWith(busy: true));
     try {
-      final order = await _repository.complete(orderId);
+      final order = await _repository.complete(
+        orderId,
+        rating: rating,
+        comment: comment,
+      );
       if (isClosed) return false;
-      emit(state.copyWith(busy: false, order: order));
+      emit(state.copyWith(busy: false, order: order.copyWith(hasReview: true)));
       return true;
     } on Failure catch (failure) {
       return _settle(

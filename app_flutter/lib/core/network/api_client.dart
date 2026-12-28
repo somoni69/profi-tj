@@ -197,7 +197,7 @@ Failure mapDioException(DioException e) {
     case 401:
       return const UnauthorizedFailure();
     case 402:
-      return const InsufficientBalanceFailure();
+      return const PaymentRequiredFailure();
     case 403:
       // Текст сервера важнее общего «доступ запрещён». Код account_blocked
       // отдельно: это не «нет прав», а сессия, которую надо закрыть.

@@ -27,7 +27,8 @@ class ChatResource extends JsonResource
 
         return [
             'id' => $this->id,
-            'order' => [
+            // null — чат из анкеты мастера, без заказа.
+            'order' => $this->order_id === null ? null : [
                 'id' => $this->order_id,
                 'title' => $this->whenLoaded('order', fn () => $this->order?->title),
             ],

@@ -38,9 +38,6 @@ void main() {
         cubit.state.categories.every((c) => c.children.isNotEmpty),
         isTrue,
       );
-      final flat = flattenCategories(cubit.state.categories);
-      final leads = flat.where((c) => c.parentId != null).map((c) => c.leadPrice);
-      expect(leads.every((p) => p >= 3 && p <= 10), isTrue);
     });
 
     test('поиск находит услуги на русском и таджикском', () async {

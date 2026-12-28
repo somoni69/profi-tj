@@ -24,8 +24,6 @@ class Category extends Model
         'name_ru',
         'name_tg',
         'icon_svg',
-        'lead_price_tjs',
-        'contact_open_price_tjs',
         'sort_order',
         'is_active',
     ];
@@ -33,8 +31,6 @@ class Category extends Model
     protected function casts(): array
     {
         return [
-            'lead_price_tjs' => 'decimal:2',
-            'contact_open_price_tjs' => 'decimal:2',
             'sort_order' => 'integer',
             'is_active' => 'boolean',
         ];

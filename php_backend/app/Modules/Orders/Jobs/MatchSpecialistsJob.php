@@ -6,7 +6,7 @@ namespace App\Modules\Orders\Jobs;
 
 use App\Enums\OrderStatus;
 use App\Modules\Catalog\Contracts\CatalogReader;
-use App\Modules\Catalog\DTOs\CategoryPricing;
+use App\Modules\Catalog\DTOs\CategoryInfo;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Support\Queue\QueueName;
@@ -54,10 +54,10 @@ class MatchSpecialistsJob implements ShouldQueue
             return;
         }
 
-        $pricing = $catalog->pricing($order->category_id);
+        $category = $catalog->info($order->category_id);
         $categoryIds = array_values(array_filter([
             $order->category_id,
-            $pricing?->parentId,
+            $category?->parentId,
         ]));
 
         $masters = $specialists->mastersToNotify(
@@ -69,7 +69,7 @@ class MatchSpecialistsJob implements ShouldQueue
         );
 
         foreach ($masters as $master) {
-            [$title, $body] = $this->message($order, $pricing, $master->locale ?? 'ru');
+            [$title, $body] = $this->message($order, $category, $master->locale ?? 'ru');
 
             // Ключ доставки — на пару (заказ, мастер): повторный запуск джобы
             // (ретрай) не должен слать второе уведомление тому же мастеру.
@@ -87,19 +87,19 @@ class MatchSpecialistsJob implements ShouldQueue
      *
      * @return array{0: string, 1: string}
      */
-    private function message(Order $order, ?CategoryPricing $pricing, string $locale): array
+    private function message(Order $order, ?CategoryInfo $category, string $locale): array
     {
         $budget = $order->budget_tjs !== null ? $order->budget_tjs : null;
 
         if ($locale === 'tg') {
-            $categoryName = $pricing?->nameTg ?? '';
+            $categoryName = $category?->nameTg ?? '';
             $body = "Фармоиши нав дар категорияи {$categoryName}: {$order->title}, "
                 .($budget !== null ? "буҷет {$budget} сомонӣ" : 'буҷет шартномавӣ');
 
             return ['Фармоиши нав', $body];
         }
 
-        $categoryName = $pricing?->nameRu ?? '';
+        $categoryName = $category?->nameRu ?? '';
         $body = "Новый заказ в категории {$categoryName}: {$order->title}, "
             .($budget !== null ? "бюджет {$budget} сомони" : 'бюджет договорной');
 

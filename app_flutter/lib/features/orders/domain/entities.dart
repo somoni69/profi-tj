@@ -40,8 +40,6 @@ class Order extends Equatable {
     required this.categoryId,
     this.categoryNameRu = '',
     this.categoryNameTg = '',
-    this.categoryLeadPrice = 0,
-    this.categoryContactOpenPrice = 0,
     this.cityId,
     this.cityNameRu = '',
     this.cityNameTg = '',
@@ -71,11 +69,7 @@ class Order extends Equatable {
   final String categoryNameRu;
   final String categoryNameTg;
 
-  /// Цена отклика по категории (из дерева каталога).
-  final double categoryLeadPrice;
 
-  /// Цена открытия контактов мастером (contact_open_price_tjs категории).
-  final double categoryContactOpenPrice;
   final String? cityId;
   final String cityNameRu;
   final String cityNameTg;
@@ -107,8 +101,6 @@ class Order extends Equatable {
     OrderStatus? status,
     int? bidsCount,
     String? chosenSpecialistId,
-    double? categoryLeadPrice,
-    double? categoryContactOpenPrice,
     String? clientPhone,
     bool? hasReview,
     BidStatus? myBidStatus,
@@ -121,8 +113,6 @@ class Order extends Equatable {
         categoryId: categoryId,
         categoryNameRu: categoryNameRu,
         categoryNameTg: categoryNameTg,
-        categoryLeadPrice: categoryLeadPrice ?? this.categoryLeadPrice,
-        categoryContactOpenPrice: categoryContactOpenPrice ?? this.categoryContactOpenPrice,
         cityId: cityId,
         cityNameRu: cityNameRu,
         cityNameTg: cityNameTg,
@@ -147,7 +137,7 @@ class Order extends Equatable {
   @override
   List<Object?> get props => [
         id, title, description, budget, categoryId, categoryNameRu, categoryNameTg,
-        categoryLeadPrice, categoryContactOpenPrice, cityId, cityNameRu, cityNameTg,
+        cityId, cityNameRu, cityNameTg,
         districtId, districtNameRu, districtNameTg, addressText, desiredDate, urgency,
         status, bidsCount, createdAt, clientId, clientName, clientPhone, attachments,
         chosenSpecialistId, hasReview, myBidStatus,
@@ -163,7 +153,6 @@ class Bid extends Equatable {
     this.proposedPrice,
     required this.message,
     this.status = BidStatus.sent,
-    this.paidAmount = 0,
     this.specialistPhone,
     required this.createdAt,
   });
@@ -175,7 +164,6 @@ class Bid extends Equatable {
   final double? proposedPrice;
   final String message;
   final BidStatus status;
-  final double paidAmount;
 
   /// Телефон мастера: доступен клиенту после обмена контактами.
   final String? specialistPhone;
@@ -189,7 +177,6 @@ class Bid extends Equatable {
         proposedPrice: proposedPrice,
         message: message,
         status: status ?? this.status,
-        paidAmount: paidAmount,
         specialistPhone: specialistPhone ?? this.specialistPhone,
         createdAt: createdAt,
       );
@@ -197,6 +184,6 @@ class Bid extends Equatable {
   @override
   List<Object?> get props => [
         id, orderId, orderTitle, specialist, proposedPrice, message, status,
-        paidAmount, specialistPhone, createdAt,
+        specialistPhone, createdAt,
       ];
 }

@@ -28,7 +28,7 @@ class _StubChatRepository implements ChatRepository {
   }) => throw UnimplementedError();
 
   @override
-  Future<ChatThread> openWithSpecialist(String specialistId) =>
+  Future<String> openWithSpecialist(String specialistId) =>
       throw UnimplementedError();
 
   @override

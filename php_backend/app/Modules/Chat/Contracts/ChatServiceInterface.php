@@ -14,4 +14,14 @@ use App\Modules\Chat\Models\Chat;
 interface ChatServiceInterface
 {
     public function openForBid(BidChat $bid): Chat;
+
+    /**
+     * Чат из анкеты мастера, без заказа. Повторный вызов вернёт тот же чат.
+     */
+    public function openDirect(string $clientId, string $specialistId): Chat;
+
+    /**
+     * Уже открытый чат этой пары, по заказу или из анкеты. Свежий — первым.
+     */
+    public function findBetween(string $clientId, string $specialistId): ?Chat;
 }

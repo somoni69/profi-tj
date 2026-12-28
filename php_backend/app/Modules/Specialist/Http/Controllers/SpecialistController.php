@@ -51,7 +51,7 @@ class SpecialistController
         }
 
         $query = SpecialistProfile::query()
-            ->whereHas('user', fn ($q) => $q->where('status', 'active')->where('is_specialist_activated', true))
+            ->published()
             ->with('user.city');
 
         if (! empty($filters['category_id'])) {
@@ -119,7 +119,7 @@ class SpecialistController
 
         $profile = SpecialistProfile::query()
             ->where('user_id', $userId)
-            ->whereHas('user', fn ($q) => $q->where('status', 'active')->where('is_specialist_activated', true))
+            ->published()
             ->with('user.city')
             ->firstOrFail();
 

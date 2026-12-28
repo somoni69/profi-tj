@@ -50,6 +50,9 @@ class AnonymizeSpecialistOnAccountDeleted
             'socials_added_at' => null,
             'badge_revoked_at' => null,
             'badge_revoked_reason' => null,
+            'approved_at' => null,
+            'declined_at' => null,
+            'decline_reason' => null,
             'is_available' => false,
         ]);
 

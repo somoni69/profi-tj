@@ -16,8 +16,8 @@ function stub(requests?: unknown[]) {
       : Response.json({
           data: {
             role: "admin",
-            stats: { ordersToday: 0, topupsToday: "0.00", openReports: 0 },
-            users: [], categories: [], orders: [], verifications: [], reports: [], leads: [], invoices: [], ledger: [],
+            stats: { ordersToday: 0, paidToday: "0.00", openReports: 0 },
+            users: [], categories: [], orders: [], verifications: [], reports: [], leads: [], masters: [], purchases: [],
             ...(requests ? { requests } : {}),
             totals: { requests: 51 },
           },

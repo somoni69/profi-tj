@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import '../support/demo/demo_store.dart';
-import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/api_client.dart';
 import '../support/demo/demo_chat_repository.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
@@ -113,69 +112,6 @@ void main() {
           .called(1);
     },
   );
-
-  group('openWithSpecialist', () {
-    test('remote: один фильтрованный запрос вместо обхода страниц', () async {
-      final api = MockApiClient();
-      when(() => api.getBody('/chats', query: any(named: 'query'))).thenAnswer((
-        invocation,
-      ) async {
-        final query = invocation.namedArguments[#query] as Map<String, dynamic>;
-        // Сервер фильтрует по specialist_id внутри participant-scope и
-        // сортирует по last_message_at DESC — клиент берёт первый элемент.
-        expect(query, {'specialist_id': 'spec-target'});
-        return _envelope([
-          _thread('chat-2', 'order-2', interlocutorId: 'spec-target'),
-        ]);
-      });
-      final repo = RemoteChatRepository(api);
-
-      final thread = await repo.openWithSpecialist('spec-target');
-
-      expect(thread.id, 'chat-2');
-      verify(
-        () => api.getBody('/chats', query: {'specialist_id': 'spec-target'}),
-      ).called(1);
-    });
-
-    test('remote: серверная сортировка — первый тред самый свежий', () async {
-      final api = MockApiClient();
-      when(() => api.getBody('/chats', query: any(named: 'query'))).thenAnswer(
-        (_) async => _envelope([
-          _thread(
-            'chat-new',
-            'order-2',
-            interlocutorId: 'spec-target',
-            lastMessageAt: '2026-11-20T10:00:00Z',
-          ),
-          _thread(
-            'chat-old',
-            'order-1',
-            interlocutorId: 'spec-target',
-            lastMessageAt: '2026-11-01T10:00:00Z',
-          ),
-        ]),
-      );
-      final repo = RemoteChatRepository(api);
-
-      expect((await repo.openWithSpecialist('spec-target')).id, 'chat-new');
-    });
-
-    test(
-      'remote: чата нет — ChatNotOpenFailure, не английский текст',
-      () async {
-        final api = MockApiClient();
-        when(() => api.getBody('/chats', query: any(named: 'query')))
-            .thenAnswer((_) async => _envelope([]));
-        final repo = RemoteChatRepository(api);
-
-        expect(
-          () => repo.openWithSpecialist('spec-missing'),
-          throwsA(isA<ChatNotOpenFailure>()),
-        );
-      },
-    );
-  });
 
   // Мастер открывает переписку по заказу: GET /chats отдаёт треды независимо
   // от роли, поэтому тред ищется по order.id.

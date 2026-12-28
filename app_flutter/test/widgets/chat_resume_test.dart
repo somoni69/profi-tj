@@ -31,7 +31,7 @@ class _CountingChatRepository implements ChatRepository {
   }) => _inner.send(chatId, body, attachmentPath: attachmentPath);
 
   @override
-  Future<ChatThread> openWithSpecialist(String specialistId) =>
+  Future<String> openWithSpecialist(String specialistId) =>
       _inner.openWithSpecialist(specialistId);
 
   @override

@@ -41,7 +41,6 @@ class _ActionFailureRepository implements OrdersRepository {
           id: 'bid-1',
           orderId: orderId,
           message: 'Приеду сегодня',
-          paidAmount: 5,
           createdAt: DateTime(2026, 11, 20),
         ),
       ],
@@ -106,7 +105,7 @@ class _ActionFailureRepository implements OrdersRepository {
       throw UnimplementedError();
 
   @override
-  Future<Order> complete(String orderId) => throw UnimplementedError();
+  Future<Order> complete(String orderId, {required int rating, String? comment}) => throw UnimplementedError();
 
   @override
   Future<Order> cancel(String orderId) => throw UnimplementedError();

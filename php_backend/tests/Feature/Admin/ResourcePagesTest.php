@@ -5,13 +5,9 @@ declare(strict_types=1);
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\MasterLeadResource;
 use App\Filament\Resources\OrderResource;
-use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Resources\UserResource;
-use App\Filament\Resources\WalletTransactionResource;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\WalletTransaction;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\Order;
@@ -33,8 +29,6 @@ it('renders the list page of every resource', function (string $resource) {
     'categories' => CategoryResource::class,
     'users' => UserResource::class,
     'orders' => OrderResource::class,
-    'wallet transactions' => WalletTransactionResource::class,
-    'payment invoices' => PaymentInvoiceResource::class,
     'master leads' => MasterLeadResource::class,
     'reports' => ReportResource::class,
 ]);
@@ -68,22 +62,6 @@ it('renders order view page', function () {
     $this->get(OrderResource::getUrl('view', ['record' => $order]))
         ->assertOk()
         ->assertSee($order->title);
-});
-
-it('renders wallet transaction view page', function () {
-    $transaction = WalletTransaction::factory()->create();
-
-    $this->get(WalletTransactionResource::getUrl('view', ['record' => $transaction]))
-        ->assertOk()
-        ->assertSee('Операция ledger');
-});
-
-it('renders payment invoice view page', function () {
-    $invoice = PaymentInvoice::factory()->create();
-
-    $this->get(PaymentInvoiceResource::getUrl('view', ['record' => $invoice]))
-        ->assertOk()
-        ->assertSee('smartpay');
 });
 
 it('renders master lead view page', function () {

@@ -10,7 +10,7 @@ export function CategoriesView() {
   const pending = useAdminPending();
   return (
     <>
-      <PageHeader title="Категории" hint="Цены отклика и открытия контакта в сомони. Включение пишет в каталог." />
+      <PageHeader title="Категории" hint="Скрытую категорию клиенты и мастера не видят." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
       <TruncationNotice shown={categories.length} total={totals?.categories} />
       <Panel>
@@ -20,8 +20,6 @@ export function CategoriesView() {
               <Th>Русский</Th>
               <Th>Тоҷикӣ</Th>
               <Th>Слаг</Th>
-              <Th>Отклик</Th>
-              <Th>Контакт</Th>
               <Th>Статус</Th>
               <Th>Действие</Th>
             </tr>
@@ -29,7 +27,7 @@ export function CategoriesView() {
           <tbody>
             {categories.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Категорий пока нет."}</Td>
+                <Td label="Результат" colSpan={5}>{truncated ? "В показанных строках ничего нет." : "Категорий пока нет."}</Td>
               </tr>
             ) : null}
             {categories.map((row) => (
@@ -37,8 +35,6 @@ export function CategoriesView() {
                 <Td label="Русский">{row.nameRu}</Td>
                 <Td label="Тоҷикӣ">{row.nameTg}</Td>
                 <Td label="Слаг">{row.slug}</Td>
-                <Td label="Отклик">{row.leadPrice}</Td>
-                <Td label="Контакт">{row.contactPrice}</Td>
                 <Td label="Статус"><Badge tone={row.active ? "success" : "neutral"}>{row.active ? "Активна" : "Скрыта"}</Badge></Td>
                 <Td label="Действие">
                   {canWrite ? (

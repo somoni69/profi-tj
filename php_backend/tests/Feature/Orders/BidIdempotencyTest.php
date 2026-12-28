@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\BidStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\Wallet;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\SendPushJob;
@@ -13,17 +11,13 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 beforeEach(function () {
     Queue::fake();
 
     $this->client = User::factory()->create();
-    $this->category = Category::factory()->create([
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '10.00',
-    ]);
+    $this->category = Category::factory()->create();
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
         'category_id' => $this->category->id,
@@ -36,7 +30,7 @@ beforeEach(function () {
         'user_id' => $this->master->id,
         'category_id' => $this->category->id,
     ]);
-    app(WalletServiceInterface::class)->creditTopup($this->master, '100.00', (string) Str::uuid7(), 'test');
+    CreatesMasters::giveResponses($this->master, 10);
 });
 
 it('replays a bid with the same Idempotency-Key and does not charge twice', function () {
@@ -58,7 +52,7 @@ it('replays a bid with the same Idempotency-Key and does not charge twice', func
 
     expect($second->json('data.id'))->toBe($first->json('data.id'))
         ->and(OrderBid::query()->count())->toBe(1)
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('95.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
 
     Queue::assertPushed(SendPushJob::class, 1);
 });
@@ -77,7 +71,7 @@ it('rejects the same Idempotency-Key when the bid payload changes', function () 
 
     expect(OrderBid::query()->count())->toBe(1)
         ->and(OrderBid::query()->sole()->status)->toBe(BidStatus::Sent)
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('95.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
 });
 
 it('rejects a malformed Idempotency-Key on a bid', function () {
@@ -89,7 +83,7 @@ it('rejects a malformed Idempotency-Key on a bid', function () {
         ->assertJsonValidationErrors(['idempotency_key']);
 
     expect(OrderBid::query()->count())->toBe(0)
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('100.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 });
 
 it('replays contact open and rejects the same key for another bid', function () {
@@ -98,7 +92,7 @@ it('replays contact open and rejects the same key for another bid', function () 
         'user_id' => $other->id,
         'category_id' => $this->category->id,
     ]);
-    app(WalletServiceInterface::class)->creditTopup($other, '100.00', (string) Str::uuid7(), 'test');
+    CreatesMasters::giveResponses($other, 10);
 
     $firstBid = $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Я первый'])
@@ -124,7 +118,7 @@ it('replays contact open and rejects the same key for another bid', function () 
 
     expect($replay->json('data.id'))->toBe($opened->json('data.id'))
         ->and($replay->json('data.status'))->toBe('contacts_exchanged')
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('85.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
 
     $this->actingAs($this->client, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $secondBid], $headers)
@@ -132,5 +126,5 @@ it('replays contact open and rejects the same key for another bid', function () 
         ->assertJsonValidationErrors(['Idempotency-Key']);
 
     expect(OrderBid::query()->find($secondBid)->status)->toBe(BidStatus::Sent)
-        ->and(Wallet::query()->where('user_id', $other->id)->first()->balance_tjs)->toBe('95.00');
+        ->and(CreatesMasters::responsesLeft($other))->toBe(9);
 });

@@ -331,10 +331,10 @@ final _cases = <_Case>[
     shown: ['Сделаю сегодня', ru.loginRequiredTitle],
   ),
   _Case(
-    'GET /wallet',
+    'GET /purchases',
     role: 'specialist',
     act: (app) => app.open('/home/third'),
-    shown: [ru.amountTjs(formatSomoni(20)), ru.loginRequiredTitle],
+    shown: [ru.responsesLeft(20), ru.loginRequiredTitle],
   ),
   _Case(
     'GET /chats',
@@ -425,11 +425,11 @@ final _cases = <_Case>[
       await app.scrollTo('complete_order_button', 'order-content');
       await app.tap('complete_order_button');
     },
-    act: (app) => app.tap('confirm_complete_order'),
+    act: (app) => app.tap('review_submit_button'),
     rechecked: true,
     success: ru.orderCompleted,
     retry: (app) =>
-        _confirm(app, 'complete_order_button', 'confirm_complete_order'),
+        _confirm(app, 'complete_order_button', 'review_submit_button'),
     once: (server) => server.orders.first['status'] == 'completed',
   ),
   _Case(
@@ -473,18 +473,7 @@ final _cases = <_Case>[
     act: (app) => app.tap('bid_submit_button'),
     kept: (app) => _field(app, 'bid_message_field') == 'Приеду завтра',
     retry: (app) => app.tap('bid_submit_button'),
-    once: (server) => server.balance == 15,
-  ),
-  _Case(
-    'POST /wallet/topup',
-    role: 'specialist',
-    before: (app) => app.open('/wallet/topup'),
-    act: (app) => app.tap('topup_pay_button'),
-    // 503 здесь значит «платежи не включены».
-    shown: [ru.topupUnavailableTitle],
-    kept: (app) => _field(app, 'topup_amount_field') == '50',
-    retry: (app) => app.tap('topup_pay_button'),
-    once: (server) => server.invoices == 1,
+    once: (server) => server.responsesLeft == 19,
   ),
   _Case(
     'GET /chats/:id/messages',

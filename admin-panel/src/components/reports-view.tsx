@@ -51,6 +51,9 @@ export function ReportsView() {
                   {canWrite && row.status === "pending" ? (
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button disabled={list.refreshing || pending.has(`reports:${row.id}`)} onClick={() => { if (window.confirm(`Отметить жалобу на «${row.target}» решённой? Вернуть её в работу нельзя. Блокировку или отмену заказа это не делает.`)) adminActions.resolveReport(row.id); }}>Решить</Button>
+                      {row.canHideReview ? (
+                        <Button tone="danger" disabled={list.refreshing || pending.has(`reports:${row.id}`)} onClick={() => { if (window.confirm(`Скрыть отзыв «${row.target}»? Он пропадёт из анкеты и из рейтинга, жалоба закроется.`)) adminActions.hideReview(row.id); }}>Скрыть отзыв</Button>
+                      ) : null}
                       <Button tone="ghost" disabled={list.refreshing || pending.has(`reports:${row.id}`)} onClick={() => { if (window.confirm(`Отклонить жалобу на «${row.target}» как необоснованную? Вернуть её в работу нельзя.`)) adminActions.dismissReport(row.id); }}>Отклонить</Button>
                     </div>
                   ) : (

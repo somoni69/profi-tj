@@ -278,22 +278,28 @@ class _OrderDetailsViewState extends State<_OrderDetailsView>
     );
   }
 
+  /// Завершить можно только с оценкой: диалог один на оба действия.
   Future<void> _complete(BuildContext context) async {
     final l10n = context.l10n;
-    final confirmed = await _confirm(
-      context,
-      title: l10n.completeOrder,
-      message: l10n.completeOrderConfirm,
-      confirmKey: const Key('confirm_complete_order'),
+    final review = await showGlassDialog<(int, String)>(
+      context: context,
+      builder: (_) => _ReviewDialog(
+        draft: _reviewDraft,
+        title: l10n.completeOrder,
+        message: l10n.completeOrderConfirm,
+        submit: l10n.completeOrder,
+      ),
     );
-    if (!confirmed || !context.mounted) return;
-    final ok = await _act(
+    if (review == null || !context.mounted) return;
+    await _act(
       context,
-      (cubit) => cubit.complete(),
+      (cubit) => cubit.complete(
+        review.$1,
+        review.$2.isEmpty ? null : review.$2,
+      ),
       action: (l10n) => l10n.completeOrder,
       done: l10n.orderCompleted,
     );
-    if (ok && context.mounted) await _review(context);
   }
 
   Future<void> _review(BuildContext context) async {
@@ -878,7 +884,7 @@ class _AlreadyRespondedNotice extends StatelessWidget {
   );
 }
 
-/// Предложение откликнуться: обе цены видны до нажатия.
+/// Предложение откликнуться.
 class _RespondSection extends StatelessWidget {
   const _RespondSection({required this.order});
 
@@ -890,16 +896,6 @@ class _RespondSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (order.categoryContactOpenPrice > 0)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              l10n.contactOpenCostNotice(
-                formatSomoni(order.categoryContactOpenPrice),
-              ),
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
         ValueListenableBuilder<Set<String>>(
           valueListenable: MasterBidsSession.current().respondedOrderIds,
           builder: (context, responded, _) =>
@@ -914,14 +910,7 @@ class _RespondSection extends StatelessWidget {
                       context.read<OrderDetailsCubit>().load();
                     }
                   },
-                  child: Text(
-                    order.categoryLeadPrice > 0
-                        ? l10n.bidActionWithPrice(
-                            formatSomoni(order.categoryLeadPrice),
-                          )
-                        : l10n.bidAction,
-                    textAlign: TextAlign.center,
-                  ),
+                  child: Text(l10n.bidAction, textAlign: TextAlign.center),
                 ),
         ),
       ],
@@ -935,9 +924,19 @@ class _ReviewDraft {
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft});
+  const _ReviewDialog({
+    required this.draft,
+    this.title,
+    this.message,
+    this.submit,
+  });
 
   final _ReviewDraft draft;
+
+  /// Для завершения заказа: свой заголовок, пояснение и кнопка.
+  final String? title;
+  final String? message;
+  final String? submit;
 
   @override
   State<_ReviewDialog> createState() => _ReviewDialogState();
@@ -963,10 +962,14 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       insetPadding: EdgeInsets.zero,
       // С клавиатурой и крупным шрифтом содержимое не помещается.
       scrollable: true,
-      title: Text(l10n.leaveReview),
+      title: Text(widget.title ?? l10n.leaveReview),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.message != null) ...[
+            Text(widget.message!),
+            const SizedBox(height: 12),
+          ],
           // Звёзды янтарные и на белом видны плохо: оценка ещё и словами.
           Semantics(
             liveRegion: true,
@@ -1020,7 +1023,10 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           onPressed: () =>
               Navigator.of(context)
                   .pop((_rating, _commentController.text.trim())),
-          child: Text(l10n.send),
+          child: Text(
+            widget.submit ?? l10n.send,
+            textAlign: TextAlign.center,
+          ),
         ),
       ],
     );

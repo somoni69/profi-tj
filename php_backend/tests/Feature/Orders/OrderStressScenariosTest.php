@@ -4,31 +4,25 @@ declare(strict_types=1);
 
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
-use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
-use App\Modules\Billing\Support\Money;
+use App\Modules\Billing\Models\ResponseAccount;
+use App\Modules\Billing\Models\ResponseEntry;
 use App\Modules\Catalog\Models\Category;
-use App\Modules\Orders\Contracts\RefundExpiredBids;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| Стресс-сценарии заказа на настоящем кошельке, в одном процессе.
+| Стресс-сценарии заказа на настоящем счётчике откликов, в одном процессе.
 |
 | Гонку изображает устаревшая модель Order: по её статусу действие ещё
 | разрешено, остановить должна проверка свежих данных из базы. Отказ не
-| меняет ни ledger, ни кошельки, ни статусы.
+| меняет ни историю откликов, ни остатки, ни статусы.
 */
 
 beforeEach(function (): void {
@@ -36,20 +30,17 @@ beforeEach(function (): void {
 
     $this->orders = app(OrderService::class);
     $this->client = User::factory()->create();
-    $this->category = Category::factory()->create([
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '10.00',
-    ]);
+    $this->category = Category::factory()->create();
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
         'category_id' => $this->category->id,
     ]);
 
-    // Мастер с нужной услугой и 100 сомони на балансе.
+    // Мастер с нужной услугой и 10 откликами.
     $this->makeMaster = function (): User {
         $master = CreatesMasters::make()->user;
         SpecialistService::factory()->create(['user_id' => $master->id, 'category_id' => $this->category->id]);
-        app(WalletServiceInterface::class)->creditTopup($master, '100.00', (string) Str::uuid7(), 'test');
+        CreatesMasters::giveResponses($master, 10);
 
         return $master;
     };
@@ -61,8 +52,8 @@ beforeEach(function (): void {
     );
 
     $this->state = fn (): array => [
-        'ledger' => WalletTransaction::query()->toBase()->orderBy('id')->pluck('id')->all(),
-        'wallets' => Wallet::query()->toBase()->orderBy('user_id')->pluck('balance_tjs', 'user_id')->all(),
+        'ledger' => ResponseEntry::query()->toBase()->orderBy('id')->pluck('id')->all(),
+        'accounts' => ResponseAccount::query()->toBase()->orderBy('user_id')->pluck('responses_left', 'user_id')->all(),
         'bids' => OrderBid::query()->toBase()->orderBy('id')->pluck('status', 'id')->all(),
         'order' => Order::query()->toBase()->where('id', $this->order->id)->value('status'),
     ];
@@ -74,29 +65,13 @@ beforeEach(function (): void {
         expect(($this->state)())->toBe($before);
     };
 
-    $this->balanceOf = fn (OrderBid $bid): string => Wallet::query()
-        ->where('user_id', $bid->specialist_id)
-        ->sole()
-        ->balance_tjs;
+    $this->leftOf = fn (OrderBid $bid): int => CreatesMasters::responsesLeft($bid->specialist_id);
 
-    // Баланс каждого кошелька равен сумме его строк, и ни одно списание или
-    // возврат не проведены мастеру дважды.
+    // Остаток каждого мастера равен сумме строк его истории.
     $this->assertLedgerIsSound = function (): void {
-        $rows = WalletTransaction::query()->get()->groupBy('user_id');
-
-        foreach (Wallet::query()->get() as $wallet) {
-            /** @var Collection<int, WalletTransaction> $own */
-            $own = $rows->get($wallet->user_id);
-
-            expect(Money::toCents($wallet->balance_tjs) + Money::toCents($wallet->bonus_balance_tjs))
-                ->toBe($own->sum(fn (WalletTransaction $row): int => Money::toCents($row->amount_tjs)));
-
-            $operations = $own->map(
-                fn (WalletTransaction $row): string => $row->type->value.':'.$row->reference_type.':'.$row->reference_id
-            );
-
-            expect($operations->unique()->count())->toBe($operations->count())
-                ->and($own->where('type', WalletTransactionType::BidRefund)->count())->toBeLessThanOrEqual(1);
+        foreach (ResponseAccount::query()->get() as $account) {
+            expect($account->responses_left)
+                ->toBe((int) ResponseEntry::query()->where('user_id', $account->user_id)->sum('delta'));
         }
     };
 });
@@ -114,7 +89,7 @@ it('rejects every action on an order that was cancelled in the meantime', functi
         'bid' => $this->orders->createBid($newcomer, $stale, ['message' => 'Могу завтра']),
     });
 
-    expect(($this->balanceOf)($bid))->toBe('100.00');
+    expect(($this->leftOf)($bid))->toBe(9);
     ($this->assertLedgerIsSound)();
 })->with(['choose', 'open-contact', 'cancel', 'bid']);
 
@@ -127,8 +102,8 @@ it('rejects completing an order that was cancelled in the meantime', function ()
     ($this->assertRejected)(fn () => $this->orders->complete($this->client, $stale));
 
     expect(SpecialistProfile::query()->findOrFail($bid->specialist_id)->completed_orders_count)->toBe(0)
-        // Контакт открыт выбором: отмена деньги не возвращает.
-        ->and(($this->balanceOf)($bid))->toBe('85.00');
+        // Отмена отклик не возвращает.
+        ->and(($this->leftOf)($bid))->toBe(9);
     ($this->assertLedgerIsSound)();
 });
 
@@ -143,8 +118,8 @@ it('rejects a second choice made from a stale screen', function (bool $sameBid):
     );
 
     expect($this->order->fresh()->chosen_specialist_id)->toBe($first->specialist_id)
-        ->and(($this->balanceOf)($first))->toBe('85.00')
-        ->and(($this->balanceOf)($second))->toBe('95.00');
+        ->and(($this->leftOf)($first))->toBe(9)
+        ->and(($this->leftOf)($second))->toBe(9);
     ($this->assertLedgerIsSound)();
 })->with([true, false]);
 
@@ -170,41 +145,17 @@ it('rejects cancelling an order that was completed in the meantime', function ()
     expect($loser->fresh()->status)->toBe(BidStatus::Rejected);
 });
 
-it('settles thirty bids exactly once', function (string $scenario): void {
+it('charges thirty bids exactly once', function (): void {
     $bids = collect(range(1, 30))->map(fn (): OrderBid => ($this->bidder)());
-    $lucky = $bids->get(7);
+
+    $this->orders->choose($this->client, $this->order->fresh(), $bids->get(7)->id);
+    $this->orders->cancel($this->client, $this->order->fresh());
 
     expect($this->order->fresh()->bids_count)->toBe(30)
-        ->and(WalletTransaction::query()->where('type', WalletTransactionType::BidCharge)->count())->toBe(30);
-    ($this->assertLedgerIsSound)();
-
-    if ($scenario === 'choose') {
-        // Выбор, возврат отклонённым по расписанию, потом отмена.
-        $this->orders->choose($this->client, $this->order->fresh(), $lucky->id);
-        ($this->assertLedgerIsSound)();
-
-        $this->travel(49)->hours();
-        expect(app(RefundExpiredBids::class)->run(48))->toBe(['refunded' => 29, 'failed' => 0]);
-        ($this->assertLedgerIsSound)();
-    } else {
-        // Один контакт открыт, затем отмена.
-        $this->orders->openContact($this->client, $this->order->fresh(), $lucky->id);
-    }
-
-    $this->orders->cancel($this->client, $this->order->fresh());
-    ($this->assertRejected)(fn () => $this->orders->cancel($this->client, $this->order->fresh()));
-
-    // Крон после отмены уже ничего не находит.
-    $this->travel(49)->hours();
-    expect(app(RefundExpiredBids::class)->run(48))->toBe(['refunded' => 0, 'failed' => 0]);
-
+        ->and(ResponseEntry::query()->where('delta', -1)->count())->toBe(30);
     ($this->assertLedgerIsSound)();
 
     foreach ($bids as $bid) {
-        expect(($this->balanceOf)($bid))->toBe($bid->is($lucky) ? '85.00' : '100.00');
+        expect(($this->leftOf)($bid))->toBe(9);
     }
-
-    // Пополнения 30 + отклики 30 + один контакт + возвраты 29.
-    expect(WalletTransaction::query()->count())->toBe(90)
-        ->and(OrderBid::query()->where('status', BidStatus::Refunded)->count())->toBe(29);
-})->with(['choose', 'cancel']);
+});

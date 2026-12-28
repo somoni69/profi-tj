@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Enums\BidStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\Wallet;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\IdempotencyRecord;
@@ -15,7 +13,6 @@ use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
@@ -29,10 +26,7 @@ beforeEach(function () {
     Queue::fake();
 
     $this->client = User::factory()->create();
-    $this->category = Category::factory()->create([
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '10.00',
-    ]);
+    $this->category = Category::factory()->create();
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
         'category_id' => $this->category->id,
@@ -45,7 +39,7 @@ beforeEach(function () {
         'category_id' => $this->category->id,
     ]);
 
-    app(WalletServiceInterface::class)->creditTopup($this->master, '100.00', (string) Str::uuid7(), 'test');
+    CreatesMasters::giveResponses($this->master, 10);
 });
 
 it('accepts the same idempotency key on different operations', function () {
@@ -69,7 +63,7 @@ it('accepts the same idempotency key on different operations', function () {
         // Обе операции записаны, каждая своей строкой.
         ->and(IdempotencyRecord::query()->count())->toBe(2)
         // Списано: лид за отклик (5.00) + открытие контакта (10.00).
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('85.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
 });
 
 it('stores a separate idempotency record per operation', function () {
@@ -112,8 +106,8 @@ it('replays the same key on the same operation without charging twice', function
 
     expect($second->json('data.id'))->toBe($first->json('data.id'))
         ->and($bid->refresh()->status)->toBe(BidStatus::ContactsExchanged)
-        // Контакт открыт один раз — списано только 10.00.
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('90.00')
+        // Контакт бесплатный: отклики целы.
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10)
         ->and(IdempotencyRecord::query()->count())->toBe(1);
 });
 
@@ -142,7 +136,7 @@ it('rejects the same key with a different payload on the same operation', functi
 
     expect($bid->refresh()->status)->toBe(BidStatus::ContactsExchanged)
         ->and($otherBid->refresh()->status)->toBe(BidStatus::Sent)
-        ->and(Wallet::query()->where('user_id', $this->master->id)->first()->balance_tjs)->toBe('90.00');
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 });
 
 it('records the operation in its own column when the column exists', function () {

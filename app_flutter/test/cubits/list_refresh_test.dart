@@ -13,9 +13,6 @@ import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/feed_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/my_bids_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/my_orders_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
-import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
 
 /// Запросы копятся по порядку, ответ каждому даёт сам тест: так
 /// воспроизводится любой порядок прихода ответов.
@@ -57,13 +54,6 @@ class _ChatRepository extends Fake implements ChatRepository {
 
   @override
   Future<Page<ChatThread>> threads({int page = 1}) => requests.add();
-}
-
-class _WalletRepository extends Fake implements WalletRepository {
-  final requests = _Requests<Wallet>();
-
-  @override
-  Future<Wallet> wallet({int page = 1}) => requests.add();
 }
 
 class _Catalog implements CatalogRepository {
@@ -113,23 +103,6 @@ Page<ChatThread> _threads(String id, {int page = 1}) => Page(
   ],
   hasMore: true,
   currentPage: page,
-);
-
-Wallet _wallet(String txId, {int page = 1}) => Wallet(
-  balance: 50,
-  bonusBalance: 0,
-  transactions: [
-    WalletTransaction(
-      id: txId,
-      type: TransactionType.topup,
-      amount: 50,
-      balanceType: 'real',
-      balanceAfter: 50,
-      createdAt: DateTime(2026, 1, 1),
-    ),
-  ],
-  transactionsHasMore: true,
-  transactionsCurrentPage: page,
 );
 
 void main() {
@@ -313,27 +286,5 @@ void main() {
       expect(cubit.state.page, 1);
     });
 
-    test('кошелёк; во время обновления догрузка не стартует', () async {
-      final repo = _WalletRepository();
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-      final first = cubit.load();
-      repo.requests[0].complete(_wallet('old'));
-      await first;
-
-      final more = cubit.loadMoreTransactions();
-      final refresh = cubit.load();
-      expect(cubit.state.loadingMoreTransactions, isFalse);
-      await cubit.loadMoreTransactions();
-      expect(repo.requests.length, 3);
-
-      repo.requests[2].complete(_wallet('new'));
-      await refresh;
-      repo.requests[1].complete(_wallet('page-2', page: 2));
-      await more;
-
-      expect(cubit.state.wallet!.transactions.map((t) => t.id), ['new']);
-      expect(cubit.state.wallet!.transactionsCurrentPage, 1);
-    });
   });
 }

@@ -89,8 +89,6 @@ class ExportCatalogCommand extends Command
             'slug' => $category->slug,
             'name_ru' => $category->name_ru,
             'name_tg' => $category->name_tg,
-            'lead_price_tjs' => $category->lead_price_tjs,
-            'contact_open_price_tjs' => $category->contact_open_price_tjs,
             'children' => $byParent->get((string) $category->id, collect())
                 ->map(fn (Category $child): array => $this->categoryNode($child, $byParent))
                 ->values()->all(),

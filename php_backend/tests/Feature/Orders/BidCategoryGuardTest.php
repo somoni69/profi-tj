@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Contracts\ResponseLedgerInterface;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
@@ -12,7 +12,7 @@ use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Orders\Support\FakeChatService;
-use Tests\Feature\Orders\Support\FakeWalletService;
+use Tests\Feature\Orders\Support\FakeResponseLedger;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
@@ -22,9 +22,9 @@ use Tests\Feature\Specialist\Support\CreatesMasters;
 */
 
 beforeEach(function () {
-    $this->wallet = new FakeWalletService;
+    $this->ledger = new FakeResponseLedger;
     $this->chat = new FakeChatService;
-    $this->app->instance(WalletServiceInterface::class, $this->wallet);
+    $this->app->instance(ResponseLedgerInterface::class, $this->ledger);
     $this->app->instance(ChatServiceInterface::class, $this->chat);
 
     Queue::fake();
@@ -58,9 +58,8 @@ it('rejects a bid on an order outside the master categories without charging', f
         ->assertStatus(422)
         ->assertJsonValidationErrors(['order']);
 
-    // Деньги не списаны, отклик не создан, чат не открыт.
-    expect($this->wallet->callsOf('chargeForBid'))->toBe([])
-        ->and($this->wallet->callsOf('chargeForContactOpen'))->toBe([])
+    // Отклик из пакета не списан, не создан, чат не открыт.
+    expect($this->ledger->spent)->toBe([])
         ->and(OrderBid::query()->count())->toBe(0)
         ->and($this->chat->openedFor)->toBe([])
         ->and($order->refresh()->bids_count)->toBe(0);
@@ -77,12 +76,12 @@ it('rejects a bid when the master has no services at all', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['order']);
 
-    expect($this->wallet->callsOf('chargeForBid'))->toBe([])
+    expect($this->ledger->spent)->toBe([])
         ->and(OrderBid::query()->count())->toBe(0);
 });
 
 it('allows a bid when the order category matches the master service', function () {
-    $category = Category::factory()->create(['lead_price_tjs' => '5.00']);
+    $category = Category::factory()->create();
 
     SpecialistService::factory()->create([
         'user_id' => $this->master->id,
@@ -99,17 +98,16 @@ it('allows a bid when the order category matches the master service', function (
         ->postJson('/api/v1/orders/'.$order->id.'/bids', ['message' => 'Готов помочь'])
         ->assertCreated();
 
-    expect($this->wallet->callsOf('chargeForBid'))->toHaveCount(1)
+    expect($this->ledger->spent)->toHaveCount(1)
         ->and(OrderBid::query()->count())->toBe(1);
 });
 
 it('allows a bid on a relative category of the master service', function () {
     // Услуга мастера — в подкатегории, заказ — в родительской: лента мастера
     // показывает оба (withRelatives), значит и отклик должен проходить.
-    $parent = Category::factory()->create(['lead_price_tjs' => '5.00']);
+    $parent = Category::factory()->create();
     $child = Category::factory()->create([
         'parent_id' => $parent->id,
-        'lead_price_tjs' => '5.00',
     ]);
 
     SpecialistService::factory()->create([
@@ -131,8 +129,8 @@ it('allows a bid on a relative category of the master service', function () {
 });
 
 it('does not poison the idempotency key when the category check fails', function () {
-    $masterCategory = Category::factory()->create(['lead_price_tjs' => '5.00']);
-    $orderCategory = Category::factory()->create(['lead_price_tjs' => '5.00']);
+    $masterCategory = Category::factory()->create();
+    $orderCategory = Category::factory()->create();
 
     SpecialistService::factory()->create([
         'user_id' => $this->master->id,

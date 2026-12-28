@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
-use App\Enums\InvoiceStatus;
+use App\Enums\PurchaseStatus;
 use App\Enums\ReportStatus;
 use App\Filament\Resources\OrderResource;
-use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Support\AdminAccess;
-use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use App\Support\Admin\AdminTime;
@@ -18,9 +17,9 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
- * Дашборд: заказы за сегодня, пополнения за сегодня, открытые жалобы.
+ * Дашборд: заказы за сегодня, оплаты за сегодня, открытые жалобы.
  *
- * Роли (M15): модератор видит только заказы и жалобы; пополнения (финансы) —
+ * Роли (M15): модератор видит только заказы и жалобы; оплаты —
  * только админу, поэтому запрос к ним для модератора вообще не выполняется.
  */
 class StatsOverview extends StatsOverviewWidget
@@ -50,17 +49,16 @@ class StatsOverview extends StatsOverviewWidget
             ->url(OrderResource::getUrl('index'));
 
         if ($isAdmin) {
-            $topupsToday = (float) PaymentInvoice::query()
-                ->where('status', InvoiceStatus::Paid)
-                ->where('paid_at', '>=', $todayStart)
-                ->where('paid_at', '<', $todayEnd)
+            $paidToday = (float) Purchase::query()
+                ->where('status', PurchaseStatus::Paid)
+                ->where('decided_at', '>=', $todayStart)
+                ->where('decided_at', '<', $todayEnd)
                 ->sum('amount_tjs');
 
-            $stats[] = Stat::make('Пополнения за сегодня', number_format($topupsToday, 2).' TJS')
-                ->description('Оплаченные инвойсы')
+            $stats[] = Stat::make('Оплачено за сегодня', number_format($paidToday, 2).' TJS')
+                ->description('Подтверждённые заявки')
                 ->icon('heroicon-o-banknotes')
-                ->color('success')
-                ->url(PaymentInvoiceResource::getUrl('index'));
+                ->color('success');
         }
 
         $openReports = Report::query()

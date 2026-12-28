@@ -26,8 +26,6 @@ class OrderBidFactory extends Factory
             'specialist_id' => User::factory()->specialist(),
             'proposed_price_tjs' => '150.00',
             'message' => fake()->sentence(10),
-            'paid_amount_tjs' => '5.00',
-            'wallet_transaction_id' => null,
             'status' => 'sent',
         ];
     }

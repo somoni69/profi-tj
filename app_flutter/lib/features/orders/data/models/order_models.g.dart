@@ -84,9 +84,6 @@ _BidModel _$BidModelFromJson(Map<String, dynamic> json) => _BidModel(
   proposedPriceTjs: moneyFromJsonNullable(json['proposed_price_tjs']),
   message: json['message'] as String? ?? '',
   status: json['status'] as String? ?? 'sent',
-  paidAmountTjs: json['paid_amount_tjs'] == null
-      ? 0
-      : moneyFromJson(json['paid_amount_tjs']),
   specialistPhone: json['specialist_phone'] as String?,
   createdAt: json['created_at'] == null
       ? null
@@ -101,7 +98,6 @@ Map<String, dynamic> _$BidModelToJson(_BidModel instance) => <String, dynamic>{
   'proposed_price_tjs': moneyToJsonNullable(instance.proposedPriceTjs),
   'message': instance.message,
   'status': instance.status,
-  'paid_amount_tjs': moneyToJson(instance.paidAmountTjs),
   'specialist_phone': instance.specialistPhone,
   'created_at': instance.createdAt?.toIso8601String(),
 };

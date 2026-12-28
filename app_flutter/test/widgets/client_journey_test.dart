@@ -96,6 +96,16 @@ class _Orders extends DemoOrdersRepository {
     if (reviewFailure case final failure?) throw failure;
     return super.leaveReview(orderId, rating: rating, comment: comment);
   }
+
+  @override
+  Future<Order> complete(
+    String orderId, {
+    required int rating,
+    String? comment,
+  }) async {
+    if (reviewFailure case final failure?) throw failure;
+    return super.complete(orderId, rating: rating, comment: comment);
+  }
 }
 
 /// Мастера: ответы по городам приходят, когда их отпустит тест.
@@ -764,13 +774,8 @@ void main() {
         getIt<DemoStore>().orderById('order-201').status,
         OrderStatus.inProgress,
       );
-      await _tap(tester, const Key('confirm_complete_order'));
-      expect(
-        getIt<DemoStore>().orderById('order-201').status,
-        OrderStatus.completed,
-      );
 
-      // Отзыв не отправился — набранное остаётся в окне.
+      // Заказ без отзыва не завершить; сбой набранное не теряет.
       orders.reviewFailure = const NetworkFailure();
       await _tap(tester, const Key('review_star_4'));
       await tester.enterText(
@@ -781,12 +786,15 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
 
       orders.reviewFailure = null;
-      const review = Key('leave_review_button');
-      await _reveal(tester, review, 'order-content');
-      await _tap(tester, review);
+      await _reveal(tester, complete, 'order-content');
+      await _tap(tester, complete);
       expect(find.text('Быстро и чисто'), findsOneWidget);
       await _tap(tester, const Key('review_submit_button'));
-      expect(find.byKey(review), findsNothing);
+      expect(find.byKey(const Key('leave_review_button')), findsNothing);
+      expect(
+        getIt<DemoStore>().orderById('order-201').status,
+        OrderStatus.completed,
+      );
       expect(getIt<DemoStore>().orderById('order-201').hasReview, isTrue);
     });
 

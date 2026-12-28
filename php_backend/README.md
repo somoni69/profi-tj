@@ -49,7 +49,7 @@ app/
 ├── Http/                 JSON API операторской панели, /health, middleware
 ├── Modules/
 │   ├── Auth/             вход по коду, профиль, удаление аккаунта
-│   ├── Billing/          кошелёк, журнал операций, пополнение, вебхуки
+│   ├── Billing/          пакеты откликов, заявки на оплату
 │   ├── Catalog/          города, районы, категории
 │   ├── Chat/             чаты и фото в них
 │   ├── Orders/           заказы, отклики, заявки с сайта, подбор мастеров, push
@@ -66,7 +66,7 @@ app/
 ### Правила
 
 - Модули обращаются друг к другу через `Contracts/`, DTO и события. Исключения перечислены в [AGENTS.md](../AGENTS.md).
-- Баланс меняется только через `WalletService`: строка в `wallet_transactions` внутри транзакции с `lockForUpdate()`.
+- Остаток откликов меняется только через `ResponseLedger`: строка в `response_entries` внутри транзакции с `lockForUpdate()`.
 - Публичные ID — UUID v7 (`HasVersion7Uuids`). Деньги — `decimal(10,2)`, в API строкой.
 - Колонки и запросы PostGIS выполняются только на `pgsql`. На SQLite работают пары широта и долгота.
 
@@ -86,10 +86,6 @@ app/
 | `profi:make-admin <телефон>` | Даёт существующему пользователю роль `admin` или `moderator` (`--role=`) | вручную |
 | `catalog:export [файл]` | Выгружает каталог в JSON для контрактных тестов сайта | вручную |
 | `orders:cancel-stale` | Отменяет заказы без выбранного мастера старше 7 дней | каждый час |
-| `billing:refund-expired-bids` | Возвращает деньги за отклики по отменённым заказам | каждый час |
-| `billing:reconcile-pending-invoices` | Сверяет зависшие счета на пополнение | каждый час |
-| `billing:prune-webhook-quarantine` | Чистит карантин вебхуков | каждый час |
-| `billing:prune-webhook-events` | Чистит события вебхуков | раз в сутки |
 | `orders:prune-idempotency-records` | Чистит ключи идемпотентности | раз в сутки |
 | `push-deliveries:prune` | Чистит отметки о доставке push | раз в сутки |
 
@@ -121,7 +117,7 @@ app/
 |---|---|---|
 | Коды входа | `TELEGRAM_GATEWAY_TOKEN`, `OSONSMS_LOGIN`, `OSONSMS_PASSWORD` | код не доставляется, войти по телефону нельзя |
 | Файлы | `STORAGE_*`, `MEDIA_*`, `KYC_*` | фото и паспорта не сохраняются |
-| Оплата | `PAYMENTS_MODE`, `SMARTPAY_*`, `ALIF_*`, `DCNEXT_*`, `ESKHATA_*` | пополнение отвечает 503 |
+| Оплата | `PAYMENT_DETAILS` | заявки на оплату отвечают 503 |
 | Push | `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID`, `FCM_CREDENTIALS_BASE64` | уведомления только пишутся в лог |
 | CORS | `WEB_LANDING_URL` | разрешён только `https://profi.tj` и локальный адрес |
 

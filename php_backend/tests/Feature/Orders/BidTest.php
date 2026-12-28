@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\BidStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Contracts\ResponseLedgerInterface;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
@@ -14,24 +14,24 @@ use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Orders\Support\FakeChatService;
-use Tests\Feature\Orders\Support\FakeWalletService;
+use Tests\Feature\Orders\Support\FakeResponseLedger;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| POST /orders/{id}/bids: списание через WalletService (фейк), чат (фейк),
-| push клиенту, 402 при нехватке, 422 при повторе.
+| POST /orders/{id}/bids: списание отклика (фейк), чат (фейк),
+| push клиенту, 402 без откликов, 422 при повторе.
 */
 
 beforeEach(function () {
-    $this->wallet = new FakeWalletService;
+    $this->ledger = new FakeResponseLedger;
     $this->chat = new FakeChatService;
-    $this->app->instance(WalletServiceInterface::class, $this->wallet);
+    $this->app->instance(ResponseLedgerInterface::class, $this->ledger);
     $this->app->instance(ChatServiceInterface::class, $this->chat);
 
     Queue::fake();
 
     $this->client = User::factory()->create(['name' => 'Клиент Нигина']);
-    $this->category = Category::factory()->create(['lead_price_tjs' => '5.00']);
+    $this->category = Category::factory()->create();
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
         'category_id' => $this->category->id,
@@ -46,7 +46,7 @@ beforeEach(function () {
     ]);
 });
 
-it('places a paid bid, opens chat and pushes the client', function () {
+it('places a bid for one response, opens chat and pushes the client', function () {
     $response = $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', [
             'proposed_price_tjs' => '150.00',
@@ -61,13 +61,10 @@ it('places a paid bid, opens chat and pushes the client', function () {
 
     $bid = OrderBid::query()->sole();
     expect($bid->specialist_id)->toBe($this->master->id)
-        ->and($bid->paid_amount_tjs)->toBe('5.00')
-        ->and($bid->wallet_transaction_id)->not->toBeNull()
         ->and($bid->status)->toBe(BidStatus::Sent);
 
-    // Ledger-списание вызвано с мастером и заказом.
-    expect($this->wallet->callsOf('chargeForBid'))->toHaveCount(1)
-        ->and($this->wallet->callsOf('chargeForBid')[0]['args'])->toBe([$this->master->id, $this->order->id]);
+    // Списан один отклик этого мастера за этот заказ.
+    expect($this->ledger->spent)->toBe([[$this->master->id, $this->order->id]]);
 
     // bids_count увеличен.
     expect($this->order->refresh()->bids_count)->toBe(1);
@@ -84,13 +81,13 @@ it('places a paid bid, opens chat and pushes the client', function () {
     });
 });
 
-it('returns 402 when balance is insufficient and creates nothing', function () {
-    $this->wallet->insufficient = true;
+it('returns 402 when no responses are left and creates nothing', function () {
+    $this->ledger->empty = true;
 
     $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Готов помочь'])
         ->assertStatus(402)
-        ->assertJsonPath('message', 'Недостаточно средств на балансе.');
+        ->assertJsonPath('message', 'Отклики закончились. Купите пакет, чтобы откликнуться.');
 
     expect(OrderBid::query()->count())->toBe(0)
         ->and($this->order->refresh()->bids_count)->toBe(0)
@@ -107,7 +104,7 @@ it('rejects duplicate bid with 422', function () {
         ->assertStatus(422)
         ->assertJsonValidationErrors(['bid']);
 
-    expect($this->wallet->callsOf('chargeForBid'))->toBe([]);
+    expect($this->ledger->spent)->toBe([]);
 });
 
 it('rejects bid on own order with 422', function () {
@@ -256,4 +253,15 @@ it('lists my bids with order cards', function () {
         ->assertJsonPath('meta.per_page', 20);
 
     expect($response->json('data.0.order.client'))->not->toHaveKey('phone');
+});
+
+it('denies bids until the profile is approved', function () {
+    $this->master->specialistProfile->forceFill(['approved_at' => null])->save();
+
+    $this->actingAs($this->master, 'sanctum')
+        ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Готов помочь'])
+        ->assertForbidden();
+
+    expect($this->ledger->spent)->toBe([])
+        ->and(OrderBid::query()->count())->toBe(0);
 });

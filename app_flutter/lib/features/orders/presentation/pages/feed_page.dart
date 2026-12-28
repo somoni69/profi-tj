@@ -7,10 +7,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
@@ -314,14 +312,7 @@ class _RespondAction extends StatelessWidget {
               key: Key('respond_order_${order.id}'),
               style: softActionStyle(context),
               onPressed: () => BidSheet.show(context, order),
-              child: Text(
-                order.categoryLeadPrice > 0
-                    ? l10n.bidActionWithPrice(
-                        formatSomoni(order.categoryLeadPrice),
-                      )
-                    : l10n.bidAction,
-                textAlign: TextAlign.center,
-              ),
+              child: Text(l10n.bidAction, textAlign: TextAlign.center),
             ),
     );
   }

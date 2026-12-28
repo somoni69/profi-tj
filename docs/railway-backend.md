@@ -12,7 +12,7 @@
 - Не подкладывать `docker/FrankenPHP/Caddyfile`. Такого файла нет. `octane:frankenphp` пишет конфиг Caddy сам.
 - Не вставлять команду старта из `ROADMAP.md` §6. Там нет планировщика, у воркера нет `--timeout=60`, и `route:cache` уронит контейнер.
 - Не создавать обычный Postgres из кнопки Database → PostgreSQL. В миграциях на `pgsql` появляется тип `GEOGRAPHY(POINT, 4326)` (`App\Support\Geo\GeoSchema`). Без PostGIS первый `migrate` падает.
-- Не ставить `QUEUE_CONNECTION=sync` и не выкидывать воркер или планировщик, чтобы уложиться в лимит сервисов. Очередь зачисляет вебхуки оплаты, шлёт SMS-fallback OTP, матчит мастеров и пересчитывает рейтинг. Планировщик раз в час запускает `billing:refund-expired-bids` и `billing:reconcile-pending-invoices`. Без этих двух процессов деньги расходятся.
+- Не ставить `QUEUE_CONNECTION=sync` и не выкидывать воркер или планировщик, чтобы уложиться в лимит сервисов. Очередь шлёт SMS-fallback OTP, матчит мастеров и пересчитывает рейтинг. Планировщик раз в час запускает `orders:cancel-stale`. Без этих двух процессов деньги расходятся.
 - Если текущий тариф не вмещает пять сервисов, остановиться и написать об этом. Не «упрощать» схему.
 - Боевая модерация — Filament по пути `/admin` внутри этого образа. Каталог `admin-panel/` — отдельный демо-фронт, к этому деплою не относится.
 - `trustProxies(at: '*')` в `bootstrap/app.php` доверяет только IP, который непосредственно подключился к контейнеру (прокси Railway), а не всю цепочку `X-Forwarded-For`. Не менять это на список чужих IP и не убирать. Уточнение (проверено по коду Symfony/Laravel): доверие относится к ближайшему hop, но `$request->ip()` всё равно читает цепочку `X-Forwarded-For` и возвращает **последний недоверенный** её элемент. Поэтому клиентский `X-Forwarded-For` нельзя пересылать в API (лендинг этого не делает), а лимиты, которые нельзя обойти перебором IP, продублированы по номеру телефона и по user id.
@@ -78,7 +78,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 | Очередь | Задачи |
 |---|---|
 | `high` | `SendOtpJob` (SMS с кодом входа), `ProcessPaymentWebhookJob` (зачисление оплаты) |
-| `default` | всё остальное: личные push (`SendPushJob`, `DeliverPushJob`: отклик, выбор мастера, чат, паспорт, пополнение), `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото, доделка удаления аккаунта (`FinishAccountDeletionJob`) |
+| `default` | всё остальное: личные push (`SendPushJob`, `DeliverPushJob`: отклик, выбор мастера, чат, анкета, оплата), `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото, доделка удаления аккаунта (`FinishAccountDeletionJob`) |
 | `low` | массовая рассылка: push о новом заказе, те же `SendPushJob`, но поставленные из `MatchSpecialistsJob` |
 
 Воркер один. Перед каждой задачей он смотрит очереди слева направо, поэтому код входа ждёт только уже начатую задачу и другие `high`, а не всю рассылку. Личный push («вас выбрали») рассылку о новом заказе тоже не ждёт. Приоритет строгий: пока есть `high` и `default`, рассылка стоит. Имена `high` и `low` заданы в `app/Support/Queue/QueueName.php`. Имя `default` берётся из `REDIS_QUEUE`, и `start-worker.sh` читает ту же переменную.
@@ -172,11 +172,7 @@ php artisan key:generate --show
 | `API_RATE_LIMIT` | `60` — общий предохранитель API на пользователя/мин |
 | `ORDERS_RATE_LIMIT` | `10` — `POST /orders` в минуту на пользователя |
 | `CHAT_MESSAGES_RATE_LIMIT` | `20` — сообщений чата в минуту на пользователя |
-| `WALLET_TOPUP_RATE_LIMIT` | `10` — `POST /wallet/topup` в минуту на пользователя |
-| `WEBHOOKS_RATE_LIMIT` | `30` — вебхуков платёжного провайдера в минуту с IP |
 | `AUTH_UPDATE_RATE_LIMIT` | `20` — `PATCH /auth/*` (смена роли, FCM-токен) в минуту на пользователя |
-| `PAYMENTS_WEBHOOK_QUARANTINE_TTL_HOURS` | `168` — TTL записей карантина вебхуков (7 суток) |
-| `PAYMENTS_WEBHOOK_QUARANTINE_MAX_ROWS` | `1000` — потолок по числу строк карантина вебхуков |
 
 Не задавать:
 
@@ -267,7 +263,7 @@ curl -fsS "https://<домен-api-core>/api/v1/catalog/categories"
 Приложение стартует без пунктов ниже. Соответствующие действия будут отказывать, пока переменные пустые.
 
 - Файлы. Два Railway Bucket в том же проекте: `media` (фото заказов, портфолио, чат) и `kyc` (паспорта). Оба закрытые, ключи у них разные. На `api-core` и `queue-worker` (планировщик с файлами не работает) нужны одинаковые переменные, значения — ссылками на бакеты: `STORAGE_ENDPOINT=${{media.ENDPOINT}}`, `STORAGE_REGION=${{media.REGION}}`, `MEDIA_BUCKET=${{media.BUCKET}}`, `MEDIA_ACCESS_KEY_ID=${{media.ACCESS_KEY_ID}}`, `MEDIA_SECRET_ACCESS_KEY=${{media.SECRET_ACCESS_KEY}}`, `KYC_BUCKET=${{kyc.BUCKET}}`, `KYC_ACCESS_KEY_ID=${{kyc.ACCESS_KEY_ID}}`, `KYC_SECRET_ACCESS_KEY=${{kyc.SECRET_ACCESS_KEY}}`. Без них фото и паспорта не сохраняются. Фото открываются по `APP_URL/media/{ключ}`: API перенаправляет на временную ссылку. Паспорта через этот адрес недоступны, их видит только админка. Когда кредит Trial/Free кончается, Railway закрывает доступ к бакетам, файлы при этом не удаляются.
-- Эквайринг. `SMARTPAY_*`, `ALIF_*`, `DCNEXT_*`, `ESKHATA_*` оставить пустыми, пока нет боевых кабинетов. Вебхук `POST /api/v1/webhooks/payments/{provider}` проверяет подпись до разбора JSON. Пустой секрет означает отказ, не зачисление.
+- Оплата. `PAYMENT_DETAILS` — куда переводить деньги: карта или кошелёк и имя получателя. Видно людям в приложении. Пусто — заявки на оплату отвечают 503. Менять на `api-core`.
 - FCM. Пока `PUSH_DRIVER=log`, пуши пишутся в stderr. Боевой режим, на все три сервиса: `PUSH_DRIVER=fcm`, `FCM_PROJECT_ID` и `FCM_CREDENTIALS_BASE64`. Значение — base64 всего JSON сервисного аккаунта, одна строка, без `data:` и без файла. `prepare-runtime.sh` на старте API и воркера декодирует его в `/tmp/fcm-credentials.json` и выставляет `FCM_CREDENTIALS` до `config:cache`. Права файла `0600`: он создаётся приватным **до** записи ключа, а не «после chmod», иначе ключ секунду лежит читаемым всеми. Неверный base64 или JSON без `private_key` роняет старт, а не молча пишет пуши в лог. Volume и копирование JSON в образ не использовать.
 - Лендинг. После живого API на Vercel у `web_landing` ставится `NEXT_PUBLIC_API_URL=https://<домен-api-core>` без пути `/api/v1` и без слэша на конце: клиент сам добавляет `/api/v1`. `WEB_LANDING_URL` на Railway должен совпасть с origin этого сайта. Это отдельный деплой, не часть подъёма бэкенда.
 
@@ -322,7 +318,7 @@ Railway принимает HTTPS у клиента и в контейнер хо
 - `api-core`: в логах нет ошибки migrate, далее FrankenPHP слушает порт. `GET /up` стабильно `200`. `GET /api/v1/catalog/cities` отдаёт города после сида.
 - `api-core`, диагностика зависимостей: `GET /health` (вне `/api/v1`, без троттлинга) → `200 {"data":{"status":"ok","checks":{"database":"ok","cache":"ok","storage":"ok","queue":"ok","worker":"ok","scheduler":"ok"}}}`. `status: "degraded"` с кодом 503 = упала БД или кэш; `status: "degraded"` с кодом 200 и `storage: "fail"` = недоступно хранилище (сервис при этом работает, но файлы не сохраняются); `worker: "fail"` или `scheduler: "fail"` = процесс не отмечался больше 5 минут, смотреть его логи (первую минуту после первого деплоя это нормально). Детали падения — в логах по `request_id` из ответа.
 - `queue-worker`: в логах `backends ready`, а `ps -o pid,args | grep queue:work` во вкладке Console показывает `--queue=high,default,low`. Строки с именами очередей в логах нет. Раз в час artisan выходит и скрипт тут же запускает его снова. Деплой при этом остаётся `Running`, а не `Completed`.
-- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляются `billing:refund-expired-bids`, `billing:reconcile-pending-invoices` и `billing:retry-webhook-events` (повтор принятых, но не обработанных вебхуков оплаты). Блокировка от параллельного запуска живёт 30 минут: если деплой убил планировщик посреди команды, она вернётся в расписание в тот же час. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (обработанные события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
+- `scheduler`: `schedule:work` пишет, что смотрит расписание. Раз в час в логах появляется `orders:cancel-stale`. Блокировка от параллельного запуска живёт 30 минут: если деплой убил планировщик посреди команды, она вернётся в расписание в тот же час. Раз в сутки — `push-deliveries:prune` (реестр доставок push), `orders:prune-idempotency-records` (записи идемпотентности) и `billing:prune-webhook-events` (обработанные события платёжных вебхуков) — они чистят служебные таблицы, иначе они растут бесконечно.
 - Filament: `GET /admin` отдаёт страницу входа, не 500 и не 419. Отправка формы входа не должна отвечать `419 Page Expired`.
 
 ## Если старт упал
@@ -341,7 +337,6 @@ Railway принимает HTTPS у клиента и в контейнер хо
 | `419 Page Expired` или `403` на `/admin` и загрузке Filament | Caddy не доверяет прокси, либо снят `trustProxies`. Проверить `caddy.env` в `config/octane.php`, `trustProxies(at: '*')` в `bootstrap/app.php`, `OCTANE_HTTPS=true`, `APP_URL` с `https://`. `CADDY_GLOBAL_OPTIONS` в панели не задавать. |
 | `backends not ready (30/30)` | За минуту не поднялись DNS или порты PostGIS/Redis. Сервисы базы должны быть healthy и в том же проекте. `DB_URL` / `REDIS_URL` — приватные ссылки, не `127.0.0.1`. В сообщении только тип ошибки (`postgres:` / `redis:`) — хост и порт в лог не пишутся, сверяться с переменными. |
 | `FCM json is missing` или `not valid base64` | В `FCM_CREDENTIALS_BASE64` не весь JSON или попал префикс `data:`. Перекодировать файл: содержимое JSON → base64, одна строка. |
-| Воркер молчит, а `POST` оплаты отвечает 200, деньги не на кошельке | `queue-worker` не запущен или у него другой Redis. Вебхук только сохраняет событие; зачисление делает `ProcessPaymentWebhookJob`. |
 | SMS с кодами, зачисления и push о новых заказах стоят, а матчинг и личные push работают | Воркер старый или в Start Command своя команда `queue:work` без `--queue`: слушается только `default`. Выкатить `queue-worker` с `sh docker/start-worker.sh`. |
 | Отклики отменённых заказов не возвращаются | Нет `scheduler`, либо у него не тот `DB_URL`. Команда сама по себе в API не тикает. |
 | `curl: not found` в Docker HEALTHCHECK | На ответ Railway это не влияет, если его HTTP-проверка `/up` зелёная. Образ FrankenPHP обычно содержит `curl`. Отдельный пакет ставить только если падает сама проверка Railway. |

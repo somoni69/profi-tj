@@ -51,26 +51,6 @@ void main() {
       expect(statuses['bid-302'], BidStatus.rejected);
     });
 
-    test('cancel опубликованного заказа возвращает оплату откликов', () async {
-      await loginDemo();
-      final store = getIt<DemoStore>();
-      final bonusBefore = store.bonusBalance;
-      final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
-      addTearDown(cubit.close);
-      await cubit.load();
-
-      final ok = await cubit.cancel();
-      expect(ok, isTrue);
-      expect(cubit.state.order!.status, OrderStatus.cancelled);
-      // bid-301/302 оплачены ДРУГИМИ мастерами (spec-firdavs/spec-safarali):
-      // возврат не должен кредитовать кошелёк текущего пользователя (user-demo).
-      expect(store.bonusBalance, bonusBefore);
-      expect(
-        cubit.state.bids.every((b) => b.status == BidStatus.refunded),
-        isTrue,
-      );
-    });
-
     test('complete + отзыв обновляют рейтинг мастера', () async {
       await loginDemo();
       final store = getIt<DemoStore>();
@@ -82,9 +62,9 @@ void main() {
       await cubit.load();
       expect(cubit.state.order!.status, OrderStatus.inProgress);
 
-      expect(await cubit.complete(), isTrue);
+      expect(await cubit.complete(5, null), isTrue);
       expect(cubit.state.order!.status, OrderStatus.completed);
-      expect(await cubit.leaveReview(5, 'Отличный мастер'), isTrue);
+      expect(cubit.state.order!.hasReview, isTrue);
 
       final after = store.specialists
           .firstWhere((s) => s.card.id == 'spec-safarali')
@@ -137,14 +117,6 @@ void main() {
       final accepted = cubit.state.bids.firstWhere((b) => b.id == 'bid-301');
       expect(accepted.status, BidStatus.accepted);
       expect(accepted.specialistPhone, isNotNull);
-    });
-
-    test('цена открытия контактов приходит из каталога', () async {
-      await loginDemo();
-      final cubit = OrderDetailsCubit(getIt<OrdersRepository>(), 'order-201');
-      addTearDown(cubit.close);
-      await cubit.load();
-      expect(cubit.state.order!.categoryContactOpenPrice, 10);
     });
 
     test('принятый demo-отклик сразу с телефоном (order-202)', () async {

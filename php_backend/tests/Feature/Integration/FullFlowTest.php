@@ -5,10 +5,8 @@ declare(strict_types=1);
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Enums\UserStatus;
-use App\Enums\WalletTransactionType;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\ResponseEntry;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Chat\Models\Chat;
@@ -19,6 +17,7 @@ use App\Modules\Specialist\Models\SpecialistService;
 use App\Modules\Verification\Models\PassportVerification;
 use Database\Seeders\TajikistanCatalogSeeder;
 use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 beforeEach(function (): void {
     $this->seed(TajikistanCatalogSeeder::class);
@@ -31,24 +30,19 @@ function leafCategory(): Category
     return Category::query()->whereNotNull('parent_id')->orderBy('sort_order')->firstOrFail();
 }
 
-function makeSpecialist(string $bonus = '100.00', string $real = '0.00'): User
+function makeSpecialist(int $responses = 10): User
 {
     $user = User::factory()->specialist()->create();
     SpecialistProfile::factory()->for($user, 'user')->create();
-    Wallet::factory()->for($user, 'user')->create([
-        'bonus_balance_tjs' => $bonus,
-        'balance_tjs' => $real,
-    ]);
     SpecialistService::factory()->for($user, 'user')->create([
         'category_id' => leafCategory()->id,
     ]);
 
-    return $user;
-}
+    if ($responses > 0) {
+        CreatesMasters::giveResponses($user, $responses);
+    }
 
-function walletOf(User $user): Wallet
-{
-    return Wallet::query()->where('user_id', $user->id)->firstOrFail();
+    return $user;
 }
 
 function publishOrder(User $client): Order
@@ -67,7 +61,7 @@ function publishOrder(User $client): Order
     return Order::query()->findOrFail($response->json('data.id'));
 }
 
-it('registers a user via OTP and creates a real wallet', function (): void {
+it('registers a user via OTP', function (): void {
     $phone = '+992900000001';
 
     $this->postJson('/api/v1/auth/send-otp', ['phone' => $phone])->assertStatus(202);
@@ -78,159 +72,69 @@ it('registers a user via OTP and creates a real wallet', function (): void {
     $token = $verify->json('data.token');
     $userId = $verify->json('data.user.id');
 
-    expect(Wallet::query()->where('user_id', $userId)->exists())->toBeTrue();
-
     $this->withHeader('Authorization', 'Bearer '.$token)
         ->getJson('/api/v1/auth/me')
         ->assertOk()
         ->assertJsonPath('data.id', $userId);
 });
 
-it('activates specialist role and creates a profile without crediting money', function (): void {
+it('activates specialist role with a profile that waits for approval', function (): void {
     $user = User::factory()->create(['active_role' => 'client']);
-    Wallet::factory()->for($user, 'user')->create();
 
     test()->actingAs($user, 'sanctum')
         ->patchJson('/api/v1/auth/role', ['active_role' => 'specialist'])
         ->assertOk()
         ->assertJsonPath('data.is_specialist_activated', true);
 
-    $wallet = walletOf($user);
-    expect($wallet->bonus_balance_tjs)->toBe('0.00')
-        ->and($wallet->balance_tjs)->toBe('0.00');
-    expect(SpecialistProfile::query()->where('user_id', $user->id)->exists())->toBeTrue();
-    expect(WalletTransaction::query()->where('user_id', $user->id)->exists())->toBeFalse();
+    expect(SpecialistProfile::query()->findOrFail($user->id)->approvalStatus())->toBe('pending');
+    test()->getJson("/api/v1/specialists/{$user->id}")->assertNotFound();
 });
 
-it('runs the full bid flow with real ledger charge and chat opening', function (): void {
+it('runs the full flow from a bid to a review', function (): void {
     $client = User::factory()->create();
-    $specialist = makeSpecialist('100.00');
+    $specialist = makeSpecialist();
     $order = publishOrder($client);
-    $leadPrice = (float) leafCategory()->lead_price_tjs;
 
-    $bidResponse = test()->actingAs($specialist, 'sanctum')
+    test()->actingAs($specialist, 'sanctum')
         ->postJson("/api/v1/orders/{$order->id}/bids", [
             'message' => 'Приеду через час',
             'proposed_price_tjs' => '80.00',
-        ]);
-    $bidResponse->assertSuccessful();
+        ])
+        ->assertSuccessful();
 
     $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
-    expect($bid->wallet_transaction_id)->not->toBeNull();
-    expect($bid->paid_amount_tjs)->toBe(number_format($leadPrice, 2, '.', ''));
 
-    $wallet = walletOf($specialist);
-    expect($wallet->bonus_balance_tjs)->toBe(number_format(100 - $leadPrice, 2, '.', ''));
-
-    expect(Chat::query()->where('order_id', $order->id)->where('specialist_id', $specialist->id)->exists())->toBeTrue();
-    expect($order->fresh()->bids_count)->toBe(1);
+    expect(CreatesMasters::responsesLeft($specialist))->toBe(9)
+        ->and(Chat::query()->where('order_id', $order->id)->where('specialist_id', $specialist->id)->exists())->toBeTrue()
+        ->and($order->fresh()->bids_count)->toBe(1);
 
     test()->actingAs($client, 'sanctum')
         ->postJson("/api/v1/orders/{$order->id}/choose", ['bid_id' => $bid->id])
         ->assertSuccessful();
 
-    expect($order->fresh()->status)->toBe(OrderStatus::InProgress);
-    expect($bid->fresh()->status)->toBe(BidStatus::Accepted);
+    expect($order->fresh()->status)->toBe(OrderStatus::InProgress)
+        ->and($bid->fresh()->status)->toBe(BidStatus::Accepted);
+
+    test()->actingAs($client, 'sanctum')
+        ->postJson("/api/v1/orders/{$order->id}/complete", ['rating' => 5])
+        ->assertOk();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Completed)
+        ->and(SpecialistProfile::query()->findOrFail($specialist->id)->rating_avg)->toBe('5.00')
+        ->and(CreatesMasters::responsesLeft($specialist))->toBe(9);
 });
 
-it('returns 402 and creates nothing when balance is insufficient', function (): void {
+it('returns 402 and creates nothing when no responses are left', function (): void {
     $client = User::factory()->create();
-    $specialist = makeSpecialist('0.00', '0.00');
+    $specialist = makeSpecialist(0);
     $order = publishOrder($client);
 
     test()->actingAs($specialist, 'sanctum')
         ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Готов'])
         ->assertStatus(402);
 
-    expect(OrderBid::query()->where('order_id', $order->id)->count())->toBe(0);
-    expect(WalletTransaction::query()->where('user_id', $specialist->id)->count())->toBe(0);
-});
-
-it('records the FULL lead price on a mixed bonus+real charge and refunds it fully', function (): void {
-    $client = User::factory()->create();
-    $leadPrice = (float) leafCategory()->lead_price_tjs;
-    // Бонуса не хватает: часть списания уйдёт с real-баланса (ДВЕ строки ledger).
-    $specialist = makeSpecialist(number_format($leadPrice - 1, 2, '.', ''), '10.00');
-    $order = publishOrder($client);
-
-    test()->actingAs($specialist, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Приеду'])
-        ->assertSuccessful();
-
-    $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
-    expect($bid->paid_amount_tjs)->toBe(number_format($leadPrice, 2, '.', ''));
-
-    $charges = WalletTransaction::query()
-        ->where('user_id', $specialist->id)
-        ->where('type', WalletTransactionType::BidCharge->value)
-        ->get();
-    expect($charges)->toHaveCount(2)
-        ->and($charges->sum(fn ($tx) => (float) $tx->amount_tjs))->toBe(-$leadPrice);
-
-    // Отмена заказа возвращает ОБЕ части на свои балансы.
-    test()->actingAs($client, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/cancel")
-        ->assertSuccessful();
-
-    $wallet = walletOf($specialist);
-    expect($wallet->bonus_balance_tjs)->toBe(number_format($leadPrice - 1, 2, '.', ''))
-        ->and($wallet->balance_tjs)->toBe('10.00');
-});
-
-it('refunds a bid to the bonus balance when the client cancels', function (): void {
-    $client = User::factory()->create();
-    $specialist = makeSpecialist('100.00');
-    $order = publishOrder($client);
-    $leadPrice = (float) leafCategory()->lead_price_tjs;
-
-    test()->actingAs($specialist, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Приеду'])
-        ->assertSuccessful();
-
-    expect(walletOf($specialist)->bonus_balance_tjs)
-        ->toBe(number_format(100 - $leadPrice, 2, '.', ''));
-
-    test()->actingAs($client, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/cancel")
-        ->assertSuccessful();
-
-    expect(walletOf($specialist)->bonus_balance_tjs)->toBe('100.00');
-    $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
-    expect($bid->fresh()->status)->toBe(BidStatus::Refunded);
-    expect(WalletTransaction::query()
-        ->where('user_id', $specialist->id)
-        ->where('type', WalletTransactionType::BidRefund->value)
-        ->exists())->toBeTrue();
-});
-
-it('charges contact-open price once and marks the bid contacts_exchanged', function (): void {
-    $client = User::factory()->create();
-    $specialist = makeSpecialist('100.00');
-    $order = publishOrder($client);
-    $category = leafCategory();
-
-    test()->actingAs($specialist, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Приеду'])
-        ->assertSuccessful();
-
-    $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
-    $afterBid = (float) walletOf($specialist)->bonus_balance_tjs;
-    $contactPrice = (float) $category->contact_open_price_tjs;
-
-    test()->actingAs($client, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/open-contact", ['bid_id' => $bid->id])
-        ->assertSuccessful();
-
-    expect($bid->fresh()->status)->toBe(BidStatus::ContactsExchanged);
-    $afterContact = (float) walletOf($specialist)->bonus_balance_tjs;
-    expect($afterBid - $afterContact)->toBe($contactPrice);
-
-    // Повторное открытие не списывает дважды.
-    test()->actingAs($client, 'sanctum')
-        ->postJson("/api/v1/orders/{$order->id}/open-contact", ['bid_id' => $bid->id])
-        ->assertSuccessful();
-
-    expect((float) walletOf($specialist)->bonus_balance_tjs)->toBe($afterContact);
+    expect(OrderBid::query()->where('order_id', $order->id)->count())->toBe(0)
+        ->and(ResponseEntry::query()->where('user_id', $specialist->id)->count())->toBe(0);
 });
 
 it('recalculates specialist rating from real reviews', function (): void {

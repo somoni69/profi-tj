@@ -32,6 +32,13 @@ class SpecialistProfileFactory extends Factory
             'base_longitude' => null,
             'service_radius_km' => 15,
             'is_available' => true,
+            'approved_at' => now(),
         ];
+    }
+
+    /** Анкета ещё не проверена. */
+    public function awaitingApproval(): static
+    {
+        return $this->state(['approved_at' => null]);
     }
 }

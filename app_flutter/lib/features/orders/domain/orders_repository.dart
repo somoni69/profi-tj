@@ -25,7 +25,7 @@ abstract interface class OrdersRepository {
   Future<Page<Order>> feed({String? categoryId, String? cityId, String? districtId, int page = 1});
   Future<Order> byId(String orderId);
 
-  /// 402 → [InsufficientBalanceFailure]; повторный отклик → ValidationFailure.
+  /// 402 → [PaymentRequiredFailure]; повторный отклик → ValidationFailure.
   ///
   /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`):
   /// его генерирует вызывающий (кубит), чтобы повтор после обрыва связи
@@ -60,7 +60,12 @@ abstract interface class OrdersRepository {
     required String idempotencyKey,
   });
 
-  Future<Order> complete(String orderId);
+  /// Завершение только вместе с оценкой мастера.
+  Future<Order> complete(
+    String orderId, {
+    required int rating,
+    String? comment,
+  });
   Future<Order> cancel(String orderId);
   Future<void> leaveReview(String orderId, {required int rating, String? comment});
 }

@@ -1,5 +1,4 @@
 import '../../features/orders/domain/entities.dart';
-import '../../features/wallet/domain/entities.dart';
 import '../l10n/gen/app_localizations.dart';
 
 String orderStatusLabel(AppL10n l10n, OrderStatus status) => switch (status) {
@@ -22,14 +21,6 @@ String urgencyLabel(AppL10n l10n, Urgency urgency) => switch (urgency) {
       Urgency.urgent => l10n.urgencyUrgent,
       Urgency.today => l10n.urgencyToday,
       Urgency.flexible => l10n.urgencyFlexible,
-    };
-
-String transactionTypeLabel(AppL10n l10n, TransactionType type) => switch (type) {
-      TransactionType.topup => l10n.txTopup,
-      TransactionType.bidCharge => l10n.txBidCharge,
-      TransactionType.bidRefund => l10n.txBidRefund,
-      TransactionType.vipBoost => l10n.txVipBoost,
-      TransactionType.subscription => l10n.txSubscription,
     };
 
 String priceUnitLabel(AppL10n l10n, String unit) => switch (unit) {

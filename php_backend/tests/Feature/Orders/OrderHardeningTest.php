@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
+use App\Modules\Billing\Contracts\ResponseLedgerInterface;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\SendPushJob;
@@ -24,12 +24,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
-use Tests\Feature\Orders\Support\FakeWalletService;
+use Tests\Feature\Orders\Support\FakeResponseLedger;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 beforeEach(function (): void {
-    $this->wallet = new FakeWalletService;
-    $this->app->instance(WalletServiceInterface::class, $this->wallet);
+    $this->ledger = new FakeResponseLedger;
+    $this->app->instance(ResponseLedgerInterface::class, $this->ledger);
 
     Queue::fake();
 
@@ -107,7 +107,7 @@ it('hides orders of a blocked or deleted client and rejects bids on them', funct
         ->assertStatus(422)
         ->assertJsonValidationErrors(['order']);
 
-    expect($this->wallet->callsOf('chargeForBid'))->toBe([]);
+    expect($this->ledger->spent)->toBe([]);
 })->with(['blocked', 'deleted']);
 
 it('does not let the client pick a blocked master', function (string $action): void {
@@ -123,8 +123,7 @@ it('does not let the client pick a blocked master', function (string $action): v
         ->assertStatus(422)
         ->assertJsonValidationErrors(['bid_id']);
 
-    expect($this->wallet->callsOf('chargeForContactOpen'))->toBe([])
-        ->and($this->order->refresh()->status)->toBe(OrderStatus::Published);
+    expect($this->order->refresh()->status)->toBe(OrderStatus::Published);
 })->with(['choose', 'open-contact']);
 
 it('tells only the owner whether the order has a review', function (): void {

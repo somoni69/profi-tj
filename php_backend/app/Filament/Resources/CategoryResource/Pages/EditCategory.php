@@ -20,8 +20,6 @@ class EditCategory extends EditRecord
         'name_ru',
         'name_tg',
         'slug',
-        'lead_price_tjs',
-        'contact_open_price_tjs',
         'sort_order',
         'is_active',
         'icon_svg',

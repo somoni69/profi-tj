@@ -70,11 +70,10 @@ jobs:
       SESSION_DRIVER: array
       BROADCAST_CONNECTION: log
       MAIL_MAILER: log
-      # Внешние сервисы выключены: push пишется в лог, оплата — шаблон, ключей
+      # Внешние сервисы выключены: push пишется в лог, ключей
       # SMS и Telegram нет. Диски фото и паспортов всегда S3, переменной для
       # локального диска у них нет: адрес ведёт в никуда, а файлов тест не шлёт.
       PUSH_DRIVER: log
-      PAYMENTS_MODE: template
       TELEGRAM_GATEWAY_TOKEN: ""
       OSONSMS_LOGIN: ""
       FILESYSTEM_DISK: local

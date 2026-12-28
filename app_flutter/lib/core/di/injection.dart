@@ -18,12 +18,12 @@ import '../../features/orders/data/repositories/remote_orders_repository.dart';
 import '../../features/orders/domain/orders_repository.dart';
 import '../../features/profile/data/repositories/remote_reports_repository.dart';
 import '../../features/profile/domain/reports_repository.dart';
+import '../../features/purchases/data/remote_purchases_repository.dart';
+import '../../features/purchases/domain/purchases_repository.dart';
 import '../../features/specialist/data/repositories/remote_specialist_repository.dart';
 import '../../features/specialist/domain/specialist_repository.dart';
 import '../../features/verification/data/repositories/remote_verification_repository.dart';
 import '../../features/verification/domain/verification_repository.dart';
-import '../../features/wallet/data/repositories/remote_wallet_repository.dart';
-import '../../features/wallet/domain/wallet_repository.dart';
 import '../network/api_client.dart';
 import '../network/offline_cache.dart';
 import '../network/session_events.dart';
@@ -89,7 +89,7 @@ Future<void> configureDependencies({
       RemoteSpecialistRepository(api),
     );
     getIt.registerSingleton<OrdersRepository>(
-      RemoteOrdersRepository(api, catalog, cache),
+      RemoteOrdersRepository(api, cache),
     );
     // Push-регистрация: провайдер с настоящим Firebase — только если
     // инициализация нашла конфиг проекта, иначе заглушка без токена
@@ -109,7 +109,9 @@ Future<void> configureDependencies({
       ),
       dispose: (s) => s.dispose(),
     );
-    getIt.registerSingleton<WalletRepository>(RemoteWalletRepository(api));
+    getIt.registerSingleton<PurchasesRepository>(
+      RemotePurchasesRepository(api),
+    );
     getIt.registerSingleton<ChatRepository>(RemoteChatRepository(api));
     getIt.registerSingleton<VerificationRepository>(
       RemoteVerificationRepository(api),

@@ -28,12 +28,6 @@ _CategoryModel _$CategoryModelFromJson(Map<String, dynamic> json) =>
       nameRu: json['name_ru'] as String? ?? '',
       nameTg: json['name_tg'] as String? ?? '',
       iconSvg: json['icon_svg'] as String?,
-      leadPriceTjs: json['lead_price_tjs'] == null
-          ? 0
-          : moneyFromJson(json['lead_price_tjs']),
-      contactOpenPriceTjs: json['contact_open_price_tjs'] == null
-          ? 0
-          : moneyFromJson(json['contact_open_price_tjs']),
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
       children:
           (json['children'] as List<dynamic>?)
@@ -50,8 +44,6 @@ Map<String, dynamic> _$CategoryModelToJson(_CategoryModel instance) =>
       'name_ru': instance.nameRu,
       'name_tg': instance.nameTg,
       'icon_svg': instance.iconSvg,
-      'lead_price_tjs': moneyToJson(instance.leadPriceTjs),
-      'contact_open_price_tjs': moneyToJson(instance.contactOpenPriceTjs),
       'sort_order': instance.sortOrder,
       'children': instance.children.map((e) => e.toJson()).toList(),
     };

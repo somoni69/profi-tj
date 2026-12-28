@@ -1,4 +1,4 @@
-import type { InvoiceStatus, KycStatus, OrderStatus, ReportStatus, UserStatus } from "@/lib/types";
+import type { KycStatus, MasterStatus, OrderStatus, PurchaseStatus, ReportStatus, UserStatus } from "@/lib/types";
 
 export function toneForUser(status: UserStatus) {
   return status === "active" ? "success" : "danger";
@@ -19,7 +19,12 @@ export function toneForReport(status: ReportStatus) {
   if (status === "resolved") return "success";
   return "neutral";
 }
-export function toneForInvoice(status: InvoiceStatus) {
+export function toneForMaster(status: MasterStatus) {
+  if (status === "approved") return "success";
+  if (status === "pending") return "warning";
+  return "danger";
+}
+export function toneForPurchase(status: PurchaseStatus) {
   if (status === "paid") return "success";
   if (status === "pending") return "warning";
   return "danger";

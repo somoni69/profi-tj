@@ -4,7 +4,6 @@ import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/session_events.dart';
 import 'package:profi_tj/core/utils/json_helpers.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
-import 'package:profi_tj/features/catalog/data/repositories/remote_catalog_repository.dart';
 import 'package:profi_tj/features/verification/data/repositories/remote_verification_repository.dart';
 
 import '../helpers/fake_http.dart';
@@ -57,7 +56,7 @@ void main() {
     final api = fakeApi(
       FakeAdapter((_) async => jsonResponse(200, {'data': {'title': 'x'}})),
     );
-    final orders = RemoteOrdersRepository(api, RemoteCatalogRepository(api));
+    final orders = RemoteOrdersRepository(api);
     await expectLater(orders.byId('1'), throwsA(isA<ServerFailure>()));
     final broken = fakeApi(
       FakeAdapter((_) async => jsonResponse(200, {'data': 'x'})),

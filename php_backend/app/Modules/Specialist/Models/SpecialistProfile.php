@@ -8,6 +8,7 @@ use App\Modules\Auth\Models\User;
 use App\Support\Concerns\HasVersion7Uuids;
 use App\Support\Geo\GeoMatching;
 use Database\Factories\SpecialistProfileFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +54,9 @@ class SpecialistProfile extends Model
      * Имена в соцсетях клиентам не показываем: видят их сам мастер и админ.
      */
     protected $hidden = [
+        'approved_at',
+        'declined_at',
+        'decline_reason',
         'instagram_username',
         'telegram_username',
         'socials_added_at',
@@ -72,9 +76,31 @@ class SpecialistProfile extends Model
             'base_longitude' => 'decimal:7',
             'service_radius_km' => 'integer',
             'is_available' => 'boolean',
+            'approved_at' => 'datetime',
+            'declined_at' => 'datetime',
             'socials_added_at' => 'datetime',
             'badge_revoked_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Что видят клиенты: анкета одобрена, мастер активен.
+     *
+     * @param  Builder<SpecialistProfile>  $query
+     */
+    public function scopePublished(Builder $query): void
+    {
+        $query->whereNotNull('approved_at')
+            ->whereHas('user', fn ($user) => $user->where('status', 'active')->where('is_specialist_activated', true));
+    }
+
+    public function approvalStatus(): string
+    {
+        return match (true) {
+            $this->approved_at !== null => 'approved',
+            $this->declined_at !== null => 'declined',
+            default => 'pending',
+        };
     }
 
     public function user(): BelongsTo

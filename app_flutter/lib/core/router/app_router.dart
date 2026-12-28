@@ -22,12 +22,12 @@ import '../../features/orders/presentation/pages/order_details_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/report_page.dart';
 import '../../features/profile/presentation/pages/settings_page.dart';
+import '../../features/purchases/presentation/pages/chat_payment_page.dart';
+import '../../features/purchases/presentation/pages/responses_page.dart';
 import '../../features/specialist/presentation/pages/profile_edit_page.dart';
 import '../../features/specialist/presentation/pages/specialist_page.dart';
 import '../../features/specialist/presentation/pages/specialists_page.dart';
 import '../../features/verification/presentation/pages/verification_page.dart';
-import '../../features/wallet/presentation/pages/topup_page.dart';
-import '../../features/wallet/presentation/pages/wallet_page.dart';
 import '../di/injection.dart';
 import '../glass/liquid_glass.dart';
 import '../l10n/l10n.dart';
@@ -87,7 +87,7 @@ bool _isProtected(String path) {
   return path.startsWith('/order/') ||
       path.startsWith('/chat/') ||
       path == '/verification' ||
-      path == '/wallet/topup' ||
+      path.startsWith('/chat-payment/') ||
       path == '/notifications' ||
       path == '/profile/edit';
 }
@@ -182,7 +182,7 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
                   bloc: authCubit,
                   builder: (context, auth) => _RoleContentSwitcher(
                     child: auth.role == UserRole.specialist
-                        ? const WalletPage(key: ValueKey('wallet'))
+                        ? const ResponsesPage(key: ValueKey('responses'))
                         : const ChatsPage(key: ValueKey('chats')),
                   ),
                 ),
@@ -237,8 +237,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
         ),
       ),
       GoRoute(
-        path: '/wallet/topup',
-        builder: (_, state) => _private(state, const TopupPage()),
+        path: '/chat-payment/:id',
+        builder: (_, state) => _private(
+          state,
+          ChatPaymentPage(specialistId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/chat/:id',
@@ -328,12 +331,12 @@ class HomeShell extends StatelessWidget {
               ),
               LiquidTabItem(
                 icon: isSpecialist
-                    ? Icons.account_balance_wallet_outlined
+                    ? Icons.local_activity_outlined
                     : Icons.chat_bubble_outline,
                 activeIcon: isSpecialist
-                    ? Icons.account_balance_wallet
+                    ? Icons.local_activity
                     : Icons.chat_bubble,
-                title: isSpecialist ? l10n.tabWallet : l10n.tabChats,
+                title: isSpecialist ? l10n.tabResponses : l10n.tabChats,
                 unreadLabel: !isSpecialist && unreadChats
                     ? l10n.chatsUnread
                     : null,

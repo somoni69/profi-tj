@@ -5,43 +5,28 @@ declare(strict_types=1);
 namespace App\Modules\Catalog\Services;
 
 use App\Modules\Catalog\Contracts\CatalogReader;
-use App\Modules\Catalog\DTOs\CategoryPricing;
+use App\Modules\Catalog\DTOs\CategoryInfo;
 use App\Modules\Catalog\Models\Category;
 
 class EloquentCatalogReader implements CatalogReader
 {
-    public function pricing(string $categoryId): ?CategoryPricing
+    public function acceptsOrders(string $categoryId): bool
+    {
+        return $this->info($categoryId) !== null;
+    }
+
+    public function info(string $categoryId): ?CategoryInfo
     {
         $category = Category::query()->find($categoryId);
 
-        // Цены есть только у конечных (листовых) активных категорий:
-        // корневая — группировка без своих цен, деактивированная — выключена
-        // админом. В обоих случаях цена отклика/контакта неизвестна → null.
+        // Корневая категория — только группировка, отключённую выключил админ.
         if ($category === null || ! $category->is_active || $category->parent_id === null) {
             return null;
         }
 
-        return $this->toPricing($category);
-    }
-
-    public function pricingForExistingOrder(string $categoryId): ?CategoryPricing
-    {
-        $category = Category::query()->find($categoryId);
-
-        if ($category === null || $category->parent_id === null) {
-            return null;
-        }
-
-        return $this->toPricing($category);
-    }
-
-    private function toPricing(Category $category): CategoryPricing
-    {
-        return new CategoryPricing(
+        return new CategoryInfo(
             id: $category->id,
             parentId: $category->parent_id,
-            leadPriceTjs: number_format((float) $category->lead_price_tjs, 2, '.', ''),
-            contactOpenPriceTjs: number_format((float) $category->contact_open_price_tjs, 2, '.', ''),
             nameRu: (string) $category->name_ru,
             nameTg: (string) $category->name_tg,
         );

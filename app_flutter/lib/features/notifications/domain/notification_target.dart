@@ -24,12 +24,21 @@ class NotificationTarget extends Equatable {
       'bid_accepted' ||
       'contacts_exchanged' ||
       'order_completed' => _order(data, UserRole.specialist),
-      // Статус отклика и судьбу денег за него объясняют «Мои отклики».
+      // Статус отклика объясняют «Мои отклики».
       'bid_rejected' || 'order_cancelled' => const NotificationTarget(
         '/home/second',
         role: UserRole.specialist,
       ),
-      'bid_refunded' || 'topup_credited' => const NotificationTarget(
+      'specialist_approved' ||
+      'specialist_declined' => const NotificationTarget(
+        '/profile/edit',
+        role: UserRole.specialist,
+      ),
+      // Чат оплачивает клиент: открытый чат он найдёт в своих чатах.
+      'purchase_paid' ||
+      'purchase_rejected' when data['kind'] == 'chat' =>
+        const NotificationTarget('/home/third', role: UserRole.client),
+      'purchase_paid' || 'purchase_rejected' => const NotificationTarget(
         '/home/third',
         role: UserRole.specialist,
       ),

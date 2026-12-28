@@ -682,7 +682,7 @@ as String,
 /// @nodoc
 mixin _$BidModel {
 
- String get id; String? get orderId; OrderRefModel? get order; SpecialistCardModel? get specialist;@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? get proposedPriceTjs; String get message; String get status;@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double get paidAmountTjs; String? get specialistPhone; DateTime? get createdAt;
+ String get id; String? get orderId; OrderRefModel? get order; SpecialistCardModel? get specialist;@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? get proposedPriceTjs; String get message; String get status; String? get specialistPhone; DateTime? get createdAt;
 /// Create a copy of BidModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -696,20 +696,20 @@ $BidModelCopyWith<BidModel> get copyWith => _$BidModelCopyWithImpl<BidModel>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as BidModel;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BidModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.orderId, _this.orderId) || other.orderId == _this.orderId)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.specialist, _this.specialist) || other.specialist == _this.specialist)&&(identical(other.proposedPriceTjs, _this.proposedPriceTjs) || other.proposedPriceTjs == _this.proposedPriceTjs)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.paidAmountTjs, _this.paidAmountTjs) || other.paidAmountTjs == _this.paidAmountTjs)&&(identical(other.specialistPhone, _this.specialistPhone) || other.specialistPhone == _this.specialistPhone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BidModel&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.orderId, _this.orderId) || other.orderId == _this.orderId)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.specialist, _this.specialist) || other.specialist == _this.specialist)&&(identical(other.proposedPriceTjs, _this.proposedPriceTjs) || other.proposedPriceTjs == _this.proposedPriceTjs)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.specialistPhone, _this.specialistPhone) || other.specialistPhone == _this.specialistPhone)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as BidModel;
-  return Object.hash(runtimeType,_this.id,_this.orderId,_this.order,_this.specialist,_this.proposedPriceTjs,_this.message,_this.status,_this.paidAmountTjs,_this.specialistPhone,_this.createdAt);
+  return Object.hash(runtimeType,_this.id,_this.orderId,_this.order,_this.specialist,_this.proposedPriceTjs,_this.message,_this.status,_this.specialistPhone,_this.createdAt);
 }
 
 @override
 String toString() {
   final _this = this as BidModel;
-  return 'BidModel(id: ${_this.id}, orderId: ${_this.orderId}, order: ${_this.order}, specialist: ${_this.specialist}, proposedPriceTjs: ${_this.proposedPriceTjs}, message: ${_this.message}, status: ${_this.status}, paidAmountTjs: ${_this.paidAmountTjs}, specialistPhone: ${_this.specialistPhone}, createdAt: ${_this.createdAt})';
+  return 'BidModel(id: ${_this.id}, orderId: ${_this.orderId}, order: ${_this.order}, specialist: ${_this.specialist}, proposedPriceTjs: ${_this.proposedPriceTjs}, message: ${_this.message}, status: ${_this.status}, specialistPhone: ${_this.specialistPhone}, createdAt: ${_this.createdAt})';
 }
 
 
@@ -720,7 +720,7 @@ abstract mixin class $BidModelCopyWith<$Res>  {
   factory $BidModelCopyWith(BidModel value, $Res Function(BidModel) _then) = _$BidModelCopyWithImpl;
 @useResult
 $Res call({
- String id, String? orderId, OrderRefModel? order, SpecialistCardModel? specialist,@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? proposedPriceTjs, String message, String status,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double paidAmountTjs, String? specialistPhone, DateTime? createdAt
+ String id, String? orderId, OrderRefModel? order, SpecialistCardModel? specialist,@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? proposedPriceTjs, String message, String status, String? specialistPhone, DateTime? createdAt
 });
 
 
@@ -737,7 +737,7 @@ class _$BidModelCopyWithImpl<$Res>
 
 /// Create a copy of BidModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderId = freezed,Object? order = freezed,Object? specialist = freezed,Object? proposedPriceTjs = freezed,Object? message = null,Object? status = null,Object? paidAmountTjs = null,Object? specialistPhone = freezed,Object? createdAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderId = freezed,Object? order = freezed,Object? specialist = freezed,Object? proposedPriceTjs = freezed,Object? message = null,Object? status = null,Object? specialistPhone = freezed,Object? createdAt = freezed,}) {
   return _then(BidModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderId: freezed == orderId ? _self.orderId : orderId // ignore: cast_nullable_to_non_nullable
@@ -746,8 +746,7 @@ as OrderRefModel?,specialist: freezed == specialist ? _self.specialist : special
 as SpecialistCardModel?,proposedPriceTjs: freezed == proposedPriceTjs ? _self.proposedPriceTjs : proposedPriceTjs // ignore: cast_nullable_to_non_nullable
 as double?,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,paidAmountTjs: null == paidAmountTjs ? _self.paidAmountTjs : paidAmountTjs // ignore: cast_nullable_to_non_nullable
-as double,specialistPhone: freezed == specialistPhone ? _self.specialistPhone : specialistPhone // ignore: cast_nullable_to_non_nullable
+as String,specialistPhone: freezed == specialistPhone ? _self.specialistPhone : specialistPhone // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -858,10 +857,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double paidAmountTjs,  String? specialistPhone,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status,  String? specialistPhone,  DateTime? createdAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BidModel() when $default != null:
-return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.paidAmountTjs,_that.specialistPhone,_that.createdAt);case _:
+return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.specialistPhone,_that.createdAt);case _:
   return orElse();
 
 }
@@ -879,10 +878,10 @@ return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.propos
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double paidAmountTjs,  String? specialistPhone,  DateTime? createdAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status,  String? specialistPhone,  DateTime? createdAt)  $default,) {final _that = this;
 switch (_that) {
 case _BidModel():
-return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.paidAmountTjs,_that.specialistPhone,_that.createdAt);case _:
+return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.specialistPhone,_that.createdAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -899,10 +898,10 @@ return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.propos
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status, @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson)  double paidAmountTjs,  String? specialistPhone,  DateTime? createdAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? orderId,  OrderRefModel? order,  SpecialistCardModel? specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable)  double? proposedPriceTjs,  String message,  String status,  String? specialistPhone,  DateTime? createdAt)?  $default,) {final _that = this;
 switch (_that) {
 case _BidModel() when $default != null:
-return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.paidAmountTjs,_that.specialistPhone,_that.createdAt);case _:
+return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.proposedPriceTjs,_that.message,_that.status,_that.specialistPhone,_that.createdAt);case _:
   return null;
 
 }
@@ -914,7 +913,7 @@ return $default(_that.id,_that.orderId,_that.order,_that.specialist,_that.propos
 @JsonSerializable()
 
 class _BidModel implements BidModel {
-  const _BidModel({required this.id, this.orderId, this.order, this.specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) this.proposedPriceTjs, this.message = '', this.status = 'sent', @JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) this.paidAmountTjs = 0, this.specialistPhone, this.createdAt});
+  const _BidModel({required this.id, this.orderId, this.order, this.specialist, @JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) this.proposedPriceTjs, this.message = '', this.status = 'sent', this.specialistPhone, this.createdAt});
   factory _BidModel.fromJson(Map<String, dynamic> json) => _$BidModelFromJson(json);
 
 @override final  String id;
@@ -924,7 +923,6 @@ class _BidModel implements BidModel {
 @override@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) final  double? proposedPriceTjs;
 @override@JsonKey() final  String message;
 @override@JsonKey() final  String status;
-@override@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) final  double paidAmountTjs;
 @override final  String? specialistPhone;
 @override final  DateTime? createdAt;
 
@@ -941,18 +939,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BidModel&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.order, order) || other.order == order)&&(identical(other.specialist, specialist) || other.specialist == specialist)&&(identical(other.proposedPriceTjs, proposedPriceTjs) || other.proposedPriceTjs == proposedPriceTjs)&&(identical(other.message, message) || other.message == message)&&(identical(other.status, status) || other.status == status)&&(identical(other.paidAmountTjs, paidAmountTjs) || other.paidAmountTjs == paidAmountTjs)&&(identical(other.specialistPhone, specialistPhone) || other.specialistPhone == specialistPhone)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BidModel&&(identical(other.id, id) || other.id == id)&&(identical(other.orderId, orderId) || other.orderId == orderId)&&(identical(other.order, order) || other.order == order)&&(identical(other.specialist, specialist) || other.specialist == specialist)&&(identical(other.proposedPriceTjs, proposedPriceTjs) || other.proposedPriceTjs == proposedPriceTjs)&&(identical(other.message, message) || other.message == message)&&(identical(other.status, status) || other.status == status)&&(identical(other.specialistPhone, specialistPhone) || other.specialistPhone == specialistPhone)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,orderId,order,specialist,proposedPriceTjs,message,status,paidAmountTjs,specialistPhone,createdAt);
+    return Object.hash(runtimeType,id,orderId,order,specialist,proposedPriceTjs,message,status,specialistPhone,createdAt);
 }
 
 @override
 String toString() {
-    return 'BidModel(id: $id, orderId: $orderId, order: $order, specialist: $specialist, proposedPriceTjs: $proposedPriceTjs, message: $message, status: $status, paidAmountTjs: $paidAmountTjs, specialistPhone: $specialistPhone, createdAt: $createdAt)';
+    return 'BidModel(id: $id, orderId: $orderId, order: $order, specialist: $specialist, proposedPriceTjs: $proposedPriceTjs, message: $message, status: $status, specialistPhone: $specialistPhone, createdAt: $createdAt)';
 }
 
 
@@ -963,7 +961,7 @@ abstract mixin class _$BidModelCopyWith<$Res> implements $BidModelCopyWith<$Res>
   factory _$BidModelCopyWith(_BidModel value, $Res Function(_BidModel) _then) = __$BidModelCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? orderId, OrderRefModel? order, SpecialistCardModel? specialist,@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? proposedPriceTjs, String message, String status,@JsonKey(fromJson: moneyFromJson, toJson: moneyToJson) double paidAmountTjs, String? specialistPhone, DateTime? createdAt
+ String id, String? orderId, OrderRefModel? order, SpecialistCardModel? specialist,@JsonKey(fromJson: moneyFromJsonNullable, toJson: moneyToJsonNullable) double? proposedPriceTjs, String message, String status, String? specialistPhone, DateTime? createdAt
 });
 
 
@@ -980,7 +978,7 @@ class __$BidModelCopyWithImpl<$Res>
 
 /// Create a copy of BidModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderId = freezed,Object? order = freezed,Object? specialist = freezed,Object? proposedPriceTjs = freezed,Object? message = null,Object? status = null,Object? paidAmountTjs = null,Object? specialistPhone = freezed,Object? createdAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderId = freezed,Object? order = freezed,Object? specialist = freezed,Object? proposedPriceTjs = freezed,Object? message = null,Object? status = null,Object? specialistPhone = freezed,Object? createdAt = freezed,}) {
   return _then(_BidModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderId: freezed == orderId ? _self.orderId : orderId // ignore: cast_nullable_to_non_nullable
@@ -989,8 +987,7 @@ as OrderRefModel?,specialist: freezed == specialist ? _self.specialist : special
 as SpecialistCardModel?,proposedPriceTjs: freezed == proposedPriceTjs ? _self.proposedPriceTjs : proposedPriceTjs // ignore: cast_nullable_to_non_nullable
 as double?,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
 as String,status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as String,paidAmountTjs: null == paidAmountTjs ? _self.paidAmountTjs : paidAmountTjs // ignore: cast_nullable_to_non_nullable
-as double,specialistPhone: freezed == specialistPhone ? _self.specialistPhone : specialistPhone // ignore: cast_nullable_to_non_nullable
+as String,specialistPhone: freezed == specialistPhone ? _self.specialistPhone : specialistPhone // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: freezed == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));

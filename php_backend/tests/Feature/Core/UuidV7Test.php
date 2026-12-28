@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
@@ -40,8 +38,7 @@ it('generates uuid v7 primary keys', function (Factory $factory) {
     SpecialistService::factory(),
     SpecialistPortfolioItem::factory(),
     PassportVerification::factory(),
-    WalletTransaction::factory(),
-    PaymentInvoice::factory(),
+    Purchase::factory(),
     Order::factory(),
     OrderAttachment::factory(),
     OrderBid::factory(),
@@ -57,11 +54,9 @@ it('uses uuid v7 user_id keys for 1:1 tables', function () {
     $profile = $user->specialistProfile()->create([
         'bio' => 'Усто с опытом',
     ]);
-    $wallet = Wallet::factory()->create(['user_id' => $user->id]);
 
     expect($user->id)->toBeUuidV7()
-        ->and($profile->user_id)->toBe($user->id)
-        ->and($wallet->user_id)->toBeUuidV7();
+        ->and($profile->user_id)->toBe($user->id);
 });
 
 it('orders uuid v7 keys by creation time', function () {

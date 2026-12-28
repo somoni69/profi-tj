@@ -42,9 +42,6 @@ class BidsRelationManager extends RelationManager
                     ->label('Цена')
                     ->suffix(' TJS')
                     ->placeholder('—'),
-                Tables\Columns\TextColumn::make('paid_amount_tjs')
-                    ->label('Списано за отклик')
-                    ->suffix(' TJS'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Статус')
                     ->badge()

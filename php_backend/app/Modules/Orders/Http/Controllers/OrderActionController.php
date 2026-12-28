@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Orders\Http\Controllers;
 
-use App\Modules\Orders\Exceptions\ContactPaymentFailedException;
 use App\Modules\Orders\Http\Requests\ChooseBidRequest;
+use App\Modules\Orders\Http\Requests\CompleteOrderRequest;
 use App\Modules\Orders\Http\Resources\BidResource;
 use App\Modules\Orders\Http\Resources\OrderResource;
 use App\Modules\Orders\Models\Order;
@@ -13,9 +13,11 @@ use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\IdempotencyStore;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Reviews\Contracts\ReviewFeed;
+use App\Modules\Reviews\Contracts\ReviewWriter;
 use App\Modules\Specialist\Http\Resources\SpecialistCardResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Статусные действия клиента над заказом: choose / open-contact / complete / cancel.
@@ -26,6 +28,7 @@ class OrderActionController
         private readonly OrderService $orders,
         private readonly IdempotencyStore $idempotency,
         private readonly ReviewFeed $reviews,
+        private readonly ReviewWriter $reviewWriter,
     ) {}
 
     public function choose(ChooseBidRequest $request, Order $order): JsonResponse
@@ -54,32 +57,25 @@ class OrderActionController
 
         $changed = false;
 
-        try {
-            $outcome = $this->idempotency->once(
-                $request->user(),
-                $key,
-                IdempotencyStore::OP_OPEN_CONTACT,
-                [
-                    'order_id' => $order->id,
-                    'bid_id' => $bidId,
-                ],
-                function () use ($request, $order, $bidId, &$changed): array {
-                    $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
-                    $changed = $exchange['changed'];
-                    $this->prepareBid($exchange['bid']);
+        $outcome = $this->idempotency->once(
+            $request->user(),
+            $key,
+            IdempotencyStore::OP_OPEN_CONTACT,
+            [
+                'order_id' => $order->id,
+                'bid_id' => $bidId,
+            ],
+            function () use ($request, $order, $bidId, &$changed): array {
+                $exchange = $this->orders->exchangeContacts($request->user(), $order, $bidId);
+                $changed = $exchange['changed'];
+                $this->prepareBid($exchange['bid']);
 
-                    return [
-                        'status' => 200,
-                        'body' => ['data' => (new BidResource($exchange['bid'], forClient: true))->resolve($request)],
-                    ];
-                },
-            );
-        } catch (ContactPaymentFailedException $e) {
-            // Здесь откатилась и транзакция once(): запись в ленте уже не пропадёт.
-            $this->orders->notifyContactPaymentFailed($e->bid, $order);
-
-            throw $e;
-        }
+                return [
+                    'status' => 200,
+                    'body' => ['data' => (new BidResource($exchange['bid'], forClient: true))->resolve($request)],
+                ];
+            },
+        );
 
         if (! $outcome->replay && $changed) {
             $bid = OrderBid::query()->findOrFail($outcome->body['data']['id']);
@@ -90,9 +86,22 @@ class OrderActionController
             ->header('Idempotent-Replay', $outcome->replay ? 'true' : 'false');
     }
 
-    public function complete(Request $request, Order $order): JsonResponse
+    /**
+     * Завершение вместе с отзывом: либо сохраняется и то и другое, либо ничего.
+     */
+    public function complete(CompleteOrderRequest $request, Order $order): JsonResponse
     {
-        $order = $this->orders->complete($request->user(), $order);
+        $order = DB::transaction(function () use ($request, $order): Order {
+            $completed = $this->orders->complete($request->user(), $order);
+            $this->reviewWriter->createForOrder(
+                $completed->id,
+                $request->user(),
+                (int) $request->validated('rating'),
+                $request->validated('comment'),
+            );
+
+            return $completed;
+        }, 3);
         $order->load(['category', 'city', 'district', 'client', 'attachments']);
 
         return (new OrderResource(

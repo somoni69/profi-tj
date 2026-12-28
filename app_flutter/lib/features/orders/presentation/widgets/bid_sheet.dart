@@ -9,14 +9,13 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/router/session_gate.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/bid_cubit.dart';
 import '../master_bids_session.dart';
 
-/// Модалка отклика: цена лида, списание с бонусного баланса, 402 → пополнение.
+/// Модалка отклика: спишется один отклик из пакета, 402 → пакеты.
 class BidSheet extends StatelessWidget {
   const BidSheet({super.key, required this.order, this._cubit});
 
@@ -39,7 +38,7 @@ class BidSheet extends StatelessWidget {
         context: context,
         builder: (_) => BidSheet(order: order, cubit: cubit),
       );
-      // Шторку смахнули, пока запрос в пути: деньги могли списаться, поэтому
+      // Шторку смахнули, пока запрос в пути: отклик мог списаться, поэтому
       // итог всё равно сообщаем.
       if (cubit.state.submitting) {
         await cubit.stream.firstWhere((state) => !state.submitting);
@@ -60,8 +59,8 @@ class BidSheet extends StatelessWidget {
         ? l10n.bidSent
         : state.alreadySent
         ? l10n.bidAlreadySent
-        : state.insufficientBalance
-        ? l10n.errorInsufficientBalance
+        : state.noResponses
+        ? l10n.errorPaymentRequired
         : state.error?.localized(l10n);
     if (message != null) {
       showAppSnackBar(context, message, success: state.sentBid != null);
@@ -119,33 +118,31 @@ class _BidSheetViewState extends State<_BidSheetView> {
         if (state.sentBid != null || state.alreadySent) {
           Navigator.of(context).pop();
           BidSheet._announce(context, state);
-        } else if (state.insufficientBalance) {
-          final topup = await showGlassDialog<bool>(
+        } else if (state.noResponses) {
+          final openPlans = await showGlassDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               insetPadding: EdgeInsets.zero,
               scrollable: true,
-              title: Text(l10n.insufficientBalanceTitle),
-              content: Text(
-                l10n.insufficientBalanceForBid(formatSomoni(cubit.leadPrice)),
-              ),
+              title: Text(l10n.noResponsesTitle),
+              content: Text(l10n.noResponsesMessage),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: Text(l10n.cancel),
                 ),
                 FilledButton(
-                  key: const Key('bid_topup_button'),
+                  key: const Key('bid_plans_button'),
                   onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.topupAction),
+                  child: Text(l10n.openPlans),
                 ),
               ],
             ),
           );
-          if (topup == true && context.mounted) {
-            // push поверх шторки: «назад» с пополнения возвращает к отклику с
-            // тем же текстом и тем же ключом идемпотентности.
-            context.push('/wallet/topup');
+          if (openPlans == true && context.mounted) {
+            // Набранный текст остаётся в черновике отклика.
+            Navigator.of(context).pop();
+            context.go('/home/third');
           }
         }
       },
@@ -207,44 +204,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
                     children: [
                       const Icon(Icons.info_outline, size: 20),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cubit.leadPriceKnown
-                                  ? l10n.bidCostNotice(
-                                      formatSomoni(cubit.leadPrice),
-                                    )
-                                  : l10n.bidCostUnknown,
-                            ),
-                            if (cubit.leadPriceKnown) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.bidRefundNotice,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.bonusFirstNotice,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                            // Вторая плата — до отклика, а не сюрпризом после.
-                            if (cubit.order.categoryContactOpenPrice > 0) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.contactOpenCostNotice(
-                                  formatSomoni(
-                                    cubit.order.categoryContactOpenPrice,
-                                  ),
-                                ),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      Expanded(child: Text(l10n.bidCostNotice)),
                     ],
                   ),
                 ),
@@ -296,7 +256,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
                   width: double.infinity,
                   child: FilledButton(
                     key: const Key('bid_submit_button'),
-                    onPressed: state.submitting || !cubit.leadPriceKnown
+                    onPressed: state.submitting
                         ? null
                         : () => cubit.submit(),
                     // Отправка идёт: кнопка меняет состояние, а не прыгает.

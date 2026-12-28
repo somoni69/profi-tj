@@ -120,7 +120,7 @@ class _FakeOrdersRepository implements OrdersRepository {
   }) => throw UnimplementedError();
 
   @override
-  Future<Order> complete(String orderId) => throw UnimplementedError();
+  Future<Order> complete(String orderId, {required int rating, String? comment}) => throw UnimplementedError();
 
   @override
   Future<Order> cancel(String orderId) => throw UnimplementedError();

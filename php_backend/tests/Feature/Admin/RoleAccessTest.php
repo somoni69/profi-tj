@@ -8,10 +8,8 @@ use App\Filament\Resources\MasterLeadResource;
 use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\OrderResource\Pages\ViewOrder;
 use App\Filament\Resources\OrderResource\RelationManagers\BidsRelationManager;
-use App\Filament\Resources\PaymentInvoiceResource;
 use App\Filament\Resources\ReportResource;
 use App\Filament\Resources\UserResource;
-use App\Filament\Resources\WalletTransactionResource;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
@@ -105,8 +103,6 @@ it('hides users and finance from a moderator', function (string $resource): void
     $this->get($resource::getUrl('index'))->assertForbidden();
 })->with([
     'users' => UserResource::class,
-    'wallet transactions' => WalletTransactionResource::class,
-    'payment invoices' => PaymentInvoiceResource::class,
     'master leads' => MasterLeadResource::class,
     'categories' => CategoryResource::class,
 ]);
@@ -117,8 +113,6 @@ it('lets an admin open every resource', function (string $resource): void {
     $this->get($resource::getUrl('index'))->assertOk();
 })->with([
     'users' => UserResource::class,
-    'wallet transactions' => WalletTransactionResource::class,
-    'payment invoices' => PaymentInvoiceResource::class,
     'master leads' => MasterLeadResource::class,
     'categories' => CategoryResource::class,
     'orders' => OrderResource::class,

@@ -18,6 +18,7 @@ class EloquentReviewFeed implements ReviewFeed
     {
         return Review::query()
             ->where('specialist_id', $specialistId)
+            ->whereNull('hidden_at')
             ->with('client:id,name')
             ->latest()
             ->limit($limit)

@@ -6,8 +6,8 @@ export const DESK_LISTS = [
   "reports",
   "leads",
   "requests",
-  "invoices",
-  "ledger",
+  "masters",
+  "purchases",
 ] as const;
 export type DeskListName = (typeof DESK_LISTS)[number];
 
@@ -18,14 +18,9 @@ export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled
 export type KycStatus = "pending" | "approved" | "rejected";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type LeadStatus = "new" | "contacted";
-export type InvoiceStatus = "pending" | "paid" | "failed" | "cancelled";
-export type LedgerType =
-  | "topup"
-  | "bid_charge"
-  | "bid_refund"
-  | "vip_boost"
-  | "subscription"
-  | "account_closure";
+export type MasterStatus = "pending" | "approved" | "declined";
+export type PurchaseKind = "chat" | "responses" | "company";
+export type PurchaseStatus = "pending" | "paid" | "rejected";
 
 export interface AdminUser {
   id: string;
@@ -44,8 +39,6 @@ export interface CategoryRow {
   nameRu: string;
   nameTg: string;
   slug: string;
-  leadPrice: string;
-  contactPrice: string;
   active: boolean;
 }
 
@@ -77,6 +70,7 @@ export interface ReportRow {
   target: string;
   reason: "spam" | "fraud" | "abuse" | "other";
   status: ReportStatus;
+  canHideReview?: boolean;
   comment: string;
   createdOn: string;
 }
@@ -102,23 +96,34 @@ export interface ClientRequestRow {
   createdOn: string;
 }
 
-export interface InvoiceRow {
+export interface MasterRow {
   id: string;
-  userName: string;
-  provider: "smartpay" | "alif" | "dcnext" | "eskhata";
-  amount: string;
-  status: InvoiceStatus;
-  paidOn: string | null;
+  name: string;
+  /** Модератору телефон не приходит. */
+  phone: string;
+  city: string;
+  services: string[];
+  experienceYears: number;
+  bio: string;
+  status: MasterStatus;
+  reason: string | null;
+  createdOn: string;
 }
 
-export interface LedgerRow {
+export interface PurchaseRow {
   id: string;
   userName: string;
-  type: LedgerType;
-  amount: string;
-  balanceType: "real" | "bonus";
-  balanceAfter: string;
-  description: string;
+  phone: string;
+  kind: PurchaseKind;
+  planCode: string | null;
+  specialistName: string | null;
+  /** null — цену компании ещё не назначили. */
+  amount: string | null;
+  responses: number | null;
+  periodDays: number | null;
+  comment: string;
+  status: PurchaseStatus;
+  reason: string | null;
   createdOn: string;
 }
 
@@ -136,7 +141,12 @@ export type AdminActionCode =
   | "report.resolve"
   | "report.dismiss"
   | "lead.contacted"
-  | "request.contacted";
+  | "request.contacted"
+  | "master.approve"
+  | "master.decline"
+  | "purchase.paid"
+  | "purchase.reject"
+  | "review.hide";
 
 export type AdminActionTargetType =
   | "user"
@@ -145,7 +155,9 @@ export type AdminActionTargetType =
   | "verification"
   | "report"
   | "lead"
-  | "request";
+  | "request"
+  | "purchase"
+  | "review";
 
 export interface AdminActionRow {
   id: string;
@@ -168,14 +180,15 @@ export interface AdminData {
   verifications: KycRow[];
   reports: ReportRow[];
   leads: LeadRow[];
-  /** Необязательно: бэкенд до этой версии ключ не присылает. */
+  /** Необязательно: бэкенд до этой версии ключей не присылает. */
   requests?: ClientRequestRow[];
-  invoices: InvoiceRow[];
-  ledger: LedgerRow[];
+  masters?: MasterRow[];
+  purchases?: PurchaseRow[];
 }
 
 export interface DeskStats {
   ordersToday: number;
-  topupsToday: string;
+  /** Прежний бэкенд ключа не присылает. */
+  paidToday?: string;
   openReports: number;
 }

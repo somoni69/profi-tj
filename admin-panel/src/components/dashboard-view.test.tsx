@@ -7,7 +7,7 @@ async function load(role: "admin" | "moderator") {
   const lead = (id: string) => ({ id, name: `Лид ${id}`, phone: "", city: "", category: "", status: "new", createdOn: "2026-12-23" });
   const data = {
     role,
-    stats: { pendingKyc: 1, ordersToday: 2, topupsToday: "50.00", openReports: 0 },
+    stats: { pendingKyc: 1, ordersToday: 2, paidToday: "50.00", openReports: 0 },
     users: [],
     categories: [],
     orders: [],
@@ -17,8 +17,8 @@ async function load(role: "admin" | "moderator") {
     reports: [],
     leads: [lead("1"), lead("2")],
     requests: [{ id: "r1", phone: "+992901234567", description: "Течёт кран", city: "Душанбе", category: "Сантехники", status: "new", createdOn: "2026-12-23" }],
-    invoices: [],
-    ledger: [],
+    masters: [],
+    purchases: [],
     totals: { leads: 70 },
   };
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data })));

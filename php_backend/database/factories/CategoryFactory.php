@@ -29,8 +29,6 @@ class CategoryFactory extends Factory
             'name_ru' => fake()->words(2, true),
             'name_tg' => fake()->words(2, true),
             'icon_svg' => null,
-            'lead_price_tjs' => fake()->randomElement(['3.00', '4.00', '5.00', '6.00', '7.00', '8.00']),
-            'contact_open_price_tjs' => '10.00',
             'sort_order' => 0,
             'is_active' => true,
         ];

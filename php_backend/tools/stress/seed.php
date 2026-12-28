@@ -6,28 +6,30 @@ declare(strict_types=1);
 | Данные для стресс-теста (.github/workflows/stress.yml).
 |
 | Использование:
-|   php tools/stress/seed.php seed <users.json>  — пользователи, услуги, деньги, токены;
+|   php tools/stress/seed.php seed <users.json>  — пользователи, услуги, отклики, токены;
 |   php tools/stress/seed.php verify             — сверка таблиц (только SELECT), JSON в stdout.
 |
-| Деньги зачисляются только через WalletService (creditTopup): баланс и ledger
-| пишет он сам, бонус не начисляется. Скрипт отказывается работать где-либо,
+| Отклики начисляются только через ResponseLedger: остаток и историю пишет
+| он сам. Скрипт отказывается работать где-либо,
 | кроме раннера GitHub Actions и его локальной базы profi_stress.
 */
 
 use App\Enums\PriceUnit;
+use App\Enums\PurchaseKind;
+use App\Enums\PurchaseStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Support\Money;
+use App\Modules\Billing\Models\Purchase;
+use App\Modules\Billing\Services\ResponseLedger;
 use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Specialist\Models\SpecialistService;
+use App\Modules\Specialist\Services\SpecialistApprovalService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 
@@ -63,26 +65,25 @@ if ($mode === 'seed') {
         $fail('В базе уже есть пользователи: стресс-тесту нужна чистая база.');
     }
 
-    $wallets = $app->make(WalletServiceInterface::class);
+    $ledger = $app->make(ResponseLedger::class);
+    $approvals = $app->make(SpecialistApprovalService::class);
     $accounts = $app->make(AccountService::class);
 
     $city = City::query()->where('slug', 'dushanbe')->firstOrFail();
-    // Конечная категория: у корневой нет своих цен, заказ в ней создать нельзя.
+    // Конечная категория: в корневой отклики не принимаются.
     $category = Category::query()->where('slug', 'santekhniki')->firstOrFail();
-    $pricing = $app->make(CatalogReader::class)->pricing($category->id);
 
-    if ($pricing === null || $pricing->leadPriceTjs === $pricing->contactOpenPriceTjs) {
-        // По сумме тест отличает списание за отклик от списания за контакт.
-        $fail('Нужна активная подкатегория с разными ценами отклика и контакта.');
+    if (! $app->make(CatalogReader::class)->acceptsOrders($category->id)) {
+        $fail('Нужна активная подкатегория.');
     }
 
     $number = 0;
 
-    // Тот же путь, что у входа по коду: пользователь, кошелёк, токен «api».
-    $createUser = function (string $name) use (&$number, $city, $wallets): User {
+    // Тот же путь, что у входа по коду: пользователь и токен «api».
+    $createUser = function (string $name) use (&$number, $city): User {
         $number++;
 
-        $user = User::query()->create([
+        return User::query()->create([
             'phone' => '+992'.(900000000 + $number),
             'name' => $name,
             'city_id' => $city->id,
@@ -91,10 +92,6 @@ if ($mode === 'seed') {
             'is_specialist_activated' => false,
             'locale' => $number % 2 === 0 ? 'tg' : 'ru',
         ]);
-
-        $wallets->createWallet($user);
-
-        return $user;
     };
 
     $credentials = fn (User $user): array => [
@@ -102,7 +99,7 @@ if ($mode === 'seed') {
         'token' => $user->createToken('api', ['api'])->plainTextToken,
     ];
 
-    $createMaster = function (string $name, string $amountTjs) use ($createUser, $credentials, $accounts, $wallets, $category): array {
+    $createMaster = function (string $name, int $responses) use ($createUser, $credentials, $accounts, $approvals, $ledger, $category): array {
         $user = $createUser($name);
 
         // Активация создаёт анкету мастера (событие SpecialistActivated).
@@ -115,7 +112,15 @@ if ($mode === 'seed') {
             'price_unit' => PriceUnit::Project,
         ]);
 
-        $wallets->creditTopup($user, $amountTjs, (string) Str::uuid7(), 'stress');
+        $approvals->approve($user->id);
+
+        $purchase = Purchase::query()->create([
+            'user_id' => $user->id,
+            'kind' => PurchaseKind::Responses,
+            'responses' => $responses,
+            'status' => PurchaseStatus::Paid,
+        ]);
+        $ledger->addForPurchase($user->id, $responses, $purchase->id);
 
         return $credentials($user);
     };
@@ -129,20 +134,17 @@ if ($mode === 'seed') {
     $masters = [];
 
     for ($i = 1; $i <= 50; $i++) {
-        $masters[] = $createMaster("Мастер {$i}", '1000.00');
+        $masters[] = $createMaster("Мастер {$i}", 1000);
     }
 
     $data = [
         'category_id' => $category->id,
         'city_id' => $city->id,
-        'lead_price_tjs' => $pricing->leadPriceTjs,
-        'contact_price_tjs' => $pricing->contactOpenPriceTjs,
         'clients' => $clients,
         // Отдельный клиент для повторов POST /orders: у него считаются все заказы.
         'order_client' => $credentials($createUser('Клиент повторов')),
         'masters' => $masters,
-        // Денег ровно на три отклика.
-        'poor_master' => $createMaster('Мастер без денег', Money::format(Money::toCents($pricing->leadPriceTjs) * 3)),
+        'poor_master' => $createMaster('Мастер с тремя откликами', 3),
     ];
 
     if (file_put_contents($path, json_encode($data, JSON_THROW_ON_ERROR)) === false) {
@@ -162,23 +164,17 @@ if ($mode !== 'verify') {
 
 // Каждый запрос возвращает id нарушителей; пустой ответ — инвариант соблюдён.
 $queries = [
-    'баланс кошелька равен сумме ledger по balance_type' => <<<'SQL'
-        SELECT w.user_id AS id
-        FROM wallets w
-        LEFT JOIN (
-            SELECT user_id,
-                SUM(amount_tjs) FILTER (WHERE balance_type = 'real') AS real_sum,
-                SUM(amount_tjs) FILTER (WHERE balance_type = 'bonus') AS bonus_sum
-            FROM wallet_transactions
-            GROUP BY user_id
-        ) l ON l.user_id = w.user_id
-        WHERE w.balance_tjs <> COALESCE(l.real_sum, 0)
-            OR w.bonus_balance_tjs <> COALESCE(l.bonus_sum, 0)
+    'остаток откликов равен сумме истории' => <<<'SQL'
+        SELECT a.user_id AS id
+        FROM response_accounts a
+        LEFT JOIN response_entries e ON e.user_id = a.user_id
+        GROUP BY a.user_id, a.responses_left
+        HAVING a.responses_left <> COALESCE(SUM(e.delta), 0)
         SQL,
-    'нет отрицательных балансов' => <<<'SQL'
-        SELECT user_id AS id FROM wallets WHERE balance_tjs < 0 OR bonus_balance_tjs < 0
+    'нет отрицательных остатков' => <<<'SQL'
+        SELECT user_id AS id FROM response_accounts WHERE responses_left < 0
         UNION ALL
-        SELECT id FROM wallet_transactions WHERE balance_after_tjs < 0
+        SELECT id FROM response_entries WHERE balance_after < 0
         SQL,
     'bids_count равен числу откликов' => <<<'SQL'
         SELECT o.id
@@ -188,41 +184,11 @@ $queries = [
         HAVING o.bids_count <> COUNT(b.id)
         SQL,
     'за каждый отклик одно списание, лишних списаний нет' => <<<'SQL'
-        SELECT COALESCE(b.id, c.order_id) AS id
+        SELECT COALESCE(b.id, c.id) AS id
         FROM order_bids b
-        FULL JOIN (
-            SELECT user_id, reference_id AS order_id, SUM(amount_tjs) AS total
-            FROM wallet_transactions
-            WHERE type = 'bid_charge' AND reference_type = 'order_bid'
-            GROUP BY user_id, reference_id
-        ) c ON c.user_id = b.specialist_id AND c.order_id = b.order_id
-        WHERE b.id IS NULL OR c.order_id IS NULL OR c.total <> -b.paid_amount_tjs
-        SQL,
-    'возврат есть ровно у откликов в статусе refunded' => <<<'SQL'
-        SELECT b.id
-        FROM order_bids b
-        LEFT JOIN (
-            SELECT reference_id AS bid_id, SUM(amount_tjs) AS total
-            FROM wallet_transactions
-            WHERE type = 'bid_refund' AND reference_type = 'order_bid'
-            GROUP BY reference_id
-        ) r ON r.bid_id = b.id
-        WHERE (b.status = 'refunded' AND COALESCE(r.total, 0) <> b.paid_amount_tjs)
-            OR (b.status <> 'refunded' AND r.total IS NOT NULL)
-        SQL,
-    'контакт оплачен ровно у откликов с открытым контактом' => <<<'SQL'
-        SELECT b.id
-        FROM order_bids b
-        JOIN orders o ON o.id = b.order_id
-        JOIN categories k ON k.id = o.category_id
-        LEFT JOIN (
-            SELECT reference_id AS bid_id, SUM(amount_tjs) AS total
-            FROM wallet_transactions
-            WHERE type = 'bid_charge' AND reference_type = 'contact_open'
-            GROUP BY reference_id
-        ) c ON c.bid_id = b.id
-        WHERE (b.status IN ('contacts_exchanged', 'accepted') AND COALESCE(c.total, 0) <> -k.contact_open_price_tjs)
-            OR (b.status NOT IN ('contacts_exchanged', 'accepted') AND c.total IS NOT NULL)
+        FULL JOIN (SELECT * FROM response_entries WHERE order_id IS NOT NULL) c
+            ON c.user_id = b.specialist_id AND c.order_id = b.order_id
+        WHERE b.id IS NULL OR c.id IS NULL OR c.delta <> -1
         SQL,
     'выбранный мастер один и совпадает с принятым откликом' => <<<'SQL'
         SELECT o.id
@@ -233,12 +199,6 @@ $queries = [
             OR COALESCE(BOOL_OR(a.specialist_id <> o.chosen_specialist_id), false)
             OR (o.status = 'in_progress' AND o.chosen_specialist_id IS NULL)
             OR (o.status = 'published' AND o.chosen_specialist_id IS NOT NULL)
-        SQL,
-    'в отменённых заказах нет невозвращённых откликов' => <<<'SQL'
-        SELECT b.id
-        FROM order_bids b
-        JOIN orders o ON o.id = b.order_id
-        WHERE o.status = 'cancelled' AND b.status IN ('sent', 'viewed_by_client', 'rejected')
         SQL,
     'у каждого отклика есть чат' => <<<'SQL'
         SELECT b.id

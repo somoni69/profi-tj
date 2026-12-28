@@ -12,7 +12,6 @@ use App\Modules\Auth\Http\Requests\VerifyOtpRequest;
 use App\Modules\Auth\Http\Resources\UserResource;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\OtpService;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -32,7 +31,7 @@ class AuthController
         return response()->json(['data' => $result->toArray()], 202);
     }
 
-    public function verifyOtp(VerifyOtpRequest $request, WalletServiceInterface $wallets): JsonResponse
+    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
     {
         $phone = $request->validated('phone');
 
@@ -54,9 +53,6 @@ class AuthController
         if ($user->status !== UserStatus::Active) {
             throw new AccountBlockedException;
         }
-
-        // Идемпотентно: кошелёк создаётся один раз (реализация агента C).
-        $wallets->createWallet($user);
 
         // Без «*»: иначе токен приложения проходит и в JSON-админку.
         $token = $user->createToken('api', ['api'])->plainTextToken;

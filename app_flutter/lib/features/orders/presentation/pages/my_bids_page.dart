@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/di/injection.dart';
-import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
@@ -64,14 +63,14 @@ class _MyBidsListState extends State<_MyBidsList> {
     context.read<MyBidsCubit>().refreshOnReturn(force: changed);
   }
 
-  /// Что означает статус для мастера и его денег.
+  /// Что означает статус для мастера и его отклика.
   String _statusHint(AppL10n l10n, Bid bid) => switch (bid.status) {
     BidStatus.sent => l10n.bidHintSent,
     BidStatus.viewedByClient => l10n.bidHintViewed,
     BidStatus.contactsExchanged => l10n.bidHintContacts,
     BidStatus.accepted => l10n.bidHintAccepted,
-    BidStatus.rejected => l10n.bidHintRejected(formatSomoni(bid.paidAmount)),
-    BidStatus.refunded => l10n.bidHintRefunded(formatSomoni(bid.paidAmount)),
+    BidStatus.rejected => l10n.bidHintRejected,
+    BidStatus.refunded => l10n.bidHintRefunded,
   };
 
   @override
@@ -213,7 +212,6 @@ class _MyBidsListState extends State<_MyBidsList> {
                         runSpacing: 4,
                         children: [
                           for (final part in [
-                            l10n.bidPaid(formatSomoni(bid.paidAmount)),
                             if (bid.proposedPrice != null)
                               l10n.proposedPrice(
                                 formatSomoni(bid.proposedPrice!),

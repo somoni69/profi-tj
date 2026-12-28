@@ -9,7 +9,6 @@ use App\Modules\Auth\Services\AccountService;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
-use Tests\Feature\Auth\Support\FakeWalletService;
 
 /*
 | Слушатели AccountDeleted идут подряд. Упавший слушатель не должен ни вернуть
@@ -18,7 +17,6 @@ use Tests\Feature\Auth\Support\FakeWalletService;
 
 it('confirms the deletion and queues a retry when a listener fails', function (): void {
     Queue::fake();
-    FakeWalletService::bind();
     Event::listen(AccountDeleted::class, function (AccountDeleted $event): void {
         throw new RuntimeException('listener down');
     });
@@ -39,15 +37,12 @@ it('confirms the deletion and queues a retry when a listener fails', function ()
 
 it('does not queue a retry when every listener succeeds', function (): void {
     Queue::fake();
-    FakeWalletService::bind();
-
     app(AccountService::class)->deleteAccount(User::factory()->create());
 
     Queue::assertNotPushed(FinishAccountDeletionJob::class);
 });
 
 it('delivers the event again to the listener that failed', function (): void {
-    FakeWalletService::bind();
     $calls = 0;
 
     Event::listen(AccountDeleted::class, function (AccountDeleted $event) use (&$calls): void {
@@ -65,7 +60,6 @@ it('delivers the event again to the listener that failed', function (): void {
 });
 
 it('confirms the deletion even when the retry fails too', function (): void {
-    FakeWalletService::bind();
     Event::listen(AccountDeleted::class, function (AccountDeleted $event): void {
         throw new RuntimeException('listener down');
     });

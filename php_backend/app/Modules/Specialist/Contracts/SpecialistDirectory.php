@@ -34,5 +34,10 @@ interface SpecialistDirectory
      */
     public function serviceCategoryIds(string $userId): array;
 
+    /**
+     * Анкета одобрена и мастер активен: его видят клиенты, он может откликаться.
+     */
+    public function isPublished(string $userId): bool;
+
     public function incrementCompletedOrders(string $userId): void;
 }

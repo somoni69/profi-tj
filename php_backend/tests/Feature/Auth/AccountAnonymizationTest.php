@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\OrderStatus;
-use App\Enums\WalletTransactionType;
+use App\Enums\PurchaseStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Wallet;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Modules\Orders\Models\Order;
@@ -17,11 +16,11 @@ use Laravel\Sanctum\Sanctum;
 
 /*
 | H9 (аудит 27.11.2026): DELETE /auth/account обезличивает UGC
-| (заказы, отзывы, чаты) и закрывает кошелёк через ledger —
+| (заказы, отзывы, чаты) и закрывает открытые заявки на оплату —
 | api-contract.md:16, Guideline 5.1.1.
 */
 
-it('anonymizes orders, reviews, chat messages and closes the wallet on account deletion', function (): void {
+it('anonymizes orders, reviews, chat messages and closes pending purchases on account deletion', function (): void {
     Storage::fake('public_media');
 
     $client = User::factory()->create();
@@ -46,11 +45,7 @@ it('anonymizes orders, reviews, chat messages and closes the wallet on account d
         'body' => 'Звоните +992901234567',
     ]);
 
-    Wallet::factory()->create([
-        'user_id' => $client->id,
-        'balance_tjs' => '50.00',
-        'bonus_balance_tjs' => '100.00',
-    ]);
+    $purchase = Purchase::factory()->create(['user_id' => $client->id, 'comment' => 'Карта на 4821']);
 
     Sanctum::actingAs($client);
 
@@ -71,20 +66,8 @@ it('anonymizes orders, reviews, chat messages and closes the wallet on account d
 
     expect($message->fresh()->body)->toBe('[сообщение удалено]');
 
-    $wallet = Wallet::query()->where('user_id', $client->id)->first();
-    expect($wallet->balance_tjs)->toBe('0.00')
-        ->and($wallet->bonus_balance_tjs)->toBe('0.00');
-
-    // Ledger неизменяем: closure — две строки (bonus списан первым + real).
-    $closure = WalletTransaction::query()
-        ->where('user_id', $client->id)
-        ->where('type', WalletTransactionType::AccountClosure)
-        ->orderBy('created_at')
-        ->get();
-
-    expect($closure)->toHaveCount(2)
-        ->and($closure->first()->amount_tjs)->toBe('-100.00')
-        ->and($closure->last()->amount_tjs)->toBe('-50.00');
+    expect($purchase->fresh()->status)->toBe(PurchaseStatus::Rejected)
+        ->and($purchase->fresh()->comment)->toBeNull();
 });
 
 it('keeps other users UGC intact on account deletion', function (): void {

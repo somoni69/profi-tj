@@ -34,6 +34,7 @@ class Review extends Model
     {
         return [
             'rating' => 'integer',
+            'hidden_at' => 'datetime',
         ];
     }
 

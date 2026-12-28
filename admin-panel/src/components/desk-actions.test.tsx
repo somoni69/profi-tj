@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadDesk, resetDesk } from "@/lib/store";
 import { CategoriesView } from "./categories-view";
 import { LeadsView } from "./leads-view";
+import { MastersView } from "./masters-view";
 import { OrdersView } from "./orders-view";
+import { PurchasesView } from "./purchases-view";
 import { ReportsView } from "./reports-view";
 import { RequestsView } from "./requests-view";
 import { UsersView } from "./users-view";
@@ -14,10 +16,12 @@ import { VerificationsView } from "./verifications-view";
 const PHONE = "+992900000001";
 const rows = {
   users: [{ id: "u1", name: "", phone: PHONE, role: "client", status: "active", city: "Душанбе", verified: false, isAdmin: false, panel: false }],
-  categories: [{ id: "c1", nameRu: "Сантехника", nameTg: "Сантехника", slug: "plumbing", leadPrice: "5.00", contactPrice: "10.00", active: true }],
+  categories: [{ id: "c1", nameRu: "Сантехника", nameTg: "Сантехника", slug: "plumbing", active: true }],
   orders: [{ id: "o1", title: "Кран", clientName: "Мехрона", category: "Сантехника", city: "Душанбе", status: "published", budget: null, createdOn: "2026-12-28" }],
   verifications: [{ id: "v1", userName: "Фаррух", phone: PHONE, instagram: "farrukh.usto", telegram: "farrukh_usto", status: "approved", submittedOn: "2026-12-28", reason: null }],
   reports: [{ id: "p1", target: "Мастер Образцов", reason: "fraud", status: "pending", comment: "Просит предоплату", createdOn: "2026-12-28" }],
+  masters: [{ id: "m1", name: "Далер", phone: PHONE, city: "Душанбе", services: ["Сантехники"], experienceYears: 5, bio: "Чиню краны", status: "pending", reason: null, createdOn: "2026-12-28" }],
+  purchases: [{ id: "b1", userName: "Нигина", phone: PHONE, kind: "chat", planCode: null, specialistName: "Далер", amount: "5.00", responses: null, periodDays: null, comment: "", status: "pending", reason: null, createdOn: "2026-12-28" }],
   leads: [{ id: "l1", name: "Рустам", phone: PHONE, city: "dushanbe", category: "plumbing", status: "new", createdOn: "2026-12-28" }],
   requests: [{ id: "r1", phone: PHONE, description: "Течёт кран", city: "Душанбе", category: "Сантехника", status: "new", createdOn: "2026-12-28" }],
 };
@@ -42,8 +46,8 @@ beforeEach(async () => {
     return Response.json({
       data: {
         role,
-        stats: { ordersToday: 1, topupsToday: "0.00", openReports: 1 },
-        ...rows, invoices: [], ledger: [],
+        stats: { ordersToday: 1, paidToday: "0.00", openReports: 1 },
+        ...rows,
         totals: { reports: 120 },
       },
     });
@@ -60,6 +64,8 @@ describe("действия, которые нельзя вернуть, спра
   const cases: Array<[string, ReactElement, string, string, string]> = [
     ["решить жалобу", <ReportsView key="1" />, "Решить", "Мастер Образцов", "POST /api/desk/reports/p1/resolve {}"],
     ["отклонить жалобу", <ReportsView key="2" />, "Отклонить", "Мастер Образцов", "POST /api/desk/reports/p1/dismiss {}"],
+    ["одобрить мастера", <MastersView key="8" />, "Одобрить", "Далер", "POST /api/desk/masters/m1/approve {}"],
+    ["подтвердить оплату", <PurchasesView key="9" />, "Оплачено", "Нигина", "POST /api/desk/purchases/b1/paid {}"],
     ["отметить заявку", <RequestsView key="3" />, "Связались", PHONE, "POST /api/desk/requests/r1/contacted {}"],
     ["отметить лид", <LeadsView key="4" />, "Связались", "Рустам", "POST /api/desk/leads/l1/contacted {}"],
     ["скрыть категорию", <CategoriesView key="5" />, "Скрыть", "Сантехника", 'PATCH /api/desk/categories/c1 {"active":false}'],

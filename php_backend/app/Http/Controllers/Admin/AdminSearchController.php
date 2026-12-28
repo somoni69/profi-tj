@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
-use App\Modules\Billing\Models\WalletTransaction;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
@@ -181,44 +180,43 @@ class AdminSearchController
     }
 
     /**
-     * GET /api/v1/admin/invoices — только admin. Номер платежа у банка —
-     * чтобы найти счёт по обращению в поддержку.
+     * GET /api/v1/admin/masters — admin и moderator. По телефону ищет и видит
+     * его только admin.
      */
-    public function invoices(Request $request): JsonResponse
+    public function masters(Request $request): JsonResponse
     {
-        $query = PaymentInvoice::query()->with('user');
+        $query = AdminDeskController::masterQuery();
         $term = $this->term($request);
+        $admin = $request->user()->isAdmin();
 
         if ($term !== null) {
-            $query->where(fn (Builder $match) => $match
-                ->whereLike('provider_invoice_id', $this->like($term), caseSensitive: false)
-                ->orWhereLike('provider', $this->like($term), caseSensitive: false)
-                ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
+            $query->whereHas('user', fn (Builder $user) => $admin
+                ? $this->matchPerson($user, $term)
+                : $user->whereLike('name', $this->like($term), caseSensitive: false));
         }
 
-        return $this->respond(
-            $query->latest()->orderByDesc('id')->paginate(self::PER_PAGE),
-            fn (PaymentInvoice $row): array => AdminDeskController::invoiceRow($row),
-        );
+        $page = $query->paginate(self::PER_PAGE);
+
+        return $this->respondRows($page, AdminDeskController::masterRows($page->getCollection(), $admin));
     }
 
     /**
-     * GET /api/v1/admin/ledger — только admin.
+     * GET /api/v1/admin/purchases — только admin.
      */
-    public function ledger(Request $request): JsonResponse
+    public function purchases(Request $request): JsonResponse
     {
-        $query = WalletTransaction::query()->with('user');
+        $query = Purchase::query()->with(['user', 'specialist']);
         $term = $this->term($request);
 
         if ($term !== null) {
             $query->where(fn (Builder $match) => $match
-                ->whereLike('description', $this->like($term), caseSensitive: false)
+                ->whereLike('comment', $this->like($term), caseSensitive: false)
                 ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
         }
 
         return $this->respond(
-            $query->latest()->orderByDesc('id')->paginate(self::PER_PAGE),
-            fn (WalletTransaction $row): array => AdminDeskController::ledgerRow($row),
+            AdminDeskController::waitingFirst($query, 'pending')->paginate(self::PER_PAGE),
+            fn (Purchase $row): array => AdminDeskController::purchaseRow($row),
         );
     }
 

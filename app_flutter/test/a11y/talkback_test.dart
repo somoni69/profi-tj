@@ -98,7 +98,6 @@ void main() {
                 ),
                 proposedPrice: 80,
                 message: 'Приеду сегодня',
-                paidAmount: 5,
                 createdAt: DateTime(2026, 12, 20),
               ),
               onOpenProfile: () {},

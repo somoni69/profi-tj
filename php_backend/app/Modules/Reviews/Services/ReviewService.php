@@ -9,7 +9,9 @@ use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Modules\Auth\Models\User;
 use App\Modules\Orders\Contracts\CompletedOrderLookup;
+use App\Modules\Reviews\Contracts\ReviewWriter;
 use App\Modules\Reviews\Events\ReviewCreated;
+use App\Modules\Reviews\Jobs\RecalculateSpecialistRating;
 use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Отзывы по завершённым заказам + UGC-жалобы (wave-2, агент H).
  */
-class ReviewService
+class ReviewService implements ReviewWriter
 {
     public function __construct(private readonly CompletedOrderLookup $orders) {}
 
@@ -78,6 +80,21 @@ class ReviewService
         ReviewCreated::dispatch($review);
 
         return $review;
+    }
+
+    /**
+     * Скрыть отзыв: он пропадает из анкеты и больше не влияет на рейтинг.
+     * false — уже скрыт.
+     */
+    public function hide(Review $review): bool
+    {
+        $hidden = Review::query()->whereKey($review->id)->whereNull('hidden_at')->update(['hidden_at' => now()]) === 1;
+
+        if ($hidden) {
+            RecalculateSpecialistRating::dispatch($review->specialist_id)->afterCommit();
+        }
+
+        return $hidden;
     }
 
     /**

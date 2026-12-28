@@ -4,12 +4,12 @@ import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
+import 'package:profi_tj/features/purchases/domain/entities.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'demo_data.dart';
 
 /// Мутабельное in-memory состояние demo-режима: имитирует бэкенд
-/// (ledger с бонусным списанием первым, отклики, чаты, соцсети мастера).
+/// (счётчик откликов, отклики, чаты, соцсети мастера).
 class DemoStore {
   final List<Category> categories = DemoData.categories;
   final List<City> cities = DemoData.cities;
@@ -20,7 +20,6 @@ class DemoStore {
   late List<SpecialistProfile> specialists = DemoData.specialists();
   late List<Order> orders = DemoData.orders();
   late List<Bid> bids = _buildBids();
-  late List<WalletTransaction> transactions = DemoData.transactions();
   late List<ChatThread> threads = DemoData.chatThreads();
   late Map<String, List<ChatMessage>> messages = DemoData.chatMessages();
 
@@ -32,15 +31,11 @@ class DemoStore {
             b,
       ];
 
-  double balance = 50;
-  double bonusBalance = 0;
+  int responsesLeft = 10;
+  List<Purchase> purchases = [];
   SocialLinks socials = const SocialLinks();
   SpecialistProfile? mySpecialistProfile;
   final List<Map<String, String>> reports = [];
-
-  /// Какой баланс списан за отклик (для возврата).
-  /// Split списания за отклик (bonus/real) для возврата на те же балансы.
-  final Map<String, ({double bonus, double real})> bidChargeSplit = {};
 
   int _seq = 1000;
   String _nextId(String prefix) => '$prefix-${_seq++}';
@@ -82,7 +77,7 @@ class DemoStore {
   List<Order> myOrders() {
     final uid = currentUser?.id;
     if (uid == null) throw const UnauthorizedFailure();
-    return orders.where((o) => o.clientId == uid).map(_withContactPrice).toList()
+    return orders.where((o) => o.clientId == uid).toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
@@ -100,20 +95,12 @@ class DemoStore {
         if (!ids.contains(o.categoryId)) return false;
       }
       return true;
-    }).map(_withContactPrice).toList()
+    }).toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
-  Order orderById(String id) => _withContactPrice(
-      orders.firstWhere((o) => o.id == id, orElse: () => throw const NotFoundFailure()));
-
-  /// contact_open_price_tjs из дерева каталога (как lead_price в remote-режиме).
-  Order _withContactPrice(Order order) {
-    final match = flattenCategories(categories).where((c) => c.id == order.categoryId);
-    return match.isEmpty
-        ? order
-        : order.copyWith(categoryContactOpenPrice: match.first.contactOpenPrice);
-  }
+  Order orderById(String id) => orders.firstWhere((o) => o.id == id,
+      orElse: () => throw const NotFoundFailure());
 
   /// Детерминированный demo-номер мастера (+99290XXXXXXX).
   String _demoPhoneFor(String id) {
@@ -154,8 +141,6 @@ class DemoStore {
       categoryId: cat.id,
       categoryNameRu: cat.nameRu,
       categoryNameTg: cat.nameTg,
-      categoryLeadPrice: cat.leadPrice,
-      categoryContactOpenPrice: cat.contactOpenPrice,
       cityId: city.id,
       cityNameRu: city.nameRu,
       cityNameTg: city.nameTg,
@@ -177,7 +162,7 @@ class DemoStore {
     return order;
   }
 
-  /// Ledger demo: бонус списывается первым, при нехватке — 402.
+  /// Один отклик из пакета, без откликов — 402.
   Bid createBid(String orderId, {double? proposedPrice, required String message}) {
     final user = currentUser;
     if (user == null) throw const UnauthorizedFailure();
@@ -185,21 +170,8 @@ class DemoStore {
     if (bids.any((b) => b.orderId == orderId && b.specialist?.id == user.id)) {
       throw const ValidationFailure(message: 'duplicate bid');
     }
-    final lead = order.categoryLeadPrice;
-    if (bonusBalance + balance < lead) throw const InsufficientBalanceFailure();
-    // Бонус списывается первым, остаток — с real (как в backend ledger).
-    final fromBonus = bonusBalance < lead ? bonusBalance : lead;
-    final fromReal = lead - fromBonus;
-    bonusBalance -= fromBonus;
-    balance -= fromReal;
-    if (fromBonus > 0) {
-      _addTx(TransactionType.bidCharge, -fromBonus, 'bonus', bonusBalance,
-          'Отклик на заказ: ${order.title}');
-    }
-    if (fromReal > 0) {
-      _addTx(TransactionType.bidCharge, -fromReal, 'real', balance,
-          'Отклик на заказ: ${order.title}');
-    }
+    if (responsesLeft < 1) throw const PaymentRequiredFailure();
+    responsesLeft--;
     final bid = Bid(
       id: _nextId('bid'),
       orderId: orderId,
@@ -207,11 +179,9 @@ class DemoStore {
       specialist: _cardForUser(user),
       proposedPrice: proposedPrice,
       message: message,
-      paidAmount: lead,
       createdAt: DateTime.now(),
     );
     bids = [bid, ...bids];
-    bidChargeSplit[bid.id] = (bonus: fromBonus, real: fromReal);
     _replaceOrder(order.copyWith(bidsCount: order.bidsCount + 1));
     _ensureThread(orderId: order.id, orderTitle: order.title,
         interlocutorId: user.id, interlocutorName: user.name ?? '');
@@ -292,7 +262,7 @@ class DemoStore {
     return updated;
   }
 
-  Order complete(String orderId) {
+  Order complete(String orderId, {required int rating, String? comment}) {
     final order = orderById(orderId);
     final updated = order.copyWith(status: OrderStatus.completed);
     _replaceOrder(updated);
@@ -308,44 +278,16 @@ class DemoStore {
             s,
       ];
     }
-    return updated;
+    leaveReview(orderId, rating: rating, comment: comment);
+    return orderById(orderId);
   }
 
-  /// Отмена: возврат откликов, по которым не открыты контакты (48ч правило).
+  /// Отмена: потраченные отклики не возвращаются.
   Order cancel(String orderId) {
     final order = orderById(orderId);
-    for (final b in bids.where((b) => b.orderId == orderId)) {
-      if (b.status == BidStatus.sent || b.status == BidStatus.viewedByClient) {
-        _refundBid(b);
-      }
-    }
     final updated = order.copyWith(status: OrderStatus.cancelled);
     _replaceOrder(updated);
     return updated;
-  }
-
-  void _refundBid(Bid bid) {
-    // Demo-кошелёк моделирует только текущего пользователя: на его баланс
-    // возвращаются лишь его собственные отклики (чужие — не кредитуют).
-    if (bid.specialist?.id == currentUser?.id) {
-      final split = bidChargeSplit[bid.id];
-      final toBonus = split?.bonus ?? bid.paidAmount;
-      final toReal = split?.real ?? 0;
-      if (toBonus > 0) {
-        bonusBalance += toBonus;
-        _addTx(TransactionType.bidRefund, toBonus, 'bonus', bonusBalance,
-            'Возврат за отклик: ${bid.orderTitle ?? ''}');
-      }
-      if (toReal > 0) {
-        balance += toReal;
-        _addTx(TransactionType.bidRefund, toReal, 'real', balance,
-            'Возврат за отклик: ${bid.orderTitle ?? ''}');
-      }
-    }
-    bids = [
-      for (final b in bids)
-        if (b.id == bid.id) b.copyWith(status: BidStatus.refunded) else b,
-    ];
   }
 
   void leaveReview(String orderId, {required int rating, String? comment}) {
@@ -384,30 +326,6 @@ class DemoStore {
     final profile = mySpecialistProfile;
     if (profile != null) return profile.card.copyWith(name: user.name ?? profile.card.name);
     return SpecialistCard(id: user.id, name: user.name ?? '', cityId: user.cityId);
-  }
-
-  // ---------- Wallet ----------
-
-  Wallet wallet() => Wallet(
-        balance: balance,
-        bonusBalance: bonusBalance,
-        transactions: transactions,
-      );
-
-  void _addTx(TransactionType type, double amount, String balanceType,
-      double balanceAfter, String description) {
-    transactions = [
-      WalletTransaction(
-        id: _nextId('tx'),
-        type: type,
-        amount: amount,
-        balanceType: balanceType,
-        balanceAfter: balanceAfter,
-        description: description,
-        createdAt: DateTime.now(),
-      ),
-      ...transactions,
-    ];
   }
 
   // ---------- Specialist profile ----------

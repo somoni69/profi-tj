@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\Wallet;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\IdempotencyRecord;
@@ -13,7 +11,6 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
@@ -25,10 +22,7 @@ beforeEach(function (): void {
     Queue::fake();
     Storage::fake('public_media');
 
-    $this->category = Category::factory()->create([
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '10.00',
-    ]);
+    $this->category = Category::factory()->create();
     $this->city = City::factory()->create();
 });
 
@@ -76,7 +70,7 @@ it('erases the phone of a deleted master from responses saved for clients', func
     $bids = [];
 
     foreach ([$master, $otherMaster] as $index => $bidder) {
-        app(WalletServiceInterface::class)->creditTopup($bidder, '100.00', (string) Str::uuid7(), 'test');
+        CreatesMasters::giveResponses($bidder, 10);
         $bids[$index] = OrderBid::factory()->create(['order_id' => $order->id, 'specialist_id' => $bidder->id]);
 
         $this->actingAs($client, 'sanctum')
@@ -103,5 +97,5 @@ it('erases the phone of a deleted master from responses saved for clients', func
         ->assertOk()
         ->assertJsonPath('data.specialist_phone', null);
 
-    expect(Wallet::query()->where('user_id', $otherMaster->id)->value('balance_tjs'))->toEqual('90.00');
+    expect(CreatesMasters::responsesLeft($otherMaster))->toBe(10);
 });

@@ -1,3 +1,4 @@
+import '../../../core/errors/failures.dart';
 import '../../../core/network/paged.dart';
 import 'entities.dart';
 
@@ -19,11 +20,9 @@ abstract interface class ChatRepository {
     String? attachmentPath,
   });
 
-  /// Demo: открыть/создать чат с мастером из каталога.
-  /// Remote: чат создаётся сервером после отклика; ищется серверным
-  /// фильтром `GET /chats?specialist_id=`. Если треда нет —
-  /// бросает ChatNotOpenFailure.
-  Future<ChatThread> openWithSpecialist(String specialistId);
+  /// Чат с мастером из анкеты, id чата. Пока чат не оплачен и мастер не
+  /// откликался, сервер отвечает 402 → [PaymentRequiredFailure].
+  Future<String> openWithSpecialist(String specialistId);
 
   /// Тред по заказу для текущего пользователя.
   ///

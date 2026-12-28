@@ -3,30 +3,24 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\WalletServiceInterface;
-use App\Modules\Billing\Models\Wallet;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderBid;
 use App\Modules\Orders\Services\OrderService;
 use App\Modules\Specialist\Models\SpecialistService;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| Категорию отключили, когда заказ уже живёт: клиент доводит его до конца по
-| обычной цене контакта, а новые отклики закрыты.
+| Категорию отключили, когда заказ уже живёт: клиент доводит его до
+| конца, а новые отклики закрыты.
 */
 
 beforeEach(function (): void {
     Queue::fake();
 
     $this->client = User::factory()->create();
-    $this->category = Category::factory()->create([
-        'lead_price_tjs' => '5.00',
-        'contact_open_price_tjs' => '10.00',
-    ]);
+    $this->category = Category::factory()->create();
     $this->order = Order::factory()->create([
         'client_id' => $this->client->id,
         'category_id' => $this->category->id,
@@ -35,7 +29,7 @@ beforeEach(function (): void {
     $this->makeMaster = function (): User {
         $master = CreatesMasters::make()->user;
         SpecialistService::factory()->create(['user_id' => $master->id, 'category_id' => $this->category->id]);
-        app(WalletServiceInterface::class)->creditTopup($master, '100.00', (string) Str::uuid7(), 'test');
+        CreatesMasters::giveResponses($master, 10);
 
         return $master;
     };
@@ -52,8 +46,8 @@ it('keeps contacts and choosing available after the category is disabled', funct
         ->assertOk()
         ->assertJsonPath('data.status', $status);
 
-    // 100 − 5 за отклик − 10 за контакт.
-    expect(Wallet::query()->where('user_id', $master->id)->sole()->balance_tjs)->toBe('85.00');
+    // Один отклик за заказ, контакт бесплатный.
+    expect(CreatesMasters::responsesLeft($master))->toBe(9);
 })->with([
     ['choose', 'accepted'],
     ['open-contact', 'contacts_exchanged'],
@@ -68,5 +62,5 @@ it('still rejects new bids in a disabled category', function (): void {
         ->assertStatus(422);
 
     expect(OrderBid::query()->count())->toBe(0)
-        ->and(Wallet::query()->where('user_id', $master->id)->sole()->balance_tjs)->toBe('100.00');
+        ->and(CreatesMasters::responsesLeft($master))->toBe(10);
 });

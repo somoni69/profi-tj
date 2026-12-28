@@ -8,7 +8,6 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AccountService;
 use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
-use Tests\Feature\Auth\Support\FakeWalletService;
 
 /*
 | Идемпотентность удаления аккаунта (аудит B-L8).
@@ -20,8 +19,6 @@ use Tests\Feature\Auth\Support\FakeWalletService;
 
 it('treats a repeated DELETE /auth/account as a no-op', function (): void {
     Event::fake([AccountDeleted::class]);
-    FakeWalletService::bind();
-
     $user = User::factory()->create(['name' => 'Усто Карим']);
     Sanctum::actingAs($user);
 
@@ -44,8 +41,6 @@ it('treats a repeated DELETE /auth/account as a no-op', function (): void {
 
 it('does not re-anonymize or lose data on repeated deleteAccount calls', function (): void {
     Event::fake([AccountDeleted::class]);
-    FakeWalletService::bind();
-
     $user = User::factory()->create();
     $service = app(AccountService::class);
 
@@ -69,8 +64,6 @@ it('does not re-anonymize or lose data on repeated deleteAccount calls', functio
 
 it('revokes the api token, so a repeated request with it is unauthorized', function (): void {
     Event::fake([AccountDeleted::class]);
-    FakeWalletService::bind();
-
     $user = User::factory()->create();
     $token = $user->createToken('api')->plainTextToken;
     $headers = ['Authorization' => 'Bearer '.$token];

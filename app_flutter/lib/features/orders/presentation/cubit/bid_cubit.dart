@@ -13,7 +13,7 @@ class BidState extends Equatable {
     this.message = '',
     this.submitting = false,
     this.sentBid,
-    this.insufficientBalance = false,
+    this.noResponses = false,
     this.alreadySent = false,
     this.priceInvalid = false,
     this.error,
@@ -24,8 +24,8 @@ class BidState extends Equatable {
   final bool submitting;
   final Bid? sentBid;
 
-  /// 402: предложить пополнить кошелёк.
-  final bool insufficientBalance;
+  /// 402: откликов в пакете не осталось.
+  final bool noResponses;
 
   /// Отклик на этот заказ у мастера уже есть: второй раз не списано.
   final bool alreadySent;
@@ -39,7 +39,7 @@ class BidState extends Equatable {
     String? message,
     bool? submitting,
     Bid? sentBid,
-    bool? insufficientBalance,
+    bool? noResponses,
     bool? alreadySent,
     bool? priceInvalid,
     Failure? error,
@@ -49,7 +49,7 @@ class BidState extends Equatable {
         message: message ?? this.message,
         submitting: submitting ?? this.submitting,
         sentBid: sentBid ?? this.sentBid,
-        insufficientBalance: insufficientBalance ?? this.insufficientBalance,
+        noResponses: noResponses ?? this.noResponses,
         alreadySent: alreadySent ?? this.alreadySent,
         priceInvalid: priceInvalid ?? this.priceInvalid,
         error: error,
@@ -61,14 +61,14 @@ class BidState extends Equatable {
         message,
         submitting,
         sentBid,
-        insufficientBalance,
+        noResponses,
         alreadySent,
         priceInvalid,
         error,
       ];
 }
 
-/// Отклик мастера: показывает цену отклика, списание, обработка 402.
+/// Отклик мастера: списание из пакета, обработка 402.
 class BidCubit extends Cubit<BidState> {
   BidCubit(OrdersRepository repository, Order order, {BidDraft? draft})
       : this._(repository, order, draft ?? BidDraft());
@@ -83,14 +83,9 @@ class BidCubit extends Cubit<BidState> {
   final Order order;
 
   /// Набранное и ключ идемпотентности: повтор того же отклика после обрыва
-  /// связи уходит с тем же ключом и не списывает цену отклика дважды — в том
+  /// связи уходит с тем же ключом и не списывает второй отклик — в том
   /// числе из шторки, открытой заново.
   final BidDraft _draft;
-
-  double get leadPrice => order.categoryLeadPrice;
-
-  /// Категория без цены отклика не бывает: ноль значит «каталог её не отдал».
-  bool get leadPriceKnown => leadPrice > 0;
 
   void update({String? priceInput, String? message}) {
     if (priceInput != null) _draft.priceInput = priceInput;
@@ -98,7 +93,7 @@ class BidCubit extends Cubit<BidState> {
     emit(state.copyWith(
       priceInput: priceInput,
       message: message,
-      insufficientBalance: false,
+      noResponses: false,
       priceInvalid: priceInput == null ? null : false,
     ));
   }
@@ -116,7 +111,7 @@ class BidCubit extends Cubit<BidState> {
       ));
       return;
     }
-    emit(state.copyWith(submitting: true, insufficientBalance: false));
+    emit(state.copyWith(submitting: true, noResponses: false));
     try {
       final bid = await _repository.createBid(
         order.id,
@@ -131,9 +126,9 @@ class BidCubit extends Cubit<BidState> {
       _draft.idempotency.reset();
       if (isClosed) return;
       emit(state.copyWith(submitting: false, sentBid: bid));
-    } on InsufficientBalanceFailure {
+    } on PaymentRequiredFailure {
       if (isClosed) return;
-      emit(state.copyWith(submitting: false, insufficientBalance: true));
+      emit(state.copyWith(submitting: false, noResponses: true));
     } on ValidationFailure catch (failure) {
       if (isClosed) return;
       // `errors.bid` — отклик на заказ уже есть: повторять нечего.

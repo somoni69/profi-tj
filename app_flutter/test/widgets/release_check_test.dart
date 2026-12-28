@@ -274,7 +274,6 @@ void main() {
                     orderId: 'o',
                     message: 'Приеду сегодня',
                     status: BidStatus.contactsExchanged,
-                    paidAmount: 5,
                     createdAt: DateTime(2026, 12, 28),
                   ),
                 ),
@@ -377,15 +376,14 @@ void main() {
     _screen(tester, const Size(320, 640));
     await _setup(role: UserRole.client);
     final store = getIt<DemoStore>()
-      ..choose('order-201', 'bid-301')
-      ..complete('order-201');
+      ..choose('order-201', 'bid-301');
     await tester.pumpWidget(const ProfiApp());
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('nav_tab_1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('my_order_order-201')));
     await tester.pumpAndSettle();
-    final button = find.byKey(const Key('leave_review_button'));
+    final button = find.byKey(const Key('complete_order_button'));
     await tester.scrollUntilVisible(
       button,
       200,

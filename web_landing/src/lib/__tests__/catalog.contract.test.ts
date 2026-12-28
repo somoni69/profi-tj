@@ -13,7 +13,6 @@ interface FixtureCategory {
   slug: string;
   name_ru: string;
   name_tg: string;
-  lead_price_tjs: string;
   children: FixtureCategory[];
 }
 
@@ -60,22 +59,6 @@ describe("контракт каталога веб ↔ бэкенд", () => {
     );
     for (const category of allCategories()) {
       expect(category.name.tg, category.slug).toBe(bySlug.get(category.slug)!.name_tg);
-    }
-  });
-
-  it("цены откликов подкатегорий совпадают с бэкендом", () => {
-    const priceBySlug = new Map(backendLeaves.map((c) => [c.slug, c.lead_price_tjs]));
-    for (const root of ROOT_CATEGORIES) {
-      for (const leaf of root.children) {
-        expect(leaf.leadPriceTjs, leaf.slug).toBe(priceBySlug.get(leaf.slug));
-      }
-    }
-  });
-
-  it("у корневых ниш нет своей цены отклика (как в бэкенде)", () => {
-    for (const root of ROOT_CATEGORIES) {
-      const backend = backendCategories.find((c) => c.slug === root.slug)!;
-      expect(root.leadPriceTjs, root.slug).toBe(backend.lead_price_tjs);
     }
   });
 

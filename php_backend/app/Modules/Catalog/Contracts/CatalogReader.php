@@ -4,21 +4,19 @@ declare(strict_types=1);
 
 namespace App\Modules\Catalog\Contracts;
 
-use App\Modules\Catalog\DTOs\CategoryPricing;
+use App\Modules\Catalog\DTOs\CategoryInfo;
 
 interface CatalogReader
 {
     /**
-     * Цены активной конечной категории: новые заказы и отклики.
+     * Активная конечная категория: в ней принимаются отклики.
      */
-    public function pricing(string $categoryId): ?CategoryPricing;
+    public function acceptsOrders(string $categoryId): bool;
 
     /**
-     * Цены конечной категории, даже отключённой: для уже созданных заказов.
-     * Отключение категории закрывает новые отклики, но не должно замораживать
-     * живой заказ.
+     * Название и родитель активной конечной категории.
      */
-    public function pricingForExistingOrder(string $categoryId): ?CategoryPricing;
+    public function info(string $categoryId): ?CategoryInfo;
 
     /**
      * Сами id, их родители и их дети — только активные категории.

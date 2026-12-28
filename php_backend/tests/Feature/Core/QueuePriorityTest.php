@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Jobs\SendOtpJob;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Jobs\ProcessPaymentWebhookJob;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Jobs\MatchSpecialistsJob;
@@ -54,16 +53,6 @@ it('puts login codes on the high queue', function (): void {
         ->and($job)->toBeInstanceOf(SendOtpJob::class)
         ->and($job->phone)->toBe('+992901234567')
         ->and($job->code)->toBe('4321');
-});
-
-it('puts payment crediting on the high queue', function (): void {
-    ProcessPaymentWebhookJob::dispatch('event-1');
-
-    [$queue, $job] = queuePriorityStoredJob();
-
-    expect($queue)->toBe('high')
-        ->and($job)->toBeInstanceOf(ProcessPaymentWebhookJob::class)
-        ->and($job->eventId)->toBe('event-1');
 });
 
 it('puts personal order pushes on the default queue', function (): void {

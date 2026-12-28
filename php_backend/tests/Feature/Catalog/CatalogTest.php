@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Cache;
 
 it('returns the active category tree with nested children', function () {
     $root = Category::factory()->create(['parent_id' => null, 'sort_order' => 1, 'name_ru' => 'Сантехника', 'name_tg' => 'Сантехника ТГ']);
-    $child = Category::factory()->create(['parent_id' => $root->id, 'sort_order' => 1, 'lead_price_tjs' => '5.00']);
+    $child = Category::factory()->create(['parent_id' => $root->id, 'sort_order' => 1]);
     Category::factory()->create(['parent_id' => $root->id, 'is_active' => false]); // неактивный ребёнок
     Category::factory()->create(['parent_id' => null, 'is_active' => false]); // неактивный корень
 
@@ -30,13 +30,11 @@ it('returns the active category tree with nested children', function () {
         ->assertJsonCount(1, 'data.0.children')
         ->assertJsonPath('data.0.children.0.id', $child->id)
         ->assertJsonPath('data.0.children.0.parent_id', $root->id)
-        ->assertJsonPath('data.0.children.0.lead_price_tjs', '5.00')
-        ->assertJsonPath('data.0.children.0.contact_open_price_tjs', '10.00')
         ->assertJsonPath('data.0.children.0.children', []);
 
     expect($response->json('data.0'))->toHaveKeys([
         'id', 'parent_id', 'slug', 'name_ru', 'name_tg', 'icon_svg',
-        'lead_price_tjs', 'contact_open_price_tjs', 'sort_order', 'children',
+        'sort_order', 'children',
     ]);
 });
 

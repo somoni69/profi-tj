@@ -24,8 +24,6 @@ class CategoryResource extends JsonResource
             'name_ru' => $this->name_ru,
             'name_tg' => $this->name_tg,
             'icon_svg' => $this->icon_svg,
-            'lead_price_tjs' => $this->lead_price_tjs,
-            'contact_open_price_tjs' => $this->contact_open_price_tjs,
             'sort_order' => $this->sort_order,
             'children' => self::collection($this->whenLoaded('children')),
         ];

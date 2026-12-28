@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Filament\Widgets\StatsOverview;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\PaymentInvoice;
+use App\Modules\Billing\Models\Purchase;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use Filament\Facades\Filament;
@@ -24,10 +24,10 @@ beforeEach(function () {
     Order::factory()->create(['status' => 'cancelled']);
 
     // Оплачено сегодня 50 + 70 = 120; вчера 999 и pending 100 не считаются.
-    PaymentInvoice::factory()->create(['status' => 'paid', 'amount_tjs' => '50.00', 'paid_at' => now()]);
-    PaymentInvoice::factory()->create(['status' => 'paid', 'amount_tjs' => '70.00', 'paid_at' => now()]);
-    PaymentInvoice::factory()->create(['status' => 'paid', 'amount_tjs' => '999.00', 'paid_at' => now()->subDay()]);
-    PaymentInvoice::factory()->create(['status' => 'pending', 'amount_tjs' => '100.00']);
+    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '50.00', 'decided_at' => now()]);
+    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '70.00', 'decided_at' => now()]);
+    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '999.00', 'decided_at' => now()->subDay()]);
+    Purchase::factory()->create(['status' => 'pending', 'amount_tjs' => '100.00']);
 
     // 4 открытые жалобы + 1 закрытая.
     Report::factory()->count(4)->create();

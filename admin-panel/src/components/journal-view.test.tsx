@@ -11,8 +11,8 @@ const EMPTY_DESK = {
   verifications: [],
   reports: [],
   leads: [],
-  invoices: [],
-  ledger: [],
+  masters: [],
+  purchases: [],
 };
 
 const ROW = {
@@ -37,7 +37,7 @@ function deskPayload(role: "admin" | "moderator") {
   return {
     data: {
       role,
-      stats: { ordersToday: 0, topupsToday: "0.00", openReports: 0 },
+      stats: { ordersToday: 0, paidToday: "0.00", openReports: 0 },
       ...EMPTY_DESK,
     },
   };

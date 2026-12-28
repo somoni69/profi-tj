@@ -38,7 +38,7 @@ class _ProviderChatRepository implements ChatRepository {
   }) => throw UnimplementedError();
 
   @override
-  Future<ChatThread> openWithSpecialist(String specialistId) =>
+  Future<String> openWithSpecialist(String specialistId) =>
       throw UnimplementedError();
 }
 

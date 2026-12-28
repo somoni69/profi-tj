@@ -63,17 +63,6 @@ it('seeds 5 root categories and 25-30 subcategories', function () {
     }
 });
 
-it('prices leaf leads between 3 and 10 TJS with contact open price', function () {
-    $leaves = Category::whereNotNull('parent_id')->get();
-
-    foreach ($leaves as $leaf) {
-        $lead = (float) $leaf->lead_price_tjs;
-        expect($lead)->toBeGreaterThanOrEqual(3.0)
-            ->and($lead)->toBeLessThanOrEqual(10.0)
-            ->and((float) $leaf->contact_open_price_tjs)->toBeGreaterThan(0);
-    }
-});
-
 it('fills non-empty name_ru and name_tg for every category', function () {
     foreach (Category::all() as $category) {
         expect(trim((string) $category->name_ru))->not->toBeEmpty()

@@ -15,9 +15,6 @@ import 'package:profi_tj/features/orders/presentation/cubit/order_details_cubit.
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/specialist/presentation/cubit/profile_edit_cubit.dart';
-import 'package:profi_tj/features/wallet/domain/entities.dart';
-import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
-import 'package:profi_tj/features/wallet/presentation/cubit/wallet_cubit.dart';
 
 import '../helpers/harness.dart';
 
@@ -75,7 +72,7 @@ class _StubOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<Order> complete(String orderId) async {
+  Future<Order> complete(String orderId, {required int rating, String? comment}) async {
     completeCalls++;
     await _hold();
     return _order;
@@ -205,28 +202,6 @@ class _StubSpecialistRepository implements SpecialistRepository {
       throw UnimplementedError();
 }
 
-/// Репозиторий кошелька: пополнение висит на [gate].
-class _StubWalletRepository implements WalletRepository {
-  Completer<void>? gate;
-  int topupCalls = 0;
-
-  @override
-  Future<TopupInvoice> topup({
-    required double amount,
-    required String provider,
-    required String idempotencyKey,
-  }) async {
-    topupCalls++;
-    final pending = gate;
-    if (pending != null) await pending.future;
-    return TopupInvoice(invoiceId: 'inv-1', amount: amount);
-  }
-
-  @override
-  Future<Wallet> wallet({int page = 1}) async =>
-      const Wallet(balance: 0, bonusBalance: 0);
-}
-
 /// Репозиторий OTP: отправка кода висит на [gate].
 class _StubAuthRepository implements AuthRepository {
   Completer<void>? gate;
@@ -337,11 +312,11 @@ void main() {
       final cubit = OrderDetailsCubit(repo, 'order-1');
       addTearDown(cubit.close);
 
-      final first = cubit.complete();
+      final first = cubit.complete(5, null);
       await Future<void>.delayed(Duration.zero);
       expect(cubit.state.busy, isTrue);
 
-      final second = await cubit.complete();
+      final second = await cubit.complete(5, null);
       expect(second, isFalse);
       expect(repo.completeCalls, 1);
 
@@ -387,27 +362,6 @@ void main() {
       gate.complete();
       await first;
       expect(cubit.state.saving, isFalse);
-    });
-  });
-
-  group('WalletCubit: пополнение уже в полёте', () {
-    test('повторный topup не уходит в сеть', () async {
-      final repo = _StubWalletRepository();
-      final gate = Completer<void>();
-      repo.gate = gate;
-      final cubit = WalletCubit(repo);
-      addTearDown(cubit.close);
-
-      final first = cubit.topup(50, 'smartpay');
-      await Future<void>.delayed(Duration.zero);
-      expect(cubit.state.toppingUp, isTrue);
-
-      await cubit.topup(50, 'smartpay');
-      expect(repo.topupCalls, 1);
-
-      gate.complete();
-      await first;
-      expect(cubit.state.toppingUp, isFalse);
     });
   });
 

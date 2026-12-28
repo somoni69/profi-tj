@@ -40,6 +40,8 @@ class SpecialistProfileResource extends JsonResource
         // Точка выезда — дом мастера. Публичная витрина её не отдаёт:
         // по lat/lng можно найти адрес. Свои координаты видит только владелец.
         if ($request->user()?->id === $this->resource->user_id) {
+            $card['approval_status'] = $this->resource->approvalStatus();
+            $card['decline_reason'] = $this->resource->decline_reason;
             $card['base_latitude'] = $this->resource->base_latitude !== null ? (float) $this->resource->base_latitude : null;
             $card['base_longitude'] = $this->resource->base_longitude !== null ? (float) $this->resource->base_longitude : null;
         }
