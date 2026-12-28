@@ -95,6 +95,9 @@ class OtpCubit extends Cubit<OtpState> {
   /// Timer.periodic замирает, и декремент врал бы на минуты.
   DateTime? _resendDeadline;
 
+  /// До этого момента сервер не пришлёт на номер из состояния новый код.
+  DateTime? _codeSentUntil;
+
   void phoneChanged(String value) =>
       emit(state.copyWith(phoneInput: value, invalidCode: false));
 
@@ -148,6 +151,17 @@ class OtpCubit extends Cubit<OtpState> {
       emit(state.copyWith(error: const ValidationFailure()));
       return;
     }
+    // Вернулись к номеру, ничего не поменяли и снова просят код: прошлый ещё
+    // действует, а сервер ответил бы «слишком много запросов».
+    final sentUntil = _codeSentUntil;
+    if (sentUntil != null && phone == state.phone) {
+      final left = _secondsUntil(sentUntil, DateTime.now());
+      if (left > 0) {
+        emit(state.copyWith(step: OtpStep.code, resendSeconds: left));
+        _startTimer();
+        return;
+      }
+    }
     emit(state.copyWith(sending: true));
     try {
       final challenge = await _repository.sendOtp(phone);
@@ -161,6 +175,7 @@ class OtpCubit extends Cubit<OtpState> {
           resendSeconds: challenge.retryAfter,
         ),
       );
+      _rememberSent(challenge);
       _startTimer();
     } on RateLimitFailure catch (failure) {
       if (isClosed) return;
@@ -177,6 +192,9 @@ class OtpCubit extends Cubit<OtpState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
+    } catch (_) {
+      if (isClosed) return;
+      emit(state.copyWith(sending: false, error: const UnknownFailure()));
     }
   }
 
@@ -195,6 +213,7 @@ class OtpCubit extends Cubit<OtpState> {
           resendSeconds: challenge.retryAfter,
         ),
       );
+      _rememberSent(challenge);
       _startTimer();
     } on RateLimitFailure catch (failure) {
       if (isClosed) return;
@@ -210,6 +229,9 @@ class OtpCubit extends Cubit<OtpState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(sending: false, error: failure));
+    } catch (_) {
+      if (isClosed) return;
+      emit(state.copyWith(sending: false, error: const UnknownFailure()));
     }
   }
 
@@ -240,8 +262,15 @@ class OtpCubit extends Cubit<OtpState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(verifying: false, error: failure));
+    } catch (_) {
+      // Неожиданный ответ не должен оставить кнопку крутиться навсегда.
+      if (isClosed) return;
+      emit(state.copyWith(verifying: false, error: const UnknownFailure()));
     }
   }
+
+  void _rememberSent(OtpChallenge challenge) => _codeSentUntil = DateTime.now()
+      .add(Duration(seconds: challenge.retryAfter));
 
   /// Машинного кода у сервера нет: истёкший код отличается только текстом
   /// ошибки поля `code` («Код не найден или истёк…», OtpService).

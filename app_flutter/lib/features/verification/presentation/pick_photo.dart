@@ -1,7 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/di/injection.dart';
+import '../../../core/errors/failures.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/utils/image_picker_service.dart';
 import '../../../core/widgets/common_widgets.dart';
@@ -19,15 +19,11 @@ Future<String?> pickPhotoOrExplain(
     return await getIt<ImagePickerService>().pick(source);
   } on Exception catch (error) {
     if (!context.mounted) return null;
-    final l10n = context.l10n;
-    final code = error is PlatformException ? error.code : '';
     showAppSnackBar(
       context,
-      code.startsWith('camera_access')
-          ? l10n.cameraAccessDenied
-          : code.startsWith('photo_access')
-          ? l10n.photoAccessDenied
-          : l10n.photoPickFailed,
+      error is Failure
+          ? error.localized(context.l10n)
+          : context.l10n.errorPhotoPick,
     );
     return null;
   }

@@ -11,6 +11,8 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/router/navigation.dart';
+import '../../../../core/utils/legal_links.dart';
+import '../../../../core/utils/validators.dart';
 import '../../domain/auth_repository.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/otp_cubit.dart';
@@ -111,51 +113,67 @@ class _OtpConsumer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<OtpCubit, OtpState>(
+      // Тик таймера повторной отправки не должен повторять реакцию на ошибку.
+      listenWhen: (previous, current) =>
+          current.verified != previous.verified ||
+          current.invalidCode != previous.invalidCode,
       listener: (context, state) {
         if (state.verified) {
           leaveTo(GoRouter.of(context), returnTo ?? '/home/main');
         } else if (state.invalidCode) {
           HapticFeedback.lightImpact();
+          // Неверный код целиком освобождает ячейки: новый набирают сразу,
+          // а не стирают старый по цифре.
+          if (codeController.text.length == 4) codeController.clear();
         }
       },
       builder: (context, state) {
         final l10n = context.l10n;
-        return Scaffold(
-          extendBodyBehindAppBar: true,
-          appBar: LiquidGlassAppBar(
-            title: Text(l10n.authTitle),
-            leading: state.step == OtpStep.code
-                ? IconButton(
-                    key: const Key('otp_back_button'),
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => onBackToPhone(context),
-                  )
-                : null,
-          ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              children: [
-                const FadeSlideIn(
-                  duration: AppMotion.revealItem,
-                  child: _BrandHero(),
-                ),
-                const SizedBox(height: 24),
-                AppStateSwitcher(
-                  child: state.step == OtpStep.phone
-                      ? _PhoneStep(
-                          key: const ValueKey('phone-step'),
-                          controller: phoneController,
-                          state: state,
-                        )
-                      : _CodeStep(
-                          key: const ValueKey('code-step'),
-                          controller: codeController,
-                          state: state,
-                          onChangeNumber: () => onBackToPhone(context),
-                        ),
-                ),
-              ],
+        final onCodeStep = state.step == OtpStep.code && !state.verified;
+        return PopScope(
+          // Системное «назад» с кода возвращает к номеру, а не закрывает вход.
+          canPop: !onCodeStep,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) onBackToPhone(context);
+          },
+          child: Scaffold(
+            extendBodyBehindAppBar: true,
+            appBar: LiquidGlassAppBar(
+              title: Text(l10n.authTitle),
+              leading: state.step == OtpStep.code
+                  ? IconButton(
+                      key: const Key('otp_back_button'),
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: l10n.back,
+                      onPressed: () => onBackToPhone(context),
+                    )
+                  : null,
+            ),
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                children: [
+                  const FadeSlideIn(
+                    duration: AppMotion.revealItem,
+                    child: _BrandHero(),
+                  ),
+                  const SizedBox(height: 24),
+                  AppStateSwitcher(
+                    child: state.step == OtpStep.phone
+                        ? _PhoneStep(
+                            key: const ValueKey('phone-step'),
+                            controller: phoneController,
+                            state: state,
+                          )
+                        : _CodeStep(
+                            key: const ValueKey('code-step'),
+                            controller: codeController,
+                            state: state,
+                            onChangeNumber: () => onBackToPhone(context),
+                          ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -237,16 +255,18 @@ class _PhoneStep extends StatelessWidget {
           key: const Key('phone_field'),
           controller: controller,
           keyboardType: TextInputType.phone,
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[\d+\s\-]')),
-          ],
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.telephoneNumber],
+          inputFormatters: [PhoneInputFormatter()],
           decoration: InputDecoration(
             labelText: l10n.phoneLabel,
             hintText: l10n.phoneHint,
             prefixIcon: const Icon(Icons.phone_outlined),
             errorText: phoneError ? l10n.phoneInvalid : null,
+            errorMaxLines: 3,
           ),
           onChanged: cubit.phoneChanged,
+          onSubmitted: (_) => cubit.sendCode(),
         ),
         if (state.error != null && !phoneError) ...[
           const SizedBox(height: 8),
@@ -270,7 +290,20 @@ class _PhoneStep extends StatelessWidget {
                 : Text(l10n.sendCode, key: const ValueKey('idle')),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
+        TextButton(
+          key: const Key('auth_privacy_link'),
+          onPressed: () => openPrivacyPolicy(context),
+          child: Text(
+            l10n.authPrivacyNotice,
+            textAlign: TextAlign.center,
+            style: text.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              decoration: TextDecoration.underline,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -295,13 +328,33 @@ class _PhoneStep extends StatelessWidget {
         const SizedBox(height: 12),
         Center(
           child: TextButton(
-            onPressed: () => context.go('/home/main'),
+            onPressed: () => _continueAsGuest(context),
             child: Text(l10n.continueGuest),
           ),
         ),
       ],
     );
   }
+}
+
+/// Гость возвращается туда, откуда открыл вход (черновик заказа, анкета).
+/// На закрытый для гостя экран не возвращаем: он снова откроет вход.
+void _continueAsGuest(BuildContext context) {
+  final router = GoRouter.of(context);
+  final matches = router.routerDelegate.currentConfiguration.matches;
+  final below = matches.length > 1
+      ? matches[matches.length - 2].matchedLocation
+      : '/splash';
+  final open =
+      below == '/order/create' ||
+      const [
+        '/home',
+        '/category/',
+        '/specialist/',
+        '/settings',
+        '/report/',
+      ].any(below.startsWith);
+  open ? router.pop() : router.go('/home/main');
 }
 
 class _TrustChip extends StatelessWidget {
@@ -330,10 +383,12 @@ class _TrustChip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: scheme.onSurface),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: scheme.onSurface),
+            ),
           ),
         ],
       ),
@@ -365,15 +420,14 @@ class _CodeStep extends StatelessWidget {
       children: [
         Text(l10n.otpTitle, style: text.headlineSmall),
         const SizedBox(height: 8),
-        Row(
+        // Wrap, а не Row: с крупным шрифтом кнопка сжимала номер в столбик.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                l10n.otpSentTo(state.phone ?? ''),
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
+            Text(
+              l10n.otpSentTo(state.phone ?? ''),
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
             TextButton(
               key: const Key('change_number_button'),
@@ -394,11 +448,13 @@ class _CodeStep extends StatelessWidget {
                 color: scheme.primary,
               ),
               const SizedBox(width: 6),
-              Text(
-                channel == 'telegram'
-                    ? l10n.authChannelTelegram
-                    : l10n.authChannelSms,
-                style: text.bodySmall,
+              Expanded(
+                child: Text(
+                  channel == 'telegram'
+                      ? l10n.authChannelTelegram
+                      : l10n.authChannelSms,
+                  style: text.bodySmall,
+                ),
               ),
             ],
           ),
@@ -450,14 +506,23 @@ class _CodeStep extends StatelessWidget {
                 : cubit.resend,
             child: Text(
               state.resendSeconds > 0
-                  ? l10n.resendCode(state.resendSeconds)
+                  ? _resendLabel(l10n, state.resendSeconds)
                   : l10n.resendCodeNow,
+              textAlign: TextAlign.center,
             ),
           ),
         ),
       ],
     );
   }
+}
+
+/// После суточного лимита ждать часы: «через 43000 с» никто не прочитает.
+String _resendLabel(AppL10n l10n, int seconds) {
+  if (seconds <= 90) return l10n.resendCode(seconds);
+  String two(int value) => value.toString().padLeft(2, '0');
+  final rest = '${two(seconds % 3600 ~/ 60)}:${two(seconds % 60)}';
+  return l10n.resendCodeIn(seconds >= 3600 ? '${seconds ~/ 3600}:$rest' : rest);
 }
 
 /// PIN из 4 ячеек поверх невидимого TextField (key `code_field`).
@@ -488,71 +553,80 @@ class _PinInput extends StatelessWidget {
             listenable: controller,
             builder: (context, _) {
               final value = controller.text;
-              return Row(
-                children: [
-                  for (var i = 0; i < 4; i++)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          height: 64,
-                          decoration: BoxDecoration(
-                            color: i < value.length
-                                ? scheme.primaryContainer
-                                : scheme.surfaceContainerLowest,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: invalid
-                                  ? scheme.error
-                                  : (i <= value.length
-                                        ? scheme.primary
-                                        : scheme.outlineVariant),
-                              width: i == value.length && !busy ? 1.8 : 1.2,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              i < value.length ? value[i] : '',
-                              style: text.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
+              return ExcludeSemantics(
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 4; i++)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: i < value.length
+                                  ? scheme.primaryContainer
+                                  : scheme.surfaceContainerLowest,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
                                 color: invalid
                                     ? scheme.error
-                                    : scheme.onSurface,
+                                    : (i <= value.length
+                                          ? scheme.primary
+                                          : scheme.outlineVariant),
+                                width: i == value.length && !busy ? 1.8 : 1.2,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                i < value.length ? value[i] : '',
+                                style: text.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: invalid
+                                      ? scheme.error
+                                      : scheme.onSurface,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               );
             },
           ),
           Positioned.fill(
-            child: TextField(
-              key: const Key('code_field'),
-              controller: controller,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              autofocus: true,
-              showCursor: false,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(color: Colors.transparent, fontSize: 1),
-              cursorColor: Colors.transparent,
-              decoration: const InputDecoration(
-                counterText: '',
-                isCollapsed: true,
-                filled: false,
-                contentPadding: EdgeInsets.zero,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
+            // Ячейки — картинка; для TalkBack поле одно и с названием.
+            child: Semantics(
+              container: true,
+              label: context.l10n.otpTitle,
+              child: TextField(
+                key: const Key('code_field'),
+                controller: controller,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                autofocus: true,
+                // Клавиатура и служба автозаполнения предложат код из SMS.
+                autofillHints: const [AutofillHints.oneTimeCode],
+                showCursor: false,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: const TextStyle(color: Colors.transparent, fontSize: 1),
+                cursorColor: Colors.transparent,
+                decoration: const InputDecoration(
+                  counterText: '',
+                  isCollapsed: true,
+                  filled: false,
+                  contentPadding: EdgeInsets.zero,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                ),
+                onChanged: (value) {
+                  onChanged(value);
+                  if (value.length == 4) onCompleted(value);
+                },
               ),
-              onChanged: (value) {
-                onChanged(value);
-                if (value.length == 4) onCompleted(value);
-              },
             ),
           ),
         ],

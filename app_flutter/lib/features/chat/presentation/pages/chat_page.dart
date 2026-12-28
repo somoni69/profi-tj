@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ import '../../../../core/utils/secure_screen.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/chat_repository.dart';
 import '../cubit/chat_cubit.dart';
+import '../widgets/photo_status_bar.dart';
+import '../../../../core/widgets/photo_viewer.dart';
 
 /// Экран чата: сообщения, ввод. Demo — локальное эхо.
 class ChatPage extends StatelessWidget {
@@ -59,6 +62,15 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   bool _awaitingSent = false;
   String _pendingText = '';
 
+  /// Текст, который вернулся в поле после сбоя. Если он всё-таки дошёл
+  /// (потерялся только ответ), поле надо очистить, иначе его отправят снова.
+  String? _unsentText;
+
+  /// Высота панели ввода: три строки крупным шрифтом выше запаса по умолчанию
+  /// и закрывали последнее сообщение.
+  final _inputKey = GlobalKey();
+  double _inputHeight = 0;
+
   /// Пока первая страница не прижата к низу, скролл вверх не догружает историю:
   /// список стартует с offset 0, и ложный «верх» запросил бы старые страницы.
   bool _readyForOlder = false;
@@ -75,6 +87,11 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   /// Сокетов у чата нет: без опроса ответ собеседника появлялся только после
   /// сворачивания приложения. 6 запросов в минуту — далеко от лимита API (60).
   static const _pollInterval = Duration(seconds: 10);
+
+  /// Переписка затихла: опрашиваем реже, экран могли просто оставить открытым.
+  static const _idlePollInterval = Duration(seconds: 30);
+  static const _idleAfter = 12;
+  int _quietPolls = 0;
   Timer? _poll;
 
   @override
@@ -84,6 +101,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     _scrollController.addListener(_onScroll);
     SecureScreen.set(true);
     _startPolling();
+    _measureInput();
   }
 
   @override
@@ -118,9 +136,31 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   }
 
   void _startPolling() {
+    _quietPolls = 0;
+    _schedulePoll();
+  }
+
+  void _schedulePoll() {
     _poll?.cancel();
-    _poll = Timer.periodic(_pollInterval, (_) {
-      if (mounted) context.read<ChatCubit>().refresh();
+    _poll = Timer(
+      _quietPolls < _idleAfter ? _pollInterval : _idlePollInterval,
+      () {
+        if (!mounted) return;
+        _quietPolls++;
+        context.read<ChatCubit>().refresh();
+        _schedulePoll();
+      },
+    );
+  }
+
+  void _measureInput() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final height = _inputKey.currentContext?.size?.height ?? 0;
+      if (height == _inputHeight) return;
+      final stick = _readyForOlder && !_olderInFlight && _nearBottom;
+      setState(() => _inputHeight = height);
+      if (stick) _jumpToBottom();
     });
   }
 
@@ -195,17 +235,24 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     // Эхо сервера появится в списке — именно его и покажем с анимацией.
     _awaitingSent = true;
     _pendingText = text;
+    _startPolling();
     cubit.send(text);
     _controller.clear();
   }
 
   /// Фото из галереи: уже сжато сервисом пикера (≤300 КБ). Набранный текст
-  /// уходит подписью к фото; без текста — просто фото. При сбое отправки
-  /// текст вернётся в поле (слушатель ниже), фото придётся выбрать заново.
+  /// уходит подписью к фото; без текста — просто фото. При сбое отправки фото
+  /// с подписью остаётся в полосе над полем: повтор — одним нажатием.
   Future<void> _sendPhoto() async {
     final cubit = context.read<ChatCubit>();
     if (cubit.state.sending) return;
-    final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+    final String? path;
+    try {
+      path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+    } on Failure catch (failure) {
+      if (mounted) showAppSnackBar(context, failure.localized(context.l10n));
+      return;
+    }
     if (path == null || !mounted) return;
     final text = _controller.text.trim();
     // Пока открывался выбор фото, могло уйти другое сообщение: тогда фото
@@ -213,9 +260,37 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     if (cubit.state.sending) return;
     // Эхо сервера появится в списке — именно его и покажем с анимацией.
     _awaitingSent = true;
-    _pendingText = text;
+    _pendingText = '';
+    _startPolling();
     cubit.send(text, attachmentPath: path);
     _controller.clear();
+  }
+
+  void _retryPhoto() {
+    _awaitingSent = true;
+    _pendingText = '';
+    context.read<ChatCubit>().retryPhoto();
+  }
+
+  /// Вернуть неотправленный текст в поле. Набранное, пока он уходил, не
+  /// теряем: ставим следом.
+  void _restoreText() {
+    if (_pendingText.isEmpty) return;
+    final typed = _controller.text;
+    final text = typed.trim().isEmpty ? _pendingText : '$_pendingText\n$typed';
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _pendingText = '';
+  }
+
+  /// Сообщение, которое считали неотправленным, нашлось в переписке.
+  void _dropDeliveredText(ChatState state) {
+    final unsent = _unsentText;
+    _unsentText = state.failedText?.body;
+    if (unsent == null || state.failedText != null || state.sending) return;
+    if (_controller.text.trim() == unsent) _controller.clear();
   }
 
   /// Отмечаем новые сообщения: с движением появляется то, что пришло в конец
@@ -263,7 +338,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
       key: const ValueKey('chat-content'),
       controller: _scrollController,
       // Нижний запас — чтобы последнее сообщение не пряталось за стеклом ввода.
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, math.max(96, _inputHeight + 16)),
       itemCount: state.messages.length + (olderHeader ? 1 : 0),
       itemBuilder: (context, index) {
         if (olderHeader && index == 0) {
@@ -307,32 +382,42 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                     alignment: mine
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: CachedNetworkImage(
-                        imageUrl: attachmentUrl,
-                        width: 200,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 480,
-                        placeholder: (context, url) => Container(
-                          width: 200,
-                          height: 140,
-                          color: scheme.surfaceContainerHighest,
-                          child: const Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                    child: Semantics(
+                      button: true,
+                      image: true,
+                      label: context.l10n.photoMessage,
+                      child: GestureDetector(
+                        onTap: () => PhotoViewer.open(context, [attachmentUrl]),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: CachedNetworkImage(
+                            imageUrl: attachmentUrl,
+                            width: 200,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 480,
+                            placeholder: (context, url) => Container(
+                              width: 200,
+                              height: 140,
+                              color: scheme.surfaceContainerHighest,
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          width: 200,
-                          height: 140,
-                          color: scheme.surfaceContainerHighest,
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            color: scheme.onSurfaceVariant,
+                            errorWidget: (context, url, error) => Container(
+                              width: 200,
+                              height: 140,
+                              color: scheme.surfaceContainerHighest,
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -404,15 +489,16 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                           _knownCount = state.messages.length;
                           if (state.error != null) {
                             // Отправка не удалась — возвращаем набранный текст.
-                            if (_awaitingSent && _controller.text.isEmpty) {
-                              _controller.text = _pendingText;
-                            }
+                            if (_awaitingSent) _restoreText();
                             _awaitingSent = false;
                             showAppSnackBar(
                               context,
                               state.error!.localized(l10n),
                             );
                           }
+                          _dropDeliveredText(state);
+                          // Собеседник пишет — снова опрашиваем часто.
+                          if (grew) _quietPolls = 0;
                           if (finishedOlder) {
                             _restoreAfterOlder();
                           } else if (!state.loading && state.error == null) {
@@ -432,10 +518,17 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                                     key: ValueKey('chat-loading'),
                                     shape: SkeletonShape.messages,
                                   )
+                                : state.messages.isEmpty &&
+                                      state.loadError != null
+                                ? ErrorView(
+                                    key: const ValueKey('chat-error'),
+                                    failure: state.loadError!,
+                                    onRetry: cubit.load,
+                                  )
                                 : state.messages.isEmpty
                                 ? EmptyView(
                                     key: const ValueKey('chat-empty'),
-                                    message: l10n.messageHint,
+                                    message: l10n.chatEmpty,
                                     icon: Icons.chat_bubble_outline,
                                   )
                                 : _messagesList(context, state, cubit, locale),
@@ -453,63 +546,100 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             left: 12,
             right: 12,
             bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                // Пока сообщение уходит, кнопки заблокированы: повторный тап
-                // не должен выглядеть как принятый.
-                child: BlocSelector<ChatCubit, ChatState, bool>(
-                  selector: (state) => state.sending,
-                  builder: (context, sending) => Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: LiquidGlassSurface(
-                          // Поле ввода непрозрачное: blur на слабых GPU не
-                          // виден и не нужен — как у нижней панели.
-                          sigma: LiquidGlassQuality.reducedOf(context)
-                              ? 0
-                              : LiquidGlassTokens.blurMd,
-                          borderRadius: BorderRadius.circular(24),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          child: TextField(
-                            key: const Key('chat_input_field'),
-                            controller: _controller,
-                            maxLength: 2000,
-                            maxLines: 3,
-                            minLines: 1,
-                            decoration: InputDecoration(
-                              hintText: l10n.messageHint,
-                              counterText: '',
-                              filled: true,
-                              fillColor: Theme.of(context).colorScheme.surface,
-                              border: InputBorder.none,
-                            ),
-                            onSubmitted: (_) => _send(),
+            child: NotificationListener<SizeChangedLayoutNotification>(
+              onNotification: (_) {
+                _measureInput();
+                return true;
+              },
+              child: SizeChangedLayoutNotifier(
+                child: SafeArea(
+                  key: _inputKey,
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BlocBuilder<ChatCubit, ChatState>(
+                          buildWhen: (previous, current) =>
+                              previous.sending != current.sending ||
+                              previous.sendingPhoto != current.sendingPhoto ||
+                              previous.failedPhoto != current.failedPhoto,
+                          builder: (context, state) => PhotoStatusBar(
+                            state: state,
+                            onRetry: _retryPhoto,
+                            onDiscard: cubit.discardPhoto,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      LiquidGlassFab(
-                        key: const Key('chat_attach_button'),
-                        onPressed: _sendPhoto,
-                        icon: Icons.attach_file,
-                        semanticLabel: l10n.attachPhoto,
-                        enabled: !sending,
-                      ),
-                      const SizedBox(width: 8),
-                      LiquidGlassFab(
-                        key: const Key('chat_send_button'),
-                        onPressed: _send,
-                        icon: Icons.send,
-                        semanticLabel: l10n.send,
-                        enabled: !sending,
-                      ),
-                    ],
+                        // Пока сообщение уходит, кнопки заблокированы: повторный тап
+                        // не должен выглядеть как принятый.
+                        BlocSelector<ChatCubit, ChatState, bool>(
+                          selector: (state) => state.sending,
+                          builder: (context, sending) => Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: LiquidGlassSurface(
+                                  // Поле ввода непрозрачное: blur на слабых GPU не
+                                  // виден и не нужен — как у нижней панели.
+                                  sigma: LiquidGlassQuality.reducedOf(context)
+                                      ? 0
+                                      : LiquidGlassTokens.blurMd,
+                                  borderRadius: BorderRadius.circular(24),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  child: TextField(
+                                    key: const Key('chat_input_field'),
+                                    controller: _controller,
+                                    maxLength: 2000,
+                                    maxLines: 3,
+                                    minLines: 1,
+                                    decoration: InputDecoration(
+                                      hintText: l10n.messageHint,
+                                      hintMaxLines: 1,
+                                      counterText: '',
+                                      filled: true,
+                                      fillColor: Theme.of(context)
+                                          .colorScheme
+                                          .surface,
+                                      // Рамку рисует стекло вокруг: вторая
+                                      // внутри съедала ширину поля.
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 12,
+                                          ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                    ),
+                                    onSubmitted: (_) => _send(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              LiquidGlassFab(
+                                key: const Key('chat_attach_button'),
+                                onPressed: _sendPhoto,
+                                icon: Icons.attach_file,
+                                semanticLabel: l10n.attachPhoto,
+                                enabled: !sending,
+                              ),
+                              const SizedBox(width: 8),
+                              LiquidGlassFab(
+                                key: const Key('chat_send_button'),
+                                onPressed: _send,
+                                icon: Icons.send,
+                                semanticLabel: l10n.send,
+                                enabled: !sending,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

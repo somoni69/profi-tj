@@ -20,10 +20,28 @@ class ProfiApp extends StatefulWidget {
   State<ProfiApp> createState() => _ProfiAppState();
 }
 
-class _ProfiAppState extends State<ProfiApp> {
+class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
   late final AuthCubit _authCubit = getIt<AuthCubit>();
   late final SettingsCubit _settingsCubit = getIt<SettingsCubit>();
   late final GoRouter _router = buildRouter(_authCubit, _settingsCubit);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Запустились без сети — профиль сверяем, когда человек вернулся.
+    if (state == AppLifecycleState.resumed) _authCubit.refreshIfStale();
+  }
 
   @override
   Widget build(BuildContext context) {

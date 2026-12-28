@@ -26,7 +26,7 @@ import '../../../catalog/presentation/cubit/catalog_cubit.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/order_draft_cubit.dart';
-import '../widgets/photo_viewer.dart';
+import '../../../../core/widgets/photo_viewer.dart';
 
 /// Создание заказа: 3 шага, локальный черновик, guest может заполнить всё.
 class CreateOrderPage extends StatelessWidget {
@@ -131,9 +131,15 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     try {
       final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
       if (path != null && !cubit.isClosed) cubit.addPhoto(path);
-    } on Exception {
+    } on Exception catch (error) {
       // Нет доступа к галерее или снимок не прочитался — раньше молчали.
-      if (mounted) _showStepMessage(context.l10n.photoPickFailed);
+      if (mounted) {
+        _showStepMessage(
+          error is Failure
+              ? error.localized(context.l10n)
+              : context.l10n.errorPhotoPick,
+        );
+      }
     } finally {
       if (mounted) setState(() => _pickingPhoto = false);
     }

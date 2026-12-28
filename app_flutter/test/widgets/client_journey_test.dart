@@ -23,7 +23,7 @@ import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
 import 'package:profi_tj/features/orders/presentation/pages/create_order_page.dart';
 import 'package:profi_tj/features/orders/presentation/widgets/bid_card.dart';
-import 'package:profi_tj/features/orders/presentation/widgets/photo_viewer.dart';
+import 'package:profi_tj/core/widgets/photo_viewer.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 
@@ -461,6 +461,40 @@ void main() {
   });
 
   group('Публикация', () {
+    testWidgets('гость: черновик → вход → публикация → заказ в списке', (
+      tester,
+    ) async {
+      await _setup(draft: _readyDraft);
+      final orders = await _controlOrders();
+      final router = await _pumpPhone(tester);
+
+      await _open(tester, router, '/order/create');
+      await _tap(tester, const Key('publish_order_button'));
+      expect(orders.createCalls, 0);
+      expect(_location(router), '/auth');
+
+      await tester.enterText(
+        find.byKey(const Key('phone_field')),
+        '+992901234567',
+      );
+      await tester.tap(find.text('Получить код'));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('code_field')), '1111');
+      await tester.pumpAndSettle();
+
+      // Вернулись к тому же черновику, и экран говорит, что осталось.
+      expect(_location(router), '/order/create');
+      expect(
+        find.text('Вы вошли. Осталось опубликовать заказ'),
+        findsOneWidget,
+      );
+      await _tap(tester, const Key('publish_order_button'));
+      expect(orders.createCalls, 1);
+      expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
+      expect(find.text('Течёт кран'), findsOneWidget);
+    });
+
     testWidgets('гость: черновик ждёт входа и публикуется после него', (
       tester,
     ) async {
@@ -579,7 +613,7 @@ void main() {
       await tester.tap(add, warnIfMissed: false);
       expect(picker.calls, 1);
 
-      reply.completeError(PlatformException(code: 'photo_access_denied'));
+      reply.completeError(const PhotoPickFailure());
       await tester.pumpAndSettle();
       expect(find.textContaining('Проверьте доступ к камере и галерее'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(add).onPressed, isNotNull);

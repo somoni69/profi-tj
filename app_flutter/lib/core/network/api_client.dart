@@ -16,6 +16,8 @@ class ApiClient {
             Dio(BaseOptions(
               baseUrl: '${baseUrl.replaceAll(RegExp(r'/+$'), '')}/api/v1',
               connectTimeout: const Duration(seconds: 15),
+              // Без него отправка на оборванной сети висела бы вечно.
+              sendTimeout: const Duration(seconds: 20),
               receiveTimeout: const Duration(seconds: 20),
               headers: {'Accept': 'application/json'},
               responseType: ResponseType.json,
@@ -30,11 +32,20 @@ class ApiClient {
           options.headers['Accept-Language'] = localeProvider.locale;
           handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
           final failure = mapDioException(error);
           if (failure is UnauthorizedFailure ||
               (failure is ForbiddenFailure && failure.accountBlocked)) {
-            events.emitUnauthorized();
+            // Поздний отказ по токену, которого уже нет (вышли и вошли снова),
+            // не должен закрывать новую сессию.
+            final sent = error.requestOptions.headers['Authorization'];
+            final current = await tokenStorage.readToken();
+            final stale =
+                sent != null &&
+                current != null &&
+                current.isNotEmpty &&
+                sent != 'Bearer $current';
+            if (!stale) events.emitUnauthorized();
           }
           handler.reject(
             DioException(
@@ -51,14 +62,36 @@ class ApiClient {
 
   final Dio _dio;
 
+  /// Фото на мобильном интернете уходят дольше обычного запроса.
+  static const _uploadTimeout = Duration(minutes: 3);
+  static const _uploadResponseTimeout = Duration(seconds: 60);
+
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
-      _run(() => _dio.get<dynamic>(path, queryParameters: query));
+      _run(() => _get(path, query));
+
+  /// После простоя первое соединение часто оказывается уже закрытым. Чтение
+  /// безопасно повторить один раз; POST, PATCH и DELETE сами не повторяются:
+  /// сервер мог их выполнить.
+  Future<Response<dynamic>> _get(
+    String path,
+    Map<String, dynamic>? query,
+  ) async {
+    try {
+      return await _dio.get<dynamic>(path, queryParameters: query);
+    } on DioException catch (e) {
+      final dropped =
+          e.type == DioExceptionType.connectionError ||
+          e.type == DioExceptionType.unknown && e.response == null;
+      if (!dropped) rethrow;
+      return _dio.get<dynamic>(path, queryParameters: query);
+    }
+  }
 
   /// GET с полным телом ответа (data + meta/links) — для пагинации.
   Future<Map<String, dynamic>> getBody(String path, {Map<String, dynamic>? query}) async {
     try {
-      final response = await _dio.get<dynamic>(path, queryParameters: query);
-      final body = response.data;
+      final response = await _get(path, query);
+      final body = _json(response.data);
       return body is Map<String, dynamic> ? body : {'data': body};
     } on DioException catch (e) {
       final error = e.error;
@@ -100,20 +133,29 @@ class ApiClient {
       _run(() => _dio.post<dynamic>(
             path,
             data: form,
-            options: headers == null || headers.isEmpty
-                ? null
-                : Options(headers: headers),
+            options: Options(
+              headers: headers,
+              sendTimeout: _uploadTimeout,
+              receiveTimeout: _uploadResponseTimeout,
+            ),
           ));
 
   Future<dynamic> _run(Future<Response<dynamic>> Function() request) async {
     try {
       final response = await request();
-      return _unwrap(response.data);
+      return _unwrap(_json(response.data));
     } on DioException catch (e) {
       final error = e.error;
       if (error is Failure) throw error;
       throw mapDioException(e);
     }
+  }
+
+  /// Страница входа в Wi-Fi и заглушка провайдера отвечают 200 с HTML. Это не
+  /// ответ API: связи с сервером нет.
+  dynamic _json(dynamic body) {
+    if (body is String && body.trim().isNotEmpty) throw const NetworkFailure();
+    return body;
   }
 
   /// Laravel API Resources: успех — ресурс/коллекция в поле `data`.
@@ -130,8 +172,8 @@ Failure mapDioException(DioException e) {
   final status = response?.statusCode;
   final body = response?.data;
   String? message;
-  if (body is Map<String, dynamic>) {
-    message = body['message'] as String?;
+  if (body is Map<String, dynamic> && body['message'] is String) {
+    message = body['message'] as String;
   }
   switch (status) {
     case 401:
@@ -143,7 +185,7 @@ Failure mapDioException(DioException e) {
       // отдельно: это не «нет прав», а сессия, которую надо закрыть.
       return ForbiddenFailure(
         message: message,
-        accountBlocked: _isAccountBlocked(body),
+        accountBlocked: _hasErrorCode(body, 'account_blocked'),
       );
     case 404:
       return const NotFoundFailure();
@@ -174,6 +216,7 @@ Failure mapDioException(DioException e) {
       statusCode: status,
       message: message,
       requestId: _requestId(body, response),
+      otpUnavailable: _hasErrorCode(body, 'otp_unavailable'),
     );
   }
   return ServerFailure(statusCode: status, message: message);
@@ -194,23 +237,22 @@ String? _requestId(dynamic body, Response<dynamic>? response) {
   return null;
 }
 
+/// Машинный код ошибки из `errors.code` (docs/api-contract.md).
+bool _hasErrorCode(dynamic body, String expected) {
+  if (body is! Map) return false;
+  final errors = body['errors'];
+  if (errors is! Map) return false;
+  final code = errors['code'];
+  if (code == expected) return true;
+  if (code is List) return code.map((item) => '$item').contains(expected);
+  return false;
+}
+
 /// `Retry-After` из ответа 429 (секунды, RFC 9110).
 ///
 /// Сервер сам сообщает, когда можно повторить запрос; без заголовка или при
 /// неразборчивом значении остаётся дефолт 60 с — иначе таймер повторной
 /// отправки кода был бы неверным (аудит: заголовок не читался вовсе).
-bool _isAccountBlocked(dynamic body) {
-  if (body is! Map) return false;
-  final errors = body['errors'];
-  if (errors is! Map) return false;
-  final code = errors['code'];
-  if (code == 'account_blocked') return true;
-  if (code is List) {
-    return code.map((item) => '$item').contains('account_blocked');
-  }
-  return false;
-}
-
 int _retryAfterSeconds(Response<dynamic>? response) {
   final values = response?.headers['retry-after'];
   if (values == null || values.isEmpty) return 60;

@@ -17,7 +17,7 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../../chat/domain/chat_repository.dart';
-import '../../../orders/presentation/widgets/photo_viewer.dart';
+import '../../../../core/widgets/photo_viewer.dart';
 import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 import '../cubit/specialist_profile_cubit.dart';

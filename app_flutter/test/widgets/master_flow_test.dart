@@ -130,7 +130,7 @@ class _Verification extends Fake implements VerificationRepository {
 class _DeniedCamera implements ImagePickerService {
   @override
   Future<String?> pick(ImageSource source) async =>
-      throw PlatformException(code: 'camera_access_denied');
+      throw const PhotoPickFailure(code: 'camera_access_denied');
 }
 
 void _replace<T extends Object>(T value) {

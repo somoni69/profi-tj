@@ -57,8 +57,45 @@ class ChatsPage extends StatelessWidget {
   }
 }
 
-class _ChatsList extends StatelessWidget {
+class _ChatsList extends StatefulWidget {
   const _ChatsList();
+
+  @override
+  State<_ChatsList> createState() => _ChatsListState();
+}
+
+/// Вкладка живёт всё время работы приложения, поэтому список обновляем, когда
+/// его снова видно: иначе непрочитанные не появлялись до ручного обновления.
+class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
+  bool? _visible;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Скрытой вкладке и экрану под чатом тикеры выключают.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible && _visible == false) context.read<ChatListCubit>().refresh();
+    _visible = visible;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && (_visible ?? false)) {
+      context.read<ChatListCubit>().refresh();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +183,11 @@ class _ChatsList extends StatelessWidget {
               name: thread.interlocutorName,
               url: thread.interlocutorAvatarUrl,
             ),
-            title: Text(thread.interlocutorName),
+            title: Text(
+              thread.interlocutorName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: Text(
               chatThreadPreview(thread, l10n),
               maxLines: 1,
@@ -173,19 +214,18 @@ class _ChatsList extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${thread.unreadCount}',
+                      thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
+                      semanticsLabel: l10n.unreadCount(thread.unreadCount),
                       style: Theme.of(context).textTheme.labelSmall
                           ?.copyWith(color: scheme.onPrimary),
                     ),
                   ),
               ],
             ),
-            onTap: () async {
-              await context.push(
-                '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
-              );
-              if (context.mounted) context.read<ChatListCubit>().load();
-            },
+            // Вернулись из чата — список снова виден и обновится сам.
+            onTap: () => context.push(
+              '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+            ),
           );
         },
       ),

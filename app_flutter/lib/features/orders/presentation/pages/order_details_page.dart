@@ -25,7 +25,7 @@ import '../cubit/order_details_cubit.dart';
 import '../master_bids_session.dart';
 import '../widgets/bid_card.dart';
 import '../widgets/bid_sheet.dart';
-import '../widgets/photo_viewer.dart';
+import '../../../../core/widgets/photo_viewer.dart';
 
 /// Детали заказа: описание, фото, отклики (клиент), действия по статусу.
 class OrderDetailsPage extends StatelessWidget {

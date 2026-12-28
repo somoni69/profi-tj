@@ -4,7 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/l10n/l10n.dart';
+import '../l10n/l10n.dart';
 
 /// Просмотр фото на весь экран: листание, масштаб щипком и двойным тапом.
 ///

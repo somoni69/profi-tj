@@ -2,8 +2,27 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/network/paged.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
+
+/// Сообщение, отправка которого не подтвердилась.
+class FailedMessage extends Equatable {
+  const FailedMessage({required this.body, this.attachmentPath, this.knownIds});
+
+  final String body;
+  final String? attachmentPath;
+
+  /// Что было в переписке до попытки. `null` — сервер точно не принял
+  /// сообщение (отказ 4xx) либо переписку ещё не открывали.
+  final Set<String>? knownIds;
+
+  bool sameAs(String body, String? attachmentPath) =>
+      this.body == body && this.attachmentPath == attachmentPath;
+
+  @override
+  List<Object?> get props => [body, attachmentPath, knownIds];
+}
 
 class ChatState extends Equatable {
   const ChatState({
@@ -13,6 +32,10 @@ class ChatState extends Equatable {
     this.loadingOlder = false,
     this.hasOlder = false,
     this.nextOlderPage = 2,
+    this.sendingPhoto = false,
+    this.failedText,
+    this.failedPhoto,
+    this.loadError,
     this.error,
   });
 
@@ -28,6 +51,17 @@ class ChatState extends Equatable {
 
   /// Номер следующей (более старой) страницы GET /messages.
   final int nextOlderPage;
+
+  /// Сейчас уходит фото: на медленной сети это заметное время.
+  final bool sendingPhoto;
+
+  /// Неподтверждённый текст и неподтверждённое фото. Живут до повтора,
+  /// отказа от них или пока сообщение не найдётся в переписке.
+  final FailedMessage? failedText;
+  final FailedMessage? failedPhoto;
+
+  /// Переписка не открылась: показать нечего, нужен повтор.
+  final Failure? loadError;
   final Failure? error;
 
   ChatState copyWith({
@@ -37,6 +71,10 @@ class ChatState extends Equatable {
     bool? loadingOlder,
     bool? hasOlder,
     int? nextOlderPage,
+    bool? sendingPhoto,
+    FailedMessage? Function()? failedText,
+    FailedMessage? Function()? failedPhoto,
+    Failure? Function()? loadError,
     Failure? error,
   }) => ChatState(
     loading: loading ?? this.loading,
@@ -45,6 +83,10 @@ class ChatState extends Equatable {
     loadingOlder: loadingOlder ?? this.loadingOlder,
     hasOlder: hasOlder ?? this.hasOlder,
     nextOlderPage: nextOlderPage ?? this.nextOlderPage,
+    sendingPhoto: sendingPhoto ?? this.sendingPhoto,
+    failedText: failedText != null ? failedText() : this.failedText,
+    failedPhoto: failedPhoto != null ? failedPhoto() : this.failedPhoto,
+    loadError: loadError != null ? loadError() : this.loadError,
     error: error,
   );
 
@@ -56,6 +98,10 @@ class ChatState extends Equatable {
     loadingOlder,
     hasOlder,
     nextOlderPage,
+    sendingPhoto,
+    failedText,
+    failedPhoto,
+    loadError,
     error,
   ];
 }
@@ -70,13 +116,17 @@ class ChatCubit extends Cubit<ChatState> {
 
   bool _refreshing = false;
 
+  /// Свежую страницу получили хотя бы раз: известно, что было до отправки.
+  bool _loaded = false;
+
   /// Первая страница — свежие сообщения. История длиннее подгружается
   /// отдельно, чтобы открытие чата не ждало десятки запросов.
   Future<void> load() async {
-    emit(state.copyWith(loading: true));
+    emit(state.copyWith(loading: true, loadError: () => null));
     try {
       final page = await _repository.messages(chatId);
       if (isClosed) return;
+      _loaded = true;
       emit(
         state.copyWith(
           loading: false,
@@ -87,7 +137,7 @@ class ChatCubit extends Cubit<ChatState> {
       );
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(loading: false, error: failure));
+      emit(state.copyWith(loading: false, loadError: () => failure));
     }
   }
 
@@ -99,34 +149,63 @@ class ChatCubit extends Cubit<ChatState> {
     try {
       final page = await _repository.messages(chatId);
       if (isClosed) return;
-      final byId = <String, ChatMessage>{
-        for (final message in state.messages) message.id: message,
-      };
-      for (final message in page.items) {
-        byId[message.id] = message;
-      }
-      final merged = byId.values.toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      final loadedOlder = state.nextOlderPage > page.currentPage + 1;
-      emit(
-        state.copyWith(
-          loading: false,
-          messages: merged,
-          hasOlder: loadedOlder ? state.hasOlder : page.hasMore,
-          nextOlderPage: loadedOlder
-              ? state.nextOlderPage
-              : page.currentPage + 1,
-        ),
-      );
-    } on Failure catch (failure) {
-      if (isClosed) return;
-      // Сбой фонового обновления не стирает уже открытую переписку.
-      if (state.messages.isEmpty) {
-        emit(state.copyWith(loading: false, error: failure));
-      }
+      _merge(page);
+    } on Failure {
+      // Сбой фонового обновления не стирает уже открытую переписку, а если
+      // она не открылась, на экране и так ошибка с повтором.
     } finally {
       _refreshing = false;
     }
+  }
+
+  void _merge(Page<ChatMessage> page) {
+    _loaded = true;
+    final byId = <String, ChatMessage>{
+      for (final message in state.messages) message.id: message,
+    };
+    // Пока приложение было свёрнуто, пришло больше страницы: между старыми и
+    // свежими сообщениями дыра. Начинаем со свежей страницы, остальное
+    // догрузится прокруткой вверх.
+    final gap =
+        byId.isNotEmpty &&
+        page.hasMore &&
+        !page.items.any((message) => byId.containsKey(message.id));
+    if (gap) byId.clear();
+    for (final message in page.items) {
+      byId[message.id] = message;
+    }
+    final merged = byId.values.toList()..sort(compareChatMessages);
+    final loadedOlder = !gap && state.nextOlderPage > page.currentPage + 1;
+    // Неподтверждённое сообщение нашлось в переписке: оно дошло.
+    final text = state.failedText;
+    final photo = state.failedPhoto;
+    emit(
+      state.copyWith(
+        loading: false,
+        messages: merged,
+        hasOlder: loadedOlder ? state.hasOlder : page.hasMore,
+        nextOlderPage: loadedOlder ? state.nextOlderPage : page.currentPage + 1,
+        failedText: text != null && _delivered(text, page.items)
+            ? () => null
+            : null,
+        failedPhoto: photo != null && _delivered(photo, page.items)
+            ? () => null
+            : null,
+        loadError: () => null,
+      ),
+    );
+  }
+
+  bool _delivered(FailedMessage failed, List<ChatMessage> fresh) {
+    final known = failed.knownIds;
+    if (known == null) return false;
+    return fresh.any(
+      (message) =>
+          message.senderId == currentUserId &&
+          !known.contains(message.id) &&
+          message.body == failed.body &&
+          (message.attachmentUrl != null) == (failed.attachmentPath != null),
+    );
   }
 
   /// Следующая страница сервера — более старые сообщения, в начало списка.
@@ -139,8 +218,7 @@ class ChatCubit extends Cubit<ChatState> {
       if (isClosed) return;
       final known = {for (final message in state.messages) message.id};
       final older = page.items.where((message) => !known.contains(message.id));
-      final merged = [...older, ...state.messages]
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      final merged = [...older, ...state.messages]..sort(compareChatMessages);
       emit(
         state.copyWith(
           loadingOlder: false,
@@ -165,8 +243,25 @@ class ChatCubit extends Cubit<ChatState> {
     final text = body.trim();
     if (text.length > 2000) return;
     if (text.isEmpty && attachmentPath == null) return;
-    emit(state.copyWith(sending: true));
+    final photo = attachmentPath != null;
+    final failed = photo ? state.failedPhoto : state.failedText;
+    final retry = failed != null && failed.sameAs(text, attachmentPath);
+    final known =
+        (retry ? failed.knownIds : null) ??
+        (_loaded ? {for (final message in state.messages) message.id} : null);
+    emit(state.copyWith(sending: true, sendingPhoto: photo));
     try {
+      // Прошлая попытка могла дойти, а ответ потеряться: ключа повтора у чата
+      // на сервере нет, поэтому сначала смотрим, нет ли сообщения там.
+      if (retry && failed.knownIds != null) {
+        final page = await _repository.messages(chatId);
+        if (isClosed) return;
+        if (_delivered(failed, page.items)) {
+          _merge(page);
+          emit(state.copyWith(sending: false, sendingPhoto: false));
+          return;
+        }
+      }
       final message = await _repository.send(
         chatId,
         text,
@@ -174,16 +269,43 @@ class ChatCubit extends Cubit<ChatState> {
       );
       if (isClosed) return;
       // Опрос мог принести это сообщение раньше ответа на отправку.
-      final known = state.messages.any((item) => item.id == message.id);
+      final shown = state.messages.any((item) => item.id == message.id);
       emit(
         state.copyWith(
           sending: false,
-          messages: known ? state.messages : [...state.messages, message],
+          sendingPhoto: false,
+          messages: shown ? state.messages : [...state.messages, message],
+          failedText: photo ? null : () => null,
+          failedPhoto: photo ? () => null : null,
         ),
       );
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(sending: false, error: failure));
+      // Обрыв и сбой сервера не говорят, принято ли сообщение; 4xx — говорят.
+      final unclear = failure is NetworkFailure || failure is ServerFailure;
+      final unsent = FailedMessage(
+        body: text,
+        attachmentPath: attachmentPath,
+        knownIds: unclear ? known : null,
+      );
+      emit(
+        state.copyWith(
+          sending: false,
+          sendingPhoto: false,
+          failedText: photo ? null : () => unsent,
+          failedPhoto: photo ? () => unsent : null,
+          error: failure,
+        ),
+      );
     }
   }
+
+  /// Повторить отправку фото, которое не ушло: выбирать его заново не нужно.
+  Future<void> retryPhoto() async {
+    final failed = state.failedPhoto;
+    if (failed == null) return;
+    await send(failed.body, attachmentPath: failed.attachmentPath);
+  }
+
+  void discardPhoto() => emit(state.copyWith(failedPhoto: () => null));
 }
