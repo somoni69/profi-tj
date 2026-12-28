@@ -9,14 +9,18 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
+import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/feed_cubit.dart';
+import '../master_bids_session.dart';
 import '../widgets/bid_sheet.dart';
 import '../widgets/order_card.dart';
+import '../widgets/refresh_on_return.dart';
 
 /// Лента заказов специалиста: фильтры категория/город/район, отклик.
 class FeedPage extends StatelessWidget {
@@ -38,7 +42,12 @@ class FeedPage extends StatelessWidget {
             create: (_) =>
                 FeedCubit(getIt<OrdersRepository>(), getIt<CatalogRepository>())
                   ..load(),
-            child: const _FeedView(),
+            child: Builder(
+              builder: (context) => RefreshOnReturn(
+                onReturn: context.read<FeedCubit>().refreshOnReturn,
+                child: const _FeedView(),
+              ),
+            ),
           );
         },
       ),
@@ -197,8 +206,40 @@ class _FeedView extends StatelessWidget {
     if (state.orders.isEmpty) {
       return EmptyView(
         key: const ValueKey('feed-empty'),
-        message: l10n.noFeedOrders,
+        message: state.hasFilters
+            ? l10n.noFeedOrdersFiltered
+            : l10n.noFeedOrdersHint,
         icon: Icons.assignment_outlined,
+        action: Column(
+          children: [
+            if (state.hasFilters)
+              FilledButton(
+                key: const Key('feed_reset_filters'),
+                onPressed: cubit.resetFilters,
+                child: Text(l10n.resetFilters),
+              )
+            else
+              // Вернётся с добавленной услугой — ленту обновит
+              // RefreshOnReturn.
+              FilledButton(
+                key: const Key('feed_check_services'),
+                onPressed: () => context.push('/profile/edit'),
+                child: Text(
+                  l10n.checkMyServices,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            const SizedBox(height: 8),
+            // Пустой экран не тянется вниз: без кнопки обновить его нечем.
+            TextButton(
+              key: const Key('feed_refresh'),
+              onPressed: cubit.load,
+              child: Text(l10n.refresh),
+            ),
+            // С крупным шрифтом кнопки иначе остаются под панелью вкладок.
+            SizedBox(height: LiquidGlassInsets.bottom(context)),
+          ],
+        ),
       );
     }
     return RefreshIndicator(
@@ -230,18 +271,46 @@ class _FeedView extends StatelessWidget {
             onTap: () => context.push('/order/${order.id}'),
             trailing: SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                key: Key('respond_order_${order.id}'),
-                onPressed: () async {
-                  await BidSheet.show(context, order);
-                  if (context.mounted) cubit.load();
-                },
-                child: Text(l10n.bidAction),
-              ),
+              child: _RespondAction(order: order),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Действие на карточке: цена отклика видна до нажатия, а там, где отклик
+/// уже есть, платной кнопки нет.
+class _RespondAction extends StatelessWidget {
+  const _RespondAction({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: MasterBidsSession.current().respondedOrderIds,
+      builder: (context, responded, _) => responded.contains(order.id)
+          ? OutlinedButton.icon(
+              key: Key('responded_order_${order.id}'),
+              onPressed: () => context.push('/order/${order.id}'),
+              icon: const Icon(Icons.check),
+              label: Text(l10n.bidAlreadySent, textAlign: TextAlign.center),
+            )
+          : FilledButton(
+              key: Key('respond_order_${order.id}'),
+              onPressed: () => BidSheet.show(context, order),
+              child: Text(
+                order.categoryLeadPrice > 0
+                    ? l10n.bidActionWithPrice(
+                        formatMoney(order.categoryLeadPrice),
+                      )
+                    : l10n.bidAction,
+                textAlign: TextAlign.center,
+              ),
+            ),
     );
   }
 }

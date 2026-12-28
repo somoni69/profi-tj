@@ -11,26 +11,36 @@ import '../../domain/verification_repository.dart';
 class VerificationState extends Equatable {
   const VerificationState({
     this.loading = true,
+    this.loaded = false,
     this.info = const VerificationInfo(),
     this.passportPath,
     this.selfiePath,
     this.submitting = false,
     this.submitted = false,
+    this.photosLost = false,
     this.error,
   });
 
   final bool loading;
+
+  /// Статус хоть раз получен с сервера. До этого [info] — заглушка «не
+  /// отправлено», и показывать её мастеру с заявкой на проверке нельзя.
+  final bool loaded;
   final VerificationInfo info;
   final String? passportPath;
   final String? selfiePath;
   final bool submitting;
   final bool submitted;
+
+  /// Система стёрла выбранные фото из временной папки: нужны новые.
+  final bool photosLost;
   final Failure? error;
 
   bool get canSubmit => passportPath != null && selfiePath != null;
 
   VerificationState copyWith({
     bool? loading,
+    bool? loaded,
     VerificationInfo? info,
     String? passportPath,
     String? selfiePath,
@@ -40,6 +50,7 @@ class VerificationState extends Equatable {
   }) =>
       VerificationState(
         loading: loading ?? this.loading,
+        loaded: loaded ?? this.loaded,
         info: info ?? this.info,
         passportPath: passportPath ?? this.passportPath,
         selfiePath: selfiePath ?? this.selfiePath,
@@ -49,8 +60,17 @@ class VerificationState extends Equatable {
       );
 
   @override
-  List<Object?> get props =>
-      [loading, info, passportPath, selfiePath, submitting, submitted, error];
+  List<Object?> get props => [
+        loading,
+        loaded,
+        info,
+        passportPath,
+        selfiePath,
+        submitting,
+        submitted,
+        photosLost,
+        error,
+      ];
 }
 
 /// Стирает локальное KYC-фото только если канонический путь лежит внутри
@@ -88,7 +108,7 @@ class VerificationCubit extends Cubit<VerificationState> {
     try {
       final info = await _repository.status();
       if (isClosed) return;
-      emit(state.copyWith(loading: false, info: info));
+      emit(state.copyWith(loading: false, loaded: true, info: info));
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: failure));
@@ -124,10 +144,41 @@ class VerificationCubit extends Cubit<VerificationState> {
       await _deleteQuietly(passportPath);
       await _deleteQuietly(selfiePath);
       if (isClosed) return;
-      emit(state.copyWith(submitting: false, submitted: true, info: info));
+      // Пути стёртых фото не держим: после отказа модератора форма
+      // предложила бы отправить файлы, которых уже нет.
+      emit(VerificationState(
+        loading: false,
+        loaded: true,
+        submitted: true,
+        info: info,
+      ));
+    } on FileSystemException {
+      if (isClosed) return;
+      emit(VerificationState(
+        loading: false,
+        loaded: state.loaded,
+        info: state.info,
+        photosLost: true,
+      ));
+    } on ValidationFailure catch (failure) {
+      if (isClosed) return;
+      emit(state.copyWith(submitting: false, error: failure));
+      // «Документы уже на проверке»: первая отправка дошла, а ответ
+      // потерялся. Показываем настоящий статус, а не форму.
+      await _syncStatus();
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(submitting: false, error: failure));
+    }
+  }
+
+  Future<void> _syncStatus() async {
+    try {
+      final info = await _repository.status();
+      if (isClosed) return;
+      emit(state.copyWith(loaded: true, info: info));
+    } on Failure {
+      // Ошибка отправки уже показана.
     }
   }
 }

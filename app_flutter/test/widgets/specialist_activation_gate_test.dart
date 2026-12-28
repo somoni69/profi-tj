@@ -6,10 +6,13 @@ import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 
 import '../helpers/harness.dart';
+import '../support/demo/demo_store.dart';
 
 /// Мастер без активированной анкеты: лента закрыта, вместо неё — призыв
 /// пройти верификацию.
 Future<void> _loginSpecialist({required bool activated}) async {
+  // Сессия есть и у фейкового сервера: иначе статус проверки ответил бы 401.
+  getIt<DemoStore>().login('+992901234567');
   await getIt<AuthCubit>().onLoggedIn(
     AuthSession(
       token: 'demo-token',

@@ -17,6 +17,7 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
 import '../../domain/verification_repository.dart';
 import '../cubit/verification_cubit.dart';
+import '../pick_photo.dart';
 
 /// Верификация по паспорту: статус, фото паспорта + селфи.
 class VerificationPage extends StatelessWidget {
@@ -26,7 +27,15 @@ class VerificationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => VerificationCubit(getIt<VerificationRepository>())..load(),
-      child: const _VerificationView(),
+      child: Builder(
+        // Решение модератора приходит, пока экран открыт: потянуть вниз — и
+        // статус свежий.
+        builder: (context) => RefreshIndicator(
+          displacement: MediaQuery.paddingOf(context).top + kToolbarHeight + 40,
+          onRefresh: context.read<VerificationCubit>().load,
+          child: const _VerificationView(),
+        ),
+      ),
     );
   }
 }
@@ -40,7 +49,7 @@ class _VerificationView extends StatelessWidget {
     required ImageSource source,
   }) async {
     final cubit = context.read<VerificationCubit>();
-    final path = await getIt<ImagePickerService>().pick(source);
+    final path = await pickPhotoOrExplain(context, source);
     if (path == null) return;
     if (passport) {
       cubit.setPassport(path);
@@ -71,15 +80,38 @@ class _VerificationView extends StatelessWidget {
     ),
   };
 
+  IconData _statusIcon(VerificationStatus status) => switch (status) {
+    VerificationStatus.approved => Icons.verified_user,
+    VerificationStatus.pending => Icons.hourglass_top,
+    VerificationStatus.rejected => Icons.gpp_bad_outlined,
+    VerificationStatus.none => Icons.verified_user_outlined,
+  };
+
+  /// Что происходит и нужно ли что-то делать мастеру.
+  String _statusHint(AppL10n l10n, VerificationStatus status) =>
+      switch (status) {
+        VerificationStatus.none => l10n.verificationIntro,
+        VerificationStatus.pending => l10n.verificationHintPending,
+        VerificationStatus.approved => l10n.verificationHintApproved,
+        VerificationStatus.rejected =>
+          '${l10n.verificationHintRejected} ${l10n.verificationIntro}',
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return SecureScreenScope(
       child: BlocListener<VerificationCubit, VerificationState>(
+        listenWhen: (previous, current) =>
+            previous.submitted != current.submitted ||
+            previous.photosLost != current.photosLost ||
+            previous.error != current.error,
         listener: (context, state) {
           if (state.submitted) {
             showAppSnackBar(context, l10n.verificationSubmitted, success: true);
-          } else if (state.error != null) {
+          } else if (state.photosLost) {
+            showAppSnackBar(context, l10n.photosLost);
+          } else if (state.error != null && state.loaded) {
             showAppSnackBar(
               context,
               state.error is ValidationFailure &&
@@ -94,9 +126,16 @@ class _VerificationView extends StatelessWidget {
           appBar: LiquidGlassAppBar(title: Text(l10n.verificationTitle)),
           body: BlocBuilder<VerificationCubit, VerificationState>(
             builder: (context, state) {
-              if (state.loading) {
-                return const AppStateSwitcher(
-                  child: LoadingView(key: ValueKey('verification-loading')),
+              if (!state.loaded) {
+                return AppStateSwitcher(
+                  child: state.error == null
+                      ? const LoadingView(key: ValueKey('verification-loading'))
+                      : ErrorView(
+                          key: const ValueKey('verification-error'),
+                          failure: state.error!,
+                          onRetry: () =>
+                              context.read<VerificationCubit>().load(),
+                        ),
                 );
               }
               final cubit = context.read<VerificationCubit>();
@@ -111,6 +150,7 @@ class _VerificationView extends StatelessWidget {
               return AppStateSwitcher(
                 child: ListView(
                   key: const ValueKey('verification-content'),
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: LiquidGlassInsets.content(context),
                   children: [
                     Container(
@@ -123,7 +163,7 @@ class _VerificationView extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            Icons.verified_user_outlined,
+                            _statusIcon(status),
                             color: statusColors.foreground,
                           ),
                           const SizedBox(width: 12),
@@ -166,39 +206,36 @@ class _VerificationView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text(l10n.verificationIntro),
+                    Text(_statusHint(l10n, status)),
                     if (canUpload) ...[
                       SectionTitle(l10n.passportPhoto),
                       _PhotoPicker(
                         keyPrefix: 'passport',
                         path: state.passportPath,
-                        onGallery: () => _pick(
-                          context,
-                          passport: true,
-                          source: ImageSource.gallery,
-                        ),
-                        onCamera: () => _pick(
-                          context,
-                          passport: true,
-                          source: ImageSource.camera,
-                        ),
+                        enabled: !state.submitting,
+                        onPick: (source) =>
+                            _pick(context, passport: true, source: source),
                       ),
                       SectionTitle(l10n.selfiePhoto),
                       _PhotoPicker(
                         keyPrefix: 'selfie',
                         path: state.selfiePath,
-                        onGallery: () => _pick(
-                          context,
-                          passport: false,
-                          source: ImageSource.gallery,
-                        ),
-                        onCamera: () => _pick(
-                          context,
-                          passport: false,
-                          source: ImageSource.camera,
-                        ),
+                        enabled: !state.submitting,
+                        onPick: (source) =>
+                            _pick(context, passport: false, source: source),
                       ),
                       const SizedBox(height: 24),
+                      // Почему кнопка серая.
+                      if (!state.canSubmit)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            l10n.attachBothPhotos,
+                            key: const Key('verification_photos_hint'),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
                       FilledButton(
                         key: const Key('submit_verification_button'),
                         onPressed: state.submitting || !state.canSubmit
@@ -234,22 +271,59 @@ class _VerificationView extends StatelessWidget {
   }
 }
 
-class _PhotoPicker extends StatelessWidget {
+class _PhotoPicker extends StatefulWidget {
   const _PhotoPicker({
     required this.keyPrefix,
     required this.path,
-    required this.onGallery,
-    required this.onCamera,
+    required this.enabled,
+    required this.onPick,
   });
 
   final String keyPrefix;
   final String? path;
-  final VoidCallback onGallery;
-  final VoidCallback onCamera;
+  final bool enabled;
+  final Future<void> Function(ImageSource source) onPick;
+
+  @override
+  State<_PhotoPicker> createState() => _PhotoPickerState();
+}
+
+class _PhotoPickerState extends State<_PhotoPicker> {
+  /// Снимок сжимается несколько секунд: без признака работы кнопка кажется
+  /// мёртвой, а второе нажатие плагин отклоняет.
+  bool _picking = false;
+
+  Future<void> _pick(ImageSource source) async {
+    setState(() => _picking = true);
+    await widget.onPick(source);
+    if (mounted) setState(() => _picking = false);
+  }
+
+  Widget _button(ImageSource source, IconData icon, String label) =>
+      OutlinedButton.icon(
+        key: Key(
+          '${widget.keyPrefix}_'
+          '${source == ImageSource.camera ? 'camera' : 'gallery'}_button',
+        ),
+        onPressed: widget.enabled && !_picking ? () => _pick(source) : null,
+        icon: Icon(icon),
+        label: Text(label),
+      );
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final path = widget.path;
+    final gallery = _button(
+      ImageSource.gallery,
+      Icons.photo_library_outlined,
+      l10n.pickFromGallery,
+    );
+    final camera = _button(
+      ImageSource.camera,
+      Icons.photo_camera_outlined,
+      l10n.takePhoto,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -257,7 +331,7 @@ class _PhotoPicker extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.file(
-              File(path!),
+              File(path),
               height: 140,
               fit: BoxFit.cover,
               // Фото с камеры — мегапиксели: декодируем под слот, не целиком.
@@ -277,27 +351,27 @@ class _PhotoPicker extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: Key('${keyPrefix}_gallery_button'),
-                onPressed: onGallery,
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(l10n.pickFromGallery),
-              ),
+        if (_picking) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+        ],
+        // С крупным шрифтом две кнопки в ряд рвут слова по буквам.
+        if (MediaQuery.textScalerOf(context).scale(1) > 1.15)
+          SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [gallery, const SizedBox(height: 8), camera],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: Key('${keyPrefix}_camera_button'),
-                onPressed: onCamera,
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: Text(l10n.takePhoto),
-              ),
-            ),
-          ],
-        ),
+          )
+        else
+          Row(
+            children: [
+              Expanded(child: gallery),
+              const SizedBox(width: 12),
+              Expanded(child: camera),
+            ],
+          ),
       ],
     );
   }

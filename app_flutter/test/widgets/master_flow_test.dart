@@ -1,0 +1,815 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart' hide Page;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:profi_tj/core/di/injection.dart';
+import 'package:profi_tj/core/errors/failures.dart';
+import 'package:profi_tj/core/glass/liquid_glass.dart';
+import 'package:profi_tj/core/l10n/l10n.dart';
+import 'package:profi_tj/core/router/app_router.dart';
+import 'package:profi_tj/core/settings/settings_cubit.dart';
+import 'package:profi_tj/core/theme/app_theme.dart';
+import 'package:profi_tj/core/utils/image_picker_service.dart';
+import 'package:profi_tj/features/auth/domain/entities.dart';
+import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:profi_tj/features/chat/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/entities.dart';
+import 'package:profi_tj/features/orders/domain/orders_repository.dart';
+import 'package:profi_tj/features/specialist/domain/entities.dart';
+import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
+import 'package:profi_tj/features/verification/domain/entities.dart';
+import 'package:profi_tj/features/verification/domain/verification_repository.dart';
+import 'package:profi_tj/features/wallet/domain/entities.dart';
+import 'package:profi_tj/features/wallet/domain/wallet_repository.dart';
+
+import '../helpers/harness.dart';
+import '../support/demo/demo_orders_repository.dart';
+import '../support/demo/demo_specialist_repository.dart';
+import '../support/demo/demo_store.dart';
+
+/// Demo-сервер, у которого отклик отвечает по сценарию теста.
+class _Orders extends DemoOrdersRepository {
+  _Orders(super.store);
+
+  final List<({String key, String message})> calls = [];
+  Failure? failure;
+  Completer<void>? gate;
+
+  @override
+  Future<Bid> createBid(
+    String orderId, {
+    double? proposedPrice,
+    required String message,
+    required String idempotencyKey,
+  }) async {
+    calls.add((key: idempotencyKey, message: message));
+    await gate?.future;
+    if (failure case final failure?) throw failure;
+    return super.createBid(
+      orderId,
+      proposedPrice: proposedPrice,
+      message: message,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+}
+
+class _Specialists extends DemoSpecialistRepository {
+  _Specialists(super.store);
+
+  Failure? serviceFailure;
+  int saves = 0;
+
+  @override
+  Future<ServiceItem> addService({
+    required String categoryId,
+    required double priceFrom,
+    required String priceUnit,
+    String? comment,
+  }) {
+    if (serviceFailure case final failure?) throw failure;
+    return super.addService(
+      categoryId: categoryId,
+      priceFrom: priceFrom,
+      priceUnit: priceUnit,
+      comment: comment,
+    );
+  }
+
+  @override
+  Future<SpecialistProfile> updateProfile({
+    String? bio,
+    int? experienceYears,
+    String? cityId,
+    int? serviceRadiusKm,
+    bool? isAvailable,
+    double? baseLatitude,
+    double? baseLongitude,
+  }) {
+    saves++;
+    return super.updateProfile(
+      bio: bio,
+      experienceYears: experienceYears,
+      cityId: cityId,
+      serviceRadiusKm: serviceRadiusKm,
+      isAvailable: isAvailable,
+      baseLatitude: baseLatitude,
+      baseLongitude: baseLongitude,
+    );
+  }
+}
+
+class _TemplatePayments extends Fake implements WalletRepository {
+  @override
+  Future<TopupInvoice> topup({
+    required double amount,
+    required String provider,
+    required String idempotencyKey,
+  }) async => throw const ServerFailure(
+    statusCode: 503,
+    message: 'Пополнение временно недоступно.',
+  );
+}
+
+class _Verification extends Fake implements VerificationRepository {
+  Failure? failure = const NetworkFailure();
+  VerificationInfo info = const VerificationInfo(
+    status: VerificationStatus.pending,
+  );
+
+  @override
+  Future<VerificationInfo> status() async {
+    if (failure case final failure?) throw failure;
+    return info;
+  }
+}
+
+class _DeniedCamera implements ImagePickerService {
+  @override
+  Future<String?> pick(ImageSource source) async =>
+      throw PlatformException(code: 'camera_access_denied');
+}
+
+void _replace<T extends Object>(T value) {
+  getIt.unregister<T>();
+  getIt.registerSingleton<T>(value);
+}
+
+/// Мастер на телефоне 360×740 с настоящими вкладками и маршрутами.
+Future<GoRouter> _pumpMaster(
+  WidgetTester tester, {
+  void Function(DemoStore store)? arrange,
+  double textScale = 1,
+  Locale locale = const Locale('ru'),
+  ThemeData? theme,
+}) async {
+  await setupDemoDependencies(initialPrefs: {'onboarding_done': true});
+  await loginDemo();
+  await getIt<AuthCubit>().switchRole(UserRole.specialist);
+  arrange?.call(getIt<DemoStore>());
+
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 740);
+  tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
+  tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 16);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+  final router = buildRouter(getIt<AuthCubit>(), getIt<SettingsCubit>());
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MaterialApp.router(
+      theme: theme ?? AppTheme.light(),
+      locale: locale,
+      supportedLocales: AppL10n.supportedLocales,
+      localizationsDelegates: appLocalizationsDelegates,
+      routerConfig: router,
+      builder: (_, child) => LiquidGlassQuality(
+        reduced: true,
+        child: LiquidGlassBackdrop(child: child!),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return router;
+}
+
+const _orderId = 'order-101';
+final _respond = find.byKey(const Key('respond_order_$_orderId'));
+final _submit = find.byKey(const Key('bid_submit_button'));
+final _message = find.byKey(const Key('bid_message_field'));
+
+/// Только заказ, на который откликаемся: карточка сразу на экране.
+void _singleOrder(DemoStore store) =>
+    store.orders = store.orders.where((o) => o.id == _orderId).toList();
+
+Future<void> _go(WidgetTester tester, GoRouter router, String path) async {
+  router.go(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _push(WidgetTester tester, GoRouter router, String path) async {
+  unawaited(router.push(path));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.tap(_respond);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _reveal(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(
+    target,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(() async {
+    final font = File('assets/fonts/Onest-Variable.ttf').readAsBytes();
+    await (FontLoader(
+      'Onest',
+    )..addFont(font.then(ByteData.sublistView))).load();
+    // Промах мимо кнопки (её закрыла панель) — провал теста.
+    WidgetController.hitTestWarningShouldBeFatal = true;
+  });
+  tearDown(tearDownDependencies);
+
+  group('Платный отклик из ленты', () {
+    testWidgets('цена видна до нажатия, кнопку отправки не закрывает панель, '
+        'отклик и списание сразу видны на других вкладках', (tester) async {
+      final router = await _pumpMaster(tester, arrange: _singleOrder);
+      final store = getIt<DemoStore>()..bids = [];
+      final price = store.orderById(_orderId).categoryLeadPrice;
+      // Вкладки уже открывали: они живут и помнят старое.
+      await _go(tester, router, '/home/second');
+      expect(find.byKey(const Key('my_bids_open_feed')), findsOneWidget);
+      await _go(tester, router, '/home/third');
+      expect(find.text('50.00 с.'), findsOneWidget);
+      await _go(tester, router, '/home/main');
+
+      expect(
+        find.text('Откликнуться за ${price.toStringAsFixed(2)} с.'),
+        findsOneWidget,
+      );
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Отклик отправлен!'), findsOneWidget);
+      // Второй раз заплатить за этот заказ нечем: кнопки больше нет.
+      expect(_respond, findsNothing);
+      expect(
+        find.byKey(const Key('responded_order_$_orderId')),
+        findsOneWidget,
+      );
+
+      await _go(tester, router, '/home/second');
+      expect(find.text('Клиент ещё не смотрел отклик'), findsOneWidget);
+      await _go(tester, router, '/home/third');
+      expect(
+        find.text('${(50 - price).toStringAsFixed(2)} с.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('после обрыва связи текст и ключ идемпотентности целы', (
+      tester,
+    ) async {
+      late final _Orders orders;
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(orders = _Orders(store));
+        },
+      );
+      orders.failure = const NetworkFailure();
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('bid_error_text')), findsOneWidget);
+
+      // Закрыл шторку и открыл снова.
+      await tester.tapAt(const Offset(180, 60));
+      await tester.pumpAndSettle();
+      expect(_submit, findsNothing);
+      await _openSheet(tester);
+      expect(find.text('Приеду сегодня'), findsOneWidget);
+
+      orders.failure = null;
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(orders.calls, hasLength(2));
+      expect(orders.calls.last, orders.calls.first);
+    });
+
+    testWidgets('нехватка средств: с пополнения возвращаемся к тому же '
+        'отклику', (tester) async {
+      late final _Orders orders;
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(orders = _Orders(store));
+        },
+      );
+      orders.failure = const InsufficientBalanceFailure();
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Отклик стоит 7.00 сомони'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('bid_topup_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Пополнение баланса'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Приеду сегодня'), findsOneWidget);
+      orders.failure = null;
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(orders.calls.last, orders.calls.first);
+      expect(find.text('Отклик отправлен!'), findsOneWidget);
+    });
+
+    testWidgets('шторку закрыли, пока отклик летел: итог всё равно сообщён', (
+      tester,
+    ) async {
+      late final _Orders orders;
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(orders = _Orders(store));
+        },
+      );
+      orders.gate = Completer<void>();
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pump();
+      await tester.tapAt(const Offset(180, 60));
+      await tester.pumpAndSettle();
+      expect(_submit, findsNothing);
+
+      orders.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Отклик отправлен!'), findsOneWidget);
+      expect(_respond, findsNothing);
+      expect(orders.calls, hasLength(1));
+    });
+
+    testWidgets('«уже откликались» закрывает форму и убирает кнопку', (
+      tester,
+    ) async {
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(
+            _Orders(store)
+              ..failure = const ValidationFailure(
+                errors: {
+                  'bid': ['Вы уже откликнулись на этот заказ.'],
+                },
+              ),
+          );
+        },
+      );
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(_submit, findsNothing);
+      expect(_respond, findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('цена не числом: отклик без цены не уходит', (tester) async {
+      late final _Orders orders;
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(orders = _Orders(store));
+        },
+      );
+      await _openSheet(tester);
+      await tester.enterText(find.byKey(const Key('bid_price_field')), '1,2,3');
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expect(orders.calls, isEmpty);
+      expect(
+        find.text('Введите цену числом или оставьте поле пустым'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('цена отклика неизвестна — отправить вслепую нельзя', (
+      tester,
+    ) async {
+      await _pumpMaster(
+        tester,
+        arrange: (store) => store.orders = [
+          store.orderById(_orderId).copyWith(categoryLeadPrice: 0),
+        ],
+      );
+      await _openSheet(tester);
+
+      expect(find.textContaining('Не удалось узнать цену'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+    });
+  });
+
+  group('Экран заказа', () {
+    testWidgets('отклик уже есть — вместо платной кнопки пояснение и чат', (
+      tester,
+    ) async {
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          store.threads = const [
+            ChatThread(
+              id: 'chat-mine',
+              orderId: _orderId,
+              orderTitle: 'Заказ',
+              interlocutorId: 'client-1',
+              interlocutorName: 'Мадина',
+            ),
+          ];
+        },
+      );
+      expect(_respond, findsOneWidget);
+      await _push(tester, router, '/order/$_orderId');
+
+      expect(find.byKey(const Key('feed_order_bid_button')), findsNothing);
+      expect(find.byKey(const Key('order_already_responded')), findsOneWidget);
+      expect(find.byKey(const Key('order_chat_button')), findsOneWidget);
+
+      // Лента узнала об этом без своего запроса.
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(_respond, findsNothing);
+    });
+
+    testWidgets('цена отклика стоит на кнопке', (tester) async {
+      final router = await _pumpMaster(tester, arrange: _singleOrder);
+      await _push(tester, router, '/order/$_orderId');
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('feed_order_bid_button')),
+          matching: find.text('Откликнуться за 7.00 с.'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('Пустые экраны', () {
+    testWidgets('лента без заказов ведёт к услугам и обновляется по '
+        'возвращении', (tester) async {
+      late final List<Order> orders;
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          orders = store.orders;
+          store.orders = [];
+        },
+      );
+      await tester.tap(find.byKey(const Key('feed_check_services')));
+      await tester.pumpAndSettle();
+      expect(find.text('Анкета мастера'), findsOneWidget);
+
+      getIt<DemoStore>().orders = orders;
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(_respond, findsOneWidget);
+    });
+
+    testWidgets('по фильтру пусто — фильтры сбрасываются одной кнопкой', (
+      tester,
+    ) async {
+      await _pumpMaster(tester, arrange: _singleOrder);
+      await tester.tap(find.byKey(const Key('feed_city_filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Худжанд'));
+      await tester.pumpAndSettle();
+      expect(find.text('По этим фильтрам заказов нет'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('feed_reset_filters')));
+      await tester.pumpAndSettle();
+      expect(_respond, findsOneWidget);
+    });
+
+    testWidgets('с крупным шрифтом кнопки не остаются под панелью вкладок', (
+      tester,
+    ) async {
+      final router = await _pumpMaster(
+        tester,
+        textScale: 1.5,
+        locale: const Locale('tg'),
+        arrange: (store) => store
+          ..orders = []
+          ..bids = [],
+      );
+      for (final (path, key) in [
+        ('/home/main', 'feed_refresh'),
+        ('/home/second', 'my_bids_refresh'),
+      ]) {
+        await _go(tester, router, path);
+        final button = find.byKey(Key(key));
+        await Scrollable.of(tester.element(button)).position.moveTo(10000);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
+  for (final locale in ['ru', 'tg']) {
+    testWidgets('каждый статус отклика объяснён и помещается ($locale)', (
+      tester,
+    ) async {
+      final router = await _pumpMaster(
+        tester,
+        textScale: 1.5,
+        locale: Locale(locale),
+        theme: AppTheme.dark(),
+        arrange: (store) => store.bids = [
+          for (final status in BidStatus.values)
+            Bid(
+              id: status.name,
+              orderId: _orderId,
+              orderTitle: 'Установить кондиционер',
+              specialist: SpecialistCard(id: store.currentUser!.id, name: ''),
+              proposedPrice: 350,
+              message: 'Приеду',
+              status: status,
+              paidAmount: 5,
+              createdAt: DateTime(2026, 12, 20),
+            ),
+        ],
+      );
+      // Переполнение строки роняет тест само.
+      await _go(tester, router, '/home/second');
+      final hints = <String?>{};
+      for (final status in BidStatus.values) {
+        final hint = find.byKey(Key('my_bid_hint_${status.name}'));
+        await _reveal(tester, hint);
+        hints.add(tester.widget<Text>(hint).data);
+      }
+      expect(hints, hasLength(BidStatus.values.length));
+      expect(hints.where((h) => h!.contains('5.00')), hasLength(2));
+    });
+  }
+
+  group('Кошелёк', () {
+    testWidgets('плата за контакты отличается от платы за отклик', (
+      tester,
+    ) async {
+      WalletTransaction charge(String id, String description) =>
+          WalletTransaction(
+            id: id,
+            type: TransactionType.bidCharge,
+            amount: -5,
+            balanceType: 'real',
+            balanceAfter: 40,
+            description: description,
+            createdAt: DateTime(2026, 12, 20),
+          );
+      final router = await _pumpMaster(
+        tester,
+        textScale: 1.5,
+        arrange: (store) => store
+          ..balance = 12345.5
+          ..transactions = [
+            charge('1', 'Отклик на заказ «Кран» (5.00 TJS)'),
+            charge('2', 'Открытие контакта по заказу «Розетка» (5.00 TJS)'),
+          ],
+      );
+      await _go(tester, router, '/home/third');
+
+      final real = tester.getSize(find.byKey(const Key('real_balance_card')));
+      final bonus = tester.getSize(find.byKey(const Key('bonus_balance_card')));
+      expect(real, bonus);
+
+      final contact = find.byKey(const Key('transaction_2'));
+      await _reveal(tester, contact);
+      Finder inTile(Finder what) => find.descendant(of: contact, matching: what);
+      expect(inTile(find.text('Открытие контактов')), findsOneWidget);
+      expect(inTile(find.textContaining('«Розетка»')), findsOneWidget);
+    });
+
+    for (final locale in ['ru', 'tg']) {
+      testWidgets('оплата не подключена (503): причина остаётся на экране '
+          '($locale)', (tester) async {
+        final router = await _pumpMaster(
+          tester,
+          textScale: 1.5,
+          locale: Locale(locale),
+          arrange: (_) => _replace<WalletRepository>(_TemplatePayments()),
+        );
+        await _push(tester, router, '/wallet/topup');
+        await tester.tap(find.byKey(const Key('topup_pay_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('topup_unavailable')), findsOneWidget);
+        expect(
+          find.textContaining(
+            locale == 'ru' ? 'Деньги не списаны' : 'Маблағ хориҷ нашуд',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(SnackBar), findsNothing);
+      });
+    }
+
+    testWidgets('сумма меньше минимума — ошибка у поля до исправления', (
+      tester,
+    ) async {
+      final router = await _pumpMaster(tester);
+      await _push(tester, router, '/wallet/topup');
+      final field = find.byKey(const Key('topup_amount_field'));
+      String? error() => tester.widget<TextField>(field).decoration!.errorText;
+
+      await tester.enterText(field, '5');
+      await tester.tap(find.byKey(const Key('topup_pay_button')));
+      await tester.pumpAndSettle();
+      expect(error(), 'Минимальная сумма — 10 сомони');
+
+      await tester.enterText(field, '50');
+      await tester.pumpAndSettle();
+      expect(error(), isNull);
+    });
+  });
+
+  group('Проверка паспорта', () {
+    testWidgets('без связи не показывает «Не отправлено», повтор даёт статус', (
+      tester,
+    ) async {
+      final verification = _Verification();
+      final router = await _pumpMaster(
+        tester,
+        arrange: (_) => _replace<VerificationRepository>(verification),
+      );
+      await _push(tester, router, '/verification');
+      expect(find.text('Не отправлено'), findsNothing);
+      expect(find.byKey(const Key('submit_verification_button')), findsNothing);
+
+      verification.failure = null;
+      await tester.tap(find.text('Повторить'));
+      await tester.pumpAndSettle();
+      expect(find.text('На проверке'), findsOneWidget);
+      expect(find.textContaining('Решение появится'), findsOneWidget);
+    });
+
+    testWidgets('решение модератора видно без перезахода', (tester) async {
+      final verification = _Verification()..failure = null;
+      final router = await _pumpMaster(
+        tester,
+        arrange: (_) => _replace<VerificationRepository>(verification),
+      );
+      await _push(tester, router, '/verification');
+      verification.info = const VerificationInfo(
+        status: VerificationStatus.rejected,
+        rejectionReason: 'Фото нечитаемое',
+      );
+      await tester.drag(
+        find.byKey(const Key('verification_status_card')),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Фото нечитаемое'), findsOneWidget);
+      expect(
+        find.byKey(const Key('submit_verification_button')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('запрет камеры объяснён', (tester) async {
+      final router = await _pumpMaster(
+        tester,
+        arrange: (_) => _replace<ImagePickerService>(_DeniedCamera()),
+      );
+      await _push(tester, router, '/verification');
+      await tester.tap(find.byKey(const Key('passport_camera_button')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Нет доступа к камере'), findsOneWidget);
+    });
+  });
+
+  group('Анкета', () {
+    late _Specialists specialists;
+
+    Future<GoRouter> open(WidgetTester tester, {double textScale = 1}) async {
+      final router = await _pumpMaster(
+        tester,
+        textScale: textScale,
+        arrange: (store) => _replace<SpecialistRepository>(
+          specialists = _Specialists(store),
+        ),
+      );
+      await _push(tester, router, '/profile/edit');
+      return router;
+    }
+
+    testWidgets('«назад» с несохранёнными правками переспрашивает', (
+      tester,
+    ) async {
+      await open(tester);
+      final bio = find.byKey(const Key('profile_bio_field'));
+      await tester.enterText(bio, 'Чиню краны');
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Анкета не сохранена'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('profile_dialog_dismiss')));
+      await tester.pumpAndSettle();
+      expect(find.text('Чиню краны'), findsOneWidget);
+
+      // Сохранили — выходим без вопросов.
+      await _reveal(tester, find.byKey(const Key('profile_save_button')));
+      await tester.tap(find.byKey(const Key('profile_save_button')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Анкета не сохранена'), findsNothing);
+      expect(bio, findsNothing);
+    });
+
+    testWidgets('радиус вне границ не сохраняется молча', (tester) async {
+      await open(tester);
+      final radius = find.byKey(const Key('profile_radius_field'));
+      await _reveal(tester, radius);
+      await tester.enterText(radius, '500');
+      await tester.pump();
+      expect(find.text('Число от 1 до 200'), findsOneWidget);
+
+      await _reveal(tester, find.byKey(const Key('profile_save_button')));
+      await tester.tap(find.byKey(const Key('profile_save_button')));
+      await tester.pumpAndSettle();
+      expect(specialists.saves, 0);
+      expect(find.text('Анкета сохранена'), findsNothing);
+    });
+
+    testWidgets('сбой добавления услуги не теряет введённую цену', (
+      tester,
+    ) async {
+      await open(tester, textScale: 1.5);
+      final add = find.byKey(const Key('add_service_button'));
+      await _reveal(tester, add);
+      specialists.serviceFailure = const NetworkFailure();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      // Клавиатура: поля прокручиваются, а не лезут за край.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('service_price_field')),
+        '120',
+      );
+      await tester.tap(find.byKey(const Key('service_add_confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('service_error_text')), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
+
+      specialists.serviceFailure = null;
+      await tester.tap(find.byKey(const Key('service_add_confirm')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('service_price_field')), findsNothing);
+      expect(getIt<DemoStore>().mySpecialistProfile!.card.services, [
+        isA<ServiceItem>().having((s) => s.priceFrom, 'priceFrom', 120),
+      ]);
+    });
+
+    testWidgets('услуга удаляется только после подтверждения', (tester) async {
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) => store.mySpecialistProfile = SpecialistProfile(
+          card: SpecialistCard(
+            id: store.currentUser!.id,
+            name: 'Усто',
+            services: const [
+              ServiceItem(id: 's1', categoryId: 'sub-ac', priceFrom: 100),
+            ],
+          ),
+        ),
+      );
+      await _push(tester, router, '/profile/edit');
+      final remove = find.byKey(const Key('remove_service_s1'));
+      await _reveal(tester, remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile_dialog_dismiss')));
+      await tester.pumpAndSettle();
+      expect(remove, findsOneWidget);
+
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('profile_dialog_confirm')));
+      await tester.pumpAndSettle();
+      expect(remove, findsNothing);
+      expect(find.byKey(const Key('no_services_hint')), findsOneWidget);
+    });
+  });
+}

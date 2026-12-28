@@ -32,6 +32,17 @@ class WalletTransaction extends Equatable {
   final String description;
   final DateTime createdAt;
 
+  /// Списание за открытие контактов. У сервера тот же тип `bid_charge`, что и
+  /// у платы за отклик, — отличается только описание. Незнакомое описание
+  /// остаётся обычной оплатой отклика.
+  bool get isContactOpen =>
+      type == TransactionType.bidCharge &&
+      description.startsWith('Открытие контакта');
+
+  /// Заказ, к которому относится операция: заголовок в «ёлочках» описания.
+  /// Само описание сервер пишет только по-русски.
+  String? get orderTitle => RegExp('«(.+)»').firstMatch(description)?.group(1);
+
   @override
   List<Object?> get props =>
       [id, type, amount, balanceType, balanceAfter, description, createdAt];

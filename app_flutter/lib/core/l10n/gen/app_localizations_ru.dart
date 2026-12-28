@@ -503,10 +503,34 @@ class AppL10nRu extends AppL10n {
   String get noFeedOrders => 'Нет подходящих заказов';
 
   @override
+  String get noFeedOrdersHint =>
+      'Пока нет заказов по вашим услугам. В ленту попадают только заказы тех категорий, что есть в анкете.';
+
+  @override
+  String get noFeedOrdersFiltered => 'По этим фильтрам заказов нет';
+
+  @override
+  String get resetFilters => 'Сбросить фильтры';
+
+  @override
+  String get checkMyServices => 'Проверить мои услуги';
+
+  @override
+  String get refresh => 'Обновить';
+
+  @override
   String get filterCategory => 'Категория';
 
   @override
   String get bidAction => 'Откликнуться';
+
+  @override
+  String bidActionWithPrice(String amount) {
+    return 'Откликнуться за $amount с.';
+  }
+
+  @override
+  String get bidAlreadySent => 'Вы уже откликнулись на этот заказ';
 
   @override
   String get bidTitle => 'Отклик на заказ';
@@ -517,7 +541,14 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
+  String get bidCostUnknown =>
+      'Не удалось узнать цену отклика. Закройте форму и обновите заказ: без цены отклик не отправится.';
+
+  @override
   String get bidPriceLabel => 'Ваша цена, сомони';
+
+  @override
+  String get bidPriceInvalid => 'Введите цену числом или оставьте поле пустым';
 
   @override
   String get bidMessageLabel => 'Комментарий клиенту';
@@ -542,6 +573,11 @@ class AppL10nRu extends AppL10n {
       'Пополните кошелёк, чтобы откликнуться на этот заказ.';
 
   @override
+  String insufficientBalanceForBid(String amount) {
+    return 'Отклик стоит $amount сомони, на балансе меньше. Деньги не списаны, текст отклика сохранится.';
+  }
+
+  @override
   String get topupAction => 'Пополнить';
 
   @override
@@ -549,6 +585,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get noBids => 'Вы ещё не откликались на заказы';
+
+  @override
+  String get openFeedAction => 'Открыть ленту заказов';
 
   @override
   String get bidStatusSent => 'Отправлен';
@@ -567,6 +606,29 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get bidStatusRefunded => 'Возврат';
+
+  @override
+  String get bidHintSent => 'Клиент ещё не смотрел отклик';
+
+  @override
+  String get bidHintViewed => 'Клиент посмотрел отклик, решения пока нет';
+
+  @override
+  String get bidHintContacts =>
+      'Клиент открыл контакты. Его телефон — в заказе';
+
+  @override
+  String get bidHintAccepted => 'Клиент выбрал вас. Его телефон — в заказе';
+
+  @override
+  String bidHintRejected(String amount) {
+    return 'Клиент выбрал другого мастера. $amount с. вернутся на баланс через 48 часов после отклика';
+  }
+
+  @override
+  String bidHintRefunded(String amount) {
+    return '$amount с. вернулись на ваш баланс';
+  }
 
   @override
   String bidPaid(String amount) {
@@ -596,6 +658,9 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get txBidCharge => 'Оплата отклика';
+
+  @override
+  String get txContactOpen => 'Открытие контактов';
 
   @override
   String get txBidRefund => 'Возврат за отклик';
@@ -636,6 +701,13 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get topupMinAmount => 'Минимальная сумма — 10 сомони';
+
+  @override
+  String get topupUnavailableTitle => 'Пополнить пока нельзя';
+
+  @override
+  String get topupUnavailableMessage =>
+      'Приём оплаты сейчас не работает. Деньги не списаны, счёт не создан. Попробуйте позже. Если на балансе есть средства, откликаться можно как обычно.';
 
   @override
   String get topupUnsafeUrl =>
@@ -679,6 +751,18 @@ class AppL10nRu extends AppL10n {
   }
 
   @override
+  String get verificationHintPending =>
+      'Модератор проверяет фото. Решение появится на этом экране, ничего отправлять не нужно.';
+
+  @override
+  String get verificationHintApproved =>
+      'Клиенты видят в вашей анкете бейдж «Проверено».';
+
+  @override
+  String get verificationHintRejected =>
+      'Сделайте новые фото и отправьте ещё раз.';
+
+  @override
   String get passportPhoto => 'Фото паспорта';
 
   @override
@@ -691,6 +775,17 @@ class AppL10nRu extends AppL10n {
   String get takePhoto => 'Снять камерой';
 
   @override
+  String get cameraAccessDenied =>
+      'Нет доступа к камере. Разрешите его в настройках телефона.';
+
+  @override
+  String get photoAccessDenied =>
+      'Нет доступа к фото. Разрешите его в настройках телефона.';
+
+  @override
+  String get photoPickFailed => 'Не удалось взять фото. Попробуйте ещё раз.';
+
+  @override
   String get submitVerification => 'Отправить на проверку';
 
   @override
@@ -698,6 +793,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get attachBothPhotos => 'Прикрепите оба фото';
+
+  @override
+  String get photosLost =>
+      'Фото больше нет в памяти телефона. Прикрепите их заново.';
 
   @override
   String get chatsTitle => 'Чаты';
@@ -814,16 +913,37 @@ class AppL10nRu extends AppL10n {
   String get myServices => 'Мои услуги';
 
   @override
+  String get noServicesHint =>
+      'Услуг пока нет. Добавьте хотя бы одну: без услуг заказы в ленту не приходят.';
+
+  @override
+  String get allServicesAdded => 'Все категории уже добавлены';
+
+  @override
+  String get serviceCategoryOff => 'Категория отключена';
+
+  @override
   String get addService => 'Добавить услугу';
 
   @override
   String get deleteService => 'Удалить услугу';
 
   @override
+  String deleteServiceConfirm(String name) {
+    return 'Удалить услугу «$name»? Заказы этой категории перестанут приходить в ленту.';
+  }
+
+  @override
   String get serviceCategory => 'Категория';
 
   @override
   String get servicePriceFrom => 'Цена от, сомони';
+
+  @override
+  String get servicePriceInvalid => 'Укажите цену больше нуля';
+
+  @override
+  String get servicePriceUnit => 'За что цена';
 
   @override
   String get priceUnitProject => 'за работу';
@@ -841,7 +961,35 @@ class AppL10nRu extends AppL10n {
   String get myPortfolio => 'Моё портфолио';
 
   @override
+  String get noPortfolioHint =>
+      'Добавьте фото своих работ: по ним клиенты выбирают мастера.';
+
+  @override
+  String get portfolioLimit =>
+      'В портфолио уже 10 фото. Удалите одно, чтобы добавить новое.';
+
+  @override
+  String get deletePhotoConfirm => 'Удалить это фото из портфолио?';
+
+  @override
   String get profileSaved => 'Анкета сохранена';
+
+  @override
+  String get profileUnsavedTitle => 'Анкета не сохранена';
+
+  @override
+  String get profileUnsavedMessage => 'Если выйти сейчас, изменения пропадут.';
+
+  @override
+  String get profileUnsavedStay => 'Остаться';
+
+  @override
+  String get profileUnsavedLeave => 'Выйти без сохранения';
+
+  @override
+  String numberRange(int min, int max) {
+    return 'Число от $min до $max';
+  }
 
   @override
   String get guestProfileTitle => 'Вы в гостевом режиме';

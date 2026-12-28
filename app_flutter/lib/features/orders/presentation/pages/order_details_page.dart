@@ -22,6 +22,7 @@ import '../../data/pending_bids_viewed.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/order_details_cubit.dart';
+import '../master_bids_session.dart';
 import '../widgets/bid_card.dart';
 import '../widgets/bid_sheet.dart';
 
@@ -457,6 +458,16 @@ class _OrderDetailsView extends StatelessWidget {
                                         ),
                                       ),
                                       orderId: order.id,
+                                      // Телефон клиента виден только после
+                                      // обмена контактами: отклик точно есть.
+                                      respond:
+                                          order.status ==
+                                                  OrderStatus.published &&
+                                              auth.role ==
+                                                  UserRole.specialist &&
+                                              order.clientPhone == null
+                                          ? _RespondSection(order: order)
+                                          : null,
                                     ),
                                   if (order.clientPhone != null) ...[
                                     Row(
@@ -483,39 +494,6 @@ class _OrderDetailsView extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 16),
                                   ],
-                                  if (order.status == OrderStatus.published &&
-                                      auth.role == UserRole.specialist) ...[
-                                    if (order.clientPhone == null &&
-                                        order.categoryContactOpenPrice > 0)
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 12),
-                                        child: Text(
-                                          l10n.contactOpenCostNotice(
-                                            formatMoney(
-                                              order.categoryContactOpenPrice,
-                                            ),
-                                          ),
-                                          style: Theme.of(context).textTheme.bodySmall,
-                                        ),
-                                      ),
-                                    FilledButton(
-                                      key: const Key('feed_order_bid_button'),
-                                      onPressed: () async {
-                                        if (!auth.isAuthenticated) {
-                                          context.push(
-                                            '/auth?returnTo='
-                                            '${Uri.encodeComponent('/order/${order.id}')}',
-                                          );
-                                          return;
-                                        }
-                                        await BidSheet.show(context, order);
-                                        if (context.mounted) {
-                                          context.read<OrderDetailsCubit>().load();
-                                        }
-                                      },
-                                      child: Text(l10n.bidAction),
-                                    ),
-                                  ],
                                 ],
                                 const SizedBox(height: 24),
                               ]),
@@ -541,10 +519,18 @@ class _OrderDetailsView extends StatelessWidget {
 /// поэтому до его появления действие скрыто: кнопка, ведущая в пустоту, хуже
 /// отсутствия кнопки. Сбой списка чатов тоже не показывает действие — экран
 /// заказа не должен падать из-за второстепенной переписки.
+///
+/// Тот же ответ говорит, есть ли у мастера отклик: чат по заказу сервер
+/// заводит только вместе с ним. Тогда вместо платной кнопки [respond] — что
+/// отклик уже отправлен. Не узнали (сбой) — кнопка остаётся: повтор сервер
+/// отклонит без списания.
 class _OrderChatAction extends StatefulWidget {
-  const _OrderChatAction({super.key, required this.orderId});
+  const _OrderChatAction({super.key, required this.orderId, this.respond});
 
   final String orderId;
+
+  /// Предложение откликнуться; null — на этот заказ откликаться нельзя.
+  final Widget? respond;
 
   @override
   State<_OrderChatAction> createState() => _OrderChatActionState();
@@ -571,6 +557,9 @@ class _OrderChatActionState extends State<_OrderChatAction> {
         _thread = thread;
         _resolved = true;
       });
+      if (thread != null && widget.respond != null) {
+        MasterBidsSession.current().markResponded([widget.orderId]);
+      }
     } on Failure catch (failure) {
       if (!mounted) return;
       setState(() => _resolved = true);
@@ -582,17 +571,96 @@ class _OrderChatActionState extends State<_OrderChatAction> {
   Widget build(BuildContext context) {
     final thread = _thread;
     // Пока список чатов не прочитан и когда треда нет — действия нет вовсе.
-    if (!_resolved || thread == null) return const SizedBox.shrink();
+    if (!_resolved) {
+      final respond = widget.respond;
+      if (respond == null) return const SizedBox.shrink();
+      // Ещё не знаем, есть ли отклик: платное действие видно, но не жмётся.
+      return IgnorePointer(child: Opacity(opacity: 0.5, child: respond));
+    }
+    if (thread == null) return widget.respond ?? const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: FilledButton.icon(
-        key: const Key('order_chat_button'),
-        onPressed: () => context.push(
-          '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
-        ),
-        icon: const Icon(Icons.chat_bubble_outline),
-        label: Text(context.l10n.writeMessage),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.respond != null) ...[
+            const _AlreadyRespondedNotice(),
+            const SizedBox(height: 12),
+          ],
+          FilledButton.icon(
+            key: const Key('order_chat_button'),
+            onPressed: () => context.push(
+              '/chat/${thread.id}?title=${Uri.encodeComponent(thread.interlocutorName)}',
+            ),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: Text(context.l10n.writeMessage),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _AlreadyRespondedNotice extends StatelessWidget {
+  const _AlreadyRespondedNotice();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const Key('order_already_responded'),
+    children: [
+      Icon(Icons.check_circle, color: Theme.of(context).colorScheme.tertiary),
+      const SizedBox(width: 8),
+      Expanded(child: Text(context.l10n.bidAlreadySent)),
+    ],
+  );
+}
+
+/// Предложение откликнуться: обе цены видны до нажатия.
+class _RespondSection extends StatelessWidget {
+  const _RespondSection({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (order.categoryContactOpenPrice > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              l10n.contactOpenCostNotice(
+                formatMoney(order.categoryContactOpenPrice),
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ValueListenableBuilder<Set<String>>(
+          valueListenable: MasterBidsSession.current().respondedOrderIds,
+          builder: (context, responded, _) => responded.contains(order.id)
+              ? const _AlreadyRespondedNotice()
+              : FilledButton(
+                  key: const Key('feed_order_bid_button'),
+                  onPressed: () async {
+                    final responded = await BidSheet.show(context, order);
+                    // Закрыли без отклика — перечитывать нечего.
+                    if (responded && context.mounted) {
+                      context.read<OrderDetailsCubit>().load();
+                    }
+                  },
+                  child: Text(
+                    order.categoryLeadPrice > 0
+                        ? l10n.bidActionWithPrice(
+                            formatMoney(order.categoryLeadPrice),
+                          )
+                        : l10n.bidAction,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }

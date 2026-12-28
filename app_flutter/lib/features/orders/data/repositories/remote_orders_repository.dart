@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../../core/errors/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/offline_cache.dart';
 import '../../../../core/network/paged.dart';
@@ -12,7 +13,15 @@ import '../../domain/orders_repository.dart';
 import '../models/order_models.dart';
 
 class RemoteOrdersRepository implements OrdersRepository {
-  RemoteOrdersRepository(this._api, this._catalog, [this._cache]);
+  RemoteOrdersRepository(
+    this._api,
+    this._catalog, [
+    this._cache,
+    this.clock = DateTime.now,
+  ]);
+
+  /// Часы подменяют тесты.
+  final DateTime Function() clock;
 
   final ApiClient _api;
   final CatalogRepository _catalog;
@@ -20,6 +29,11 @@ class RemoteOrdersRepository implements OrdersRepository {
   Map<String, double>? _leadPrices;
   Map<String, double>? _contactPrices;
   Future<void>? _pricesFuture;
+  DateTime? _pricesAt;
+
+  /// Дольше цены каталога не держим: приложение живёт в памяти сутками, а
+  /// показанная цена отклика должна совпадать с той, что спишет сервер.
+  static const Duration _pricesTtl = Duration(minutes: 10);
 
   /// Цены отклика и открытия контактов берутся из дерева каталога.
   ///
@@ -27,12 +41,26 @@ class RemoteOrdersRepository implements OrdersRepository {
   /// один и тот же запрос каталога, а не каждый бьёт в `GET /catalog/categories`.
   /// Сбой не кэшируется: следующий вызов попробует снова.
   Future<void> _ensurePrices() {
-    if (_leadPrices != null) return Future<void>.value();
+    final loadedAt = _pricesAt;
+    if (_leadPrices != null &&
+        loadedAt != null &&
+        clock().difference(loadedAt) < _pricesTtl) {
+      return Future<void>.value();
+    }
     final inFlight = _pricesFuture;
     if (inFlight != null) return inFlight;
-    final future = _loadPrices();
+    final future = _leadPrices == null ? _loadPrices() : _reloadPrices();
     _pricesFuture = future;
     return future;
+  }
+
+  /// Устаревшие цены лучше никаких: сбой каталога не прячет ленту.
+  Future<void> _reloadPrices() async {
+    try {
+      await _loadPrices();
+    } on Failure {
+      // Попробуем снова при следующем запросе.
+    }
   }
 
   Future<void> _loadPrices() async {
@@ -41,6 +69,7 @@ class RemoteOrdersRepository implements OrdersRepository {
       final flat = flattenCategories(tree);
       _leadPrices = {for (final c in flat) c.id: c.leadPrice};
       _contactPrices = {for (final c in flat) c.id: c.contactOpenPrice};
+      _pricesAt = clock();
     } finally {
       _pricesFuture = null;
     }

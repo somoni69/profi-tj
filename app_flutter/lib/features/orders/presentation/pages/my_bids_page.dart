@@ -16,6 +16,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/my_bids_cubit.dart';
+import '../master_bids_session.dart';
+import '../widgets/refresh_on_return.dart';
 
 /// «Мои отклики» специалиста: статусы отправлен/просмотрен/принят/отклонён/возврат.
 class MyBidsPage extends StatelessWidget {
@@ -45,8 +47,32 @@ class MyBidsPage extends StatelessWidget {
   }
 }
 
-class _MyBidsList extends StatelessWidget {
+class _MyBidsList extends StatefulWidget {
   const _MyBidsList();
+
+  @override
+  State<_MyBidsList> createState() => _MyBidsListState();
+}
+
+class _MyBidsListState extends State<_MyBidsList> {
+  int _revision = MasterBidsSession.current().revision;
+
+  void _onReturn() {
+    final revision = MasterBidsSession.current().revision;
+    final changed = revision != _revision;
+    _revision = revision;
+    context.read<MyBidsCubit>().refreshOnReturn(force: changed);
+  }
+
+  /// Что означает статус для мастера и его денег.
+  String _statusHint(AppL10n l10n, Bid bid) => switch (bid.status) {
+    BidStatus.sent => l10n.bidHintSent,
+    BidStatus.viewedByClient => l10n.bidHintViewed,
+    BidStatus.contactsExchanged => l10n.bidHintContacts,
+    BidStatus.accepted => l10n.bidHintAccepted,
+    BidStatus.rejected => l10n.bidHintRejected(formatMoney(bid.paidAmount)),
+    BidStatus.refunded => l10n.bidHintRefunded(formatMoney(bid.paidAmount)),
+  };
 
   ({Color background, Color foreground}) _statusColors(
     ColorScheme scheme,
@@ -72,7 +98,12 @@ class _MyBidsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<MyBidsCubit, MyBidsState>(
+    return BlocConsumer<MyBidsCubit, MyBidsState>(
+      // Лента узнаёт отсюда, где отклик уже есть.
+      listenWhen: (previous, current) => previous.bids != current.bids,
+      listener: (context, state) => MasterBidsSession.current().markResponded(
+        state.bids.map((bid) => bid.orderId),
+      ),
       builder: (context, state) {
         // Смена состояния (спиннер → данные) — плавным перекрёстным затуханием.
         return BlocListener<MyBidsCubit, MyBidsState>(
@@ -91,7 +122,10 @@ class _MyBidsList extends StatelessWidget {
               showAppSnackBar(context, failure.localized(context.l10n));
             }
           },
-          child: AppStateSwitcher(child: _content(context, state)),
+          child: RefreshOnReturn(
+            onReturn: _onReturn,
+            child: AppStateSwitcher(child: _content(context, state)),
+          ),
         );
       },
     );
@@ -120,6 +154,23 @@ class _MyBidsList extends StatelessWidget {
         key: const ValueKey('my-bids-empty'),
         message: l10n.noBids,
         icon: Icons.send_outlined,
+        action: Column(
+          children: [
+            FilledButton(
+              key: const Key('my_bids_open_feed'),
+              onPressed: () => context.go('/home/main'),
+              child: Text(l10n.openFeedAction, textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              key: const Key('my_bids_refresh'),
+              onPressed: () => context.read<MyBidsCubit>().load(),
+              child: Text(l10n.refresh),
+            ),
+            // С крупным шрифтом кнопки иначе остаются под панелью вкладок.
+            SizedBox(height: LiquidGlassInsets.bottom(context)),
+          ],
+        ),
       );
     }
     return RefreshIndicator(
@@ -157,11 +208,38 @@ class _MyBidsList extends StatelessWidget {
             child: ListTile(
               key: Key('my_bid_${bid.id}'),
               onTap: () => context.push('/order/${bid.orderId}'),
-              title: Text(bid.orderTitle ?? bid.orderId),
+              title: Text(bid.orderTitle ?? l10n.orderPageTitle),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const SizedBox(height: 8),
+                  // Статус — над текстом, а не справа: на узком экране и с
+                  // крупным шрифтом он сжимал заголовок до обрывков слов.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColors.background,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      bidStatusLabel(l10n, bid.status),
+                      style: TextStyle(
+                        color: statusColors.foreground,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 4),
+                  Text(
+                    _statusHint(l10n, bid),
+                    key: Key('my_bid_hint_${bid.id}'),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     bid.message,
                     maxLines: 2,
@@ -175,21 +253,6 @@ class _MyBidsList extends StatelessWidget {
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
-              ),
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColors.background,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  bidStatusLabel(l10n, bid.status),
-                  style: TextStyle(
-                    color: statusColors.foreground,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
               ),
             ),
           );

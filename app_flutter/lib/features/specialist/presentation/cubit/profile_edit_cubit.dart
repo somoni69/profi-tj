@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -12,6 +14,8 @@ class ProfileEditState extends Equatable {
     this.loading = true,
     this.saving = false,
     this.saved = false,
+    this.uploadingPhoto = false,
+    this.removingIds = const {},
     this.profile,
     this.cities = const [],
     this.categories = const [],
@@ -21,6 +25,12 @@ class ProfileEditState extends Equatable {
   final bool loading;
   final bool saving;
   final bool saved;
+
+  /// Фото портфолио готовится или летит на сервер.
+  final bool uploadingPhoto;
+
+  /// Услуги и фото, которые сейчас удаляются.
+  final Set<String> removingIds;
   final SpecialistProfile? profile;
   final List<City> cities;
   final List<Category> categories;
@@ -30,6 +40,8 @@ class ProfileEditState extends Equatable {
     bool? loading,
     bool? saving,
     bool? saved,
+    bool? uploadingPhoto,
+    Set<String>? removingIds,
     SpecialistProfile? profile,
     List<City>? cities,
     List<Category>? categories,
@@ -39,6 +51,8 @@ class ProfileEditState extends Equatable {
         loading: loading ?? this.loading,
         saving: saving ?? this.saving,
         saved: saved ?? this.saved,
+        uploadingPhoto: uploadingPhoto ?? this.uploadingPhoto,
+        removingIds: removingIds ?? this.removingIds,
         profile: profile ?? this.profile,
         cities: cities ?? this.cities,
         categories: categories ?? this.categories,
@@ -46,7 +60,17 @@ class ProfileEditState extends Equatable {
       );
 
   @override
-  List<Object?> get props => [loading, saving, saved, profile, cities, categories, error];
+  List<Object?> get props => [
+        loading,
+        saving,
+        saved,
+        uploadingPhoto,
+        removingIds,
+        profile,
+        cities,
+        categories,
+        error,
+      ];
 }
 
 /// Анкета мастера: bio, опыт, город, радиус, доступность, услуги, портфолио.
@@ -81,7 +105,8 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     }
   }
 
-  Future<void> save({
+  /// `true` — анкета принята сервером.
+  Future<bool> save({
     String? bio,
     int? experienceYears,
     String? cityId,
@@ -91,7 +116,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
     double? baseLongitude,
   }) async {
     // Сохранение уже в полёте: повторный тап ушёл бы вторим PATCH.
-    if (state.saving) return;
+    if (state.saving) return false;
     emit(state.copyWith(saving: true, saved: false));
     try {
       final profile = await _repository.updateProfile(
@@ -103,67 +128,158 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
         baseLatitude: baseLatitude,
         baseLongitude: baseLongitude,
       );
-      if (isClosed) return;
+      if (isClosed) return true;
       emit(state.copyWith(saving: false, saved: true, profile: profile));
+      return true;
     } on Failure catch (failure) {
-      if (isClosed) return;
+      if (isClosed) return false;
       emit(state.copyWith(saving: false, error: failure));
+      return false;
     }
   }
 
-  Future<void> addService({
+  /// null — услуга добавлена; иначе причина, её показывает сам диалог: в нём
+  /// и остаются введённые цена и категория.
+  Future<Failure?> addService({
     required String categoryId,
     required double priceFrom,
     required String priceUnit,
   }) async {
     try {
-      await _repository.addService(
+      final service = await _repository.addService(
         categoryId: categoryId,
         priceFrom: priceFrom,
         priceUnit: priceUnit,
       );
-      final profile = await _repository.myProfile();
-      if (isClosed) return;
-      emit(state.copyWith(profile: profile));
+      // Услугу показываем из ответа. Повторное чтение анкеты могло сорваться
+      // и выдать добавленную услугу за ошибку.
+      _updateCard(
+        (card) => card.copyWith(
+          services: [
+            ...card.services.where((s) => s.id != service.id),
+            service,
+          ],
+        ),
+      );
+      return null;
     } on Failure catch (failure) {
-      if (isClosed) return;
-      emit(state.copyWith(error: failure));
+      // «Уже добавлена» или обрыв: прошлая попытка могла дойти до сервера.
+      await _syncProfile();
+      if (failure is NetworkFailure && _hasService(categoryId)) return null;
+      return failure;
     }
   }
 
-  Future<void> removeService(String serviceId) async {
-    try {
-      await _repository.removeService(serviceId);
-      final profile = await _repository.myProfile();
-      if (isClosed) return;
-      emit(state.copyWith(profile: profile));
-    } on Failure catch (failure) {
-      if (isClosed) return;
-      emit(state.copyWith(error: failure));
-    }
+  bool _hasService(String categoryId) =>
+      state.profile?.card.services.any((s) => s.categoryId == categoryId) ??
+      false;
+
+  Future<void> removeService(String serviceId) => _remove(
+        serviceId,
+        () => _repository.removeService(serviceId),
+        (profile) => profile.copyWith(
+          card: profile.card.copyWith(
+            services: [
+              for (final service in profile.card.services)
+                if (service.id != serviceId) service,
+            ],
+          ),
+        ),
+      );
+
+  /// Добавить фото из [pick]: сжатие снимка тоже занимает секунды, поэтому
+  /// занятость начинается до него.
+  Future<void> addPortfolioFrom(Future<String?> Function() pick) async {
+    if (state.uploadingPhoto) return;
+    emit(state.copyWith(uploadingPhoto: true));
+    final path = await pick();
+    if (path != null && !isClosed) await addPortfolio([path]);
+    if (isClosed) return;
+    if (state.uploadingPhoto) emit(state.copyWith(uploadingPhoto: false));
   }
 
   Future<void> addPortfolio(List<String> paths) async {
+    final before = state.profile?.portfolio.length ?? 0;
     try {
-      await _repository.addPortfolio(paths);
-      final profile = await _repository.myProfile();
+      final photos = await _repository.addPortfolio(paths);
+      final profile = state.profile;
+      if (isClosed || profile == null) return;
+      emit(state.copyWith(
+        uploadingPhoto: false,
+        profile: profile.copyWith(
+          portfolio: [...profile.portfolio, ...photos],
+        ),
+      ));
+    } on NetworkFailure catch (failure) {
+      // Ответ потерялся: фото могло дойти, и второе нажатие загрузило бы его
+      // дважды. Сверяемся с сервером и только потом сообщаем о сбое.
+      await _syncProfile();
       if (isClosed) return;
-      emit(state.copyWith(profile: profile));
+      final arrived = (state.profile?.portfolio.length ?? 0) > before;
+      emit(state.copyWith(
+        uploadingPhoto: false,
+        error: arrived ? null : failure,
+      ));
     } on Failure catch (failure) {
       if (isClosed) return;
-      emit(state.copyWith(error: failure));
+      emit(state.copyWith(uploadingPhoto: false, error: failure));
+    } on FileSystemException {
+      if (isClosed) return;
+      emit(state.copyWith(
+        uploadingPhoto: false,
+        error: const UnknownFailure(),
+      ));
     }
   }
 
-  Future<void> removePortfolio(String photoId) async {
+  Future<void> removePortfolio(String photoId) => _remove(
+        photoId,
+        () => _repository.removePortfolio(photoId),
+        (profile) => profile.copyWith(
+          portfolio: [
+            for (final photo in profile.portfolio)
+              if (photo.id != photoId) photo,
+          ],
+        ),
+      );
+
+  Future<void> _remove(
+    String id,
+    Future<void> Function() request,
+    SpecialistProfile Function(SpecialistProfile profile) without,
+  ) async {
+    if (state.removingIds.contains(id)) return;
+    emit(state.copyWith(removingIds: {...state.removingIds, id}));
+    Failure? error;
     try {
-      await _repository.removePortfolio(photoId);
+      await request();
+    } on NotFoundFailure {
+      // Уже удалено — прошлой попыткой или с другого устройства.
+    } on Failure catch (failure) {
+      error = failure;
+    }
+    if (isClosed) return;
+    final profile = state.profile;
+    emit(state.copyWith(
+      removingIds: {...state.removingIds}..remove(id),
+      profile: error == null && profile != null ? without(profile) : null,
+      error: error,
+    ));
+  }
+
+  void _updateCard(SpecialistCard Function(SpecialistCard card) change) {
+    final profile = state.profile;
+    if (isClosed || profile == null) return;
+    emit(state.copyWith(profile: profile.copyWith(card: change(profile.card))));
+  }
+
+  Future<void> _syncProfile() async {
+    try {
       final profile = await _repository.myProfile();
       if (isClosed) return;
       emit(state.copyWith(profile: profile));
-    } on Failure catch (failure) {
-      if (isClosed) return;
-      emit(state.copyWith(error: failure));
+    } on Failure {
+      // Об исходной ошибке сообщает вызывающий.
     }
   }
 

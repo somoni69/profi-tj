@@ -955,6 +955,36 @@ abstract class AppL10n {
   /// **'Нет подходящих заказов'**
   String get noFeedOrders;
 
+  /// No description provided for @noFeedOrdersHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока нет заказов по вашим услугам. В ленту попадают только заказы тех категорий, что есть в анкете.'**
+  String get noFeedOrdersHint;
+
+  /// No description provided for @noFeedOrdersFiltered.
+  ///
+  /// In ru, this message translates to:
+  /// **'По этим фильтрам заказов нет'**
+  String get noFeedOrdersFiltered;
+
+  /// No description provided for @resetFilters.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сбросить фильтры'**
+  String get resetFilters;
+
+  /// No description provided for @checkMyServices.
+  ///
+  /// In ru, this message translates to:
+  /// **'Проверить мои услуги'**
+  String get checkMyServices;
+
+  /// No description provided for @refresh.
+  ///
+  /// In ru, this message translates to:
+  /// **'Обновить'**
+  String get refresh;
+
   /// No description provided for @filterCategory.
   ///
   /// In ru, this message translates to:
@@ -966,6 +996,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Откликнуться'**
   String get bidAction;
+
+  /// No description provided for @bidActionWithPrice.
+  ///
+  /// In ru, this message translates to:
+  /// **'Откликнуться за {amount} с.'**
+  String bidActionWithPrice(String amount);
+
+  /// No description provided for @bidAlreadySent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вы уже откликнулись на этот заказ'**
+  String get bidAlreadySent;
 
   /// No description provided for @bidTitle.
   ///
@@ -979,11 +1021,23 @@ abstract class AppL10n {
   /// **'Спишется {amount} сомони за отклик'**
   String bidCostNotice(String amount);
 
+  /// No description provided for @bidCostUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось узнать цену отклика. Закройте форму и обновите заказ: без цены отклик не отправится.'**
+  String get bidCostUnknown;
+
   /// No description provided for @bidPriceLabel.
   ///
   /// In ru, this message translates to:
   /// **'Ваша цена, сомони'**
   String get bidPriceLabel;
+
+  /// No description provided for @bidPriceInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите цену числом или оставьте поле пустым'**
+  String get bidPriceInvalid;
 
   /// No description provided for @bidMessageLabel.
   ///
@@ -1027,6 +1081,12 @@ abstract class AppL10n {
   /// **'Пополните кошелёк, чтобы откликнуться на этот заказ.'**
   String get insufficientBalanceMessage;
 
+  /// No description provided for @insufficientBalanceForBid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отклик стоит {amount} сомони, на балансе меньше. Деньги не списаны, текст отклика сохранится.'**
+  String insufficientBalanceForBid(String amount);
+
   /// No description provided for @topupAction.
   ///
   /// In ru, this message translates to:
@@ -1044,6 +1104,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Вы ещё не откликались на заказы'**
   String get noBids;
+
+  /// No description provided for @openFeedAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть ленту заказов'**
+  String get openFeedAction;
 
   /// No description provided for @bidStatusSent.
   ///
@@ -1080,6 +1146,42 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Возврат'**
   String get bidStatusRefunded;
+
+  /// No description provided for @bidHintSent.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент ещё не смотрел отклик'**
+  String get bidHintSent;
+
+  /// No description provided for @bidHintViewed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент посмотрел отклик, решения пока нет'**
+  String get bidHintViewed;
+
+  /// No description provided for @bidHintContacts.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент открыл контакты. Его телефон — в заказе'**
+  String get bidHintContacts;
+
+  /// No description provided for @bidHintAccepted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент выбрал вас. Его телефон — в заказе'**
+  String get bidHintAccepted;
+
+  /// No description provided for @bidHintRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиент выбрал другого мастера. {amount} с. вернутся на баланс через 48 часов после отклика'**
+  String bidHintRejected(String amount);
+
+  /// No description provided for @bidHintRefunded.
+  ///
+  /// In ru, this message translates to:
+  /// **'{amount} с. вернулись на ваш баланс'**
+  String bidHintRefunded(String amount);
 
   /// No description provided for @bidPaid.
   ///
@@ -1134,6 +1236,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Оплата отклика'**
   String get txBidCharge;
+
+  /// No description provided for @txContactOpen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открытие контактов'**
+  String get txContactOpen;
 
   /// No description provided for @txBidRefund.
   ///
@@ -1213,6 +1321,18 @@ abstract class AppL10n {
   /// **'Минимальная сумма — 10 сомони'**
   String get topupMinAmount;
 
+  /// No description provided for @topupUnavailableTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пополнить пока нельзя'**
+  String get topupUnavailableTitle;
+
+  /// No description provided for @topupUnavailableMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приём оплаты сейчас не работает. Деньги не списаны, счёт не создан. Попробуйте позже. Если на балансе есть средства, откликаться можно как обычно.'**
+  String get topupUnavailableMessage;
+
   /// No description provided for @topupUnsafeUrl.
   ///
   /// In ru, this message translates to:
@@ -1285,6 +1405,24 @@ abstract class AppL10n {
   /// **'Причина: {reason}'**
   String rejectionReason(String reason);
 
+  /// No description provided for @verificationHintPending.
+  ///
+  /// In ru, this message translates to:
+  /// **'Модератор проверяет фото. Решение появится на этом экране, ничего отправлять не нужно.'**
+  String get verificationHintPending;
+
+  /// No description provided for @verificationHintApproved.
+  ///
+  /// In ru, this message translates to:
+  /// **'Клиенты видят в вашей анкете бейдж «Проверено».'**
+  String get verificationHintApproved;
+
+  /// No description provided for @verificationHintRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сделайте новые фото и отправьте ещё раз.'**
+  String get verificationHintRejected;
+
   /// No description provided for @passportPhoto.
   ///
   /// In ru, this message translates to:
@@ -1309,6 +1447,24 @@ abstract class AppL10n {
   /// **'Снять камерой'**
   String get takePhoto;
 
+  /// No description provided for @cameraAccessDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к камере. Разрешите его в настройках телефона.'**
+  String get cameraAccessDenied;
+
+  /// No description provided for @photoAccessDenied.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет доступа к фото. Разрешите его в настройках телефона.'**
+  String get photoAccessDenied;
+
+  /// No description provided for @photoPickFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось взять фото. Попробуйте ещё раз.'**
+  String get photoPickFailed;
+
   /// No description provided for @submitVerification.
   ///
   /// In ru, this message translates to:
@@ -1326,6 +1482,12 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Прикрепите оба фото'**
   String get attachBothPhotos;
+
+  /// No description provided for @photosLost.
+  ///
+  /// In ru, this message translates to:
+  /// **'Фото больше нет в памяти телефона. Прикрепите их заново.'**
+  String get photosLost;
 
   /// No description provided for @chatsTitle.
   ///
@@ -1543,6 +1705,24 @@ abstract class AppL10n {
   /// **'Мои услуги'**
   String get myServices;
 
+  /// No description provided for @noServicesHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Услуг пока нет. Добавьте хотя бы одну: без услуг заказы в ленту не приходят.'**
+  String get noServicesHint;
+
+  /// No description provided for @allServicesAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все категории уже добавлены'**
+  String get allServicesAdded;
+
+  /// No description provided for @serviceCategoryOff.
+  ///
+  /// In ru, this message translates to:
+  /// **'Категория отключена'**
+  String get serviceCategoryOff;
+
   /// No description provided for @addService.
   ///
   /// In ru, this message translates to:
@@ -1555,6 +1735,12 @@ abstract class AppL10n {
   /// **'Удалить услугу'**
   String get deleteService;
 
+  /// No description provided for @deleteServiceConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить услугу «{name}»? Заказы этой категории перестанут приходить в ленту.'**
+  String deleteServiceConfirm(String name);
+
   /// No description provided for @serviceCategory.
   ///
   /// In ru, this message translates to:
@@ -1566,6 +1752,18 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Цена от, сомони'**
   String get servicePriceFrom;
+
+  /// No description provided for @servicePriceInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Укажите цену больше нуля'**
+  String get servicePriceInvalid;
+
+  /// No description provided for @servicePriceUnit.
+  ///
+  /// In ru, this message translates to:
+  /// **'За что цена'**
+  String get servicePriceUnit;
 
   /// No description provided for @priceUnitProject.
   ///
@@ -1597,11 +1795,59 @@ abstract class AppL10n {
   /// **'Моё портфолио'**
   String get myPortfolio;
 
+  /// No description provided for @noPortfolioHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Добавьте фото своих работ: по ним клиенты выбирают мастера.'**
+  String get noPortfolioHint;
+
+  /// No description provided for @portfolioLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'В портфолио уже 10 фото. Удалите одно, чтобы добавить новое.'**
+  String get portfolioLimit;
+
+  /// No description provided for @deletePhotoConfirm.
+  ///
+  /// In ru, this message translates to:
+  /// **'Удалить это фото из портфолио?'**
+  String get deletePhotoConfirm;
+
   /// No description provided for @profileSaved.
   ///
   /// In ru, this message translates to:
   /// **'Анкета сохранена'**
   String get profileSaved;
+
+  /// No description provided for @profileUnsavedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Анкета не сохранена'**
+  String get profileUnsavedTitle;
+
+  /// No description provided for @profileUnsavedMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Если выйти сейчас, изменения пропадут.'**
+  String get profileUnsavedMessage;
+
+  /// No description provided for @profileUnsavedStay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Остаться'**
+  String get profileUnsavedStay;
+
+  /// No description provided for @profileUnsavedLeave.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выйти без сохранения'**
+  String get profileUnsavedLeave;
+
+  /// No description provided for @numberRange.
+  ///
+  /// In ru, this message translates to:
+  /// **'Число от {min} до {max}'**
+  String numberRange(int min, int max);
 
   /// No description provided for @guestProfileTitle.
   ///
