@@ -211,6 +211,7 @@ class _VerificationView extends StatelessWidget {
                       SectionTitle(l10n.passportPhoto),
                       _PhotoPicker(
                         keyPrefix: 'passport',
+                        title: l10n.passportPhoto,
                         path: state.passportPath,
                         enabled: !state.submitting,
                         onPick: (source) =>
@@ -219,6 +220,7 @@ class _VerificationView extends StatelessWidget {
                       SectionTitle(l10n.selfiePhoto),
                       _PhotoPicker(
                         keyPrefix: 'selfie',
+                        title: l10n.selfiePhoto,
                         path: state.selfiePath,
                         enabled: !state.submitting,
                         onPick: (source) =>
@@ -244,14 +246,7 @@ class _VerificationView extends StatelessWidget {
                         // Отправка идёт: кнопка меняет состояние, а не прыгает.
                         child: AppStateSwitcher(
                           child: state.submitting
-                              ? const SizedBox(
-                                  key: ValueKey('busy'),
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
+                              ? const BusyIndicator(key: ValueKey('busy'))
                               : Text(
                                   l10n.submitVerification,
                                   key: const ValueKey('idle'),
@@ -274,12 +269,16 @@ class _VerificationView extends StatelessWidget {
 class _PhotoPicker extends StatefulWidget {
   const _PhotoPicker({
     required this.keyPrefix,
+    required this.title,
     required this.path,
     required this.enabled,
     required this.onPick,
   });
 
   final String keyPrefix;
+
+  /// Что снимаем: одинаковые «Из галереи» TalkBack иначе не различить.
+  final String title;
   final String? path;
   final bool enabled;
   final Future<void> Function(ImageSource source) onPick;
@@ -307,7 +306,7 @@ class _PhotoPickerState extends State<_PhotoPicker> {
         ),
         onPressed: widget.enabled && !_picking ? () => _pick(source) : null,
         icon: Icon(icon),
-        label: Text(label),
+        label: Text(label, semanticsLabel: '${widget.title}: $label'),
       );
 
   @override

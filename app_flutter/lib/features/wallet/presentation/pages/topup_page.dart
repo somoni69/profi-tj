@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -104,6 +105,7 @@ class _TopupViewState extends State<_TopupView> {
             builder: (dialogContext) => AlertDialog(
               key: const Key('demo_topup_dialog'),
               insetPadding: EdgeInsets.zero,
+              scrollable: true,
               title: Text(l10n.topupTitle),
               content: Text(l10n.topupDemoNotice),
               actions: [
@@ -135,13 +137,14 @@ class _TopupViewState extends State<_TopupView> {
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: l10n.topupAmountLabel,
+                    labelText: context.largeText ? null : l10n.topupAmountLabel,
+            label: fittedLabel(context, l10n.topupAmountLabel),
                     helperText: l10n.topupMinAmount,
-                    helperMaxLines: 2,
+                    helperMaxLines: 4,
                     errorText: _belowMinimum(state)
                         ? l10n.topupMinAmount
                         : null,
-                    errorMaxLines: 2,
+                    errorMaxLines: 4,
                   ),
                   onChanged: (_) => context.read<WalletCubit>().clearError(),
                 ),
@@ -178,12 +181,7 @@ class _TopupViewState extends State<_TopupView> {
                         },
                   child: AppStateSwitcher(
                     child: state.toppingUp
-                        ? const SizedBox(
-                            key: ValueKey('busy'),
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const BusyIndicator(key: ValueKey('busy'))
                         : Text(l10n.topupPay, key: const ValueKey('idle')),
                   ),
                 ),

@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
@@ -42,8 +43,8 @@ class SettingsPage extends StatelessWidget {
               LiquidGlassSegmentedControl<String>(
                 key: const Key('language_switch'),
                 segments: [
-                  LiquidGlassSegment(value: 'ru', label: Text(l10n.languageRu)),
-                  LiquidGlassSegment(value: 'tg', label: Text(l10n.languageTg)),
+                  LiquidGlassSegment(value: 'ru', title: l10n.languageRu),
+                  LiquidGlassSegment(value: 'tg', title: l10n.languageTg),
                 ],
                 selected: state.locale.languageCode,
                 onChanged: (code) {
@@ -57,36 +58,18 @@ class SettingsPage extends StatelessWidget {
                 segments: [
                   LiquidGlassSegment(
                     value: ThemeMode.light,
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.light_mode_outlined),
-                        const SizedBox(width: 4),
-                        Text(l10n.themeLight),
-                      ],
-                    ),
+                    title: l10n.themeLight,
+                    icon: Icons.light_mode_outlined,
                   ),
                   LiquidGlassSegment(
                     value: ThemeMode.dark,
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.dark_mode_outlined),
-                        const SizedBox(width: 4),
-                        Text(l10n.themeDark),
-                      ],
-                    ),
+                    title: l10n.themeDark,
+                    icon: Icons.dark_mode_outlined,
                   ),
                   LiquidGlassSegment(
                     value: ThemeMode.system,
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.brightness_auto_outlined),
-                        const SizedBox(width: 4),
-                        Text(l10n.themeSystem),
-                      ],
-                    ),
+                    title: l10n.themeSystem,
+                    icon: Icons.brightness_auto_outlined,
                   ),
                 ],
                 selected: state.themeMode,
@@ -96,7 +79,7 @@ class SettingsPage extends StatelessWidget {
               ListTile(
                 key: const Key('privacy_policy_tile'),
                 leading: const Icon(Icons.privacy_tip_outlined),
-                title: Text(l10n.privacyPolicy),
+                title: WholeWordsText(l10n.privacyPolicy),
                 trailing: const Icon(Icons.open_in_new),
                 onTap: () => openPrivacyPolicy(context),
               ),
@@ -120,13 +103,7 @@ class SettingsPage extends StatelessWidget {
                                   }
                                 },
                           icon: auth.leaving
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
+                              ? const BusyIndicator()
                               : const Icon(Icons.logout),
                           label: Text(l10n.logout),
                         ),

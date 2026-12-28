@@ -84,7 +84,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('confirm_delete_account')));
     await tester.pumpAndSettle();
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     expect(find.text('Повторить'), findsOneWidget);
     expect(getIt<AuthCubit>().state.isAuthenticated, isTrue);
 
@@ -126,7 +126,7 @@ void main() {
     await tester.enterText(field, 'Усто Карим');
     await tester.tap(save);
     await tester.pumpAndSettle();
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     expect(find.text('Усто Карим'), findsOneWidget);
 
     when(() => repo.updateName('Усто Карим'))
@@ -154,7 +154,7 @@ void main() {
     reply.completeError(const NetworkFailure());
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('role_switch_progress')), findsNothing);
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     expect(getIt<AuthCubit>().state.role, UserRole.client);
   });
 

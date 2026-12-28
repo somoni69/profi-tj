@@ -281,11 +281,11 @@ void main() {
 
       expect(find.byKey(const Key('bid_cost_notice')), findsOneWidget);
       expect(
-        find.text('Спишется 5.00 сомони за отклик'),
+        find.text('Спишется 5 сомони за отклик'),
         findsOneWidget,
       );
       expect(
-        find.text('Бонусный баланс списывается первым'),
+        find.text('Если есть бонусы, сначала спишутся они'),
         findsOneWidget,
       );
       expect(find.byKey(const Key('bid_price_field')), findsOneWidget);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/errors/failures.dart';
@@ -127,9 +128,10 @@ class _BidSheetViewState extends State<_BidSheetView> {
             context: context,
             builder: (dialogContext) => AlertDialog(
               insetPadding: EdgeInsets.zero,
+              scrollable: true,
               title: Text(l10n.insufficientBalanceTitle),
               content: Text(
-                l10n.insufficientBalanceForBid(formatMoney(cubit.leadPrice)),
+                l10n.insufficientBalanceForBid(formatSomoni(cubit.leadPrice)),
               ),
               actions: [
                 TextButton(
@@ -185,10 +187,13 @@ class _BidSheetViewState extends State<_BidSheetView> {
                     ),
                   ),
                 ),
-                Text(
-                  l10n.bidTitle,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.bidTitle,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Container(
@@ -213,11 +218,16 @@ class _BidSheetViewState extends State<_BidSheetView> {
                             Text(
                               cubit.leadPriceKnown
                                   ? l10n.bidCostNotice(
-                                      formatMoney(cubit.leadPrice),
+                                      formatSomoni(cubit.leadPrice),
                                     )
                                   : l10n.bidCostUnknown,
                             ),
                             if (cubit.leadPriceKnown) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.bidRefundNotice,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 l10n.bonusFirstNotice,
@@ -229,7 +239,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
                               const SizedBox(height: 2),
                               Text(
                                 l10n.contactOpenCostNotice(
-                                  formatMoney(
+                                  formatSomoni(
                                     cubit.order.categoryContactOpenPrice,
                                   ),
                                 ),
@@ -251,9 +261,10 @@ class _BidSheetViewState extends State<_BidSheetView> {
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: l10n.bidPriceLabel,
+                    labelText: context.largeText ? null : l10n.bidPriceLabel,
+            label: fittedLabel(context, l10n.bidPriceLabel),
                     errorText: state.priceInvalid ? l10n.bidPriceInvalid : null,
-                    errorMaxLines: 2,
+                    errorMaxLines: 4,
                   ),
                   onChanged: (value) => cubit.update(priceInput: value),
                 ),
@@ -265,10 +276,11 @@ class _BidSheetViewState extends State<_BidSheetView> {
                   maxLines: 3,
                   maxLength: 1000,
                   decoration: InputDecoration(
-                    labelText: l10n.bidMessageLabel,
+                    labelText: context.largeText ? null : l10n.bidMessageLabel,
+            label: fittedLabel(context, l10n.bidMessageLabel),
                     hintText: l10n.bidMessageHint,
                     errorText: messageMissing ? l10n.bidMessageRequired : null,
-                    errorMaxLines: 2,
+                    errorMaxLines: 4,
                     alignLabelWithHint: true,
                   ),
                   onChanged: (value) => cubit.update(message: value),
@@ -298,12 +310,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
                     // Отправка идёт: кнопка меняет состояние, а не прыгает.
                     child: AppStateSwitcher(
                       child: state.submitting
-                          ? const SizedBox(
-                              key: ValueKey('busy'),
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const BusyIndicator(key: ValueKey('busy'))
                           : Text(l10n.bidSubmit, key: const ValueKey('idle')),
                     ),
                   ),

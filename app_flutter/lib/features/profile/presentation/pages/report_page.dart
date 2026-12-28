@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -83,7 +84,8 @@ class _ReportView extends StatelessWidget {
                   maxLines: 4,
                   maxLength: 1000,
                   decoration: InputDecoration(
-                    labelText: l10n.reportCommentLabel,
+                    labelText: context.largeText ? null : l10n.reportCommentLabel,
+            label: fittedLabel(context, l10n.reportCommentLabel),
                     alignLabelWithHint: true,
                   ),
                   onChanged: (value) => cubit.update(comment: value),
@@ -95,12 +97,7 @@ class _ReportView extends StatelessWidget {
                   // Отправка идёт: кнопка меняет состояние, а не прыгает.
                   child: AppStateSwitcher(
                     child: state.submitting
-                        ? const SizedBox(
-                            key: ValueKey('busy'),
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const BusyIndicator(key: ValueKey('busy'))
                         : Text(l10n.reportSubmit, key: const ValueKey('idle')),
                   ),
                 ),

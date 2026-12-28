@@ -170,13 +170,7 @@ class _SpecialistsView extends StatelessWidget {
                                           .read<SpecialistListCubit>()
                                           .loadMore(),
                                 child: state.loadingMore
-                                    ? const SizedBox(
-                                        height: 18,
-                                        width: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
+                                    ? const BusyIndicator(size: 18)
                                     : Text(l10n.loadMore),
                               ),
                             );

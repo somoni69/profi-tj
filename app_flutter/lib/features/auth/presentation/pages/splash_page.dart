@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
@@ -168,10 +169,13 @@ class _SplashPageState extends State<SplashPage>
                             const SizedBox(height: 12),
                             _reveal(
                               1,
-                              Text(
-                                l10n.onboardingTitle,
-                                textAlign: TextAlign.center,
-                                style: text.titleLarge,
+                              Semantics(
+                                header: true,
+                                child: WholeWordsText(
+                                  l10n.onboardingTitle,
+                                  textAlign: TextAlign.center,
+                                  style: text.titleLarge,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 8),
@@ -204,8 +208,8 @@ class _SplashPageState extends State<SplashPage>
                                     label: l10n.authBenefitNoPrepay,
                                   ),
                                   _Chip(
-                                    icon: Icons.bolt_outlined,
-                                    color: scheme.secondary,
+                                    icon: Icons.payments_outlined,
+                                    color: scheme.onSurfaceVariant,
                                     label: l10n.authBenefitFast,
                                   ),
                                 ],
@@ -225,11 +229,11 @@ class _SplashPageState extends State<SplashPage>
                                 segments: [
                                   LiquidGlassSegment(
                                     value: 'ru',
-                                    label: Text(l10n.languageRu),
+                                    title: l10n.languageRu,
                                   ),
                                   LiquidGlassSegment(
                                     value: 'tg',
-                                    label: Text(l10n.languageTg),
+                                    title: l10n.languageTg,
                                   ),
                                 ],
                                 selected: settings.locale.languageCode,

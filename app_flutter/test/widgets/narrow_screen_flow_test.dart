@@ -435,7 +435,7 @@ void main() {
       await tester.tap(submit);
       await tester.pumpAndSettle();
 
-      expect(find.text('Напишите комментарий клиенту'), findsOneWidget);
+      expect(find.text('Напишите сообщение клиенту'), findsOneWidget);
     });
 
     testWidgets('отказ сервера виден в самой шторке', (tester) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../a11y/large_text.dart';
 import '../l10n/l10n.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
@@ -26,17 +27,19 @@ class GlassDatePicker {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         final scheme = Theme.of(sheetContext).colorScheme;
+        final stacked = sheetContext.largeText;
+        Widget slot(Widget button) => stacked
+            ? SizedBox(width: double.infinity, child: button)
+            : Expanded(child: button);
         return SizedBox(
           width: MediaQuery.sizeOf(sheetContext).width,
           child: LiquidGlassSurface(
             sigma: LiquidGlassTokens.sigma(sheetContext, LiquidGlassTokens.blurXl),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             showShadow: false,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              10,
-              16,
-              16 + MediaQuery.paddingOf(sheetContext).bottom,
+            padding: EdgeInsets.only(
+              top: 10,
+              bottom: 16 + MediaQuery.paddingOf(sheetContext).bottom,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -52,39 +55,62 @@ class GlassDatePicker {
                     ),
                   ),
                 ),
-                Text(
-                  l10n.pickDate,
-                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.pickDate,
+                      style: Theme.of(sheetContext).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: CalendarDatePicker(
-                    initialDate: initialDate,
-                    firstDate: firstDate,
-                    lastDate: lastDate,
-                    onDateChanged: (date) => selected = date,
+                // Крупный шрифт на невысоком экране: календарь прокручивается,
+                // а кнопки остаются на виду. Раньше они уходили за край.
+                Flexible(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      // Клетки календаря не растут: «28» рвалось на две строки.
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.2,
+                        // Во всю ширину шторки: клетка дня — 48, под палец.
+                        child: CalendarDatePicker(
+                          initialDate: initialDate,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
+                          onDateChanged: (date) => selected = date,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(sheetContext).pop(),
-                        child: Text(l10n.cancel),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Flex(
+                    direction: stacked ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
+                    verticalDirection: VerticalDirection.up,
+                    children: [
+                      slot(
+                        TextButton(
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          child: Text(l10n.cancel),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton(
-                        key: const Key('date_picker_confirm'),
-                        onPressed: () =>
-                            Navigator.of(sheetContext).pop(selected),
-                        child: Text(l10n.confirm),
+                      const SizedBox(width: 8, height: 8),
+                      slot(
+                        FilledButton(
+                          key: const Key('date_picker_confirm'),
+                          onPressed: () =>
+                              Navigator.of(sheetContext).pop(selected),
+                          child: Text(l10n.confirm),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),

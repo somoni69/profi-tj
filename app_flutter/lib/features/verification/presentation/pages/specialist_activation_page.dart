@@ -4,6 +4,7 @@ import '../../../../core/glass/liquid_glass.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 
 /// Заглушка ленты заказов для мастера без активированной анкеты.
@@ -24,8 +25,16 @@ class SpecialistActivationPage extends StatelessWidget {
         title: Text(l10n.verificationTitle),
       ),
       body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        // Крупный шрифт на 320×640: кнопка уходила под панель вкладок, и
+        // прокрутить к ней было нельзя.
+        child: SingleChildScrollView(
+          primary: false,
+          padding: context.largeText
+              ? LiquidGlassInsets.content(
+                  context,
+                  base: const EdgeInsets.all(24),
+                )
+              : const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -45,7 +54,10 @@ class SpecialistActivationPage extends StatelessWidget {
               FilledButton(
                 key: const Key('specialist_activation_cta'),
                 onPressed: () => context.push('/verification'),
-                child: Text(l10n.specialistFeedLockedCta),
+                child: Text(
+                  l10n.specialistFeedLockedCta,
+                  textAlign: TextAlign.center,
+                ),
               ),
               const SizedBox(height: 16),
             ],

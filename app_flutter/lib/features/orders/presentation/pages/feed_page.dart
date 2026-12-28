@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -66,6 +67,7 @@ class _FeedView extends StatelessWidget {
       builder: (context, state) {
         final cubit = context.read<FeedCubit>();
         final flatCategories = flattenCategories(state.categories);
+        final stacked = context.largeText;
         return Column(
           children: [
             Padding(
@@ -100,9 +102,13 @@ class _FeedView extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  // Крупный шрифт: город и район друг под другом.
+                  Flex(
+                    direction: stacked ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Expanded(
+                        flex: stacked ? 0 : 1,
                         child: GlassPickerField<String?>(
                           key: const Key('feed_city_filter'),
                           label: l10n.filterCity,
@@ -122,8 +128,9 @@ class _FeedView extends StatelessWidget {
                         ),
                       ),
                       if (state.districts.isNotEmpty) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 8, height: 12),
                         Expanded(
+                          flex: stacked ? 0 : 1,
                           child: GlassPickerField<String?>(
                             key: const Key('feed_district_filter'),
                             label: l10n.filterDistrict,
@@ -258,11 +265,7 @@ class _FeedView extends StatelessWidget {
                 key: const Key('feed_load_more'),
                 onPressed: state.loadingMore ? null : cubit.loadMore,
                 child: state.loadingMore
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const BusyIndicator(size: 18)
                     : Text(l10n.loadMore),
               ),
             );
@@ -307,7 +310,7 @@ class _RespondAction extends StatelessWidget {
               child: Text(
                 order.categoryLeadPrice > 0
                     ? l10n.bidActionWithPrice(
-                        formatMoney(order.categoryLeadPrice),
+                        formatSomoni(order.categoryLeadPrice),
                       )
                     : l10n.bidAction,
                 textAlign: TextAlign.center,

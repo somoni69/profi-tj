@@ -74,10 +74,6 @@ class LiquidGlassSplitBottomBar extends StatelessWidget {
                       ? LiquidGlassTokens.fill(scheme, solid: true)
                       : null,
                   borderRadius: BorderRadius.circular(barHeight / 2),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 7,
-                  ),
                   child: _Tabs(
                     items: items,
                     selectedIndex: selectedIndex,
@@ -117,6 +113,8 @@ class _Tabs extends StatefulWidget {
 }
 
 class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
+  static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 7);
+
   /// Место пилюли в номерах вкладок: 0 — у первой, 1.5 — между второй и
   /// третьей.
   late final AnimationController _position = AnimationController.unbounded(
@@ -192,9 +190,16 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, constraints) {
         final geometry = _TabsGeometry(
-          size: constraints.biggest,
+          size: _padding.deflateSize(constraints.biggest),
           count: items.length,
         );
+        // Нажимается вся высота капсулы, а соседние вкладки — шириной 48: место
+        // берут у пилюли, она и так выбрана.
+        final zone = math.min(
+          48.0,
+          _padding.left / (items.length - 1) + geometry.compact + 3,
+        );
+        final wideZone = constraints.maxWidth - zone * (items.length - 1);
         // Подписи нужны все только в пути: по их ширине иконка встаёт на
         // место внутри пилюли.
         final labels = [
@@ -204,7 +209,9 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
         return Stack(
           fit: StackFit.expand,
           children: [
-            ExcludeSemantics(
+            Padding(
+              padding: _padding,
+              child: ExcludeSemantics(
               child: Flow.unwrapped(
                 delegate: _TabsFlow(
                   position: _position,
@@ -237,6 +244,7 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
                     _TabLabel(items[i].title, color: scheme.primary),
                 ],
               ),
+              ),
             ),
             // Нажатия — в готовой раскладке: вкладка отзывается там, где она
             // окажется, даже если пилюля ещё едет.
@@ -244,8 +252,8 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
               children: [
                 for (var i = 0; i < items.length; i++)
                   SizedBox(
-                    width: geometry.slotWidth(i, widget.selectedIndex),
-                    height: geometry.size.height,
+                    width: i == widget.selectedIndex ? wideZone : zone,
+                    height: constraints.maxHeight,
                     child: Semantics(
                       key: Key('nav_tab_$i'),
                       button: true,
@@ -324,9 +332,6 @@ class _TabsGeometry {
   double get pillHeight =>
       math.min(size.height, LiquidGlassSplitBottomBar.barHeight - 14);
   double get labelMax => math.max(0, pillWidth - icon);
-
-  double slotWidth(int index, int selected) =>
-      index == selected ? expanded : compact;
 
   double pillX(double position) => position * compact + _gap;
 

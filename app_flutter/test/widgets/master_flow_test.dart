@@ -233,11 +233,11 @@ void main() {
       await _go(tester, router, '/home/second');
       expect(find.byKey(const Key('my_bids_open_feed')), findsOneWidget);
       await _go(tester, router, '/home/third');
-      expect(find.text('50.00 с.'), findsOneWidget);
+      expect(find.text('50 сомони'), findsOneWidget);
       await _go(tester, router, '/home/main');
 
       expect(
-        find.text('Откликнуться за ${price.toStringAsFixed(2)} с.'),
+        find.text('Откликнуться за ${price.toStringAsFixed(0)} сомони'),
         findsOneWidget,
       );
       await _openSheet(tester);
@@ -257,7 +257,7 @@ void main() {
       expect(find.text('Клиент ещё не смотрел отклик'), findsOneWidget);
       await _go(tester, router, '/home/third');
       expect(
-        find.text('${(50 - price).toStringAsFixed(2)} с.'),
+        find.text('${(50 - price).toStringAsFixed(0)} сомони'),
         findsOneWidget,
       );
     });
@@ -309,7 +309,7 @@ void main() {
       await tester.enterText(_message, 'Приеду сегодня');
       await tester.tap(_submit);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Отклик стоит 7.00 сомони'), findsOneWidget);
+      expect(find.textContaining('Отклик стоит 7 сомони'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('bid_topup_button')));
       await tester.pumpAndSettle();
@@ -455,7 +455,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('feed_order_bid_button')),
-          matching: find.text('Откликнуться за 7.00 с.'),
+          matching: find.text('Откликнуться за 7 сомони'),
         ),
         findsOneWidget,
       );
@@ -557,7 +557,7 @@ void main() {
         hints.add(tester.widget<Text>(hint).data);
       }
       expect(hints, hasLength(BidStatus.values.length));
-      expect(hints.where((h) => h!.contains('5.00')), hasLength(2));
+      expect(hints.where((h) => h!.contains('5 сомон')), hasLength(2));
     });
   }
 

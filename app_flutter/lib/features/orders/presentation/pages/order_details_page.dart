@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/context_dependency.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
@@ -107,6 +108,7 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         insetPadding: EdgeInsets.zero,
+        scrollable: true,
         title: Text(l10n.cancelOrder),
         content: Text(
           status == OrderStatus.inProgress
@@ -121,7 +123,8 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
           FilledButton(
             key: const Key('confirm_cancel_order'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.confirm),
+            // Глагол, а не «Подтвердить»: видно, что произойдёт.
+            child: Text(l10n.cancelOrder, textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -155,7 +158,7 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
           FilledButton(
             key: confirmKey,
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.confirm),
+            child: Text(title, textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -306,10 +309,13 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                           slivers: [
                             SliverList(
                               delegate: SliverChildListDelegate([
-                                Text(
-                                  order.title,
-                                  style: Theme.of(context).textTheme.headlineSmall
-                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                Semantics(
+                                  header: true,
+                                  child: WholeWordsText(
+                                    order.title,
+                                    style: Theme.of(context).textTheme.headlineSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
                                 ),
                                 const SizedBox(height: 8),
                                 Wrap(
@@ -329,24 +335,16 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                         alignment: Alignment.centerLeft,
                                         children: [...previous, ?current],
                                       ),
-                                      child: Chip(
+                                      child: LabelChip(
+                                        orderStatusLabel(l10n, order.status),
                                         key: ValueKey(order.status),
-                                        label: Text(
-                                          orderStatusLabel(l10n, order.status),
-                                        ),
                                       ),
                                     ),
-                                    Chip(
-                                      label: Text(
-                                        urgencyLabel(l10n, order.urgency),
-                                      ),
-                                    ),
+                                    LabelChip(urgencyLabel(l10n, order.urgency)),
                                     if (order.budget != null)
-                                      Chip(
-                                        label: Text(
-                                          l10n.budgetTjs(
-                                            formatMoney(order.budget!),
-                                          ),
+                                      LabelChip(
+                                        l10n.budgetTjs(
+                                          formatSomoni(order.budget!),
                                         ),
                                       ),
                                   ],
@@ -465,7 +463,9 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                 if (isOwner) ...[
                                   if (state.bids.isEmpty)
                                     Text(
-                                      l10n.noBidsYet,
+                                      order.status == OrderStatus.published
+                                          ? l10n.noBidsYet
+                                          : l10n.noBidsClosed,
                                       style:
                                           Theme.of(context).textTheme.bodySmall,
                                     ),
@@ -480,14 +480,7 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                                 .read<OrderDetailsCubit>()
                                                 .loadMoreBids(),
                                         child: state.loadingMoreBids
-                                            ? const SizedBox(
-                                                height: 18,
-                                                width: 18,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                ),
-                                              )
+                                            ? const BusyIndicator(size: 18)
                                             : Text(l10n.loadMore),
                                       ),
                                     ),
@@ -724,7 +717,7 @@ class _RespondSection extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
               l10n.contactOpenCostNotice(
-                formatMoney(order.categoryContactOpenPrice),
+                formatSomoni(order.categoryContactOpenPrice),
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -745,7 +738,7 @@ class _RespondSection extends StatelessWidget {
                   child: Text(
                     order.categoryLeadPrice > 0
                         ? l10n.bidActionWithPrice(
-                            formatMoney(order.categoryLeadPrice),
+                            formatSomoni(order.categoryLeadPrice),
                           )
                         : l10n.bidAction,
                     textAlign: TextAlign.center,
@@ -795,7 +788,13 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(l10n.reviewRating),
+          // Звёзды янтарные и на белом видны плохо: оценка ещё и словами.
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '${l10n.reviewRating}: ${l10n.reviewRatingValue(_rating)}',
+            ),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -806,9 +805,12 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                     key: Key('review_star_$i'),
                     icon: Icon(
                       i <= _rating ? Icons.star : Icons.star_border,
-                      color: scheme.secondary,
+                      color: i <= _rating
+                          ? scheme.secondary
+                          : scheme.onSurfaceVariant,
                     ),
-                    tooltip: '$i / 5',
+                    tooltip: l10n.reviewRatingValue(i),
+                    isSelected: i == _rating,
                     onPressed: () => setState(() {
                       _rating = i;
                       widget.draft.rating = i;

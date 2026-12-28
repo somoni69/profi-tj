@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
@@ -88,6 +89,7 @@ class _CategoriesViewState extends State<_CategoriesView> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: l10n.searchHint,
+          hintMaxLines: 2,
           prefixIcon: const Icon(Icons.search),
           suffixIcon: state.query.isEmpty
               ? null
@@ -172,7 +174,7 @@ class _CategoriesViewState extends State<_CategoriesView> {
       for (final category in matches)
         ListTile(
           leading: const Icon(Icons.build_outlined),
-          title: Text(category.nameFor(locale)),
+          title: WholeWordsText(category.nameFor(locale)),
           // Ниша, а не цена отклика: её платит мастер, клиент принимал
           // «от 5 с.» за стоимость работы.
           subtitle: switch (parents[category.id]) {
@@ -194,10 +196,17 @@ class _CategoriesViewState extends State<_CategoriesView> {
     return [
       for (final category in state.categories)
         Card(
+          // Иначе карточка забирала служебное «Свёрнуто» себе, и TalkBack
+          // останавливался на нём перед каждой нишей.
+          semanticContainer: false,
           child: ExpansionTile(
             key: Key('category_${category.id}'),
             shape: const Border(),
-            leading: Container(
+            internalAddSemanticForOnTap: true,
+            // Крупный шрифт: место значка нужнее названию.
+            leading: context.largeText
+                ? null
+                : Container(
               width: 44,
               height: 44,
               decoration: BoxDecoration(
@@ -209,7 +218,7 @@ class _CategoriesViewState extends State<_CategoriesView> {
                 color: scheme.onPrimaryContainer,
               ),
             ),
-            title: Text(
+            title: WholeWordsText(
               category.nameFor(locale),
               style: Theme.of(context).textTheme.titleMedium,
             ),
@@ -217,14 +226,17 @@ class _CategoriesViewState extends State<_CategoriesView> {
                 ? null
                 : Text(
                     category.children.map((c) => c.nameFor(locale)).join(', '),
-                    maxLines: 1,
+                    maxLines: context.largeText ? 3 : 1,
                     overflow: TextOverflow.ellipsis,
                   ),
             children: [
               for (final sub in category.children)
                 ListTile(
-                  contentPadding: const EdgeInsets.only(left: 56, right: 16),
-                  title: Text(sub.nameFor(locale)),
+                  contentPadding: EdgeInsets.only(
+                    left: context.largeText ? 32 : 56,
+                    right: 16,
+                  ),
+                  title: WholeWordsText(sub.nameFor(locale)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/category/${sub.id}/specialists'),
                 ),

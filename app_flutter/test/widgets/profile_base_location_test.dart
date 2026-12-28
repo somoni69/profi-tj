@@ -26,8 +26,9 @@ void main() {
     await tester.pumpWidget(wrapWithGlass(const ProfileEditPage()));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('38.55980'), findsOneWidget);
-    expect(find.textContaining('68.78700'), findsOneWidget);
+    // Человеку — место словами, серверу — координаты.
+    expect(find.text('Центр города: Душанбе'), findsOneWidget);
+    expect(find.textContaining('38.5'), findsNothing);
 
     await tester.tap(find.byKey(const Key('profile_save_button')));
     await tester.pumpAndSettle();
@@ -55,7 +56,7 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('service_price_field')), findsOneWidget);
-    expect(find.text('Проверьте введённые данные'), findsOneWidget);
+    expect(find.text('Укажите цену цифрами, больше нуля'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('service_price_field')), '50');
     await tester.tap(find.byKey(const Key('service_add_confirm')));

@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -70,8 +71,8 @@ class _MyBidsListState extends State<_MyBidsList> {
     BidStatus.viewedByClient => l10n.bidHintViewed,
     BidStatus.contactsExchanged => l10n.bidHintContacts,
     BidStatus.accepted => l10n.bidHintAccepted,
-    BidStatus.rejected => l10n.bidHintRejected(formatMoney(bid.paidAmount)),
-    BidStatus.refunded => l10n.bidHintRefunded(formatMoney(bid.paidAmount)),
+    BidStatus.rejected => l10n.bidHintRejected(formatSomoni(bid.paidAmount)),
+    BidStatus.refunded => l10n.bidHintRefunded(formatSomoni(bid.paidAmount)),
   };
 
   ({Color background, Color foreground}) _statusColors(
@@ -190,11 +191,7 @@ class _MyBidsListState extends State<_MyBidsList> {
                     ? null
                     : () => context.read<MyBidsCubit>().loadMore(),
                 child: state.loadingMore
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const BusyIndicator(size: 18)
                     : Text(l10n.loadMore),
               ),
             );
@@ -208,7 +205,7 @@ class _MyBidsListState extends State<_MyBidsList> {
             child: ListTile(
               key: Key('my_bid_${bid.id}'),
               onTap: () => context.push('/order/${bid.orderId}'),
-              title: Text(bid.orderTitle ?? l10n.orderPageTitle),
+              title: WholeWordsText(bid.orderTitle ?? l10n.orderPageTitle),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -247,8 +244,8 @@ class _MyBidsListState extends State<_MyBidsList> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${l10n.bidPaid(formatMoney(bid.paidAmount))}'
-                    '${bid.proposedPrice == null ? '' : ' • ${l10n.proposedPrice(formatMoney(bid.proposedPrice!))}'}'
+                    '${l10n.bidPaid(formatSomoni(bid.paidAmount))}'
+                    '${bid.proposedPrice == null ? '' : ' • ${l10n.proposedPrice(formatSomoni(bid.proposedPrice!))}'}'
                     ' • ${formatDate(bid.createdAt, locale)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),

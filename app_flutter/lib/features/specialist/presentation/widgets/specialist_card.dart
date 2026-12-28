@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/utils/money.dart';
@@ -22,7 +23,9 @@ class SpecialistCardWidget extends StatelessWidget {
     final theme = Theme.of(context);
     return PressableScale(
       child: Card(
-        child: InkWell(
+        child: Semantics(
+          button: true,
+          child: InkWell(
           onTap: () => context.push('/specialist/${specialist.id}'),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -39,7 +42,10 @@ class SpecialistCardWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(specialist.name, style: theme.textTheme.titleMedium),
+                      WholeWordsText(
+                        specialist.name,
+                        style: theme.textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 4),
                       RatingRow(
                         rating: specialist.ratingAvg,
@@ -68,7 +74,7 @@ class SpecialistCardWidget extends StatelessWidget {
                       if (minPrice != null) ...[
                         const SizedBox(height: 10),
                         Text(
-                          l10n.priceFrom(formatMoney(minPrice)),
+                          l10n.priceFrom(formatSomoni(minPrice)),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -81,6 +87,7 @@ class SpecialistCardWidget extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

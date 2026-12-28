@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
 
@@ -345,11 +346,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
           return const Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              child: BusyIndicator(size: 18),
             ),
           );
         }
@@ -359,7 +356,11 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
         final scheme = Theme.of(context).colorScheme;
         final bubble = Align(
           alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
+          // Чьё сообщение, видно по стороне и цвету — TalkBack говорит это.
+          child: Semantics(
+            container: true,
+            label: mine ? context.l10n.chatMine : widget.title,
+            child: Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             constraints: BoxConstraints(
@@ -400,13 +401,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                               height: 140,
                               color: scheme.surfaceContainerHighest,
                               child: const Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+                                child: BusyIndicator(size: 18),
                               ),
                             ),
                             errorWidget: (context, url, error) => Container(
@@ -438,12 +433,13 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                   style: TextStyle(
                     fontSize: 10,
                     color: mine
-                        ? scheme.onPrimary.withValues(alpha: 0.7)
+                        ? scheme.onPrimary.withValues(alpha: 0.85)
                         : scheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
+          ),
           ),
         );
         // Новое сообщение вырастает из своего угла: своё — справа снизу, ответ
@@ -579,6 +575,9 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
+                                child: Semantics(
+                                container: true,
+                                sortKey: const OrdinalSortKey(0),
                                 child: LiquidGlassSurface(
                                   // Заливка сплошная и рисует её сама капсула:
                                   // фон поля стоял в ней серым прямоугольником.
@@ -618,22 +617,31 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                                     onSubmitted: (_) => _send(),
                                   ),
                                 ),
+                                ),
                               ),
                               const SizedBox(width: 8),
-                              LiquidGlassFab(
+                              // Порядок для TalkBack: поле, фото, отправка.
+                              // Кнопки выше поля и читались вперемешку с ним.
+                              Semantics(
+                                sortKey: const OrdinalSortKey(1),
+                                child: LiquidGlassFab(
                                 key: const Key('chat_attach_button'),
                                 onPressed: _sendPhoto,
                                 icon: Icons.attach_file,
                                 semanticLabel: l10n.attachPhoto,
                                 enabled: !sending,
                               ),
+                              ),
                               const SizedBox(width: 8),
-                              LiquidGlassFab(
+                              Semantics(
+                                sortKey: const OrdinalSortKey(2),
+                                child: LiquidGlassFab(
                                 key: const Key('chat_send_button'),
                                 onPressed: _send,
                                 icon: Icons.send,
                                 semanticLabel: l10n.send,
                                 enabled: !sending,
+                              ),
                               ),
                             ],
                           ),

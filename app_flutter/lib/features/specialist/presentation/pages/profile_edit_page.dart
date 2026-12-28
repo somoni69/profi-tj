@@ -5,6 +5,7 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
@@ -316,6 +317,11 @@ class _ProfileFormState extends State<_ProfileForm> {
     final profile = state.profile!;
     final busyPhoto = state.uploadingPhoto;
     final hintStyle = Theme.of(context).textTheme.bodySmall;
+    final city = _cityById(_cityId);
+    final atCityCenter =
+        city?.centerLat != null &&
+        city!.centerLat == _baseLat &&
+        city.centerLng == _baseLng;
     final content = ListView(
       padding: LiquidGlassInsets.content(context),
       children: [
@@ -337,11 +343,13 @@ class _ProfileFormState extends State<_ProfileForm> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
-            labelText: l10n.experienceLabel,
+            labelText: context.largeText ? null : l10n.experienceLabel,
+            label: fittedLabel(context, l10n.experienceLabel),
             errorText:
                 _inRange(_experienceController.text, 0, _maxExperience) == null
                 ? l10n.numberRange(0, _maxExperience)
                 : null,
+            errorMaxLines: 3,
           ),
           onChanged: (_) => setState(() {}),
         ),
@@ -372,7 +380,10 @@ class _ProfileFormState extends State<_ProfileForm> {
         Text(
           _baseLat == null || _baseLng == null
               ? l10n.baseLocationUnset
-              : '${_baseLat!.toStringAsFixed(5)}, ${_baseLng!.toStringAsFixed(5)}',
+              // Координаты человеку ничего не говорят.
+              : atCityCenter
+              ? l10n.baseLocationAtCity(city.nameFor(locale))
+              : l10n.baseLocationSet,
           key: const Key('profile_base_location'),
         ),
         Text(
@@ -380,6 +391,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
+        if (!atCityCenter)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
@@ -388,17 +400,20 @@ class _ProfileFormState extends State<_ProfileForm> {
             child: Text(l10n.baseLocationCityCenter),
           ),
         ),
-        const SizedBox(height: 4),
+        // Без кнопки подпись поля ложилась на строку над ним.
+        SizedBox(height: atCityCenter ? 16 : 4),
         TextField(
           key: const Key('profile_radius_field'),
           controller: _radiusController,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
-            labelText: l10n.radiusLabel,
+            labelText: context.largeText ? null : l10n.radiusLabel,
+            label: fittedLabel(context, l10n.radiusLabel),
             errorText: _inRange(_radiusController.text, 1, _maxRadius) == null
                 ? l10n.numberRange(1, _maxRadius)
                 : null,
+            errorMaxLines: 3,
           ),
           onChanged: (_) => setState(() {}),
         ),
@@ -406,7 +421,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           key: const Key('profile_availability_switch'),
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.availabilityLabel),
-          subtitle: Text(_isAvailable ? l10n.availableNow : l10n.notAvailable),
+          subtitle: Text(l10n.availabilityHint),
           value: _isAvailable,
           onChanged: (value) => setState(() => _isAvailable = value),
         ),
@@ -416,12 +431,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           onPressed: state.saving ? null : _save,
           child: AppStateSwitcher(
             child: state.saving
-                ? const SizedBox(
-                    key: ValueKey('busy'),
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const BusyIndicator(key: ValueKey('busy'))
                 : Text(l10n.save, key: const ValueKey('idle')),
           ),
         ),
@@ -443,14 +453,14 @@ class _ProfileFormState extends State<_ProfileForm> {
         for (final service in profile.card.services)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(_serviceName(service, locale)),
+            title: WholeWordsText(_serviceName(service, locale)),
             subtitle: Text(
-              '${l10n.priceFrom(formatMoney(service.priceFrom))}'
+              '${l10n.priceFrom(formatSomoni(service.priceFrom))}'
               ' • ${priceUnitLabel(l10n, service.priceUnit)}',
             ),
             trailing: IconButton(
               key: Key('remove_service_${service.id}'),
-              tooltip: l10n.deleteService,
+              tooltip: '${l10n.deleteService}: ${_serviceName(service, locale)}',
               icon: const Icon(Icons.delete_outline),
               onPressed:
                   service.id == null || state.removingIds.contains(service.id)
@@ -483,7 +493,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
           children: [
-            for (final photo in profile.portfolio)
+            for (final (index, photo) in profile.portfolio.indexed)
               Stack(
                 fit: StackFit.expand,
                 children: [
@@ -494,16 +504,9 @@ class _ProfileFormState extends State<_ProfileForm> {
                   Positioned(
                     top: 0,
                     right: 0,
-                    child: IconButton(
+                    child: PhotoRemoveButton(
                       key: Key('remove_portfolio_${photo.id}'),
-                      tooltip: l10n.deletePhoto,
-                      iconSize: 18,
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.close),
-                      // Подложка: на тёмном снимке значок терялся.
-                      style: IconButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                      ),
+                      tooltip: '${l10n.deletePhoto} ${index + 1}',
                       onPressed: state.removingIds.contains(photo.id)
                           ? null
                           : () => _removePhoto(photo),
@@ -573,7 +576,6 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
   String _unit = 'project';
   final _priceController = TextEditingController();
   bool _invalidPrice = false;
-  bool _zeroPrice = false;
   bool _busy = false;
   Failure? _failure;
 
@@ -589,7 +591,6 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
     if (price == null || price <= 0) {
       setState(() {
         _invalidPrice = true;
-        _zeroPrice = price != null;
       });
       return;
     }
@@ -622,7 +623,7 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
       insetPadding: EdgeInsets.zero,
       // С клавиатурой на 360 dp поля не помещаются.
       scrollable: true,
-      title: Text(l10n.addService),
+      title: WholeWordsText(l10n.addService),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -630,6 +631,9 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
             key: const Key('service_category_dropdown'),
             initialValue: _categoryId,
             isExpanded: true,
+            // Плотная строка — 24 px: крупный шрифт в ней срезало.
+            isDense: !context.largeText,
+            itemHeight: context.largeText ? null : kMinInteractiveDimension,
             dropdownColor: surface,
             borderRadius: BorderRadius.circular(16),
             menuMaxHeight: 320,
@@ -655,13 +659,10 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
             controller: _priceController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: l10n.servicePriceFrom,
-              errorText: !_invalidPrice
-                  ? null
-                  : _zeroPrice
-                  ? l10n.servicePriceInvalid
-                  : l10n.errorValidation,
-              errorMaxLines: 2,
+              labelText: context.largeText ? null : l10n.servicePriceFrom,
+            label: fittedLabel(context, l10n.servicePriceFrom),
+              errorText: _invalidPrice ? l10n.servicePriceInvalid : null,
+              errorMaxLines: 4,
             ),
             onChanged: (_) {
               if (_invalidPrice) setState(() => _invalidPrice = false);
@@ -671,6 +672,8 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
           DropdownButtonFormField<String>(
             key: const Key('service_unit_dropdown'),
             isExpanded: true,
+            isDense: !context.largeText,
+            itemHeight: context.largeText ? null : kMinInteractiveDimension,
             initialValue: _unit,
             dropdownColor: surface,
             borderRadius: BorderRadius.circular(16),
@@ -710,11 +713,7 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
           key: const Key('service_add_confirm'),
           onPressed: _busy ? null : _submit,
           child: _busy
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const BusyIndicator()
               : Text(l10n.add),
         ),
       ],

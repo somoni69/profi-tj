@@ -25,6 +25,15 @@ class PhoneValidator {
   static final RegExp _withCode = RegExp(r'^(?:(?:00)?992)+(\d{9})$');
 
   static bool isValid(String phone) => _full.hasMatch(phone);
+
+  /// «+992 90 123 45 67»: так номер сверяют глазами и читает TalkBack. Слитный
+  /// он произносит одним огромным числом.
+  static String pretty(String phone) {
+    if (!isValid(phone)) return phone;
+    final local = phone.substring(4);
+    return '+992 ${local.substring(0, 2)} ${local.substring(2, 5)} '
+        '${local.substring(5, 7)} ${local.substring(7)}';
+  }
 }
 
 /// Поле номера: пропускает цифры, «+», пробел и дефис, а готовый номер
@@ -48,10 +57,7 @@ class PhoneInputFormatter extends TextInputFormatter {
     }
     final phone = PhoneValidator.normalize(next.text);
     if (phone == null) return next;
-    final local = phone.substring(4);
-    final text =
-        '+992 ${local.substring(0, 2)} ${local.substring(2, 5)} '
-        '${local.substring(5, 7)} ${local.substring(7)}';
+    final text = PhoneValidator.pretty(phone);
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),

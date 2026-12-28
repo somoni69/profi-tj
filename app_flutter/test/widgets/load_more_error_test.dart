@@ -174,7 +174,7 @@ void main() {
     // Список на месте, экран ошибки не показан, сбой сообщён.
     expect(find.text('Починить кран'), findsOneWidget);
     expect(find.byKey(const ValueKey('feed-error')), findsNothing);
-    expect(find.text('Неизвестная ошибка'), findsOneWidget);
+    expect(find.text('Не получилось. Попробуйте ещё раз'), findsOneWidget);
   });
 
   testWidgets('мои заказы: сбой догрузки не выбрасывает заказы и не молчит', (
@@ -196,7 +196,7 @@ void main() {
 
     expect(find.text('Починить кран'), findsOneWidget);
     expect(find.byKey(const ValueKey('my-orders-error')), findsNothing);
-    expect(find.text('Неизвестная ошибка'), findsOneWidget);
+    expect(find.text('Не получилось. Попробуйте ещё раз'), findsOneWidget);
   });
 
   testWidgets('мои отклики: сбой догрузки не выбрасывает отклики и не молчит', (
@@ -218,7 +218,7 @@ void main() {
 
     expect(find.text('Приеду сегодня'), findsOneWidget);
     expect(find.byKey(const ValueKey('my-bids-error')), findsNothing);
-    expect(find.text('Неизвестная ошибка'), findsOneWidget);
+    expect(find.text('Не получилось. Попробуйте ещё раз'), findsOneWidget);
   });
 
   testWidgets('кошелёк: сбой догрузки истории не теряет операции', (
@@ -243,6 +243,6 @@ void main() {
 
     expect(find.byKey(const Key('transaction_tx-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('wallet-error')), findsNothing);
-    expect(find.text('Неизвестная ошибка'), findsOneWidget);
+    expect(find.text('Не получилось. Попробуйте ещё раз'), findsOneWidget);
   });
 }

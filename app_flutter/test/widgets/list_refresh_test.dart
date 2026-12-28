@@ -221,7 +221,7 @@ void main() {
       expect(find.byType(ErrorView), findsNothing);
       expect(_listScroll(tester), same(scroll));
       expect(scroll.position.pixels, offset);
-      expect(find.text('Нет соединения с сервером'), findsOneWidget);
+      expect(find.text('Нет связи. Проверьте интернет'), findsOneWidget);
     });
   }
 

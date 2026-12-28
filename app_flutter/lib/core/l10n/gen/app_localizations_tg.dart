@@ -66,12 +66,12 @@ class AppL10nTg extends AppL10n {
 
   @override
   String priceFrom(String amount) {
-    return 'аз $amount с.';
+    return 'аз $amount сомонӣ';
   }
 
   @override
   String amountTjs(String amount) {
-    return '$amount с.';
+    return '$amount сомонӣ';
   }
 
   @override
@@ -79,13 +79,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get onboardingSubtitle =>
-      'Сантехникҳо, барқчиён, тозакунӣ, репетиторҳо — устоҳо бо шиносномаи санҷидашуда дар шаҳри шумо.';
+      'Сантехникҳо, барқчиҳо, тозакунӣ, репетиторҳо дар шаҳри шумо. Устоҳое, ки шиносномаашон санҷида шудааст, нишони «Санҷида шуд» доранд.';
 
   @override
   String get chooseLanguage => 'Забонро интихоб кунед';
 
   @override
-  String get languageRu => 'Русӣ';
+  String get languageRu => 'Русский';
 
   @override
   String get languageTg => 'Тоҷикӣ';
@@ -103,13 +103,13 @@ class AppL10nTg extends AppL10n {
   String get phoneHint => '+992 XX XXX XX XX';
 
   @override
-  String get phoneInvalid => 'Рақамро дар формати +992XXXXXXXXX ворид кунед';
+  String get phoneInvalid => 'Рақамро пурра нависед: +992 ва 9 рақам';
 
   @override
   String get sendCode => 'Гирифтани рамз';
 
   @override
-  String get otpTitle => 'Рамзро ворид кунед';
+  String get otpTitle => 'Рамзи 4-рақамаро ворид кунед';
 
   @override
   String otpSentTo(String phone) {
@@ -123,30 +123,30 @@ class AppL10nTg extends AppL10n {
   String get otpExpired => 'Мӯҳлати рамз гузашт. Рамзи нав дархост кунед.';
 
   @override
-  String get verifyCode => 'Тасдиқ кардан';
+  String get verifyCode => 'Ворид шудан';
 
   @override
   String resendCode(int seconds) {
-    return 'Фиристодани такрории рамз пас аз $seconds с';
+    return 'Рамзи нав — пас аз $seconds сония';
   }
 
   @override
-  String get resendCodeNow => 'Рамзро дубора фиристодан';
+  String get resendCodeNow => 'Рамзро аз нав фиристодан';
 
   @override
   String resendCodeIn(String time) {
-    return 'Фиристодани такрории рамз пас аз $time';
+    return 'Рамзи нав — пас аз $time';
   }
 
   @override
-  String get authChannelTelegram => 'Рамз ба Telegram фиристода шуд';
+  String get authChannelTelegram => 'Рамзро дар барномаи Telegram ҷӯед';
 
   @override
-  String get authChannelSms => 'Рамз бо SMS фиристода шуд';
+  String get authChannelSms => 'Рамзро дар SMS ҷӯед';
 
   @override
   String get authHeroTagline =>
-      'Устоҳои бо шиносномаи тасдиқшуда — дар наздикии шумо';
+      'Устоҳо барои хона ва таҳсил — дар наздикии шумо';
 
   @override
   String get authPhoneSubtitle =>
@@ -160,7 +160,7 @@ class AppL10nTg extends AppL10n {
   String get authBenefitNoPrepay => 'Бидуни пешпардохт';
 
   @override
-  String get authBenefitFast => 'Посух дар чанд дақиқа';
+  String get authBenefitFast => 'Фармоиш — ройгон';
 
   @override
   String get changeNumber => 'Иваз кардани рақам';
@@ -190,7 +190,8 @@ class AppL10nTg extends AppL10n {
   String get searchHint => 'Кадом хизмат лозим аст?';
 
   @override
-  String get searchNothingFound => 'Чизе ёфт нашуд';
+  String get searchNothingFound =>
+      'Чунин хизмат ёфт нашуд. Калимаи дигарро нависед';
 
   @override
   String get searchClear => 'Тоза кардан';
@@ -200,7 +201,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get createOrderHint =>
-      'Вазифаро тавсиф кунед — устоҳо худашон посух медиҳанд';
+      'Нависед, ки чӣ кор лозим аст — устоҳо худашон посух медиҳанд. Барои шумо ройгон аст';
 
   @override
   String get specialistsTitle => 'Устоҳо';
@@ -218,7 +219,7 @@ class AppL10nTg extends AppL10n {
   String get applyFilters => 'Истифода бурдан';
 
   @override
-  String get noSpecialists => 'Дар ин категория ҳоло усто нест';
+  String get noSpecialists => 'Барои ин хизмат ҳоло усто нест';
 
   @override
   String get noSpecialistsInCity => 'Дар ин шаҳр ҳоло устои ин хизмат нест';
@@ -228,6 +229,11 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get passportVerified => 'Санҷида шуд';
+
+  @override
+  String ratingLabel(String rating) {
+    return 'Рейтинг: $rating аз 5';
+  }
 
   @override
   String reviewsCount(int count) {
@@ -246,7 +252,7 @@ class AppL10nTg extends AppL10n {
       years,
       locale: localeName,
       other: 'Таҷриба $years сол',
-      one: 'Таҷриба $years сол',
+      zero: 'Таҷриба нишон дода нашудааст',
     );
     return '$_temp0';
   }
@@ -258,7 +264,7 @@ class AppL10nTg extends AppL10n {
   String get servicesTitle => 'Хизматрасониҳо ва нархҳо';
 
   @override
-  String get portfolioTitle => 'Портфолио';
+  String get portfolioTitle => 'Аксҳои корҳо';
 
   @override
   String get reviewsTitle => 'Шарҳҳо';
@@ -280,10 +286,11 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get specialistOrderHint =>
-      'Чат пас аз посухи усто ба фармоиши шумо кушода мешавад, рақами телефон — пас аз мубодилаи тамос';
+      'Аввал фармоиш эҷод кунед. Вақте усто посух медиҳад, ба ӯ навишта метавонед, вақте ӯро интихоб мекунед — рақами телефонашро мебинед';
 
   @override
-  String get chatOpensAfterBid => 'Чат пас аз посухи усто кушода мешавад';
+  String get chatOpensAfterBid =>
+      'Навиштан вақте мумкин мешавад, ки усто ба фармоиши шумо посух диҳад';
 
   @override
   String get availableNow => 'Фармоиш қабул мекунад';
@@ -297,7 +304,7 @@ class AppL10nTg extends AppL10n {
       count,
       locale: localeName,
       other: 'Фармоишҳои иҷрошуда: $count',
-      one: '$count фармоиши иҷрошуда',
+      zero: 'Ҳоло фармоиши иҷрошуда нест',
     );
     return '$_temp0';
   }
@@ -306,7 +313,7 @@ class AppL10nTg extends AppL10n {
   String get newOrderTitle => 'Фармоиши нав';
 
   @override
-  String get stepCategory => 'Категория';
+  String get stepCategory => 'Хизмат';
 
   @override
   String get stepDetails => 'Тавсиф';
@@ -315,32 +322,37 @@ class AppL10nTg extends AppL10n {
   String get stepPlaceTime => 'Ҷой ва вақт';
 
   @override
-  String get orderTitleLabel => 'Сарлавҳа';
+  String stepProgress(int index, int total, String title) {
+    return 'Қадами $index аз $total: $title';
+  }
 
   @override
-  String get orderTitleHint => 'Масалан: насби кондитсионери Gree 12';
+  String get orderTitleLabel => 'Чӣ кор лозим аст';
 
   @override
-  String get orderDescriptionLabel => 'Тавсифи вазифа';
+  String get orderTitleHint => 'Масалан: таъмири кран';
+
+  @override
+  String get orderDescriptionLabel => 'Тафсилот';
 
   @override
   String get orderDescriptionHint =>
-      'Чӣ кор кардан лозим аст, тафсилот, масолеҳ…';
+      'Чӣ шудааст, андозаҳо, масолеҳ лозим аст ё не…';
 
   @override
   String get orderCategoryRequired => 'Хизматро интихоб кунед';
 
   @override
-  String get orderTitleRequired => 'Сарлавҳаро нависед';
+  String get orderTitleRequired => 'Нависед, ки чӣ кор лозим аст';
 
   @override
-  String get orderDescriptionRequired => 'Вазифаро тавсиф кунед';
+  String get orderDescriptionRequired => 'Тафсилотро нависед';
 
   @override
   String get orderCityRequired => 'Шаҳрро интихоб кунед';
 
   @override
-  String get addPhotos => 'Иловаи акс (то 5)';
+  String get addPhotos => 'Акс (ихтиёрӣ)';
 
   @override
   String get addPhoto => 'Иловаи акс';
@@ -349,10 +361,11 @@ class AppL10nTg extends AppL10n {
   String get deletePhoto => 'Нест кардани акс';
 
   @override
-  String get photosLimit => 'Ҳадди аксар 5 акс';
+  String get photosLimit =>
+      'То 5 акс. Усто онҳоро вақте мебинад, ки шумо тамосҳоро ба ӯ мекушоед';
 
   @override
-  String get photoCompressed => 'Акс то 300 КБ фишурда мешавад';
+  String get photoCompressed => 'Аксҳоро хурд мекунем, то фармоиш зудтар равад';
 
   @override
   String get photosUnavailable =>
@@ -364,13 +377,22 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
+  String photoPosition(int index, int total) {
+    return 'Акси $index аз $total';
+  }
+
+  @override
   String get photoLoadFailed => 'Акс бор нашуд';
 
   @override
-  String get addressLabel => 'Суроға';
+  String get addressLabel => 'Суроға (ихтиёрӣ)';
 
   @override
-  String get addressHint => 'Кӯча, хона, ҳуҷра';
+  String get addressHint => 'Кӯча ё нишона';
+
+  @override
+  String get addressNotice =>
+      'Суроғаро ҳамаи устоҳо мебинанд. Рақами ҳуҷраро баъдтар дар чат нависед';
 
   @override
   String get desiredDateLabel => 'Санаи дилхоҳ';
@@ -386,7 +408,7 @@ class AppL10nTg extends AppL10n {
       'Ин сана гузаштааст — санаи дигарро интихоб кунед';
 
   @override
-  String get urgencyLabel => 'Фаврият';
+  String get urgencyLabel => 'Кай лозим аст';
 
   @override
   String get urgencyUrgent => 'Фаврӣ';
@@ -395,13 +417,13 @@ class AppL10nTg extends AppL10n {
   String get urgencyToday => 'Имрӯз';
 
   @override
-  String get urgencyFlexible => 'Мӯҳлати чандир';
+  String get urgencyFlexible => 'Фаврӣ нест';
 
   @override
-  String get budgetLabel => 'Буҷет, сомонӣ';
+  String get budgetLabel => 'Буҷет, сомонӣ (ихтиёрӣ)';
 
   @override
-  String get budgetHint => 'Масалан 300 (ихтиёрӣ)';
+  String get budgetHint => 'Масалан, 300';
 
   @override
   String get orderBudgetInvalid => 'Маблағро бо рақам нависед, масалан 300';
@@ -410,15 +432,16 @@ class AppL10nTg extends AppL10n {
   String get publishOrder => 'Нашри фармоиш';
 
   @override
-  String get publishRequiresAuth => 'Барои нашр вуруд лозим аст';
+  String get publishRequiresAuth =>
+      'Барои нашри фармоиш ворид шавед. Ҳар чи навиштед, нигоҳ дошта мешавад';
 
   @override
   String get publishAfterLogin =>
-      'Шумо ворид шудед. Танҳо нашри фармоиш мондааст';
+      'Шумо ворид шудед. «Нашри фармоиш»-ро пахш кунед';
 
   @override
   String get orderPublished =>
-      'Фармоиш нашр шуд! Устоҳо ба наздикӣ посух медиҳанд.';
+      'Фармоиш нашр шуд! Посухҳои устоҳо дар ҳамин экран пайдо мешаванд';
 
   @override
   String get orderPageTitle => 'Фармоиш';
@@ -457,7 +480,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get noBidsYet =>
-      'Ҳоло посух нест — устоҳо фармоиши шуморо дар лента мебинанд';
+      'Ҳоло посух нест. Устоҳо фармоиши шуморо аллакай мебинанд. Барои навсозӣ экранро ба поён кашед';
+
+  @override
+  String get noBidsClosed => 'Ба ин фармоиш касе посух надод';
 
   @override
   String get chooseSpecialist => 'Интихоби усто';
@@ -475,7 +501,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get cancelOrderConfirm =>
-      'Фармоиш бекор шавад? Посухҳои ҷавобнадода ба устоҳо баргардонида мешаванд.';
+      'Устоҳо ин фармоишро дигар намебинанд. Онро баргардондан мумкин нест, аммо фармоиши нав эҷод карда метавонед. Барои шумо ройгон аст.';
 
   @override
   String get cancelOrderInProgressConfirm =>
@@ -485,7 +511,8 @@ class AppL10nTg extends AppL10n {
   String get orderCancelled => 'Фармоиш бекор шуд';
 
   @override
-  String get specialistChosen => 'Усто интихоб шуд! Тамосҳо кушода шуданд.';
+  String get specialistChosen =>
+      'Усто интихоб шуд! Акнун ба ӯ занг зада ё навишта метавонед';
 
   @override
   String get openContactsAction => 'Кушодани тамосҳо';
@@ -500,21 +527,21 @@ class AppL10nTg extends AppL10n {
 
   @override
   String contactOpenCostNotice(String amount) {
-    return 'Агар мизоҷ тамосҳоро кушояд ё шуморо интихоб кунад, аз ҳисоби шумо $amount сомонӣ хориҷ мешавад';
+    return 'Агар мизоҷ тамосҳоро кушояд ё шуморо интихоб кунад, боз $amount сомонӣ хориҷ мешавад';
   }
 
   @override
   String proposedPrice(String amount) {
-    return 'Нарх: $amount с.';
+    return 'Нарх: $amount сомонӣ';
   }
 
   @override
   String budgetTjs(String amount) {
-    return 'Буҷет: $amount с.';
+    return 'Буҷет: $amount сомонӣ';
   }
 
   @override
-  String get budgetNegotiable => 'Буҷет: тавофуқӣ';
+  String get budgetNegotiable => 'Нарх бо мувофиқа';
 
   @override
   String get completeOrder => 'Анҷом додани фармоиш';
@@ -533,6 +560,11 @@ class AppL10nTg extends AppL10n {
   String get reviewRating => 'Баҳо';
 
   @override
+  String reviewRatingValue(int rating) {
+    return '$rating аз 5';
+  }
+
+  @override
   String get reviewComment => 'Шарҳ';
 
   @override
@@ -543,7 +575,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get noFeedOrdersHint =>
-      'Ҳоло аз рӯи хизматрасониҳои шумо фармоиш нест. Ба лента танҳо фармоишҳои категорияҳои анкетаи шумо меоянд.';
+      'Ҳоло аз рӯи хизматрасониҳои шумо фармоиш нест. Ин ҷо танҳо фармоишҳои хизматрасониҳои анкетаи шумо пайдо мешаванд.';
 
   @override
   String get noFeedOrdersFiltered => 'Аз рӯи ин филтрҳо фармоиш нест';
@@ -558,14 +590,14 @@ class AppL10nTg extends AppL10n {
   String get refresh => 'Навсозӣ';
 
   @override
-  String get filterCategory => 'Категория';
+  String get filterCategory => 'Хизмат';
 
   @override
   String get bidAction => 'Посух додан';
 
   @override
   String bidActionWithPrice(String amount) {
-    return 'Посух додан — $amount с.';
+    return 'Посух додан — $amount сомонӣ';
   }
 
   @override
@@ -580,6 +612,10 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
+  String get bidRefundNotice =>
+      'Агар мизоҷ тамосҳоро накушода, устои дигарро интихоб кунад ё фармоишро бекор кунад, маблағ бармегардад';
+
+  @override
   String get bidCostUnknown =>
       'Нархи посух маълум нашуд. Формаро пӯшед ва фармоишро навсозӣ кунед: бе нарх посух фиристода намешавад.';
 
@@ -591,13 +627,13 @@ class AppL10nTg extends AppL10n {
       'Нархро бо рақам нависед ё майдонро холӣ гузоред';
 
   @override
-  String get bidMessageLabel => 'Шарҳ ба мизоҷ';
+  String get bidMessageLabel => 'Паём ба мизоҷ';
 
   @override
   String get bidMessageHint => 'Кай омада метавонед, ба нарх чӣ дохил аст…';
 
   @override
-  String get bidMessageRequired => 'Ба мизоҷ шарҳ нависед';
+  String get bidMessageRequired => 'Ба мизоҷ паём нависед';
 
   @override
   String get bidSubmit => 'Фиристодани посух';
@@ -632,7 +668,7 @@ class AppL10nTg extends AppL10n {
   String get bidStatusViewed => 'Дидашуда';
 
   @override
-  String get bidStatusContactsExchanged => 'Тамосҳо кушода';
+  String get bidStatusContactsExchanged => 'Тамосҳо кушода шуд';
 
   @override
   String get bidStatusAccepted => 'Қабулшуда';
@@ -641,7 +677,7 @@ class AppL10nTg extends AppL10n {
   String get bidStatusRejected => 'Радшуда';
 
   @override
-  String get bidStatusRefunded => 'Баргардонидан';
+  String get bidStatusRefunded => 'Маблағ баргашт';
 
   @override
   String get bidHintSent => 'Мизоҷ посухро ҳоло надидааст';
@@ -659,17 +695,17 @@ class AppL10nTg extends AppL10n {
 
   @override
   String bidHintRejected(String amount) {
-    return 'Мизоҷ устои дигарро интихоб кард. $amount с. пас аз 48 соати посух ба ҳисоб бармегардад';
+    return 'Мизоҷ устои дигарро интихоб кард. Агар ӯ тамосҳоро накушода бошад, $amount сомонӣ 48 соат пас аз посух бармегардад';
   }
 
   @override
   String bidHintRefunded(String amount) {
-    return '$amount с. ба ҳисоби шумо баргашт';
+    return '$amount сомонӣ ба ҳисоби шумо баргашт';
   }
 
   @override
   String bidPaid(String amount) {
-    return 'Хориҷ шуд: $amount с.';
+    return 'Хориҷ шуд: $amount сомонӣ';
   }
 
   @override
@@ -682,7 +718,7 @@ class AppL10nTg extends AppL10n {
   String get bonusBalance => 'Ҳисоби бонусӣ';
 
   @override
-  String get bonusFirstNotice => 'Ҳисоби бонусӣ аввал хориҷ мешавад';
+  String get bonusFirstNotice => 'Агар бонус бошад, аввал он хориҷ мешавад';
 
   @override
   String get transactionsTitle => 'Таърихи амалиётҳо';
@@ -712,7 +748,7 @@ class AppL10nTg extends AppL10n {
   String get topupTitle => 'Пуркунии ҳисоб';
 
   @override
-  String get topupAmountLabel => 'Маблағ, сомонӣ (ҳадди ақал 10)';
+  String get topupAmountLabel => 'Маблағ, сомонӣ';
 
   @override
   String get topupProviderLabel => 'Тарзи пардохт';
@@ -748,27 +784,27 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get topupUnsafeUrl =>
-      'Пайванди пардохт аз хизматрасонии бонкӣ нест. Пуркунӣ кушода нашуд.';
+      'Пайванди пардохт шубҳанок аст, онро накушодем. Маблағ хориҷ нашуд';
 
   @override
   String get topupLinkOpenFailed => 'Пайванди пардохт кушода нашуд';
 
   @override
-  String get specialistFeedLockedTitle => 'Аввал аз санҷиш гузаред';
+  String get specialistFeedLockedTitle => 'Аввал шиносномаи шуморо месанҷем';
 
   @override
   String get specialistFeedLockedMessage =>
-      'Лентаи фармоишҳо пас аз он кушода мешавад, ки модератор шиносномаро санҷад. Акси шиноснома ва селфиро бор кунед.';
+      'Лентаи фармоишҳо пас аз санҷиш кушода мешавад. Ду акс лозим аст: шиноснома ва шумо бо шиноснома дар даст.';
 
   @override
-  String get specialistFeedLockedCta => 'Санҷиши шиноснома';
+  String get specialistFeedLockedCta => 'Фиристодани аксҳо ба санҷиш';
 
   @override
-  String get verificationTitle => 'Санҷиш';
+  String get verificationTitle => 'Санҷиши шиноснома';
 
   @override
   String get verificationIntro =>
-      'Акси шиносномаи ҶТ ва селфи бо шиноснамаро бор кунед. Аксҳоро танҳо модератор мебинад, мизоҷон нишони «Санҷида шуд» мегиранд.';
+      'Ду акс лозим аст: шиносномаи ҶТ ва шумо бо шиноснома дар даст. Онҳоро танҳо корманде мебинад, ки месанҷад. Мизоҷон дар анкета нишони «Санҷида шуд»-ро мебинанд.';
 
   @override
   String get verificationStatusNone => 'Фиристода нашуда';
@@ -789,7 +825,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get verificationHintPending =>
-      'Модератор аксҳоро месанҷад. Қарор дар ҳамин экран пайдо мешавад, чизе фиристодан лозим нест.';
+      'Мо аксҳоро месанҷем. Қарор дар ҳамин экран пайдо мешавад, чизе фиристодан лозим нест.';
 
   @override
   String get verificationHintApproved =>
@@ -803,7 +839,7 @@ class AppL10nTg extends AppL10n {
   String get passportPhoto => 'Акси шиноснома';
 
   @override
-  String get selfiePhoto => 'Селфи бо шиноснома';
+  String get selfiePhoto => 'Шумо бо шиноснома дар даст';
 
   @override
   String get pickFromGallery => 'Аз галерея';
@@ -823,26 +859,30 @@ class AppL10nTg extends AppL10n {
   String get submitVerification => 'Ба санҷиш фиристодан';
 
   @override
-  String get verificationSubmitted => 'Ҳуҷҷатҳо ба санҷиш фиристода шуданд';
+  String get verificationSubmitted => 'Аксҳо ба санҷиш фиристода шуданд';
 
   @override
-  String get attachBothPhotos => 'Ҳарду аксро замима кунед';
+  String get attachBothPhotos => 'Ҳарду аксро илова кунед';
 
   @override
   String get photosLost =>
-      'Аксҳо дигар дар хотираи телефон нестанд. Онҳоро аз нав замима кунед.';
+      'Аксҳо дигар дар хотираи телефон нестанд. Онҳоро аз нав илова кунед.';
 
   @override
   String get chatsTitle => 'Чатҳо';
 
   @override
-  String get noChats => 'Ҳоло чат нест';
+  String get noChats =>
+      'Ҳоло чат нест. Чат пас аз посух ба фармоиш пайдо мешавад';
 
   @override
   String get chatEmpty => 'Ҳоло паём нест. Аввалин шуда нависед.';
 
   @override
   String get messageHint => 'Паём…';
+
+  @override
+  String get chatMine => 'Шумо';
 
   @override
   String get attachPhoto => 'Илова кардани акс';
@@ -858,7 +898,12 @@ class AppL10nTg extends AppL10n {
 
   @override
   String unreadCount(int count) {
-    return '$count нав';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count паёми нав',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -874,17 +919,22 @@ class AppL10nTg extends AppL10n {
   String get roleSpecialist => 'Ман мутахассис';
 
   @override
-  String get switchRoleTitle => 'Реҷаи кор';
+  String get switchRoleTitle => 'Шумо кистед';
 
   @override
-  String get becomeSpecialistPromo =>
-      'Усто шавед ва ба фармоишҳои шаҳри худ посух диҳед';
+  String get roleSpecialistOn =>
+      'Акнун шумо усто ҳастед. Фармоишҳо — дар варақаи аввал, хизматрасониҳо ва нархҳо — дар анкетаи поён';
+
+  @override
+  String becomeSpecialistPromo(String role) {
+    return 'Агар таъмир кардан, тоза кардан ё дарс гуфтанро донед, дар боло «$role»-ро интихоб кунед ва фармоиш ёбед. Посух пулӣ аст, нархаш пешакӣ намоён аст';
+  }
 
   @override
   String get editName => 'Тағйири ном';
 
   @override
-  String get editProfile => 'Таҳрири анкета';
+  String get editProfile => 'Хизматҳо, нархҳо, аксҳои корҳо';
 
   @override
   String get settingsTitle => 'Танзимот';
@@ -893,7 +943,7 @@ class AppL10nTg extends AppL10n {
   String get languageSetting => 'Забон';
 
   @override
-  String get themeSetting => 'Мавзӯъ';
+  String get themeSetting => 'Намуди зоҳирӣ';
 
   @override
   String get themeLight => 'Равшан';
@@ -902,7 +952,7 @@ class AppL10nTg extends AppL10n {
   String get themeDark => 'Торик';
 
   @override
-  String get themeSystem => 'Мисли система';
+  String get themeSystem => 'Худкор';
 
   @override
   String get deleteAccount => 'Нест кардани ҳисоб';
@@ -924,7 +974,8 @@ class AppL10nTg extends AppL10n {
   String get nameLabel => 'Ном';
 
   @override
-  String get nameInvalid => 'Номро нависед: аз 2 ҳарф, бе рақами телефон';
+  String get nameInvalid =>
+      'Номро нависед: на камтар аз 2 ҳарф, бе рақами телефон';
 
   @override
   String get bioLabel => 'Дар бораи худ';
@@ -933,30 +984,42 @@ class AppL10nTg extends AppL10n {
   String get experienceLabel => 'Таҷриба, сол';
 
   @override
-  String get radiusLabel => 'Радиуси сафар, км';
+  String get radiusLabel => 'То чӣ масофа меравед, км';
 
   @override
-  String get baseLocationLabel => 'Нуқтаи рафтан';
+  String get baseLocationLabel => 'Аз куҷо меравед';
 
   @override
-  String get baseLocationHint =>
-      'Аз рӯи он фармоишҳои наздик шуморо дар радиус меёбанд';
+  String get baseLocationHint => 'Аз ин ҷо масофаро то фармоиш ҳисоб мекунем';
+
+  @override
+  String get baseLocationSet => 'Ҷой нишон дода шудааст';
+
+  @override
+  String baseLocationAtCity(String city) {
+    return 'Маркази шаҳр: $city';
+  }
 
   @override
   String get baseLocationUnset =>
-      'Муайян нест — ба интихоби масофа дохил намешавед';
+      'Нишон дода нашудааст. Фармоишҳои наздикро ёфта наметавонем';
 
   @override
-  String get baseLocationCityCenter => 'Маркази шаҳр';
+  String get baseLocationCityCenter => 'Гирифтани маркази шаҳр';
 
   @override
   String get baseLocationNoCity => 'Аввал шаҳрро интихоб кунед';
 
   @override
-  String get baseLocationNoCenter => 'Ин шаҳр координатаи марказ надорад';
+  String get baseLocationNoCenter =>
+      'Барои ин шаҳр марказ ҳоло муайян нашудааст';
 
   @override
   String get availabilityLabel => 'Фармоиш қабул мекунам';
+
+  @override
+  String get availabilityHint =>
+      'Агар ҳоло банд бошед, хомӯш кунед: мизоҷон «Фармоиш қабул намекунад»-ро мебинанд';
 
   @override
   String get cityLabel => 'Шаҳр';
@@ -969,10 +1032,10 @@ class AppL10nTg extends AppL10n {
       'Ҳоло хизматрасонӣ нест. Ақаллан якто илова кунед: бе он фармоишҳо ба лента намеоянд.';
 
   @override
-  String get allServicesAdded => 'Ҳама категорияҳо аллакай илова шудаанд';
+  String get allServicesAdded => 'Ҳама хизматрасониҳо аллакай илова шудаанд';
 
   @override
-  String get serviceCategoryOff => 'Категория хомӯш аст';
+  String get serviceCategoryOff => 'Хизматрасонӣ хомӯш аст';
 
   @override
   String get addService => 'Иловаи хизматрасонӣ';
@@ -982,17 +1045,17 @@ class AppL10nTg extends AppL10n {
 
   @override
   String deleteServiceConfirm(String name) {
-    return 'Хизматрасонии «$name»-ро нест кунем? Фармоишҳои ин категория дигар ба лента намеоянд.';
+    return 'Хизматрасонии «$name»-ро нест кунем? Фармоишҳои он дигар ба лента намеоянд.';
   }
 
   @override
-  String get serviceCategory => 'Категория';
+  String get serviceCategory => 'Хизматрасонӣ';
 
   @override
   String get servicePriceFrom => 'Нарх аз, сомонӣ';
 
   @override
-  String get servicePriceInvalid => 'Нархи аз сифр зиёдро нависед';
+  String get servicePriceInvalid => 'Нархро бо рақам нависед, аз сифр зиёд';
 
   @override
   String get servicePriceUnit => 'Нарх барои чӣ';
@@ -1004,13 +1067,13 @@ class AppL10nTg extends AppL10n {
   String get priceUnitHour => 'дар як соат';
 
   @override
-  String get priceUnitM2 => 'барои м²';
+  String get priceUnitM2 => 'барои як м²';
 
   @override
-  String get priceUnitItem => 'барои дона';
+  String get priceUnitItem => 'барои як дона';
 
   @override
-  String get myPortfolio => 'Портфолиои ман';
+  String get myPortfolio => 'Аксҳои корҳои ман';
 
   @override
   String get noPortfolioHint =>
@@ -1018,10 +1081,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get portfolioLimit =>
-      'Дар портфолио аллакай 10 акс ҳаст. Барои иловаи нав якеашро нест кунед.';
+      'Аллакай 10 акс ҳаст. Барои иловаи нав якеашро нест кунед.';
 
   @override
-  String get deletePhotoConfirm => 'Ин аксро аз портфолио нест кунем?';
+  String get deletePhotoConfirm => 'Ин аксро аз анкета нест кунем?';
 
   @override
   String get profileSaved => 'Анкета нигоҳ дошта шуд';
@@ -1045,11 +1108,11 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
-  String get guestProfileTitle => 'Шумо дар реҷаи меҳмон ҳастед';
+  String get guestProfileTitle => 'Шумо ҳоло ворид нашудаед';
 
   @override
   String get guestProfileMessage =>
-      'Ворид шавед, то фармоиш эҷод кунед, посух диҳед ва бо устоҳо суҳбат кунед.';
+      'Бо рақами телефон ворид шавед, то фармоиш нашр кунед ва ба устоҳо нависед. Парол лозим нест.';
 
   @override
   String get reportTitle => 'Шикоят кардан';
@@ -1076,51 +1139,51 @@ class AppL10nTg extends AppL10n {
   String get reportSubmit => 'Фиристодани шикоят';
 
   @override
-  String get reportSubmitted =>
-      'Шикоят фиристода шуд. Модератор онро месанҷад.';
+  String get reportSubmitted => 'Шикоят фиристода шуд. Мо онро месанҷем.';
 
   @override
-  String get errorNetwork => 'Бо сервер пайваст нест';
+  String get errorNetwork => 'Алоқа нест. Интернетро санҷед';
 
   @override
   String get errorInsufficientBalance => 'Маблағ дар ҳисоб кофӣ нест';
 
   @override
-  String get errorRateLimit =>
-      'Дархостҳо аз ҳад зиёд. Як дақиқа интизор шавед.';
+  String get errorRateLimit => 'Кӯшишҳо аз ҳад зиёд. Як дақиқа интизор шавед.';
 
   @override
   String errorRateLimitMinutes(int minutes) {
-    return 'Дархостҳо аз ҳад зиёд. Пас аз $minutes дақиқа такрор кунед.';
+    return 'Кӯшишҳо аз ҳад зиёд. Пас аз $minutes дақиқа такрор кунед.';
   }
 
   @override
   String errorRateLimitHours(int hours) {
-    return 'Маҳдудияти дархостҳо тамом шуд. Пас аз $hours соат такрор кунед.';
+    return 'Кӯшишҳо аз ҳад зиёд. Пас аз $hours соат такрор кунед.';
   }
 
   @override
   String get errorValidation => 'Маълумоти воридшударо санҷед';
 
   @override
-  String get errorNotFound => 'Ёфт нашуд';
+  String get errorNotFound =>
+      'Ин ҷо чизе нест. Шояд онро аллакай нест кардаанд';
 
   @override
-  String get errorUnauthorized => 'Сессия ба охир расид. Аз нав ворид шавед.';
+  String get errorUnauthorized =>
+      'Вуруд дигар эътибор надорад. Аз нав ворид шавед.';
 
   @override
-  String get errorUnknown => 'Хатогии номаълум';
+  String get errorUnknown => 'Нашуд. Бори дигар кӯшиш кунед';
 
   @override
   String get errorServer =>
-      'Хидмат муваққатан ҷавоб намедиҳад. Баъдтар кӯшиш кунед.';
+      'Хизматрасонӣ муваққатан ҷавоб намедиҳад. Баъдтар кӯшиш кунед.';
 
   @override
   String get errorOtpUnavailable =>
       'Ҳоло рамзро фиристода наметавонем, вуруд муваққатан дастнорас аст. Баъдтар кӯшиш кунед. Каталог ва устоҳо бе вуруд дастрасанд.';
 
   @override
-  String get errorForbidden => 'Дастрасӣ манъ аст';
+  String get errorForbidden => 'Ин амал барои шумо дастрас нест';
 
   @override
   String get errorAccountBlocked => 'Ҳисоб баста шудааст.';
@@ -1130,11 +1193,11 @@ class AppL10nTg extends AppL10n {
       'Акс кушода нашуд. Дастрасӣ ба камера ва галереяро санҷед.';
 
   @override
-  String get errorConflict => 'Амал иҷро шудааст. Экранро нав кунед.';
+  String get errorConflict => 'Ин аллакай иҷро шудааст. Экранро нав кунед.';
 
   @override
   String errorRequestId(Object code) {
-    return 'Рақами дархоста: $code';
+    return 'Рақами дархост: $code';
   }
 
   @override
