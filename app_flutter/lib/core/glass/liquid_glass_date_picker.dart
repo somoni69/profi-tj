@@ -19,6 +19,9 @@ class GlassDatePicker {
     return showModalBottomSheet<DateTime>(
       context: context,
       isScrollControlled: true,
+      // Шторка вкладки открывалась под нижней панелью: последние строки было
+      // не нажать.
+      useRootNavigator: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
@@ -29,7 +32,12 @@ class GlassDatePicker {
             sigma: LiquidGlassTokens.sigma(sheetContext, LiquidGlassTokens.blurXl),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             showShadow: false,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              10,
+              16,
+              16 + MediaQuery.paddingOf(sheetContext).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

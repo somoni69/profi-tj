@@ -33,7 +33,13 @@ class LiquidGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final solid = LiquidGlassTokens.reduceTransparency(context);
-    final color = tint ?? LiquidGlassTokens.fill(scheme, solid: solid);
+    // Слабый GPU: шторка, диалог и плавающие кнопки двигаются поверх экрана,
+    // и blur пересчитывался бы каждый кадр. Без него заливка сплошная, иначе
+    // текст под панелью читается сквозь неё. Шапка на всю ширину сама просит
+    // sigma 0 и остаётся полупрозрачной.
+    final opaque =
+        solid || (sigma > 0 && LiquidGlassQuality.reducedOf(context));
+    final color = tint ?? LiquidGlassTokens.fill(scheme, solid: opaque);
     const rimWidth = 1.2;
     final useRim = specular && !solid && borderRadius != BorderRadius.zero;
     final innerRadius = useRim
@@ -43,7 +49,7 @@ class LiquidGlassSurface extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     final fill = ColoredBox(color: color, child: content);
     // sigma <= 0 — полупрозрачная заливка без blur (дешёвый frosted-вид).
-    final layer = solid || sigma <= 0
+    final layer = opaque || sigma <= 0
         ? fill
         : BackdropFilter(
             filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),

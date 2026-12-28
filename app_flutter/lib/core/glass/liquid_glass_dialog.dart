@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
+import '../motion/app_motion.dart';
 import 'liquid_glass_surface.dart';
 import 'liquid_glass_tokens.dart';
 
@@ -7,6 +9,7 @@ import 'liquid_glass_tokens.dart';
 ///
 /// [builder] возвращает обычный `AlertDialog` с `insetPadding: EdgeInsets.zero`
 /// и прозрачным фоном (тема) — стекло рисует единственную поверхность.
+/// Панель ростом с содержимое и чуть подрастает при появлении.
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -17,13 +20,94 @@ Future<T?> showGlassDialog<T>({
     context: context,
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black.withValues(alpha: light ? 0.25 : 0.45),
-    builder: (dialogContext) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: LiquidGlassSurface(
-        sigma: LiquidGlassTokens.sigma(dialogContext, LiquidGlassTokens.blurXl),
-        borderRadius: BorderRadius.circular(28),
-        child: builder(dialogContext),
-      ),
+    animationStyle: AnimationStyle(
+      duration: AppMotion.duration(context, AppMotion.standard),
+      reverseDuration: AppMotion.duration(context, AppMotion.fast),
     ),
+    builder: (dialogContext) => _GlassDialog(builder: builder),
   );
+}
+
+class _GlassDialog extends StatelessWidget {
+  const _GlassDialog({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final panel = LiquidGlassSurface(
+      sigma: LiquidGlassTokens.sigma(context, LiquidGlassTokens.blurXl),
+      borderRadius: BorderRadius.circular(28),
+      child: _FitHeight(
+        // Клавиатуру учитывает отступ снаружи, иначе её высота осталась бы
+        // пустотой внутри панели.
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeBottom: true,
+          child: Builder(builder: builder),
+        ),
+      ),
+    );
+    final animation = ModalRoute.of(context)?.animation;
+
+    return AnimatedPadding(
+      duration: AppMotion.duration(context, AppMotion.fast),
+      curve: AppMotion.enter,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: animation == null || AppMotion.disabled(context)
+              ? panel
+              : ScaleTransition(
+                  scale: animation.drive(
+                    Tween<double>(
+                      begin: 0.94,
+                      end: 1,
+                    ).chain(CurveTween(curve: AppMotion.enter)),
+                  ),
+                  child: panel,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Высота по содержимому. AlertDialog в ограниченной высоте занимает её всю, и
+/// стекло растягивалось на весь экран; без ограничения он сжимается.
+/// Не помещается — получает обычное ограничение и ведёт себя штатно.
+class _FitHeight extends SingleChildRenderObjectWidget {
+  const _FitHeight({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFitHeight();
+}
+
+class _RenderFitHeight extends RenderProxyBox {
+  @override
+  void performLayout() {
+    final box = child!;
+    box.layout(
+      constraints.copyWith(minHeight: 0, maxHeight: double.infinity),
+      parentUsesSize: true,
+    );
+    if (box.size.height > constraints.maxHeight) {
+      box.layout(constraints.loosen(), parentUsesSize: true);
+    }
+    size = constraints.constrain(box.size);
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final free = child!.getDryLayout(
+      constraints.copyWith(minHeight: 0, maxHeight: double.infinity),
+    );
+    return constraints.constrain(free);
+  }
 }
