@@ -5,7 +5,7 @@ import { orderStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForOrder } from "./view-tones";
 import type { OrderRow } from "@/lib/types";
-import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (row: OrderRow) => [row.title, row.clientName, row.city, row.category];
 
@@ -21,7 +21,7 @@ export function OrdersView() {
       <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
       <SearchBox label="Найти заказ, клиента или город" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -39,7 +39,7 @@ export function OrdersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={8}>{list.loading ? "Ищем…" : "Заказов не нашли. Измените запрос."}</Td>
+                <Td label="Результат" colSpan={8}>{emptyListText(list, "Заказов пока нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
@@ -53,7 +53,7 @@ export function OrdersView() {
                 <Td label="Статус"><Badge tone={toneForOrder(row.status)}>{orderStatusLabel[row.status]}</Badge></Td>
                 <Td label="Действие">
                   {canWrite && (row.status === "published" || row.status === "in_progress") ? (
-                    <Button tone="danger" disabled={pending.has(`orders:${row.id}`)} onClick={() => { if (window.confirm(`Отменить заказ «${row.title}»? Вернуть его будет нельзя.`)) adminActions.cancelOrder(row.id, row.title); }}>Отменить</Button>
+                    <Button tone="danger" disabled={list.refreshing || pending.has(`orders:${row.id}`)} onClick={() => { if (window.confirm(`Отменить заказ «${row.title}», клиент ${row.clientName || "без имени"}? Вернуть его будет нельзя.`)) adminActions.cancelOrder(row.id, row.title); }}>Отменить</Button>
                   ) : (
                     <span className="text-muted">—</span>
                   )}

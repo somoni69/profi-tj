@@ -32,7 +32,7 @@ function QueueCard({
 }) {
   const waiting = Boolean(count);
   return (
-    <section aria-label={title} className="flex flex-col rounded-2xl bg-white ring-1 ring-line">
+    <section aria-label={title} className="flex min-w-0 flex-col rounded-2xl bg-white ring-1 ring-line">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <h3 className="text-sm font-semibold text-navy">{title}</h3>
         <span
@@ -101,7 +101,7 @@ export function DashboardView() {
       <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
-        <div className={`grid gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-4" : "max-w-xl"}`}>
+        <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-4" : "max-w-xl"}`}>
           {isAdmin ? (
             <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
           ) : null}

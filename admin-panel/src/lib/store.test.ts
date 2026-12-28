@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { adminActions, getAdminData, loadDesk, resetDesk, useAdminNotice, useAdminPending, useAdminStatus } from "./store";
+import {
+  adminActions,
+  getAdminData,
+  loadDesk,
+  refreshStaleDesk,
+  resetDesk,
+  useAdminNotice,
+  useAdminPending,
+  useAdminStatus,
+  useDeskFreshness,
+} from "./store";
 import { renderHook } from "@testing-library/react";
 
 const EMPTY_DESK = {
@@ -234,5 +244,107 @@ describe("mutate", () => {
     await Promise.resolve();
 
     expect(fetchMock.mock.calls.length).toBe(before);
+  });
+});
+
+describe("после действия", () => {
+  /** Стол отвечает `desk`, действия — `action`. */
+  function stub(desk: () => Response, action: () => Response) {
+    const mock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => ((init?.method ?? "GET") === "GET" ? desk() : action()));
+    vi.stubGlobal("fetch", mock);
+    return mock;
+  }
+  const settled = () => renderHook(() => ({
+    notice: useAdminNotice(), status: useAdminStatus(), pending: useAdminPending(), freshness: useDeskFreshness(),
+  })).result;
+
+  it("отказ бэкенда обновляет строку, которую уже обработал другой оператор", async () => {
+    const payload = deskPayload();
+    stub(() => jsonResponse(payload, 200), () => {
+      payload.data.users[0].status = "blocked";
+      return jsonResponse({ message: "Пользователь уже не активен." }, 422);
+    });
+    await loadDesk();
+    const result = settled();
+
+    adminActions.block("u1", "Далер");
+
+    await vi.waitFor(() => expect(getAdminData().users[0].status).toBe("blocked"));
+    expect(result.current.notice?.text).toBe("Пользователь уже не активен.");
+  });
+
+  it.each([
+    [500, "проверьте строку"],
+    [502, "проверьте строку"],
+    [429, "через минуту"],
+  ])("ответ %i объясняет по-русски, что делать", async (code, text) => {
+    stub(() => jsonResponse(deskPayload(), 200), () => jsonResponse({ message: "Server Error" }, code));
+    await loadDesk();
+    const result = settled();
+
+    adminActions.cancelOrder("o1", "Ремонт");
+
+    await vi.waitFor(() => expect(result.current.notice?.tone).toBe("error"));
+    expect(result.current.notice?.text).toContain(text);
+    expect(result.current.notice?.text).not.toContain("Server Error");
+  });
+
+  it("если список не обновился, успех действия и строки остаются на экране", async () => {
+    let deskCode = 200;
+    stub(() => jsonResponse(deskPayload(), deskCode), () => jsonResponse({ data: { ok: true } }, 200));
+    await loadDesk();
+    deskCode = 500;
+    const result = settled();
+
+    adminActions.cancelOrder("o1", "Ремонт");
+
+    await vi.waitFor(() => expect(result.current.freshness.failed).toBe(true));
+    expect(result.current.notice).toEqual({ text: "«Ремонт» отменён.", tone: "success" });
+    expect(result.current.status).toBe("ready");
+    expect(getAdminData().orders).toHaveLength(1);
+  });
+
+  it("снятый доступ убирает строки с экрана", async () => {
+    let deskCode = 200;
+    stub(() => jsonResponse(deskPayload(), deskCode), () => jsonResponse({}, 200));
+    await loadDesk();
+    deskCode = 403;
+
+    await loadDesk();
+
+    expect(getAdminData().users).toHaveLength(0);
+    expect(settled().current.status).toBe("error");
+  });
+
+  it("удачный повтор снимает баннер о сбое загрузки", async () => {
+    let deskCode = 500;
+    stub(() => jsonResponse(deskPayload(), deskCode), () => jsonResponse({}, 200));
+    await loadDesk();
+    const result = settled();
+    expect(result.current.notice?.tone).toBe("error");
+    deskCode = 200;
+
+    await loadDesk();
+
+    await vi.waitFor(() => expect(result.current.notice).toBeNull());
+  });
+});
+
+describe("refreshStaleDesk", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("перезапрашивает строки старше минуты и не трогает свежие", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const fetchMock = vi.fn(async () => jsonResponse(deskPayload(), 200));
+    vi.stubGlobal("fetch", fetchMock);
+    await loadDesk();
+
+    refreshStaleDesk();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 61_000);
+    refreshStaleDesk();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await loadDesk();
   });
 });

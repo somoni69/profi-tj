@@ -1,7 +1,7 @@
 "use client";
 
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
-import { Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
+import { Badge, Button, DeskState, PageHeader, Panel, Table, Td, Th, TruncationNotice } from "./ui";
 export function CategoriesView() {
   const { categories, totals } = useAdminData();
   const truncated = (totals?.categories ?? 0) > categories.length;
@@ -23,12 +23,13 @@ export function CategoriesView() {
               <Th>Отклик</Th>
               <Th>Контакт</Th>
               <Th>Статус</Th>
+              <Th>Действие</Th>
             </tr>
           </thead>
           <tbody>
             {categories.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{truncated ? "В показанных строках ничего нет." : "Категорий пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{truncated ? "В показанных строках ничего нет." : "Категорий пока нет."}</Td>
               </tr>
             ) : null}
             {categories.map((row) => (
@@ -38,17 +39,21 @@ export function CategoriesView() {
                 <Td label="Слаг">{row.slug}</Td>
                 <Td label="Отклик">{row.leadPrice}</Td>
                 <Td label="Контакт">{row.contactPrice}</Td>
-                <Td label="Статус">
+                <Td label="Статус"><Badge tone={row.active ? "success" : "neutral"}>{row.active ? "Активна" : "Скрыта"}</Badge></Td>
+                <Td label="Действие">
                   {canWrite ? (
                     <Button
-                      tone={row.active ? "ghost" : "primary"}
+                      tone="ghost"
                       disabled={pending.has(`categories:${row.id}`)}
-                      onClick={() => adminActions.toggleCategory(row.id, !row.active)}
+                      onClick={() => {
+                        if (row.active && !window.confirm(`Скрыть «${row.nameRu}» из каталога? Клиенты перестанут её видеть.`)) return;
+                        adminActions.toggleCategory(row.id, !row.active);
+                      }}
                     >
-                      {row.active ? "Активна" : "Скрыта"}
+                      {row.active ? "Скрыть" : "Включить"}
                     </Button>
                   ) : (
-                    <span className="text-muted">{row.active ? "Активна" : "Скрыта"}</span>
+                    <span className="text-muted">—</span>
                   )}
                 </Td>
               </tr>

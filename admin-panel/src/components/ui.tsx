@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { DeskList } from "@/lib/desk-list";
 
 const tones = {
   neutral: "bg-slate-100 text-slate-700",
@@ -121,14 +122,44 @@ export function SearchBox({
   );
 }
 
-export function ListStatus({ loading, failed, onRetry }: { loading: boolean; failed: boolean; onRetry: () => void }) {
-  if (loading) return <p role="status" className="mb-4 text-sm text-muted">Ищем по всей базе…</p>;
-  if (!failed) return null;
+type ListState = Pick<DeskList<unknown>, "query" | "page" | "loading" | "failed">;
+
+/** Пустая таблица после сбоя — это не «ничего нет»: иначе открытую жалобу сочтут закрытой. */
+export function emptyListText({ query, page, loading, failed }: ListState, none: string): string {
+  if (loading) return query ? "Ищем…" : "Загружаем…";
+  if (failed) return page > 1 ? "Строки не загрузились." : "Среди последних строк совпадений нет, остальные не проверены.";
+  if (page > 1) return "На этой странице строк больше нет.";
+  return query ? "Ничего не нашли. Измените запрос." : none;
+}
+
+export function ListStatus({ list }: { list: ListState & { retry: () => void } }) {
+  if (list.loading) {
+    return (
+      <p role="status" className="mb-4 text-sm text-muted">
+        {list.query ? "Ищем по всей базе…" : "Загружаем страницу…"}
+      </p>
+    );
+  }
+  if (!list.failed) return null;
   return (
     <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-danger-text">
-      <span>Поиск по всей базе не сработал. Показаны только совпадения среди последних строк.</span>
-      <Button tone="ghost" onClick={onRetry}>Повторить</Button>
+      <span>
+        {list.page > 1
+          ? `Не удалось загрузить страницу ${list.page}.`
+          : "Поиск по всей базе не сработал. Показаны только совпадения среди последних строк."}
+      </span>
+      <Button tone="ghost" onClick={list.retry}>Повторить</Button>
     </div>
+  );
+}
+
+/** Номер набирается касанием: оператор звонит прямо с телефона. */
+export function PhoneLink({ phone }: { phone: string }) {
+  if (!phone) return <span className="text-muted">—</span>;
+  return (
+    <a href={`tel:${phone}`} className="font-semibold whitespace-nowrap text-primary hover:underline">
+      {phone}
+    </a>
   );
 }
 

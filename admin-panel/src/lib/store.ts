@@ -5,6 +5,13 @@ import type { AdminData, DeskStats } from "./types";
 
 export type Notice = { text: string; tone: "success" | "error" };
 export type DeskStatus = "loading" | "ready" | "error";
+export interface DeskFreshness {
+  /** Когда пришли показанные строки, мс. */
+  loadedAt: number | null;
+  refreshing: boolean;
+  /** Последнее обновление не удалось, на экране прежние строки. */
+  failed: boolean;
+}
 
 const emptyData: AdminData = {
   users: [],
@@ -25,6 +32,9 @@ const emptyStats: DeskStats = {
 };
 
 const emptyPending: ReadonlySet<string> = new Set();
+const emptyFreshness: DeskFreshness = { loadedAt: null, refreshing: false, failed: false };
+/** Моложе минуты строки сами не перезапрашиваем. */
+const STALE_AFTER_MS = 60_000;
 
 let data: AdminData = emptyData;
 let stats: DeskStats = emptyStats;
@@ -32,6 +42,9 @@ let role: "admin" | "moderator" = "moderator";
 let notice: Notice | null = null;
 let status: DeskStatus = "loading";
 let pending: ReadonlySet<string> = emptyPending;
+let freshness: DeskFreshness = emptyFreshness;
+/** Баннер о сбое загрузки: удачная загрузка снимает его, а сообщение о действии — нет. */
+let loadNotice: Notice | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -71,6 +84,10 @@ export function useAdminPending(): ReadonlySet<string> {
   return useSyncExternalStore(subscribeAdmin, () => pending, () => emptyPending);
 }
 
+export function useDeskFreshness(): DeskFreshness {
+  return useSyncExternalStore(subscribeAdmin, () => freshness, () => emptyFreshness);
+}
+
 export function dismissNotice(): void {
   if (!notice) return;
   notice = null;
@@ -108,6 +125,7 @@ export function resetDesk(): void {
   notice = null;
   status = "loading";
   pending = emptyPending;
+  freshness = emptyFreshness;
   emit();
 }
 
@@ -129,9 +147,29 @@ export function loadDesk(request?: Promise<Response>): Promise<void> {
   return latestLoad;
 }
 
+/** Оператор вернулся на вкладку или сменил раздел: старые строки пора перезапросить. */
+export function refreshStaleDesk(): void {
+  // Действие в пути само перезагрузит стол после ответа.
+  if (freshness.loadedAt === null || freshness.refreshing || pending.size > 0) return;
+  if (Date.now() - freshness.loadedAt < STALE_AFTER_MS) return;
+  void loadDesk();
+}
+
+/** Уже показанные строки не прячем: иначе пропадёт и набранная причина отказа. */
+function failLoad(text: string) {
+  freshness = { ...freshness, refreshing: false, failed: data !== emptyData };
+  if (data === emptyData) {
+    status = "error";
+    loadNotice = { text, tone: "error" };
+    setNotice(loadNotice);
+  }
+  emit();
+}
+
 async function runLoad(seq: number, request?: Promise<Response>): Promise<void> {
   // Строки не сбрасываем: повторная загрузка после действия не должна мигать пустой таблицей.
   if (data === emptyData) status = "loading";
+  freshness = { ...freshness, refreshing: true };
   emit();
 
   let response: Response;
@@ -139,9 +177,7 @@ async function runLoad(seq: number, request?: Promise<Response>): Promise<void> 
     response = await (request ?? fetchDesk());
   } catch {
     if (seq !== loadSeq) return latestLoad;
-    status = "error";
-    setNotice({ text: "Сервер админки недоступен. Проверьте сеть.", tone: "error" });
-    emit();
+    failLoad("Сервер админки недоступен. Проверьте сеть.");
     return;
   }
   if (seq !== loadSeq) return latestLoad;
@@ -151,9 +187,9 @@ async function runLoad(seq: number, request?: Promise<Response>): Promise<void> 
     return;
   }
   if (!response.ok) {
-    status = "error";
-    setNotice({ text: "Не удалось загрузить данные.", tone: "error" });
-    emit();
+    // Доступ в панель сняли: прежние строки с телефонами на экране не оставляем.
+    if (response.status === 403) clearRows();
+    failLoad("Не удалось загрузить данные.");
     return;
   }
 
@@ -163,9 +199,7 @@ async function runLoad(seq: number, request?: Promise<Response>): Promise<void> 
   if (seq !== loadSeq) return latestLoad;
   if (!payload?.data) {
     // 200 с HTML от прокси не должен оставлять вечное «Загружаем данные…».
-    status = "error";
-    setNotice({ text: "Сервер вернул непонятный ответ.", tone: "error" });
-    emit();
+    failLoad("Сервер вернул непонятный ответ.");
     return;
   }
   const { role: nextRole, stats: nextStats, ...rows } = payload.data;
@@ -173,7 +207,19 @@ async function runLoad(seq: number, request?: Promise<Response>): Promise<void> 
   stats = nextStats;
   role = nextRole;
   status = "ready";
+  freshness = { loadedAt: Date.now(), refreshing: false, failed: false };
+  if (notice !== null && notice === loadNotice) setNotice(null);
+  loadNotice = null;
   emit();
+}
+
+const UNKNOWN_OUTCOME = "Сервер не подтвердил действие. Возможно, изменение не сохранено: проверьте строку, прежде чем повторять.";
+
+/** Причину отказа пишет бэкенд. Ответы 429 и 5xx приходят по-английски, их объясняем сами. */
+function failureText(code: number, message?: string): string {
+  if (code >= 500) return UNKNOWN_OUTCOME;
+  if (code === 429) return "Слишком много запросов подряд. Изменение не сохранено, повторите через минуту.";
+  return message || "Не получилось сохранить.";
 }
 
 async function mutate(
@@ -201,16 +247,16 @@ async function mutate(
 
     if (!response.ok) {
       const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-      setNotice({ text: payload?.message || "Не получилось сохранить.", tone: "error" });
-      emit();
-      return;
+      setNotice({ text: failureText(response.status, payload?.message), tone: "error" });
+    } else {
+      setNotice(success ? { text: success, tone: "success" } : null);
     }
-
-    setNotice(success ? { text: success, tone: "success" } : null);
+    // И после отказа: строку мог уже обработать другой оператор.
     await loadDesk();
   } catch {
-    setNotice({ text: "Сервер админки недоступен. Изменение не сохранено.", tone: "error" });
-    emit();
+    // Запрос мог дойти до сервера, хотя ответ потерялся.
+    setNotice({ text: UNKNOWN_OUTCOME, tone: "error" });
+    await loadDesk();
   } finally {
     setPending(key, false);
     emit();
@@ -238,14 +284,12 @@ export const adminActions = {
   cancelOrder(id: string, title = "Заказ") {
     void mutate(`orders:${id}`, `/api/desk/orders/${id}/cancel`, "POST", {}, `«${title}» отменён.`);
   },
-  approveKyc(id: string) {
-    const name = data.verifications.find((row) => row.id === id)?.userName ?? "Мастер";
+  approveKyc(id: string, name = "Мастер") {
     void mutate(`verifications:${id}`, `/api/desk/verifications/${id}/approve`, "POST", {}, `${name}: проверено.`);
   },
-  rejectKyc(id: string, reason: string) {
+  rejectKyc(id: string, reason: string, name = "Мастер") {
     const trimmed = reason.trim();
     if (!trimmed) return;
-    const name = data.verifications.find((row) => row.id === id)?.userName ?? "Мастер";
     void mutate(
       `verifications:${id}`,
       `/api/desk/verifications/${id}/reject`,
@@ -260,8 +304,7 @@ export const adminActions = {
   dismissReport(id: string) {
     void mutate(`reports:${id}`, `/api/desk/reports/${id}/dismiss`, "POST", {}, "Жалоба отклонена.");
   },
-  contactLead(id: string) {
-    const name = data.leads.find((row) => row.id === id)?.name ?? "Мастер";
+  contactLead(id: string, name = "мастером") {
     void mutate(`leads:${id}`, `/api/desk/leads/${id}/contacted`, "POST", {}, `С ${name} связались.`);
   },
   contactRequest(id: string) {

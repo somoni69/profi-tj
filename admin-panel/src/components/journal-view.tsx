@@ -172,9 +172,12 @@ export function JournalView() {
           />
         </FilterField>
 
-        <div className="flex items-end sm:col-span-2 xl:col-span-5">
+        <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-5">
           <Button tone="ghost" onClick={resetFilters}>
             Сбросить фильтры
+          </Button>
+          <Button tone="ghost" disabled={loading} onClick={() => setReload((value) => value + 1)}>
+            Обновить
           </Button>
         </div>
       </div>

@@ -1,19 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useDeskList } from "@/lib/desk-list";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import type { KycRow } from "@/lib/types";
 import { PassportPhotos } from "./passport-photos";
 import { toneForKyc } from "./view-tones";
-import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
 
-function KycDecision({ id, name }: { id: string; name: string }) {
+function KycDecision({ id, name, refreshing }: { id: string; name: string; refreshing: boolean }) {
   const [seen, setSeen] = useState(false);
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
-  const busy = useAdminPending().has(`verifications:${id}`);
+  const errorId = useId();
+  const busy = useAdminPending().has(`verifications:${id}`) || refreshing;
 
   return (
     <div className="flex w-full flex-col items-stretch gap-2">
@@ -23,9 +24,9 @@ function KycDecision({ id, name }: { id: string; name: string }) {
         onClick={() => {
           const question = seen
             ? `Одобрить «${name}»? В профиле появится «Проверено».`
-            : "Вы не посмотрели оба фото. Всё равно одобрить? В профиле появится «Проверено».";
+            : `Вы не посмотрели оба фото. Всё равно одобрить «${name}»? В профиле появится «Проверено».`;
           if (window.confirm(question)) {
-            adminActions.approveKyc(id);
+            adminActions.approveKyc(id, name);
           }
         }}
       >
@@ -36,11 +37,13 @@ function KycDecision({ id, name }: { id: string; name: string }) {
         <input
           value={reason}
           maxLength={500}
+          aria-invalid={missing || undefined}
+          aria-describedby={missing ? errorId : undefined}
           onChange={(event) => {
             setReason(event.target.value);
             setMissing(false);
           }}
-          className="mt-1 w-full rounded-lg border border-line px-2 py-2 text-sm text-navy"
+          className="mt-1 w-full rounded-lg border border-line px-2 py-2 text-base text-navy md:text-sm"
         />
       </label>
       <Button
@@ -51,12 +54,12 @@ function KycDecision({ id, name }: { id: string; name: string }) {
             setMissing(true);
             return;
           }
-          adminActions.rejectKyc(id, reason);
+          adminActions.rejectKyc(id, reason, name);
         }}
       >
         Отклонить
       </Button>
-      {missing ? <p className="text-xs text-danger-text">Напишите причину отказа.</p> : null}
+      {missing ? <p id={errorId} role="alert" className="text-xs text-danger-text">Напишите причину отказа.</p> : null}
     </div>
   );
 }
@@ -74,7 +77,7 @@ export function VerificationsView() {
       <PageHeader title="Проверка" hint="Откройте фото, сверьте паспорт с селфи и примите решение. Ссылка на фото живёт 5 минут." />
       <SearchBox label="Найти по имени или телефону мастера" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -89,13 +92,13 @@ export function VerificationsView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Заявок на проверку нет."}</Td>
+                <Td label="Результат" colSpan={5}>{emptyListText(list, "Заявок на проверку нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
               <tr key={row.id}>
-                <Td label="Мастер">{row.userName}</Td>
-                <Td label="Телефон">{row.phone}</Td>
+                <Td label="Мастер">{row.userName || <span className="text-muted">Без имени</span>}</Td>
+                <Td label="Телефон"><PhoneLink phone={row.phone} /></Td>
                 <Td label="Подана">{row.submittedOn}</Td>
                 <Td label="Статус">
                   <Badge tone={toneForKyc(row.status)}>{kycStatusLabel[row.status]}</Badge>
@@ -103,7 +106,7 @@ export function VerificationsView() {
                 </Td>
                 <Td label="Решение">
                   {canWrite && row.status === "pending" ? (
-                    <KycDecision id={row.id} name={row.userName || "Мастер"} />
+                    <KycDecision id={row.id} name={row.userName || row.phone || "Мастер"} refreshing={list.refreshing} />
                   ) : (
                     <span className="text-muted">Решение принято</span>
                   )}

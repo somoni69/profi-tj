@@ -4,7 +4,7 @@ import { useDeskList } from "@/lib/desk-list";
 import { ledgerTypeLabel } from "@/lib/labels";
 import { loadDesk, useAdminData, useAdminStatus } from "@/lib/store";
 import type { LedgerRow } from "@/lib/types";
-import { DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (row: LedgerRow) => [row.userName, row.description];
 
@@ -18,7 +18,7 @@ export function LedgerView() {
       <PageHeader title="Журнал кошелька" hint="Только чтение. Баланс меняется строками ledger, править сумму здесь нельзя." />
       <SearchBox label="Найти по мастеру, телефону или описанию" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -35,7 +35,7 @@ export function LedgerView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={7}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Движений по кошельку пока нет."}</Td>
+                <Td label="Результат" colSpan={7}>{emptyListText(list, "Движений по кошельку пока нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (

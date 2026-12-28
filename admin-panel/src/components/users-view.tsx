@@ -5,7 +5,7 @@ import { roleLabel, userStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForUser } from "./view-tones";
 import type { AdminUser } from "@/lib/types";
-import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (user: AdminUser) => [user.name, user.phone, user.city, user.role];
 
@@ -21,7 +21,7 @@ export function UsersView() {
       <PageHeader title="Пользователи" hint="Блокировка снимает доступ к API. Админа заблокировать из этой таблицы нельзя." />
       <SearchBox label="Найти по имени, телефону или городу" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -37,16 +37,16 @@ export function UsersView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{list.loading ? "Ищем…" : "Никого не нашли. Измените запрос."}</Td>
+                <Td label="Результат" colSpan={6}>{emptyListText(list, "Пользователей пока нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((user) => (
               <tr key={user.id}>
                 <Td label="Имя">
-                  {user.name}
+                  {user.name || <span className="text-muted">Без имени</span>}
                   {user.verified ? <span className="ml-2"><Badge tone="success">Проверено</Badge></span> : null}
                 </Td>
-                <Td label="Телефон">{user.phone}</Td>
+                <Td label="Телефон"><PhoneLink phone={user.phone} /></Td>
                 <Td label="Роль">{roleLabel[user.role]}</Td>
                 <Td label="Город">{user.city}</Td>
                 <Td label="Статус"><Badge tone={toneForUser(user.status)}>{userStatusLabel[user.status]}</Badge></Td>
@@ -54,9 +54,9 @@ export function UsersView() {
                   {!canWrite || user.panel || user.status === "deleted" ? (
                     <span className="text-muted">{user.isAdmin ? "Администратор" : user.panel ? "Модератор" : "—"}</span>
                   ) : user.status === "active" ? (
-                    <Button tone="danger" disabled={pending.has(`users:${user.id}`)} onClick={() => { if (window.confirm(`Заблокировать «${user.name}»? Доступ к приложению закроется сразу.`)) adminActions.block(user.id, user.name || undefined); }}>Заблокировать</Button>
+                    <Button tone="danger" disabled={list.refreshing || pending.has(`users:${user.id}`)} onClick={() => { if (window.confirm(`Заблокировать «${user.name || "Без имени"}», ${user.phone}? Доступ к приложению закроется сразу.`)) adminActions.block(user.id, user.name || user.phone || undefined); }}>Заблокировать</Button>
                   ) : (
-                    <Button tone="ghost" disabled={pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id, user.name || undefined)}>Разблокировать</Button>
+                    <Button tone="ghost" disabled={list.refreshing || pending.has(`users:${user.id}`)} onClick={() => adminActions.unblock(user.id, user.name || user.phone || undefined)}>Разблокировать</Button>
                   )}
                 </Td>
               </tr>

@@ -5,7 +5,7 @@ import { reasonLabel, reportStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import type { ReportRow } from "@/lib/types";
 import { toneForReport } from "./view-tones";
-import { Badge, Button, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (row: ReportRow) => [row.target, row.comment];
 
@@ -21,7 +21,7 @@ export function ReportsView() {
       <PageHeader title="Жалобы" hint="UGC-модерация: спам, мошенничество, оскорбления. Гость тоже может пожаловаться." />
       <SearchBox label="Найти по комментарию или объекту жалобы" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -37,7 +37,7 @@ export function ReportsView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={6}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Жалоб нет."}</Td>
+                <Td label="Результат" colSpan={6}>{emptyListText(list, "Жалоб нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (
@@ -50,8 +50,8 @@ export function ReportsView() {
                 <Td label="Действие">
                   {canWrite && row.status === "pending" ? (
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Button disabled={pending.has(`reports:${row.id}`)} onClick={() => adminActions.resolveReport(row.id)}>Решить</Button>
-                      <Button tone="ghost" disabled={pending.has(`reports:${row.id}`)} onClick={() => adminActions.dismissReport(row.id)}>Отклонить</Button>
+                      <Button disabled={list.refreshing || pending.has(`reports:${row.id}`)} onClick={() => { if (window.confirm(`Отметить жалобу на «${row.target}» решённой? Вернуть её в работу нельзя. Блокировку или отмену заказа это не делает.`)) adminActions.resolveReport(row.id); }}>Решить</Button>
+                      <Button tone="ghost" disabled={list.refreshing || pending.has(`reports:${row.id}`)} onClick={() => { if (window.confirm(`Отклонить жалобу на «${row.target}» как необоснованную? Вернуть её в работу нельзя.`)) adminActions.dismissReport(row.id); }}>Отклонить</Button>
                     </div>
                   ) : (
                     <span className="text-muted">—</span>

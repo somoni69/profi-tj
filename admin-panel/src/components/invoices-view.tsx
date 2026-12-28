@@ -5,7 +5,7 @@ import { invoiceStatusLabel } from "@/lib/labels";
 import { loadDesk, useAdminData, useAdminStatus } from "@/lib/store";
 import type { InvoiceRow } from "@/lib/types";
 import { toneForInvoice } from "./view-tones";
-import { Badge, DeskState, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (row: InvoiceRow) => [row.userName, row.provider];
 
@@ -19,7 +19,7 @@ export function InvoicesView() {
       <PageHeader title="Счета" hint="Пополнения кошелька. Зачисление делает вебхук банка, вручную сумму не меняем." />
       <SearchBox label="Найти по мастеру, телефону или номеру платежа" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
-      <ListStatus loading={list.loading} failed={list.failed} onRetry={list.retry} />
+      <ListStatus list={list} />
       <Panel>
         <Table>
           <thead>
@@ -34,7 +34,7 @@ export function InvoicesView() {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <Td label="Результат" colSpan={5}>{list.loading ? "Ищем…" : list.query ? "Ничего не нашли. Измените запрос." : "Счетов пока нет."}</Td>
+                <Td label="Результат" colSpan={5}>{emptyListText(list, "Счетов пока нет.")}</Td>
               </tr>
             ) : null}
             {rows.map((row) => (

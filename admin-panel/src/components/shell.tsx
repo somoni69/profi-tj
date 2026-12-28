@@ -3,7 +3,18 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { queueCounts } from "@/lib/queues";
-import { dismissNotice, fetchDesk, loadDesk, notify, resetDesk, useAdminData, useAdminNotice, useAdminStats } from "@/lib/store";
+import {
+  dismissNotice,
+  fetchDesk,
+  loadDesk,
+  notify,
+  refreshStaleDesk,
+  resetDesk,
+  useAdminData,
+  useAdminNotice,
+  useAdminStats,
+  useDeskFreshness,
+} from "@/lib/store";
 import { Logo } from "./Logo";
 import { NAV_GROUPS, NavList } from "./nav";
 import { Button } from "./ui";
@@ -19,6 +30,9 @@ const MODERATOR_NAV = new Set(["/", "/orders", "/reports"]);
 // Разделы, где модератор должен увидеть «нет доступа», а не быть молча уведённым на «/».
 const ACCESS_MESSAGE_PAGES = new Set(["/journal"]);
 
+// Время в панели — по Душанбе, где бы ни сидел оператор.
+const CLOCK = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dushanbe" });
+
 export function DeskShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -29,6 +43,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
   const notice = useAdminNotice();
   const data = useAdminData();
   const stats = useAdminStats();
+  const freshness = useDeskFreshness();
 
   useEffect(() => {
     let cancelled = false;
@@ -102,6 +117,21 @@ export function DeskShell({ children }: { children: ReactNode }) {
     }
   }, [session, pathname, router]);
 
+  // Вкладка открыта весь день: при возврате и при смене раздела старые строки обновляем.
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (signedIn) refreshStaleDesk();
+  }, [signedIn, pathname]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    function onVisible() {
+      if (document.visibilityState === "visible") refreshStaleDesk();
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedIn]);
+
   async function logout() {
     resetDesk();
     try {
@@ -155,6 +185,9 @@ export function DeskShell({ children }: { children: ReactNode }) {
           items: group.items.filter((item) => MODERATOR_NAV.has(item.href)),
         })).filter((group) => group.items.length > 0);
   const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · заказы и жалобы";
+
+  // Журнал действий грузится сам по себе, у него своя кнопка «Обновить».
+  const loadedAt = pathname !== "/journal" && freshness.loadedAt !== null ? CLOCK.format(freshness.loadedAt) : null;
 
   return (
     <div className="min-h-screen bg-slate-50 md:grid md:grid-cols-[240px_1fr]">
@@ -216,40 +249,67 @@ export function DeskShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0">
-        <div className="hidden items-center justify-between border-b border-line bg-white px-6 py-3 md:flex">
-          <p className="rounded-lg border border-line bg-slate-50 px-3 py-1.5 text-sm font-medium text-navy">
+        <div className="flex min-h-11 items-center justify-between gap-3 border-b border-line bg-white px-4 text-sm font-medium text-navy md:px-6 md:py-3">
+          <p className="min-w-0 md:rounded-lg md:border md:border-line md:bg-slate-50 md:px-3 md:py-1.5">
             {roleLabel}
           </p>
-          <button
-            type="button"
-            className="text-sm font-medium text-navy transition-colors duration-150 hover:text-primary"
-            onClick={logout}
-          >
-            Выйти · {session.name}
-          </button>
-        </div>
-        <p className="border-b border-line bg-white px-4 py-2 text-sm font-medium text-navy md:hidden">
-          {roleLabel}
-        </p>
-        {notice ? (
-          <div
-            role={notice.tone === "error" ? "alert" : "status"}
-            className={`flex items-start justify-between gap-3 border-b border-line px-4 py-2 text-sm font-medium md:px-6 ${
-              notice.tone === "error"
-                ? "bg-danger-light text-danger-text"
-                : "bg-success-light text-success-text"
-            }`}
-          >
-            <span>{notice.text}</span>
+          <div className="flex shrink-0 items-center gap-5">
+            {loadedAt ? (
+              <button
+                type="button"
+                className="min-h-11 text-muted transition-colors duration-150 hover:text-primary disabled:opacity-60 md:min-h-0"
+                disabled={freshness.refreshing}
+                onClick={() => void loadDesk()}
+              >
+                {freshness.refreshing ? "Обновляем…" : (
+                  <>
+                    Обновить <span className="sr-only">данные, загружены в</span> <span aria-hidden="true">· </span><span className="tabular-nums">{loadedAt}</span>
+                  </>
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="shrink-0 underline"
-              onClick={dismissNotice}
+              className="hidden transition-colors duration-150 hover:text-primary md:block"
+              onClick={logout}
             >
-              Скрыть
+              Выйти · {session.name}
             </button>
           </div>
-        ) : null}
+        </div>
+        {/* Липкий блок: действие нажимают внизу длинного списка, ответ должен быть виден там же. */}
+        <div className="sticky top-16 z-20 md:top-0">
+          {notice ? (
+            <div
+              role={notice.tone === "error" ? "alert" : "status"}
+              className={`flex items-start justify-between gap-3 border-b border-line px-4 py-2 text-sm font-medium md:px-6 ${
+                notice.tone === "error"
+                  ? "bg-danger-light text-danger-text"
+                  : "bg-success-light text-success-text"
+              }`}
+            >
+              <span>{notice.text}</span>
+              <button
+                type="button"
+                className="shrink-0 underline"
+                onClick={dismissNotice}
+              >
+                Скрыть
+              </button>
+            </div>
+          ) : null}
+          {loadedAt && freshness.failed ? (
+            <div
+              role="alert"
+              className="flex items-start justify-between gap-3 border-b border-line bg-accent-light px-4 py-2 text-sm font-medium text-amber-800 md:px-6"
+            >
+              <span>Список не обновился. Показаны данные на {loadedAt}.</span>
+              <button type="button" className="shrink-0 underline" onClick={() => void loadDesk()}>
+                Повторить
+              </button>
+            </div>
+          ) : null}
+        </div>
         <main key={pathname} className="page-enter px-4 py-4 md:px-6 md:py-6">
           {children}
         </main>

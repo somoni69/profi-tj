@@ -7,6 +7,8 @@ const SEARCH_DELAY_MS = 300;
 
 interface Loaded<T> {
   key: string;
+  /** Строки стола, при которых сделан запрос: сменились — ответ устарел. */
+  source: T[];
   rows: T[];
   total: number;
   lastPage: number;
@@ -21,6 +23,8 @@ export interface DeskList<T> {
   lastPage: number;
   setPage: (page: number) => void;
   loading: boolean;
+  /** Показаны прежние найденные строки, новые ещё едут: действовать по ним рано. */
+  refreshing: boolean;
   failed: boolean;
   retry: () => void;
 }
@@ -54,7 +58,7 @@ export function useDeskList<T>(
     const timer = setTimeout(async () => {
       const next = await fetchPage<T>(`/api/desk/${resource}?${search}`, controller.signal);
       if (controller.signal.aborted) return;
-      setLoaded({ key, ...next });
+      setLoaded({ key, source: latest, ...next });
     }, SEARCH_DELAY_MS);
     return () => {
       clearTimeout(timer);
@@ -73,21 +77,24 @@ export function useDeskList<T>(
 
   if (!remote) {
     const lastPage = Math.max(1, Math.ceil((total ?? latest.length) / LIST_PER_PAGE));
-    return { ...base, rows: latest, lastPage, loading: false, failed: false };
+    return { ...base, rows: latest, lastPage, loading: false, refreshing: false, failed: false };
   }
   if (current && !current.failed) {
-    return { ...base, rows: current.rows, lastPage: current.lastPage, loading: false, failed: false };
+    // Строк стало меньше, чем было страниц: кнопка «Назад» должна остаться.
+    const lastPage = Math.max(page, current.lastPage);
+    return { ...base, rows: current.rows, lastPage, loading: false, refreshing: current.source !== latest, failed: false };
   }
   return {
     ...base,
     rows: page === 1 ? latest.filter((row) => matchesQuery(searchText(row), term)) : [],
     lastPage: Math.max(page, loaded?.lastPage ?? page),
     loading: current === null,
+    refreshing: false,
     failed: current !== null,
   };
 }
 
-async function fetchPage<T>(url: string, signal: AbortSignal): Promise<Omit<Loaded<T>, "key">> {
+async function fetchPage<T>(url: string, signal: AbortSignal): Promise<Omit<Loaded<T>, "key" | "source">> {
   const failure = { rows: [], total: 0, lastPage: 1, failed: true };
   try {
     const response = await fetch(url, { headers: { Accept: "application/json" }, cache: "no-store", signal });
