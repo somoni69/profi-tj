@@ -581,7 +581,7 @@ void main() {
 
       reply.completeError(PlatformException(code: 'photo_access_denied'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Проверьте доступ к галерее'), findsOneWidget);
+      expect(find.textContaining('Проверьте доступ к камере и галерее'), findsOneWidget);
       expect(tester.widget<OutlinedButton>(add).onPressed, isNotNull);
     });
   });
