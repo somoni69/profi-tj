@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:profi_tj/core/utils/money.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.dart';
 
 import '../support/server/app_driver.dart';
@@ -73,18 +74,17 @@ class _Case {
   final bool atStart;
 }
 
-const _errors = {
-  Fault.dropBefore: 'Нет соединения с сервером',
-  Fault.dropAfter: 'Нет соединения с сервером',
-  Fault.hang: 'Нет соединения с сервером',
-  Fault.portal: 'Нет соединения с сервером',
-  Fault.e500:
-      'Сервис временно не отвечает. Попробуйте чуть позже. Код запроса: req-1',
-  Fault.e503: 'Сервис временно не отвечает. Попробуйте чуть позже.',
-  Fault.e429: 'Слишком много запросов. Подождите минуту.',
-  Fault.e401: 'Сессия истекла. Войдите снова.',
-  Fault.blocked: 'Аккаунт заблокирован.',
-  Fault.e422: 'Проверьте введённые данные',
+final _errors = {
+  Fault.dropBefore: ru.errorNetwork,
+  Fault.dropAfter: ru.errorNetwork,
+  Fault.hang: ru.errorNetwork,
+  Fault.portal: ru.errorNetwork,
+  Fault.e500: '${ru.errorServer} ${ru.errorRequestId('req-1')}',
+  Fault.e503: ru.errorServer,
+  Fault.e429: ru.errorRateLimit,
+  Fault.e401: ru.errorUnauthorized,
+  Fault.blocked: ru.errorAccountBlocked,
+  Fault.e422: ru.errorValidation,
 };
 
 String _field(AppDriver app, String key) {
@@ -110,7 +110,7 @@ final _cases = <_Case>[
     atStart: true,
     act: (_) async {},
     // Без связи вход не подтверждён, но токен цел: показываем гостя.
-    shown: ['Какая услуга нужна?', 'Сантехника'],
+    shown: [ru.searchHint, 'Сантехника'],
   ),
   _Case(
     'POST /auth/send-otp',
@@ -119,9 +119,9 @@ final _cases = <_Case>[
       await app.open('/auth');
       await app.enter('phone_field', '901234567');
     },
-    act: (app) => app.tap(find.text('Получить код')),
+    act: (app) => app.tap(find.text(ru.sendCode)),
     kept: (app) => _field(app, 'phone_field').contains('90'),
-    retry: (app) => app.tap(find.text('Получить код')),
+    retry: (app) => app.tap(find.text(ru.sendCode)),
     once: (server) => server.otpSent >= 1,
   ),
   _Case(
@@ -130,11 +130,11 @@ final _cases = <_Case>[
     before: (app) async {
       await app.open('/auth');
       await app.enter('phone_field', '901234567');
-      await app.tap(find.text('Получить код'));
+      await app.tap(find.text(ru.sendCode));
     },
     act: (app) => app.enter('code_field', '1111'),
     // Любой отказ проверки кода без пояснений — неверный код.
-    shown: ['Неверный код'],
+    shown: [ru.otpInvalid],
   ),
   _Case(
     'PATCH /auth/profile',
@@ -151,14 +151,14 @@ final _cases = <_Case>[
   _Case(
     'PATCH /auth/role',
     before: (app) => app.open('/home/profile'),
-    act: (app) => app.tap(find.text('Я специалист')),
-    retry: (app) => app.tap(find.text('Я специалист')),
+    act: (app) => app.tap(find.text(ru.roleSpecialist)),
+    retry: (app) => app.tap(find.text(ru.roleSpecialist)),
     once: (server) => server.role == 'specialist',
   ),
   _Case(
     'PATCH /auth/locale',
     before: (app) => app.open('/settings'),
-    act: (app) => app.tap(find.text('Тоҷикӣ')),
+    act: (app) => app.tap(find.text(ru.languageTg)),
     silent: 'язык на телефоне уже сменился, пушам его передаст следующий вход',
   ),
   _Case(
@@ -166,7 +166,7 @@ final _cases = <_Case>[
     before: (app) => app.open('/settings'),
     act: (app) => app.tap('settings_logout_button'),
     // Выход не зависит от сети.
-    shown: ['Какая услуга нужна?'],
+    shown: [ru.searchHint],
   ),
   _Case(
     'DELETE /auth/account',
@@ -175,7 +175,7 @@ final _cases = <_Case>[
       await app.tap('delete_account_button');
     },
     act: (app) => app.tap('confirm_delete_account'),
-    success: 'Аккаунт удалён',
+    success: ru.accountDeleted,
     retry: (app) => app.tap('confirm_delete_account'),
     once: (server) => server.deleted,
   ),
@@ -234,7 +234,7 @@ final _cases = <_Case>[
     'GET /specialist/profile',
     role: 'specialist',
     act: _openEdit,
-    shown: ['О себе'],
+    shown: [ru.bioLabel],
   ),
   _Case(
     'PUT /specialist/profile',
@@ -244,7 +244,7 @@ final _cases = <_Case>[
       await app.enter('profile_bio_field', 'Новый текст');
     },
     act: (app) => app.tap('profile_save_button'),
-    success: 'Анкета сохранена',
+    success: ru.profileSaved,
     kept: (app) {
       // Поле могло уйти за край списка вместе с нажатой кнопкой.
       final text = _field(app, 'profile_bio_field');
@@ -263,7 +263,7 @@ final _cases = <_Case>[
       await app.enter('service_price_field', '70');
     },
     act: (app) => app.tap('service_add_confirm'),
-    shown: ['от 70.00 с. • за работу'],
+    shown: [ru.priceFrom(formatSomoni(70))],
     kept: (app) => _field(app, 'service_price_field') == '70',
     retry: (app) => app.tap('service_add_confirm'),
     once: (server) => server.services.length == 2,
@@ -314,7 +314,7 @@ final _cases = <_Case>[
   _Case(
     'GET /orders/my',
     act: (app) => app.open('/home/second'),
-    shown: ['Починить кран', 'Нужен вход'],
+    shown: ['Починить кран', ru.loginRequiredTitle],
   ),
   _Case(
     'GET /orders/feed',
@@ -328,19 +328,19 @@ final _cases = <_Case>[
     'GET /bids/my',
     role: 'specialist',
     act: (app) => app.open('/home/second'),
-    shown: ['Сделаю сегодня', 'Нужен вход'],
+    shown: ['Сделаю сегодня', ru.loginRequiredTitle],
   ),
   _Case(
     'GET /wallet',
     role: 'specialist',
     act: (app) => app.open('/home/third'),
-    shown: ['20.00 с.', 'Нужен вход'],
+    shown: [ru.amountTjs(formatSomoni(20)), ru.loginRequiredTitle],
   ),
   _Case(
     'GET /chats',
     tag: 'список',
     act: (app) => app.open('/home/third'),
-    shown: ['Собеседник', 'Нужен вход'],
+    shown: ['Собеседник', ru.loginRequiredTitle],
   ),
   _Case(
     'POST /orders',
@@ -348,8 +348,8 @@ final _cases = <_Case>[
     before: (app) => app.open('/order/create'),
     act: (app) => app.tap('publish_order_button'),
     // 401 ведёт сразу на вход, как гостя.
-    shown: ['Вход по телефону'],
-    success: 'Заказ опубликован! Мастера скоро откликнутся.',
+    shown: [ru.authTitle],
+    success: ru.orderPublished,
     kept: (app) => _field(app, 'order_address_field') == 'ул. Рудаки 10',
     retry: (app) => app.tap('publish_order_button'),
     once: (server) => server.orders.length == 2,
@@ -380,13 +380,13 @@ final _cases = <_Case>[
     'POST /orders/:id/choose',
     before: (app) async {
       await app.open('/order/o-1');
-      await app.tap(find.text('Выбрать мастера'));
+      await app.tap(find.text(ru.chooseSpecialist));
     },
     act: (app) => app.tap('confirm_choose_bid'),
     rechecked: true,
-    success: 'Мастер выбран! Контакты открыты.',
+    success: ru.specialistChosen,
     retry: (app) async {
-      await app.tap(find.text('Выбрать мастера'));
+      await app.tap(find.text(ru.chooseSpecialist));
       await app.tap('confirm_choose_bid');
     },
     once: (server) => server.orders.first['status'] == 'in_progress',
@@ -394,10 +394,10 @@ final _cases = <_Case>[
   _Case(
     'POST /orders/:id/open-contact',
     before: (app) => app.open('/order/o-1'),
-    act: (app) => app.tap(find.text('Открыть контакты')),
+    act: (app) => app.tap(find.text(ru.openContactsAction)),
     rechecked: true,
-    success: 'Контакты открыты — телефон мастера доступен',
-    retry: (app) => app.tap(find.text('Открыть контакты')),
+    success: ru.contactsOpened,
+    retry: (app) => app.tap(find.text(ru.openContactsAction)),
     once: (server) => server.bids.first['status'] == 'contacts_exchanged',
   ),
   _Case(
@@ -409,7 +409,7 @@ final _cases = <_Case>[
     },
     act: (app) => app.tap('confirm_cancel_order'),
     rechecked: true,
-    success: 'Заказ отменён',
+    success: ru.orderCancelled,
     retry: (app) =>
         _confirm(app, 'cancel_order_button', 'confirm_cancel_order'),
     once: (server) => server.orders.first['status'] == 'cancelled',
@@ -427,7 +427,7 @@ final _cases = <_Case>[
     },
     act: (app) => app.tap('confirm_complete_order'),
     rechecked: true,
-    success: 'Заказ завершён',
+    success: ru.orderCompleted,
     retry: (app) =>
         _confirm(app, 'complete_order_button', 'confirm_complete_order'),
     once: (server) => server.orders.first['status'] == 'completed',
@@ -446,7 +446,7 @@ final _cases = <_Case>[
     },
     act: (app) => app.tap('review_submit_button'),
     rechecked: true,
-    success: 'Спасибо за отзыв!',
+    success: ru.reviewSubmitted,
     retry: (app) async {
       await app.scrollTo('leave_review_button', 'order-content');
       await app.tap('leave_review_button');
@@ -461,7 +461,7 @@ final _cases = <_Case>[
     tag: 'чат по заказу у мастера',
     role: 'specialist',
     act: (app) => app.open('/order/o-1'),
-    shown: ['Написать'],
+    shown: [ru.writeMessage],
   ),
   _Case(
     'POST /orders/:id/bids',
@@ -481,7 +481,7 @@ final _cases = <_Case>[
     before: (app) => app.open('/wallet/topup'),
     act: (app) => app.tap('topup_pay_button'),
     // 503 здесь значит «платежи не включены».
-    shown: ['Пополнить пока нельзя'],
+    shown: [ru.topupUnavailableTitle],
     kept: (app) => _field(app, 'topup_amount_field') == '50',
     retry: (app) => app.tap('topup_pay_button'),
     once: (server) => server.invoices == 1,
@@ -509,7 +509,7 @@ final _cases = <_Case>[
     photo: true,
     before: (app) => app.open('/chat/chat-1'),
     act: (app) => app.tap('chat_attach_button'),
-    kept: (app) => app.texts.contains('Фото не отправлено'),
+    kept: (app) => app.texts.contains(ru.photoNotSent),
     retry: (app) => app.tap('chat_photo_retry'),
     once: (server) => server.messages.length == 2,
   ),
@@ -517,7 +517,7 @@ final _cases = <_Case>[
     'GET /verification/status',
     role: 'specialist',
     act: (app) => app.open('/verification'),
-    shown: ['Не отправлено'],
+    shown: [ru.verificationStatusNone],
   ),
   _Case(
     'POST /verification/passport',
@@ -530,11 +530,55 @@ final _cases = <_Case>[
       await app.scrollTo('submit_verification_button', 'verification-content');
     },
     act: (app) => app.tap('submit_verification_button'),
-    success: 'Документы отправлены на проверку',
+    success: ru.verificationSubmitted,
     kept: (app) =>
-        !app.texts.contains('Прикрепите оба фото'),
+        !app.texts.contains(ru.attachBothPhotos),
     retry: (app) => app.tap('submit_verification_button'),
     once: (server) => server.passports == 1,
+  ),
+  _Case(
+    'GET /notifications',
+    act: (app) => app.open('/notifications'),
+    shown: ['Новый отклик', ru.loginRequiredTitle],
+  ),
+  _Case(
+    'GET /notifications',
+    tag: 'догрузка',
+    setup: (server) => server.notificationsPerPage = 2,
+    before: (app) => app.open('/notifications'),
+    act: (app) => app.tap('notifications_load_more'),
+    shown: ['Заказ завершён мастером', ru.loginRequiredTitle],
+  ),
+  _Case(
+    'POST /notifications/read',
+    tag: 'увиденное',
+    act: (app) => app.open('/notifications'),
+    silent: 'человек об отметке не просил, она уйдёт со следующей',
+    // Закрыли ленту — неотправленные отметки уходят ещё раз.
+    retry: (app) async => app.router.pop(),
+    once: (server) => server.unread == 0,
+  ),
+  _Case(
+    'POST /notifications/read',
+    tag: 'прочитать все',
+    // Третья запись не загружена: отмечаются действительно все.
+    setup: (server) => server.notificationsPerPage = 2,
+    before: (app) async {
+      await app.open('/notifications');
+      // Отметка увиденного уходит через секунду.
+      await app.settle(const Duration(seconds: 2));
+    },
+    act: (app) => app.tap('notifications_read_all'),
+    shown: [ru.loginRequiredTitle],
+    retry: (app) => app.tap('notifications_read_all'),
+    once: (server) => server.unread == 0,
+  ),
+  _Case(
+    'GET /notifications/unread-count',
+    atStart: true,
+    act: (app) => app.open('/notifications'),
+    silent: 'счётчик вспомогательный, лента работает без него',
+    shown: ['Новый отклик', ru.authTitle],
   ),
   _Case(
     'POST /reports',
@@ -544,7 +588,7 @@ final _cases = <_Case>[
       await app.enter('report_comment_field', 'Спам');
     },
     act: (app) => app.tap('report_submit_button'),
-    success: 'Жалоба отправлена. Спасибо!',
+    success: ru.reportSubmitted,
     retry: (app) => app.tap('report_submit_button'),
     // Ключа повтора у жалоб в контракте нет: после потерянного ответа уйдёт
     // вторая. Денег и заказов это не касается.
@@ -568,6 +612,10 @@ void main() {
 }
 
 Future<void> _run(WidgetTester tester, _Case test, Fault fault) async {
+  // Движение здесь ни при чём, а кадров без него втрое меньше.
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   final server = FakeServer(role: test.role);
   test.setup?.call(server);
   if (test.atStart) server.fail(test.request, fault);
@@ -578,17 +626,22 @@ Future<void> _run(WidgetTester tester, _Case test, Fault fault) async {
   );
   if (test.photo) FakePicker.install();
   mockPathProvider();
-  final app = await AppDriver.start(tester);
+  final app = await AppDriver.start(tester, quick: true);
   await test.before?.call(app);
   server.offline = false;
 
   final baseline = test.atStart ? <String>{} : app.texts;
   if (!test.atStart) server.fail(test.request, fault);
+  final sent = server.count(test.request);
   await test.act(app);
   final seen = <String>{};
   for (var i = 0; i < 26; i++) {
     seen.addAll(app.texts.difference(baseline));
-    if (test.photo && i < 5) await app.settleIo();
+    if (test.photo) {
+      await app.settleIo(
+        until: () => i == 0 ? server.count(test.request) > sent : !app.busy,
+      );
+    }
     await tester.pump(const Duration(seconds: 1));
   }
   expect(tester.takeException(), isNull);
@@ -601,20 +654,26 @@ Future<void> _run(WidgetTester tester, _Case test, Fault fault) async {
     expect(success, isTrue, reason: 'действие прошло, а показана ошибка');
   }
 
+  final now = app.texts;
+  final visible = test.shown.any((part) => now.any((it) => it.contains(part)));
   final explained =
       seen.contains(_errors[fault]) ||
       app.texts.contains(_errors[fault]) ||
       success ||
-      test.shown.any(app.texts.contains) ||
+      visible ||
       test.silent != null;
   expect(explained, isTrue, reason: 'человек не знает о сбое: $seen');
+
+  if (test.silent != null && test.shown.isNotEmpty) {
+    expect(visible, isTrue, reason: 'экран сломался вместе с запросом');
+  }
 
   final closed = fault == Fault.e401 || fault == Fault.blocked;
   if (closed) {
     // Закрытый экран без сессии обязан предлагать вход.
     if (!test.guest && !app.location.startsWith('/specialist/')) {
       expect(
-        app.texts.contains('Войти') ||
+        app.texts.contains(ru.loginAction) ||
             const [
               '/auth',
               '/home/main',
@@ -639,7 +698,7 @@ Future<void> _run(WidgetTester tester, _Case test, Fault fault) async {
     expect(test.kept?.call(app) ?? true, isTrue, reason: 'введённое пропало');
   }
   // Экран уже показывает, что действие состоялось, — повторять нечего.
-  final settled = success || seen.any(test.shown.contains) && done;
+  final settled = success || visible && done;
   if (!settled) {
     if (test.request.startsWith('POST /chats') && done) {
       // Опрос переписки нашёл сообщение сам.
@@ -647,7 +706,9 @@ Future<void> _run(WidgetTester tester, _Case test, Fault fault) async {
       // Анкета сверилась с сервером, снимок уже в сетке.
     } else {
       await test.retry!(app);
-      if (test.photo) await app.settleIo();
+      if (test.photo) {
+        await app.settleIo(until: () => test.once!(server) && !app.busy);
+      }
       await app.settle(const Duration(seconds: 2));
     }
   }

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/glass/liquid_glass.dart';
+import 'package:profi_tj/core/l10n/gen/app_localizations.dart';
 import 'package:profi_tj/core/l10n/l10n.dart';
 import 'package:profi_tj/core/router/app_router.dart';
 import 'package:profi_tj/core/settings/settings_cubit.dart';
@@ -16,14 +17,25 @@ import 'package:profi_tj/core/utils/image_picker_service.dart';
 import 'package:profi_tj/core/widgets/common_widgets.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 
+/// Тексты приложения. Проверки сверяются с ними, а не со строками: правка слов
+/// не должна ломать тесты про сбои.
+final AppL10n ru = lookupAppL10n(const Locale('ru'));
+
 /// Телефон 360×740 с настоящими маршрутами приложения.
 class AppDriver {
-  AppDriver(this.tester, this.router);
+  AppDriver(this.tester, this.router, {this.quick = false});
 
   final WidgetTester tester;
   final GoRouter router;
 
-  static Future<AppDriver> start(WidgetTester tester) async {
+  /// Ждать тремя кадрами, а не десятком. Для проверок без движения: матрице
+  /// сбоев кадры обходились дороже всего остального.
+  final bool quick;
+
+  static Future<AppDriver> start(
+    WidgetTester tester, {
+    bool quick = false,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 740);
     tester.view.padding = const FakeViewPadding(top: 24, bottom: 16);
@@ -52,8 +64,9 @@ class AppDriver {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-    return AppDriver(tester, router);
+    final app = AppDriver(tester, router, quick: quick);
+    quick ? await app.settle() : await tester.pumpAndSettle();
+    return app;
   }
 
   Future<void> open(String path) async {
@@ -63,15 +76,17 @@ class AppDriver {
 
   /// Подождать, не полагаясь на конец анимаций: индикатор может крутиться.
   Future<void> settle([Duration time = const Duration(seconds: 1)]) async {
-    const step = Duration(milliseconds: 100);
+    final step = quick ? time ~/ 3 : const Duration(milliseconds: 200);
     for (var passed = Duration.zero; passed < time; passed += step) {
       await tester.pump(step);
     }
   }
 
   /// То же, когда приложение читает файлы: им нужны настоящие часы.
-  Future<void> settleIo() async {
+  /// [until] заканчивает ожидание раньше.
+  Future<void> settleIo({bool Function()? until}) async {
     for (var i = 0; i < 12; i++) {
+      if (until?.call() ?? false) return;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
@@ -85,8 +100,11 @@ class AppDriver {
       String() => find.byKey(Key(target)),
       _ => throw ArgumentError(target),
     };
-    await tester.ensureVisible(finder.first);
-    await tester.pump(const Duration(milliseconds: 100));
+    // Уже на виду — не прокручиваем: иначе кнопка уехала бы под шапку.
+    if (finder.hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.tap(finder.first);
     await settle(const Duration(milliseconds: 600));
   }

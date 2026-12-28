@@ -852,12 +852,18 @@ class _DetailsStep extends StatelessWidget {
                     index: index,
                     child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      File(path),
+                    child: Image(
+                      // Сторона под кадр 4:3: короткой хватает на всё место, а
+                      // пропорции целы. Ширина и высота по отдельности снимок
+                      // сплющивали.
+                      image: ResizeImage(
+                        FileImage(File(path)),
+                        width: _decodePixels(context, 118),
+                        height: _decodePixels(context, 118),
+                        policy: ResizeImagePolicy.fit,
+                      ),
                       width: 88,
                       height: 88,
-                      cacheWidth: _decodePixels(context, 88),
-                      cacheHeight: _decodePixels(context, 88),
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) => Container(
                         width: 88,

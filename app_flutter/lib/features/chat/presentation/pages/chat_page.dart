@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/semantics.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
@@ -240,7 +241,37 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
     return position.maxScrollExtent - position.pixels < 96;
   }
 
+  /// Переписка прижата к последнему сообщению.
+  bool _stuckToBottom = false;
+
+  /// Список ленивый и высоту непостроенных сообщений только прикидывает: один
+  /// прыжок «в самый низ» не доезжал, и последнее сообщение оставалось под полем
+  /// ввода. Поэтому, пока переписка прижата к низу, догоняем его при каждом
+  /// уточнении высоты — и когда догрузилось фото тоже.
+  bool _onListMetrics(Notification notification) {
+    if (!_scrollController.hasClients) return false;
+    switch (notification) {
+      case UserScrollNotification(direction: ScrollDirection.idle):
+        _stuckToBottom = _toBottom < 1;
+      case UserScrollNotification():
+        _stuckToBottom = false;
+      case ScrollMetricsNotification() || ScrollEndNotification()
+          when _stuckToBottom &&
+              !_olderInFlight &&
+              _toBottom >= 1 &&
+              !_scrollController.position.isScrollingNotifier.value:
+        _jumpToBottom();
+    }
+    return false;
+  }
+
+  double get _toBottom {
+    final position = _scrollController.position;
+    return position.maxScrollExtent - position.pixels;
+  }
+
   void _jumpToBottom() {
+    _stuckToBottom = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
@@ -249,6 +280,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
   }
 
   void _animateToBottom() {
+    _stuckToBottom = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       final end = _scrollController.position.maxScrollExtent;
@@ -562,6 +594,8 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                   // Отступ под стеклянную шапку.
                   SizedBox(height: 8 + LiquidGlassInsets.top(context)),
                   Expanded(
+                    child: NotificationListener<Notification>(
+                    onNotification: _onListMetrics,
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
@@ -619,6 +653,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                           );
                         },
                       ),
+                    ),
                     ),
                   ),
                 ],

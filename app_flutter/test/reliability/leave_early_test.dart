@@ -41,9 +41,8 @@ void main() {
 
   group('публикация заказа', () {
     for (final (name, fault, text, orders) in [
-      ('сорвалась', Fault.dropBefore, 'Не получилось: «Опубликовать заказ». '
-          'Нет соединения с сервером', 1),
-      ('удалась', null, 'Заказ опубликован! Мастера скоро откликнутся.', 2),
+      ('сорвалась', Fault.dropBefore, ru.actionNotDone(ru.publishOrder, ru.errorNetwork), 1),
+      ('удалась', null, ru.orderPublished, 2),
     ]) {
       testWidgets('ушли на главную, а она $name: об этом сказано', (
         tester,
@@ -86,7 +85,7 @@ void main() {
       await app.settle();
       expect(server.orders, hasLength(2));
       expect(
-        find.text('Заказ опубликован! Мастера скоро откликнутся.'),
+        find.text(ru.orderPublished),
         findsOneWidget,
       );
     });
@@ -105,7 +104,7 @@ void main() {
       expect(app.location, '/home/main');
       await app.settle(const Duration(seconds: 21));
       expect(
-        find.text('Не получилось: «Отправить». Нет соединения с сервером'),
+        find.text(ru.actionNotDone(ru.send, ru.errorNetwork)),
         findsOneWidget,
       );
 
@@ -175,14 +174,14 @@ void main() {
       server.fail('POST /chats/:id/messages', Fault.e500);
       await app.tap('chat_attach_button');
       await app.settleIo();
-      expect(find.text('Фото не отправлено'), findsOneWidget);
+      expect(find.text(ru.photoNotSent), findsOneWidget);
 
       File(path).deleteSync();
       await app.tap('chat_photo_retry');
       await app.settleIo();
       expect(app.busy, isFalse);
       expect(
-        find.text('Фото больше нет в памяти телефона. Прикрепите их заново.'),
+        find.text(ru.photosLost),
         findsOneWidget,
       );
       // Подпись набирать заново не нужно.
@@ -209,7 +208,7 @@ void main() {
     await back(tester, app);
     await app.settle(const Duration(seconds: 3));
     await app.settleIo();
-    expect(find.textContaining('«Отправить на проверку»'), findsOneWidget);
+    expect(find.textContaining('«${ru.submitVerification}»'), findsOneWidget);
   });
 
   testWidgets('код входа ушёл, а ответ потерялся: его есть куда ввести', (
@@ -221,10 +220,10 @@ void main() {
     await app.open('/auth');
     await app.enter('phone_field', '901234567');
     server.fail('POST /auth/send-otp', Fault.dropAfter);
-    await app.tap(find.text('Получить код'));
-    expect(find.text('Нет соединения с сервером'), findsOneWidget);
+    await app.tap(find.text(ru.sendCode));
+    expect(find.text(ru.errorNetwork), findsOneWidget);
     // Второй код раньше чем через минуту сервер не пришлёт.
-    await app.tap(find.text('Получить код'));
+    await app.tap(find.text(ru.sendCode));
     expect(server.otpSent, 1);
     await app.enter('code_field', '1111');
     await app.settle();
@@ -253,20 +252,20 @@ void main() {
     await app.tap('report_submit_button');
     await back(tester, app);
     await app.settle(const Duration(seconds: 3));
-    expect(find.textContaining('«Отправить жалобу»'), findsOneWidget);
+    expect(find.textContaining('«${ru.reportSubmit}»'), findsOneWidget);
   });
 
   group('заказ', () {
     testWidgets('ушли, пока выбор мастера летел: сбой назван', (tester) async {
       final app = await start(tester);
       await app.open('/order/o-1');
-      await app.tap(find.text('Выбрать мастера'));
+      await app.tap(find.text(ru.chooseSpecialist));
       server.delays['POST /orders/:id/choose'] = const Duration(seconds: 3);
       server.fail('POST /orders/:id/choose', Fault.dropBefore);
       await app.tap('confirm_choose_bid');
       await back(tester, app);
       await app.settle(const Duration(seconds: 3));
-      expect(find.textContaining('«Выбрать мастера»'), findsOneWidget);
+      expect(find.textContaining('«${ru.chooseSpecialist}»'), findsOneWidget);
     });
 
     testWidgets('контакты открыты, а перечитать заказ не вышло: телефон виден', (
@@ -275,10 +274,10 @@ void main() {
       final app = await start(tester);
       await app.open('/order/o-1');
       server.fail('GET /orders/:id', Fault.e500, times: 9);
-      await app.tap(find.text('Открыть контакты'));
+      await app.tap(find.text(ru.openContactsAction));
       await app.settle();
       expect(find.text('+992900000001'), findsOneWidget);
-      expect(find.text('Открыть контакты'), findsNothing);
+      expect(find.text(ru.openContactsAction), findsNothing);
     });
 
     testWidgets('отменён с другого телефона: экран это показывает', (

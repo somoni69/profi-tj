@@ -5,6 +5,7 @@ import 'package:profi_tj/core/network/session_events.dart';
 import 'package:profi_tj/core/network/token_storage.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/auth/presentation/pages/auth_page.dart';
+import 'package:profi_tj/features/notifications/presentation/cubit/unread_cubit.dart';
 
 import '../support/server/app_driver.dart';
 import '../support/server/fake_server.dart';
@@ -19,7 +20,7 @@ String _field(WidgetTester tester, String key) =>
 Future<void> _login(AppDriver app) async {
   expect(find.byType(AuthPage), findsOneWidget);
   await app.enter('phone_field', '901234567');
-  await app.tap(find.text('Получить код'));
+  await app.tap(find.text(ru.sendCode));
   await app.enter('code_field', '1111');
   await app.settle();
   expect(getIt<AuthCubit>().state.isAuthenticated, isTrue);
@@ -90,7 +91,7 @@ void main() {
     expect(_field(tester, 'review_comment_field'), 'Пришёл вовремя');
     await app.tap('review_submit_button');
     expect(server.reviews, 1);
-    expect(find.text('Спасибо за отзыв!'), findsOneWidget);
+    expect(find.text(ru.reviewSubmitted), findsOneWidget);
   });
 
   testWidgets('анкета мастера: набранное остаётся и сохраняется', (
@@ -108,7 +109,7 @@ void main() {
     expect(app.location, '/profile/edit');
     await app.tap('profile_save_button');
     expect(server.bio, 'Кладу плитку');
-    expect(find.text('Анкета сохранена'), findsOneWidget);
+    expect(find.text(ru.profileSaved), findsOneWidget);
   });
 
   testWidgets('отклик из ленты: вход из шторки, текст и списание одно', (
@@ -145,7 +146,7 @@ void main() {
     await app.settle();
 
     await app.open('/home/profile');
-    await app.tap(find.text('Войти'));
+    await app.tap(find.text(ru.loginAction));
     await _login(app);
     await app.open('/home/main');
     await app.tap('respond_order_o-1');
@@ -192,7 +193,7 @@ void main() {
     await app.open('/order/o-1');
     expect(_bar, findsOneWidget);
     // Повтор без сессии бесполезен: остаётся одна кнопка — «Войти».
-    expect(find.text('Повторить'), findsNothing);
+    expect(find.text(ru.retry), findsNothing);
 
     await app.tap('session_login_button');
     await _login(app);
@@ -218,6 +219,52 @@ void main() {
     expect(_field(tester, 'chat_input_field'), isEmpty);
   });
 
+  testWidgets('уведомления: вход внизу один, после него лента на месте', (
+    tester,
+  ) async {
+    final app = await start(tester);
+    await app.open('/home/profile');
+    server.notificationsPerPage = 2;
+    await app.open('/notifications');
+    await app.settle(const Duration(seconds: 2));
+    server.token = null;
+    await app.tap('notifications_load_more');
+    await app.settle(const Duration(seconds: 5));
+    // Имена и заказы из ленты без сессии не показываем.
+    expect(find.text('Новый отклик'), findsNothing);
+    expect(app.location, '/notifications');
+    expect(find.text(ru.loginAction), findsOneWidget);
+
+    await app.tap('session_login_button');
+    await _login(app);
+    expect(app.location, '/notifications');
+    expect(find.text('Новый отклик'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(app.location, '/home/profile');
+  });
+
+  testWidgets('уведомления: другой человек видит только свои', (tester) async {
+    final app = await start(tester);
+    await app.open('/notifications');
+    server
+      ..token = null
+      ..notifications.clear()
+      ..userId = 'u-2';
+    getIt<SessionEvents>().emitUnauthorized();
+    await app.settle();
+    await app.tap('session_login_button');
+    await _login(app);
+    expect(app.location, '/notifications');
+    expect(find.text('Новый отклик'), findsNothing);
+    expect(find.text(ru.notificationsEmptyClient), findsOneWidget);
+    expect(getIt<UnreadCubit>().state.notifications, 0);
+    // Отметки прошлого человека не уходят от имени нового.
+    final marks = server.count('POST /notifications/read');
+    await app.settle(const Duration(seconds: 3));
+    expect(server.count('POST /notifications/read'), marks);
+  });
+
   testWidgets('блокировка названа блокировкой, а не истёкшей сессией', (
     tester,
   ) async {
@@ -228,7 +275,7 @@ void main() {
     await app.tap('chat_send_button');
     await app.settle(const Duration(seconds: 12));
     expect(
-      find.descendant(of: _bar, matching: find.text('Аккаунт заблокирован.')),
+      find.descendant(of: _bar, matching: find.text(ru.errorAccountBlocked)),
       findsOneWidget,
     );
   });

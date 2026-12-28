@@ -138,7 +138,7 @@ void main() {
     // Набранное ещё не сохранено, и экран об этом помнит.
     await tester.binding.handlePopRoute();
     await app.settle();
-    expect(find.text('Анкета не сохранена'), findsOneWidget);
+    expect(find.text(ru.profileUnsavedTitle), findsOneWidget);
   });
 
   testWidgets('чат: снимок ждёт отправки, сам не уходит', (tester) async {
@@ -155,7 +155,7 @@ void main() {
 
     expect(app.location, '/chat/chat-1');
     expect(find.text('Рустам'), findsOneWidget);
-    expect(find.text('Фото не отправлено'), findsOneWidget);
+    expect(find.text(ru.photoNotSent), findsOneWidget);
     expect(server.messages, hasLength(1));
     await app.tap('chat_photo_retry');
     await app.settleIo();
@@ -185,7 +185,7 @@ void main() {
     );
 
     expect(app.location, '/verification');
-    expect(find.text('Прикрепите оба фото'), findsNothing);
+    expect(find.text(ru.attachBothPhotos), findsNothing);
     expect(original.existsSync(), isFalse);
     expect(copy.existsSync(), isFalse);
     expect(passport.existsSync(), isTrue);
@@ -258,7 +258,7 @@ void main() {
     );
     expect(app.location, '/verification');
     expect(
-      find.text('Фото больше нет в памяти телефона. Прикрепите их заново.'),
+      find.text(ru.photosLost),
       findsOneWidget,
     );
   });

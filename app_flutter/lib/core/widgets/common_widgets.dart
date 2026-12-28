@@ -491,7 +491,8 @@ class LoginRequiredView extends StatelessWidget {
         final ended? => sessionEndText(l10n, ended),
         null => l10n.loginRequiredMessage,
       },
-      action: FilledButton(
+      // На закрытом экране вход уже стоит внизу, см. SessionGate.
+      action: SessionGate.expiredOf(context) ? null : FilledButton(
         onPressed: () => context.push(
           '/auth${returnTo == null ? '' : '?returnTo=${Uri.encodeComponent(returnTo!)}'}',
         ),

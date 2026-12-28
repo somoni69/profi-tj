@@ -12,6 +12,8 @@ import 'package:profi_tj/features/catalog/data/repositories/remote_catalog_repos
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';
 import 'package:profi_tj/features/chat/domain/chat_repository.dart';
+import 'package:profi_tj/features/notifications/data/repositories/remote_notifications_repository.dart';
+import 'package:profi_tj/features/notifications/domain/notifications_repository.dart';
 import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/profile/data/repositories/remote_reports_repository.dart';
@@ -123,6 +125,29 @@ class FakeServer {
   final List<Json> portfolio = [
     {'id': 'p-1', 'url': 'demo://1'},
   ];
+  /// Свежие сверху, как отдаёт сервер.
+  final List<Json> notifications = [
+    for (final (id, title) in [
+      ('n-3', 'Новый отклик'),
+      ('n-2', 'Баланс пополнен'),
+      ('n-1', 'Заказ завершён мастером'),
+    ])
+      {
+        'id': id,
+        'type': 'bid_received',
+        'title': title,
+        'body': 'Подробности внутри',
+        'data': {'order_id': 'o-1'},
+        'read_at': null,
+        'created_at': '2026-12-20T10:00:00Z',
+      },
+  ];
+
+  /// Сколько записей ленты на странице.
+  int notificationsPerPage = 20;
+
+  int get unread =>
+      notifications.where((item) => item['read_at'] == null).length;
   String bio = 'Опыт десять лет';
   double balance = 20;
   int reports = 0;
@@ -173,7 +198,7 @@ class FakeServer {
 
   static String _shape(String path) => path
       .replaceFirst(RegExp(r'^/api/v1'), '')
-      .replaceAll(RegExp(r'/(o|b|m|s|p|chat|spec|new)-[\w-]+'), '/:id');
+      .replaceAll(RegExp(r'/(o|b|m|s|p|chat|spec)-[\w-]+'), '/:id');
 
   late final FakeAdapter adapter = FakeAdapter(_handle);
 
@@ -508,6 +533,28 @@ class FakeServer {
         passports++;
         verification = 'pending';
         return (201, {'data': {'status': verification}});
+      case 'GET /notifications':
+        final page = options.queryParameters['page'] as int? ?? 1;
+        final size = notificationsPerPage;
+        return (200, {
+          'data': notifications.skip((page - 1) * size).take(size).toList(),
+          'meta': {
+            'current_page': page,
+            'last_page': (notifications.length / size).ceil(),
+          },
+        });
+      case 'GET /notifications/unread-count':
+        return (200, {'data': {'unread': unread}});
+      case 'POST /notifications/read':
+        final ids = data['ids'] as List?;
+        var read = 0;
+        for (final item in notifications) {
+          if (item['read_at'] != null) continue;
+          if (ids != null && !ids.contains(item['id'])) continue;
+          item['read_at'] = '2026-12-21T10:00:00Z';
+          read++;
+        }
+        return (200, {'data': {'read': read}});
       case 'POST /reports':
         reports++;
         return (201, {'data': {'id': 'rep-$reports'}});
@@ -538,6 +585,9 @@ Future<void> setupServerDependencies(
   Map<String, Object> prefs = const {'onboarding_done': true},
   bool loggedIn = true,
 }) async {
+  // До сборки, а не после: если она сорвётся (в приложении появился новый
+  // репозиторий), следующий тест зависал бы, ожидая закрытия кубитов этого.
+  addTearDown(getIt.reset);
   SharedPreferences.setMockInitialValues(prefs);
   final storage = InMemoryTokenStorage();
   if (loggedIn) await storage.writeToken(server.token!);
@@ -546,7 +596,6 @@ Future<void> setupServerDependencies(
     tokenStorage: storage,
     registerData: (getIt) => registerRemoteRepositories(getIt, server),
   );
-  addTearDown(getIt.reset);
 }
 
 void registerRemoteRepositories(GetIt getIt, FakeServer server) {
@@ -580,6 +629,9 @@ void registerRemoteRepositories(GetIt getIt, FakeServer server) {
     ..registerSingleton<VerificationRepository>(
       RemoteVerificationRepository(api),
     )
-    ..registerSingleton<ReportsRepository>(RemoteReportsRepository(api));
+    ..registerSingleton<ReportsRepository>(RemoteReportsRepository(api))
+    ..registerSingleton<NotificationsRepository>(
+      RemoteNotificationsRepository(api),
+    );
 }
 

@@ -82,12 +82,12 @@ void main() {
     ) async {
       final app = await _app(tester);
       await app.open('/order/o-1');
-      await app.tap(find.text('Выбрать мастера'));
+      await app.tap(find.text(ru.chooseSpecialist));
       await tester.pumpAndSettle();
 
-      await _doubleTap(tester, find.text('Назад'), gap: gap);
+      await _doubleTap(tester, find.text(ru.back), gap: gap);
       expect(app.location, '/order/o-1');
-      expect(find.text('Выбрать мастера'), findsOneWidget);
+      expect(find.text(ru.chooseSpecialist), findsOneWidget);
     });
   }
 
