@@ -16,6 +16,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/router/navigation.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/lost_photos.dart';
@@ -359,11 +360,20 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                           child: Column(
                             children: [
                               _stepIcon(context, i, state.step),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               WholeWordsText(
                                 stepTitles[i],
                                 textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.labelSmall,
+                                // Пройденный шаг отмечен так же, как текущий:
+                                // где человек сейчас, говорит подпись.
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: i == state.step
+                                          ? null
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
                               ),
                             ],
                           ),
@@ -377,6 +387,8 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                   child: MediaQuery.removePadding(
                     context: context,
                     removeTop: true,
+                    // Низ экрана занимает панель с кнопкой.
+                    removeBottom: true,
                     child: ScaffoldMessenger(
                       child: Scaffold(
                         key: _stepAreaKey,
@@ -396,41 +408,45 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                     ),
                   ),
                 ),
-                if (cramped) const SizedBox.shrink() else SafeArea(
-                  top: false,
-                  child: LiquidGlassSurface(
-                    sigma: LiquidGlassTokens.sigma(
-                      context,
-                      LiquidGlassTokens.blurMd,
-                    ),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(20),
-                    ),
-                    showShadow: false,
-                    padding: const EdgeInsets.all(16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        key: Key(
-                          state.step == 2
-                              ? 'publish_order_button'
-                              : 'next_step_button',
-                        ),
-                        onPressed: state.publishing || !catalogReady
-                            ? null
-                            : (state.step == 2 ? _publish : _next),
-                        // Публикация меняет содержимое кнопки — перекрёстным
-                        // затуханием, а не мгновенным скачком «текст → спиннер».
-                        child: AppStateSwitcher(
-                          child: state.publishing
-                              ? const BusyIndicator(key: ValueKey('publishing'))
-                              : Text(
-                                  state.step == 2
-                                      ? l10n.publishOrder
-                                      : l10n.next,
-                                  key: const ValueKey('idle'),
-                                ),
-                        ),
+                if (cramped) const SizedBox.shrink() else LiquidGlassSurface(
+                  sigma: LiquidGlassTokens.sigma(
+                    context,
+                    LiquidGlassTokens.blurMd,
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                  showShadow: false,
+                  // Панель доходит до края экрана, отступ под жесты — внутри:
+                  // иначе она висела над пустой полосой с прямыми углами снизу.
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    16,
+                    16,
+                    16 + LiquidGlassInsets.bottom(context),
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: Key(
+                        state.step == 2
+                            ? 'publish_order_button'
+                            : 'next_step_button',
+                      ),
+                      onPressed: state.publishing || !catalogReady
+                          ? null
+                          : (state.step == 2 ? _publish : _next),
+                      // Публикация меняет содержимое кнопки — перекрёстным
+                      // затуханием, а не мгновенным скачком «текст → спиннер».
+                      child: AppStateSwitcher(
+                        child: state.publishing
+                            ? const BusyIndicator(key: ValueKey('publishing'))
+                            : Text(
+                                state.step == 2
+                                    ? l10n.publishOrder
+                                    : l10n.next,
+                                key: const ValueKey('idle'),
+                              ),
                       ),
                     ),
                   ),
@@ -731,13 +747,23 @@ class _CategoryStep extends StatelessWidget {
         // Над списком, а не в нём: видно при любой прокрутке.
         _FieldError(field: OrderDraftField.category, state: state),
         Expanded(child: ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
         for (final category in categories)
-          ExpansionTile(
+          // Карточка, как в каталоге: на голом фоне услуги не отличались от
+          // ниш, а текст стоял правее полей следующих шагов.
+          Card(
+            semanticContainer: false,
+            child: ExpansionTile(
             key: Key('draft_category_${category.id}'),
+            shape: const Border(),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
             internalAddSemanticForOnTap: true,
-            title: WholeWordsText(category.nameFor(locale)),
+            title: WholeWordsText(
+              category.nameFor(locale),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             initiallyExpanded:
                 category.id == state.categoryId ||
                 category.children.any((c) => c.id == state.categoryId),
@@ -745,6 +771,7 @@ class _CategoryStep extends StatelessWidget {
               for (final sub in category.children)
                 ListTile(
                   key: Key('draft_subcategory_${sub.id}'),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                   onTap: () =>
                       context.read<OrderDraftCubit>().setCategory(sub.id),
                   // Выбор для TalkBack; цвета строки прежние.
@@ -761,6 +788,7 @@ class _CategoryStep extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
           ),
       ],
         )),
@@ -812,7 +840,7 @@ class _DetailsStep extends StatelessWidget {
           ),
           onChanged: (value) => cubit.updateDetails(title: value),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         TextField(
           key: const Key('order_description_field'),
           focusNode: focusNodes[OrderDraftField.description],
@@ -898,7 +926,7 @@ class _DetailsStep extends StatelessWidget {
           ],
         ),
         if (state.photos.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text(
             l10n.photoCompressed,
             style: Theme.of(context).textTheme.bodySmall,
@@ -934,6 +962,7 @@ class _PlaceStep extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
     final cubit = context.read<OrderDraftCubit>();
     final city = cities.where((c) => c.id == state.cityId).firstOrNull;
+    final scheme = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -951,8 +980,9 @@ class _PlaceStep extends StatelessWidget {
           ),
         ),
         _FieldError(field: OrderDraftField.city, state: state),
-        const SizedBox(height: 12),
-        if (city != null && city.districts.isNotEmpty)
+        // Отступ — вместе с полем: без района он удваивался.
+        if (city != null && city.districts.isNotEmpty) ...[
+          const SizedBox(height: 16),
           GlassPickerField<String?>(
             key: const Key('draft_district_dropdown'),
             label: l10n.filterDistrict,
@@ -963,11 +993,12 @@ class _PlaceStep extends StatelessWidget {
             ],
             onChanged: (value) => cubit.updatePlace(districtId: value),
           ),
+        ],
         KeyedSubtree(
           key: fieldKeys[OrderDraftField.district],
           child: _FieldError(field: OrderDraftField.district, state: state),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         TextField(
           key: const Key('order_address_field'),
           focusNode: focusNodes[OrderDraftField.address],
@@ -989,7 +1020,7 @@ class _PlaceStep extends StatelessWidget {
           ),
           onChanged: (value) => cubit.updatePlace(address: value),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Row(
           key: fieldKeys[OrderDraftField.date],
           children: [
@@ -997,11 +1028,26 @@ class _PlaceStep extends StatelessWidget {
               child: OutlinedButton.icon(
                 key: const Key('order_date_button'),
                 onPressed: onPickDate,
-                icon: const Icon(Icons.calendar_today_outlined),
+                // Среди полей формы — такое же поле, а не красная пилюля.
+                style: OutlinedButton.styleFrom(
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  backgroundColor: scheme.surfaceContainerLowest,
+                  foregroundColor: scheme.onSurface,
+                  side: BorderSide(
+                    color: AppTheme.fieldBorder(scheme.brightness),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: Theme.of(context).textTheme.bodyLarge,
+                ),
+                icon: const Icon(Icons.calendar_today_outlined, size: 20),
                 label: Text(
                   state.desiredDate == null
                       ? l10n.pickDate
                       : '${l10n.desiredDateLabel}: ${formatDate(state.desiredDate!, locale)}',
+                  textAlign: TextAlign.start,
                 ),
               ),
             ),
@@ -1015,7 +1061,7 @@ class _PlaceStep extends StatelessWidget {
           ],
         ),
         _FieldError(field: OrderDraftField.date, state: state),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SectionTitle(l10n.urgencyLabel),
         LiquidGlassSegmentedControl<Urgency>(
           key: const Key('urgency_selector'),
@@ -1029,7 +1075,7 @@ class _PlaceStep extends StatelessWidget {
           selected: state.urgency,
           onChanged: (urgency) => cubit.updatePlace(urgency: urgency),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 24),
         TextField(
           key: const Key('order_budget_field'),
           focusNode: focusNodes[OrderDraftField.budget],

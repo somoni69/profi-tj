@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/widgets/unread_dot.dart';
@@ -40,7 +41,7 @@ class NotificationCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -68,6 +69,10 @@ class NotificationCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item.title,
+                            maxLines: context.largeText ? null : 2,
+                            overflow: context.largeText
+                                ? null
+                                : TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: unread
                                   ? FontWeight.w700
@@ -77,12 +82,14 @@ class NotificationCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Padding(
-                          padding: const EdgeInsets.only(top: 3),
+                          padding: const EdgeInsets.only(top: 2),
                           child: Row(
                             spacing: 8,
                             children: [
-                              Text(time, style: theme.textTheme.bodySmall),
+                              // Точка слева: время у всех карточек стоит по
+                              // одному краю.
                               if (unread) const UnreadDot(),
+                              Text(time, style: theme.textTheme.bodySmall),
                             ],
                           ),
                         ),

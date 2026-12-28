@@ -35,8 +35,8 @@ class LiquidGlassSurface extends StatelessWidget {
     final solid = LiquidGlassTokens.reduceTransparency(context);
     // Слабый GPU: шторка, диалог и плавающие кнопки двигаются поверх экрана,
     // и blur пересчитывался бы каждый кадр. Без него заливка сплошная, иначе
-    // текст под панелью читается сквозь неё. Шапка на всю ширину сама просит
-    // sigma 0 и остаётся полупрозрачной.
+    // текст под панелью читается сквозь неё. Шапка и панель вкладок сами
+    // просят sigma 0 и сплошную заливку.
     final opaque =
         solid || (sigma > 0 && LiquidGlassQuality.reducedOf(context));
     final color = tint ?? LiquidGlassTokens.fill(scheme, solid: opaque);
@@ -65,7 +65,7 @@ class LiquidGlassSurface extends StatelessWidget {
       final rim = DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          gradient: LiquidGlassTokens.specularBorder(),
+          gradient: LiquidGlassTokens.specularBorder(scheme.brightness),
           boxShadow: showShadow && !opaque
               ? LiquidGlassTokens.depth(scheme.primary)
               : null,
@@ -100,10 +100,13 @@ class LiquidGlassSurface extends StatelessWidget {
           boxShadow: showShadow && !solid
               ? LiquidGlassTokens.depth(scheme.primary)
               : null,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: solid ? 0 : 0.65),
-            width: solid ? 0 : 1.2,
-          ),
+          // У панели на всю ширину рамка светилась по краям экрана.
+          border: solid || borderRadius == BorderRadius.zero
+              ? null
+              : Border.all(
+                  color: Colors.white.withValues(alpha: 0.65),
+                  width: 1.2,
+                ),
         ),
         child: frosted,
       ),

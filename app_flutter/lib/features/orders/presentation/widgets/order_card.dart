@@ -2,13 +2,11 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
-import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
+import 'card_parts.dart';
 
 /// Карточка заказа в ленте специалиста: бюджет, срочность, район.
 class OrderCardWidget extends StatelessWidget {
@@ -51,24 +49,8 @@ class OrderCardWidget extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: WholeWordsText(
-                        order.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    if (order.urgency == Urgency.urgent) ...[
-                      const SizedBox(width: 8),
-                      Icon(Icons.bolt, color: scheme.secondary, size: 22),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 6),
+                CardTitle(order.title),
+                const SizedBox(height: 4),
                 Text(
                   order.description,
                   maxLines: 2,
@@ -82,21 +64,23 @@ class OrderCardWidget extends StatelessWidget {
                   order.budget == null
                       ? l10n.budgetNegotiable
                       : l10n.budgetTjs(formatSomoni(order.budget!)),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 18,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  // Суммы нет — это не цена, и выделять её нечего.
+                  style: order.budget == null
+                      ? theme.textTheme.titleSmall
+                      : theme.textTheme.titleLarge?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    if (category.isNotEmpty) LabelChip(category),
-                    LabelChip(urgencyLabel(l10n, order.urgency)),
+                    if (category.isNotEmpty) OrderBadge(category),
+                    OrderBadge.urgency(context, order.urgency),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 // Wrap: с крупным шрифтом дата уходит вниз, а не сжимает город.
                 SizedBox(
                   width: double.infinity,
@@ -133,7 +117,7 @@ class OrderCardWidget extends StatelessWidget {
                   ),
                 ),
                 if (trailing != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   trailing!,
                 ],
               ],

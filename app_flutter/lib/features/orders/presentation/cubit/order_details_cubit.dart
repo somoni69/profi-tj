@@ -204,7 +204,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       emit(
         state.copyWith(
           loadingMoreBids: false,
-          bids: [...state.bids, ...page.items],
+          bids: _withoutRepeats([...state.bids, ...page.items]),
           bidsHasMore: page.hasMore,
           bidsPage: page.currentPage,
         ),
@@ -214,6 +214,70 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     } on Failure catch (failure) {
       if (isClosed) return;
       emit(state.copyWith(loadingMoreBids: false, actionError: failure));
+    }
+  }
+
+  /// Новый отклик сдвигает страницы, и следующая повторяет уже показанное.
+  static List<Bid> _withoutRepeats(List<Bid> bids) {
+    final seen = <String>{};
+    return [
+      for (final bid in bids)
+        if (seen.add(bid.id)) bid,
+    ];
+  }
+
+  bool _refreshingQuietly = false;
+
+  /// Подтянуть новые отклики, пока человек смотрит на экран: без скелетона,
+  /// сообщений об ошибке и потери догруженных страниц. Началось любое действие
+  /// или загрузка — ответ уже устарел и отбрасывается, спросим в другой раз.
+  Future<void> refreshQuietly() async {
+    final before = state;
+    if (_refreshingQuietly ||
+        before.loading ||
+        before.busy ||
+        before.loadingMoreBids ||
+        before.order?.status != OrderStatus.published) {
+      return;
+    }
+    _refreshingQuietly = true;
+    try {
+      final order = await _repository.byId(orderId);
+      final loaded = <Bid>[];
+      var page = 0;
+      var hasMore = true;
+      while (hasMore && page < before.bidsPage) {
+        page++;
+        final next = await _repository.bidsForOrder(orderId, page: page);
+        loaded.addAll(next.items);
+        hasMore = next.hasMore;
+      }
+      if (isClosed || !identical(state, before)) return;
+      final known = {for (final bid in before.bids) bid.id: bid};
+      emit(
+        before.copyWith(
+          order: order,
+          bids: _withoutRepeats([
+            for (final bid in loaded)
+              // Отметка просмотра могла ещё не дойти до сервера: статус на
+              // экране не откатываем.
+              if (bid.status == BidStatus.sent &&
+                  known[bid.id]?.status == BidStatus.viewedByClient)
+                known[bid.id]!
+              else
+                bid,
+            // Новые вытеснили последние показанные на следующую страницу.
+            if (hasMore) ...before.bids,
+          ]),
+          bidsHasMore: hasMore,
+          bidsPage: page,
+        ),
+      );
+      await _markBidsViewed();
+    } catch (_) {
+      // Человек об обновлении не просил: экран остаётся прежним.
+    } finally {
+      _refreshingQuietly = false;
     }
   }
 

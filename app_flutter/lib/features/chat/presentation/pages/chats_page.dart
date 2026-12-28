@@ -10,13 +10,13 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../notifications/presentation/cubit/unread_cubit.dart';
 import '../../../notifications/presentation/widgets/unread_selector.dart';
 import '../../domain/chat_repository.dart';
 import '../../domain/entities.dart';
+import '../chat_dates.dart';
 import '../cubit/chat_list_cubit.dart';
 
 /// Текст превью треда в списке чатов. Фото без подписи бэкенд помечает
@@ -199,7 +199,7 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
         itemBuilder: (context, index) {
           if (index == state.threads.length) {
             return Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: OutlinedButton(
                 key: const Key('chats_load_more'),
                 onPressed: state.loadingMore
@@ -213,48 +213,70 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
           }
           final thread = state.threads[index];
           final largeText = context.largeText;
-          final date = thread.lastMessageAt == null
+          final text = Theme.of(context).textTheme;
+          final at = thread.lastMessageAt;
+          final isUnread = thread.unreadCount > 0;
+          final date = at == null
               ? null
               : Text(
-                  formatDate(thread.lastMessageAt!, locale),
-                  style: Theme.of(context).textTheme.bodySmall,
+                  // Дата с годом занимала треть строки, имя обрезалось.
+                  sameChatDay(at, DateTime.now())
+                      ? chatTime(at)
+                      : chatDay(at, l10n, locale),
+                  style: text.bodySmall,
                 );
-          final unread = thread.unreadCount == 0
+          final unread = !isUnread
               ? null
               : Container(
-                  margin: const EdgeInsets.only(top: 4),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: scheme.primary,
+                    // Графит, как у остальных счётчиков: красный — для действия.
+                    color: scheme.onSurface,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     thread.unreadCount > 99 ? '99+' : '${thread.unreadCount}',
                     semanticsLabel: l10n.unreadCount(thread.unreadCount),
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: scheme.onPrimary),
+                    style: text.labelSmall?.copyWith(color: scheme.surface),
                   ),
                 );
+          final nameStyle = text.titleMedium?.copyWith(
+            fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500,
+          );
           final preview = Text(
             chatThreadPreview(thread, l10n),
             maxLines: largeText ? 2 : 1,
             overflow: TextOverflow.ellipsis,
+            style: isUnread
+                ? text.bodySmall?.copyWith(color: scheme.onSurface)
+                : null,
           );
           return ListTile(
             key: Key('chat_thread_${thread.id}'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             leading: AppAvatar(
               name: thread.interlocutorName,
               url: thread.interlocutorAvatarUrl,
             ),
+            // Дата — в строке имени, счётчик — в строке сообщения: справа они
+            // стояли по центру и прыгали по высоте от строки к строке.
             title: largeText
-                ? WholeWordsText(thread.interlocutorName)
-                : Text(
-                    thread.interlocutorName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ? WholeWordsText(thread.interlocutorName, style: nameStyle)
+                : Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          thread.interlocutorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        ),
+                      ),
+                      if (date != null) ...[const SizedBox(width: 8), date],
+                    ],
                   ),
             // Крупный шрифт: дата справа оставляла имени три буквы в строке.
             subtitle: largeText
@@ -269,13 +291,11 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
                       ),
                     ],
                   )
-                : preview,
-            trailing: largeText
-                ? null
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [?date, ?unread],
+                : Row(
+                    children: [
+                      Expanded(child: preview),
+                      if (unread != null) ...[const SizedBox(width: 8), unread],
+                    ],
                   ),
             // Вернулись из чата — список снова виден и обновится сам.
             onTap: () => context.push(

@@ -37,7 +37,11 @@ class SettingsPage extends StatelessWidget {
         bloc: settings,
         builder: (context, state) {
           return ListView(
-            padding: LiquidGlassInsets.content(context),
+            // Сверху отступ уже есть у заголовка раздела.
+            padding: LiquidGlassInsets.content(
+              context,
+              base: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
             children: [
               SectionTitle(l10n.languageSetting),
               LiquidGlassSegmentedControl<String>(
@@ -76,12 +80,15 @@ class SettingsPage extends StatelessWidget {
                 onChanged: settings.setThemeMode,
               ),
               const SizedBox(height: 16),
-              ListTile(
-                key: const Key('privacy_policy_tile'),
-                leading: const Icon(Icons.privacy_tip_outlined),
-                title: WholeWordsText(l10n.privacyPolicy),
-                trailing: const Icon(Icons.open_in_new),
-                onTap: () => openPrivacyPolicy(context),
+              Card(
+                semanticContainer: false,
+                child: ListTile(
+                  key: const Key('privacy_policy_tile'),
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: WholeWordsText(l10n.privacyPolicy),
+                  trailing: const Icon(Icons.open_in_new),
+                  onTap: () => openPrivacyPolicy(context),
+                ),
               ),
               const SizedBox(height: 16),
               BlocBuilder<AuthCubit, AuthState>(

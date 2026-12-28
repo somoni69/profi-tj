@@ -219,12 +219,12 @@ class _BidSheetViewState extends State<_BidSheetView> {
                                   : l10n.bidCostUnknown,
                             ),
                             if (cubit.leadPriceKnown) ...[
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
                                 l10n.bidRefundNotice,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
                                 l10n.bonusFirstNotice,
                                 style: Theme.of(context).textTheme.bodySmall,
@@ -232,7 +232,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
                             ],
                             // Вторая плата — до отклика, а не сюрпризом после.
                             if (cubit.order.categoryContactOpenPrice > 0) ...[
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
                                 l10n.contactOpenCostNotice(
                                   formatSomoni(

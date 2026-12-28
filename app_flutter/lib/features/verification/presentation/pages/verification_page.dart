@@ -151,7 +151,7 @@ class _VerificationViewState extends State<_VerificationView> {
       padding: LiquidGlassInsets.content(context),
       children: [
         _BadgeCard(socials: socials),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Text(
           socials.verified
               ? l10n.verificationHintApproved
@@ -161,8 +161,11 @@ class _VerificationViewState extends State<_VerificationView> {
               : l10n.verificationRevokedHint,
         ),
         const SizedBox(height: 8),
-        Text(l10n.verificationPrivacy),
-        const SizedBox(height: 20),
+        Text(
+          l10n.verificationPrivacy,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 24),
         _field(
           state,
           field: 'instagram',
@@ -170,7 +173,7 @@ class _VerificationViewState extends State<_VerificationView> {
           controller: _instagram,
           error: state.linkMissing ? l10n.socialsRequired : null,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         _field(
           state,
           field: 'telegram',
@@ -255,8 +258,9 @@ class _BadgeCard extends StatelessWidget {
         : (
             Icons.verified_user_outlined,
             l10n.verificationOff,
-            scheme.primaryContainer,
-            scheme.onPrimaryContainer,
+            // Знака просто ещё нет: красная плашка читалась как отказ.
+            scheme.surfaceContainerHigh,
+            scheme.onSurface,
           );
     return Container(
       key: const Key('verification_status_card'),
@@ -266,6 +270,9 @@ class _BadgeCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
+        crossAxisAlignment: reason == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
           Icon(icon, color: foreground),
           const SizedBox(width: 12),
@@ -275,8 +282,7 @@ class _BadgeCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: foreground,
                   ),
                 ),

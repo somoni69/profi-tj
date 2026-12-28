@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
@@ -11,7 +13,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/labels.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/widgets/common_widgets.dart';
@@ -26,6 +28,7 @@ import '../cubit/order_details_cubit.dart';
 import '../master_bids_session.dart';
 import '../widgets/bid_card.dart';
 import '../widgets/bid_sheet.dart';
+import '../widgets/card_parts.dart';
 import '../../../../core/widgets/photo_viewer.dart';
 
 /// Детали заказа: описание, фото, отклики (клиент), действия по статусу.
@@ -58,8 +61,58 @@ class _OrderDetailsView extends StatefulWidget {
   State<_OrderDetailsView> createState() => _OrderDetailsViewState();
 }
 
-class _OrderDetailsViewState extends State<_OrderDetailsView> {
+class _OrderDetailsViewState extends State<_OrderDetailsView>
+    with WidgetsBindingObserver {
   String get orderId => widget.orderId;
+
+  /// Клиент ждёт отклики на этом экране, а пуш мог не дойти: спрашиваем сами.
+  static const _refreshInterval = Duration(seconds: 30);
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _startRefreshing();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (state != AppLifecycleState.resumed) {
+      // В фоне не спрашиваем: батарея и трафик.
+      _refreshTimer?.cancel();
+      return;
+    }
+    _refreshQuietly();
+    _startRefreshing();
+  }
+
+  void _startRefreshing() {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer.periodic(
+      _refreshInterval,
+      (_) => _refreshQuietly(),
+    );
+  }
+
+  /// Только владельцу и только пока экран сверху: под диалогом или чатом
+  /// список менялся бы за спиной. Остальные условия проверяет кубит.
+  void _refreshQuietly() {
+    if (!mounted || SessionGate.expiredOf(context)) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final cubit = context.read<OrderDetailsCubit>();
+    final user = getIt<AuthCubit>().state.user;
+    if (user == null || cubit.state.order?.clientId != user.id) return;
+    unawaited(cubit.refreshQuietly());
+  }
 
   /// Чат уже открывается: второй тап открыл бы его дважды.
   bool _openingChat = false;
@@ -374,10 +427,10 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                         ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 12),
                                 Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
+                                  spacing: 8,
+                                  runSpacing: 8,
                                   children: [
                                     // Смена статуса заказа: старый статус уходит, новый появляется.
                                     AnimatedSwitcher(
@@ -392,54 +445,52 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                         alignment: Alignment.centerLeft,
                                         children: [...previous, ?current],
                                       ),
-                                      child: LabelChip(
-                                        orderStatusLabel(l10n, order.status),
+                                      child: OrderBadge.order(
+                                        context,
+                                        order.status,
                                         key: ValueKey(order.status),
                                       ),
                                     ),
-                                    LabelChip(urgencyLabel(l10n, order.urgency)),
-                                    if (order.budget != null)
-                                      LabelChip(
-                                        l10n.budgetTjs(
-                                          formatSomoni(order.budget!),
-                                        ),
-                                      ),
+                                    OrderBadge.urgency(context, order.urgency),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
-                                Text(order.description),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 16),
+                                if (order.budget != null) ...[
+                                  Text(
+                                    l10n.budgetTjs(formatSomoni(order.budget!)),
+                                    style: Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                                Text(
+                                  order.description,
+                                  style: Theme.of(context).textTheme.bodyLarge,
+                                ),
+                                const SizedBox(height: 8),
                                 // Адрес необязателен, а город есть всегда:
                                 // мастеру важно, куда ехать, до платного
                                 // отклика.
                                 if (address.isNotEmpty || area.isNotEmpty)
-                                  ListTile(
+                                  _InfoRow(
                                     key: const Key('order_location'),
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.location_on_outlined),
-                                    title: Text(
-                                      address.isNotEmpty ? address : area,
-                                    ),
-                                    subtitle:
-                                        address.isNotEmpty && area.isNotEmpty
-                                        ? Text(area)
+                                    icon: Icons.location_on_outlined,
+                                    text: address.isNotEmpty ? address : area,
+                                    note: address.isNotEmpty && area.isNotEmpty
+                                        ? area
                                         : null,
                                   ),
                                 if (order.desiredDate != null)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.calendar_today_outlined),
-                                    title: Text(
-                                      '${l10n.desiredDateLabel}: '
-                                      '${formatDate(order.desiredDate!, locale)}',
-                                    ),
+                                  _InfoRow(
+                                    icon: Icons.calendar_today_outlined,
+                                    text:
+                                        '${l10n.desiredDateLabel}: '
+                                        '${formatDate(order.desiredDate!, locale)}',
                                   ),
                                 if (!isOwner)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.person_outline),
-                                    title: Text(
-                                      l10n.ordersFeedCardClient(order.clientName),
+                                  _InfoRow(
+                                    icon: Icons.person_outline,
+                                    text: l10n.ordersFeedCardClient(
+                                      order.clientName,
                                     ),
                                   ),
                                 if (order.attachments.isNotEmpty) ...[
@@ -474,7 +525,10 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                     ),
                                   ),
                                 ],
-                                if (isOwner) SectionTitle(l10n.orderBidsTitle),
+                                if (isOwner) ...[
+                                  const SizedBox(height: 8),
+                                  SectionTitle(l10n.orderBidsTitle),
+                                ],
                               ]),
                             ),
                             if (isOwner && state.bids.isNotEmpty)
@@ -523,8 +577,14 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                       order.status == OrderStatus.published
                                           ? l10n.noBidsYet
                                           : l10n.noBidsClosed,
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
                                     ),
                                   if (state.bidsHasMore)
                                     Padding(
@@ -544,7 +604,7 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                   const SizedBox(height: 16),
                                   if (order.status == OrderStatus.inProgress)
                                     Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.only(bottom: 12),
                                       child: FilledButton.icon(
                                         key: const Key('complete_order_button'),
                                         onPressed: state.busy
@@ -566,10 +626,6 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor:
                                             Theme.of(context).colorScheme.error,
-                                        side: BorderSide(
-                                          color:
-                                              Theme.of(context).colorScheme.error,
-                                        ),
                                       ),
                                       icon: const Icon(Icons.cancel_outlined),
                                       label: Text(l10n.cancelOrder),
@@ -624,7 +680,8 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
                                           key: const Key('call_client_button'),
                                           // В Row ширина «на весь экран» из темы
                                           // бесконечна, и экран ломался.
-                                          style: FilledButton.styleFrom(
+                                          style: softActionStyle(
+                                            context,
                                             minimumSize: const Size(0, 48),
                                           ),
                                           onPressed: () =>
@@ -653,6 +710,43 @@ class _OrderDetailsViewState extends State<_OrderDetailsView> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Строка сведений о заказе: значок и текст по одной линии. Штатная строка
+/// списка занимала 56 по высоте, и три подряд разваливали экран.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({super.key, required this.icon, required this.text, this.note});
+
+  final IconData icon;
+  final String text;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 24, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(text, style: theme.textTheme.bodyLarge),
+                  if (note != null)
+                    Text(note!, style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -904,6 +998,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 ),
             ],
           ),
+          const SizedBox(height: 8),
           TextField(
             key: const Key('review_comment_field'),
             controller: _commentController,

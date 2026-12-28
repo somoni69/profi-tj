@@ -57,6 +57,16 @@ class _GlassDialog extends StatelessWidget {
   /// боку, клавиатура оставляет окну узкую полосу, и его прокручивают.
   static const double _minHeight = 208;
 
+  /// Главная кнопка занимает всю ширину окна, и «Отмена» над ней висела в
+  /// правом углу. Во всю ширину обе стоят ровно друг под другом.
+  static ThemeData _dialogTheme(ThemeData theme) => theme.copyWith(
+    textButtonTheme: TextButtonThemeData(
+      style: (theme.textButtonTheme.style ?? const ButtonStyle()).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+      ),
+    ),
+  );
+
   /// Поле подводит себя к клавиатуре по её последнему кадру, а панель сжимается
   /// чуть дольше: на невысоком экране от поля оставалась полоска.
   static void _revealFocusedField() => FocusManager
@@ -77,7 +87,10 @@ class _GlassDialog extends StatelessWidget {
         child: MediaQuery.removeViewInsets(
           context: context,
           removeBottom: true,
-          child: Builder(builder: builder),
+          child: Theme(
+            data: _dialogTheme(Theme.of(context)),
+            child: Builder(builder: builder),
+          ),
         ),
       ),
     );

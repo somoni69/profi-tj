@@ -130,7 +130,10 @@ class _SpecialistViewState extends State<_SpecialistView> {
         builder: (context, state) {
           if (state.loading) {
             return const AppStateSwitcher(
-              child: LoadingView(key: ValueKey('specialist-loading')),
+              child: LoadingView(
+                key: ValueKey('specialist-loading'),
+                shape: SkeletonShape.details,
+              ),
             );
           }
           if (state.error != null) {
@@ -181,9 +184,15 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Wrap(
+                // Чип оставляет вокруг себя место под нажатие (48), а здесь он
+                // не нажимается: между рядами зияла пустота.
+                Theme(
+                  data: Theme.of(context).copyWith(
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (card.isVerifiedPassport) const PassportBadge(),
@@ -206,6 +215,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                     LabelChip(l10n.experienceYears(card.experienceYears)),
                     LabelChip(l10n.completedOrders(card.completedOrdersCount)),
                   ],
+                  ),
                 ),
                 if (card.bio.trim().isNotEmpty) ...[
                   SectionTitle(l10n.aboutSpecialist),
@@ -216,8 +226,11 @@ class _SpecialistViewState extends State<_SpecialistView> {
                   future: _categories,
                   builder: (context, snapshot) {
                     final flat = flattenCategories(snapshot.data ?? const []);
-                    // Крупный шрифт: цена справа рвала название услуги.
-                    final largeText = context.largeText;
+                    // Крупный шрифт или узкий экран: цена справа рвала
+                    // название услуги.
+                    final priceBelow =
+                        context.largeText ||
+                        MediaQuery.sizeOf(context).width < 360;
                     return Column(
                       children: [
                         for (final service in card.services)
@@ -233,19 +246,24 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                   '…',
                             ),
                             subtitle: Text(
-                              largeText
+                              priceBelow
                                   ? '${l10n.priceFrom(formatSomoni(service.priceFrom))}'
                                         ' ${priceUnitLabel(l10n, service.priceUnit)}'
                                   : priceUnitLabel(l10n, service.priceUnit),
                             ),
-                            trailing: largeText
+                            // Без своего стиля ListTile рисует цену мелкой
+                            // серой подписью (11).
+                            trailing: priceBelow
                                 ? null
                                 : Text(
-                              l10n.priceFrom(formatSomoni(service.priceFrom)),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                                    l10n.priceFrom(
+                                      formatSomoni(service.priceFrom),
+                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
                           ),
                       ],
                     );
@@ -294,7 +312,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
                               final review = state.visibleReviews()[index];
                               return Card(
                                 child: Padding(
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.all(16),
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -312,6 +330,9 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                             semanticsLabel: l10n.ratingLabel(
                                               '${review.rating}',
                                             ),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                           const SizedBox(width: 12),
                                           Expanded(child: Text(
@@ -325,10 +346,10 @@ class _SpecialistViewState extends State<_SpecialistView> {
                                         ],
                                       ),
                                       if (review.comment != null) ...[
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 8),
                                         Text(review.comment!),
                                       ],
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 8),
                                       Text(
                                         formatDate(review.createdAt, locale),
                                         style: Theme.of(context)

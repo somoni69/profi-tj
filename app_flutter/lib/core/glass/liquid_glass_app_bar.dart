@@ -29,6 +29,7 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final top = MediaQuery.paddingOf(context).top;
+    final reduced = LiquidGlassQuality.reducedOf(context);
     final leadingWidget =
         leading ??
         (automaticallyImplyLeading &&
@@ -48,16 +49,29 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
         height: preferredSize.height + top,
         child: LiquidGlassSurface(
           // На слабых GPU AppBar не blur-ит скролл под собой — только заливка.
-          sigma: LiquidGlassQuality.reducedOf(context)
-              ? 0
-              : LiquidGlassTokens.blurLg,
+          // Как панель вкладок, она сплошная: сквозь прежнюю, полупрозрачную,
+          // строки списка читались под заголовком.
+          sigma: reduced ? 0 : LiquidGlassTokens.blurLg,
+          tint: reduced ? LiquidGlassTokens.fill(scheme, solid: true) : null,
           borderRadius: BorderRadius.zero,
           showShadow: false,
           specular: false,
-          child: Padding(
+          child: Container(
             padding: EdgeInsets.only(top: top),
+            // Белая карточка под белой шапкой сливалась с ней.
+            foregroundDecoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            ),
             child: NavigationToolbar(
-              leading: leadingWidget,
+              // Слот 56, как у штатного AppBar: стрелка стоит по краю
+              // содержимого (16), а нажатие — круг, а не вытянутый овал.
+              leading: leadingWidget == null
+                  ? null
+                  : SizedBox(
+                      width: kToolbarHeight,
+                      child: Center(child: leadingWidget),
+                    ),
+              middleSpacing: leadingWidget == null ? 16 : 8,
               middle: IconTheme(
                 data: IconThemeData(color: scheme.onSurface),
                 child: DefaultTextStyle(

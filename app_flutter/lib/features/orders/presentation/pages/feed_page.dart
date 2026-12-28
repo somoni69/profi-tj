@@ -21,6 +21,7 @@ import '../../domain/orders_repository.dart';
 import '../cubit/feed_cubit.dart';
 import '../master_bids_session.dart';
 import '../widgets/bid_sheet.dart';
+import '../widgets/card_parts.dart';
 import '../widgets/order_card.dart';
 import '../widgets/refresh_on_return.dart';
 
@@ -132,7 +133,7 @@ class _FeedView extends StatelessWidget {
                         ),
                       ),
                       if (state.districts.isNotEmpty) ...[
-                        const SizedBox(width: 8, height: 12),
+                        const SizedBox(width: 12, height: 12),
                         Expanded(
                           flex: stacked ? 0 : 1,
                           child: GlassPickerField<String?>(
@@ -311,6 +312,7 @@ class _RespondAction extends StatelessWidget {
             )
           : FilledButton(
               key: Key('respond_order_${order.id}'),
+              style: softActionStyle(context),
               onPressed: () => BidSheet.show(context, order),
               child: Text(
                 order.categoryLeadPrice > 0

@@ -17,12 +17,13 @@ import '../../../../core/motion/app_motion.dart';
 import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/image_picker_service.dart';
 import '../../../../core/utils/lost_photos.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../../core/utils/secure_screen.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../notifications/presentation/widgets/unread_selector.dart';
 import '../../domain/chat_repository.dart';
+import '../../domain/entities.dart';
+import '../chat_dates.dart';
 import '../chat_drafts.dart';
 import '../cubit/chat_cubit.dart';
 import '../widgets/photo_status_bar.dart';
@@ -464,114 +465,195 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             ),
           );
         }
-        final message = state.messages[olderHeader ? index - 1 : index];
-        final mine = message.senderId == cubit.currentUserId;
-        final attachmentUrl = message.attachmentUrl;
-        final scheme = Theme.of(context).colorScheme;
-        final bubble = Align(
-          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-          // Чьё сообщение, видно по стороне и цвету — TalkBack говорит это.
-          child: Semantics(
-            container: true,
-            label: mine ? context.l10n.chatMine : widget.title,
-            child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-            ),
-            decoration: BoxDecoration(
-              color: mine ? scheme.primary : scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(16),
-                topRight: const Radius.circular(16),
-                bottomLeft: Radius.circular(mine ? 16 : 4),
-                bottomRight: Radius.circular(mine ? 4 : 16),
+        final position = olderHeader ? index - 1 : index;
+        final messages = state.messages;
+        final message = messages[position];
+        final previous = position == 0 ? null : messages[position - 1];
+        final next = position + 1 == messages.length
+            ? null
+            : messages[position + 1];
+        final bubble = _bubble(
+          context,
+          message,
+          mine: message.senderId == cubit.currentUserId,
+          // «Хвостик» — у последнего сообщения подряд.
+          tail: next == null || !_joined(message, next),
+        );
+        // Новое сообщение вырастает из своего угла: своё — справа снизу, ответ
+        // собеседника — слева.
+        final shown = _enteringIds.contains(message.id)
+            ? _MessageEnter(
+                key: ValueKey('enter_${message.id}'),
+                mine: message.senderId == cubit.currentUserId,
+                onEnd: () => _finishEnter(message.id),
+                child: bubble,
+              )
+            : bubble;
+        if (previous == null ||
+            !sameChatDay(previous.createdAt, message.createdAt)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  top: previous == null ? 0 : 24,
+                  bottom: 12,
+                ),
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    chatDay(message.createdAt, context.l10n, locale),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               ),
+              shown,
+            ],
+          );
+        }
+        return Padding(
+          padding: EdgeInsets.only(top: _joined(previous, message) ? 4 : 12),
+          child: shown,
+        );
+      },
+    );
+  }
+
+  /// Сообщения одного человека подряд стоят плотнее и читаются одной репликой.
+  static bool _joined(ChatMessage a, ChatMessage b) =>
+      a.senderId == b.senderId &&
+      sameChatDay(a.createdAt, b.createdAt) &&
+      b.createdAt.difference(a.createdAt).inMinutes < 5;
+
+  static const double _photoWidth = 200;
+
+  Widget _bubble(
+    BuildContext context,
+    ChatMessage message, {
+    required bool mine,
+    required bool tail,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final attachmentUrl = message.attachmentUrl;
+    final hasPhoto = attachmentUrl != null && attachmentUrl.isNotEmpty;
+    final body = Text(
+      message.body,
+      style: TextStyle(color: mine ? scheme.onPrimary : scheme.onSurface),
+    );
+    final time = Text(
+      chatTime(message.createdAt),
+      textAlign: TextAlign.end,
+      style: theme.textTheme.labelSmall?.copyWith(
+        fontWeight: FontWeight.w500,
+        color: mine
+            ? scheme.onPrimary.withValues(alpha: 0.85)
+            : scheme.onSurfaceVariant,
+      ),
+    );
+    Widget photoStub(Widget child) => Container(
+      width: _photoWidth,
+      height: 140,
+      color: scheme.surfaceContainerHighest,
+      child: Center(child: child),
+    );
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      // Чьё сообщение, видно по стороне и цвету — TalkBack говорит это.
+      child: Semantics(
+        container: true,
+        label: mine ? context.l10n.chatMine : widget.title,
+        child: Container(
+          padding: hasPhoto
+              ? const EdgeInsets.all(4)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.75,
+          ),
+          decoration: BoxDecoration(
+            // Как у карточек: серый пузырь сливался с серым фоном экрана.
+            color: mine ? scheme.primary : scheme.surfaceContainerLowest,
+            border: mine ? null : Border.all(color: scheme.outlineVariant),
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(!mine && tail ? 4 : 16),
+              bottomRight: Radius.circular(mine && tail ? 4 : 16),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (attachmentUrl != null && attachmentUrl.isNotEmpty) ...[
-                  Align(
-                    alignment: mine
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Semantics(
-                      button: true,
-                      image: true,
-                      label: context.l10n.photoMessage,
-                      child: GestureDetector(
-                        onTap: () => PhotoViewer.open(context, [attachmentUrl]),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: CachedNetworkImage(
-                            imageUrl: attachmentUrl,
-                            width: 200,
-                            fit: BoxFit.cover,
-                            // Под ширину показа: на экране 2x это 400 px, а не
-                            // 480, на треть меньше памяти на снимок.
-                            memCacheWidth: math.min(
-                              480,
-                              (200 * MediaQuery.devicePixelRatioOf(context))
-                                  .ceil(),
-                            ),
-                            placeholder: (context, url) => Container(
-                              width: 200,
-                              height: 140,
-                              color: scheme.surfaceContainerHighest,
-                              child: const Center(
-                                child: BusyIndicator(size: 18),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) => Container(
-                              width: 200,
-                              height: 140,
-                              color: scheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                color: scheme.onSurfaceVariant,
+          ),
+          child: hasPhoto
+              ? SizedBox(
+                  width: _photoWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(
+                        button: true,
+                        image: true,
+                        label: context.l10n.photoMessage,
+                        child: GestureDetector(
+                          onTap: () =>
+                              PhotoViewer.open(context, [attachmentUrl]),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            // Длинный скриншот не занимает весь экран: целиком
+                            // он открывается по нажатию.
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 280),
+                              child: CachedNetworkImage(
+                                imageUrl: attachmentUrl,
+                                width: _photoWidth,
+                                fit: BoxFit.cover,
+                                // Под ширину показа: на экране 2x это 400 px, а
+                                // не 480, на треть меньше памяти на снимок.
+                                memCacheWidth: math.min(
+                                  480,
+                                  (_photoWidth *
+                                          MediaQuery.devicePixelRatioOf(
+                                            context,
+                                          ))
+                                      .ceil(),
+                                ),
+                                placeholder: (context, url) =>
+                                    photoStub(const BusyIndicator(size: 18)),
+                                errorWidget: (context, url, error) => photoStub(
+                                  Icon(
+                                    Icons.broken_image_outlined,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      if (message.body.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: body,
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+                        child: time,
+                      ),
+                    ],
                   ),
-                  if (message.body.isNotEmpty) const SizedBox(height: 6),
-                ],
-                if (message.body.isNotEmpty)
-                  Text(
-                    message.body,
-                    style: TextStyle(
-                      color: mine ? scheme.onPrimary : scheme.onSurface,
-                    ),
-                  ),
-                const SizedBox(height: 2),
-                Text(
-                  formatDateTime(message.createdAt, locale),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: mine
-                        ? scheme.onPrimary.withValues(alpha: 0.85)
-                        : scheme.onSurfaceVariant,
-                  ),
+                )
+              // Короткое сообщение и время — в одной строке, длинное — время
+              // под текстом справа.
+              : Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [if (message.body.isNotEmpty) body, time],
                 ),
-              ],
-            ),
-          ),
-          ),
-        );
-        // Новое сообщение вырастает из своего угла: своё — справа снизу, ответ
-        // собеседника — слева.
-        if (!_enteringIds.contains(message.id)) return bubble;
-        return _MessageEnter(
-          key: ValueKey('enter_${message.id}'),
-          mine: mine,
-          onEnd: () => _finishEnter(message.id),
-          child: bubble,
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -591,8 +673,9 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
             child: Builder(
               builder: (context) => Column(
                 children: [
-                  // Отступ под стеклянную шапку.
-                  SizedBox(height: 8 + LiquidGlassInsets.top(context)),
+                  // Отступ под стеклянную шапку: сообщения уходят ровно под её
+                  // край, а не обрываются чуть ниже.
+                  SizedBox(height: LiquidGlassInsets.top(context)),
                   Expanded(
                     child: NotificationListener<Notification>(
                     onNotification: _onListMetrics,
@@ -630,26 +713,33 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                         },
                         builder: (context, state) {
                           // Смена состояния (спиннер → переписка) — плавным затуханием.
-                          return AppStateSwitcher(
-                            child: state.loading
-                                ? const LoadingView(
-                                    key: ValueKey('chat-loading'),
-                                    shape: SkeletonShape.messages,
-                                  )
-                                : state.messages.isEmpty &&
-                                      state.loadError != null
-                                ? ErrorView(
-                                    key: const ValueKey('chat-error'),
-                                    failure: state.loadError!,
-                                    onRetry: cubit.load,
-                                  )
-                                : state.messages.isEmpty
-                                ? EmptyView(
-                                    key: const ValueKey('chat-empty'),
-                                    message: l10n.chatEmpty,
-                                    icon: Icons.chat_bubble_outline,
-                                  )
-                                : _messagesList(context, state, cubit, locale),
+                          // Пустой чат и ошибка стоят над полем ввода: с
+                          // клавиатурой оно закрывало текст и «Повторить».
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: state.messages.isEmpty ? _inputHeight : 0,
+                            ),
+                            child: AppStateSwitcher(
+                              child: state.loading
+                                  ? const LoadingView(
+                                      key: ValueKey('chat-loading'),
+                                      shape: SkeletonShape.messages,
+                                    )
+                                  : state.messages.isEmpty &&
+                                        state.loadError != null
+                                  ? ErrorView(
+                                      key: const ValueKey('chat-error'),
+                                      failure: state.loadError!,
+                                      onRetry: cubit.load,
+                                    )
+                                  : state.messages.isEmpty
+                                  ? EmptyView(
+                                      key: const ValueKey('chat-empty'),
+                                      message: l10n.chatEmpty,
+                                      icon: Icons.chat_bubble_outline,
+                                    )
+                                  : _messagesList(context, state, cubit, locale),
+                            ),
                           );
                         },
                       ),
@@ -662,8 +752,8 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
           ),
           // Стеклянная панель ввода поверх переписки.
           Positioned(
-            left: 12,
-            right: 12,
+            left: 16,
+            right: 16,
             bottom: 0,
             child: NotificationListener<SizeChangedLayoutNotification>(
               onNotification: (_) {
@@ -698,9 +788,6 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
-                                child: Semantics(
-                                container: true,
-                                sortKey: const OrdinalSortKey(0),
                                 child: LiquidGlassSurface(
                                   // Заливка сплошная и рисует её сама капсула:
                                   // фон поля стоял в ней серым прямоугольником.
@@ -710,50 +797,65 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                                     Theme.of(context).colorScheme,
                                     solid: true,
                                   ),
-                                  borderRadius: BorderRadius.circular(24),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
+                                  borderRadius: BorderRadius.circular(28),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    4,
+                                    4,
+                                    4,
                                   ),
-                                  child: TextField(
-                                    key: const Key('chat_input_field'),
-                                    controller: _controller,
-                                    maxLength: 2000,
-                                    maxLines: 3,
-                                    minLines: 1,
-                                    decoration: InputDecoration(
-                                      hintText: l10n.messageHint,
-                                      hintMaxLines: 1,
-                                      counterText: '',
-                                      filled: false,
-                                      // Рамку рисует стекло вокруг: вторая
-                                      // внутри съедала ширину поля.
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 12,
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Semantics(
+                                          container: true,
+                                          sortKey: const OrdinalSortKey(0),
+                                          child: TextField(
+                                            key: const Key('chat_input_field'),
+                                            controller: _controller,
+                                            maxLength: 2000,
+                                            maxLines: 3,
+                                            minLines: 1,
+                                            decoration: InputDecoration(
+                                              hintText: l10n.messageHint,
+                                              hintMaxLines: 1,
+                                              counterText: '',
+                                              filled: false,
+                                              // Рамку рисует стекло вокруг:
+                                              // вторая внутри съедала ширину.
+                                              contentPadding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 12,
+                                                  ),
+                                              border: InputBorder.none,
+                                              enabledBorder: InputBorder.none,
+                                              focusedBorder: InputBorder.none,
+                                            ),
+                                            onSubmitted: (_) => _send(),
                                           ),
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                    ),
-                                    onSubmitted: (_) => _send(),
+                                        ),
+                                      ),
+                                      // Скрепка внутри капсулы: полю остаётся
+                                      // место, а красная кнопка в ряду одна.
+                                      // Порядок для TalkBack: поле, фото,
+                                      // отправка.
+                                      Semantics(
+                                        container: true,
+                                        sortKey: const OrdinalSortKey(1),
+                                        child: IconButton(
+                                          key: const Key('chat_attach_button'),
+                                          tooltip: l10n.attachPhoto,
+                                          icon: const Icon(Icons.attach_file),
+                                          onPressed: sending
+                                              ? null
+                                              : _sendPhoto,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Порядок для TalkBack: поле, фото, отправка.
-                              // Кнопки выше поля и читались вперемешку с ним.
-                              Semantics(
-                                sortKey: const OrdinalSortKey(1),
-                                child: LiquidGlassFab(
-                                key: const Key('chat_attach_button'),
-                                onPressed: _sendPhoto,
-                                icon: Icons.attach_file,
-                                semanticLabel: l10n.attachPhoto,
-                                enabled: !sending,
-                              ),
                               ),
                               const SizedBox(width: 8),
                               Semantics(

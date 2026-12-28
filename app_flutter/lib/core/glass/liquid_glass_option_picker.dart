@@ -32,10 +32,11 @@ class GlassOptionPicker {
           sigma: LiquidGlassTokens.sigma(sheetContext, LiquidGlassTokens.blurXl),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           showShadow: false,
+          // 8 здесь и 8 внутри строк: заголовок и варианты в одну линию, 16.
           padding: EdgeInsets.fromLTRB(
-            16,
+            8,
             10,
-            16,
+            8,
             16 + MediaQuery.paddingOf(sheetContext).bottom,
           ),
           child: Column(
@@ -48,17 +49,18 @@ class GlassOptionPicker {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
+                    color: scheme.outline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: Theme.of(sheetContext).textTheme.titleLarge,
                   ),
                 ),
               ),
@@ -68,6 +70,8 @@ class GlassOptionPicker {
                   type: MaterialType.transparency,
                   child: ListView.builder(
                     shrinkWrap: true,
+                    // Низ экрана уже учла шторка: список добавлял его ещё раз.
+                    padding: EdgeInsets.zero,
                     itemCount: options.length,
                     itemBuilder: (context, index) {
                       final option = options[index];
@@ -76,6 +80,9 @@ class GlassOptionPicker {
                         key: Key('glass_option_$index'),
                         // Для TalkBack: галочку справа он не читает.
                         selected: isSelected,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

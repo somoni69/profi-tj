@@ -142,7 +142,10 @@ class _SplashPageState extends State<SplashPage>
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: viewport.maxHeight),
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
                 child: BlocBuilder<SettingsCubit, SettingsState>(
                   builder: (context, settings) {
                     return Column(
@@ -204,7 +207,7 @@ class _SplashPageState extends State<SplashPage>
                                   ),
                                   _Chip(
                                     icon: Icons.shield_outlined,
-                                    color: scheme.primary,
+                                    color: scheme.onSurfaceVariant,
                                     label: l10n.authBenefitNoPrepay,
                                   ),
                                   _Chip(
@@ -255,9 +258,6 @@ class _SplashPageState extends State<SplashPage>
                                       .completeOnboarding();
                                   if (context.mounted) context.go('/home/main');
                                 },
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(48),
-                                ),
                                 child: Text(l10n.continueGuest),
                               ),
                             ],

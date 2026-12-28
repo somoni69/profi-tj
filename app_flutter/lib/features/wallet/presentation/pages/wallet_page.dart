@@ -146,7 +146,7 @@ class _WalletView extends StatelessWidget {
           ),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
@@ -157,6 +157,7 @@ class _WalletView extends StatelessWidget {
           label: Text(l10n.topupAction),
         ),
       ),
+      const SizedBox(height: 8),
       SectionTitle(l10n.transactionsTitle),
       if (wallet.transactions.isEmpty)
         Text(l10n.noTransactions, style: Theme.of(context).textTheme.bodySmall),
@@ -200,10 +201,12 @@ class _WalletView extends StatelessWidget {
             final amount = Text(
               sum,
               semanticsLabel: l10n.amountTjs(sum),
-              style: TextStyle(
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
+                // Списание — обычная операция, а не ошибка: красным оно спорило
+                // с кнопкой «Пополнить».
                 color: tx.amount < 0
-                    ? scheme.error
+                    ? scheme.onSurface
                     // Зелёный success на сером фоне — контраст 2.7.
                     : scheme.brightness == Brightness.light
                     ? scheme.onTertiaryContainer
@@ -214,35 +217,59 @@ class _WalletView extends StatelessWidget {
             return ListTile(
               key: Key('transaction_${tx.id}'),
               contentPadding: EdgeInsets.zero,
+              titleAlignment: ListTileTitleAlignment.titleHeight,
               leading: largeText
                   ? null
                   : CircleAvatar(
-                backgroundColor: tx.amount >= 0
-                    ? scheme.tertiaryContainer
-                    : scheme.errorContainer,
-                child: Icon(
-                  tx.amount >= 0 ? Icons.arrow_downward : Icons.arrow_upward,
-                  color: tx.amount >= 0
-                      ? scheme.onTertiaryContainer
-                      : scheme.onErrorContainer,
-                  size: 20,
-                ),
+                      backgroundColor: tx.amount >= 0
+                          ? scheme.tertiaryContainer
+                          : scheme.surfaceContainerHigh,
+                      child: Icon(
+                        tx.amount >= 0
+                            ? Icons.arrow_downward
+                            : Icons.arrow_upward,
+                        color: tx.amount >= 0
+                            ? scheme.onTertiaryContainer
+                            : scheme.onSurfaceVariant,
+                        size: 20,
+                      ),
+                    ),
+              // Сумма — в строке названия, сколько бы строк ни было ниже.
+              title: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: WholeWordsText(
+                      tx.isContactOpen
+                          ? l10n.txContactOpen
+                          : transactionTypeLabel(l10n, tx.type),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  amount,
+                ],
               ),
-              title: WholeWordsText(
-                tx.isContactOpen
-                    ? l10n.txContactOpen
-                    : transactionTypeLabel(l10n, tx.type),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (tx.orderTitle != null)
+                    Text(
+                      '«${tx.orderTitle}»',
+                      maxLines: largeText ? null : 2,
+                      overflow: largeText ? null : TextOverflow.ellipsis,
+                    ),
+                  // Не помещается в строку — дата переходит на новую целиком.
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      Text(
+                        '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance} •',
+                      ),
+                      Text(formatDateTime(tx.createdAt, locale)),
+                    ],
+                  ),
+                ],
               ),
-              subtitle: Text(
-                [
-                  if (tx.orderTitle != null) '«${tx.orderTitle}»\n',
-                  tx.balanceType == 'bonus'
-                      ? l10n.bonusBalance
-                      : l10n.realBalance,
-                  ' • ${formatDateTime(tx.createdAt, locale)}',
-                ].join(),
-              ),
-              trailing: amount,
             );
           }
           return children[index - transactions.length];
@@ -282,20 +309,28 @@ class _BalanceCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        // Подпись одной карточки в две строки — суммы всё равно на одной линии.
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, color: foreground),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            // В тёмной теме серый на красном и коричневом не читался.
-            style: theme.brightness == Brightness.light
-                ? theme.textTheme.bodySmall
-                : theme.textTheme.bodySmall?.copyWith(color: foreground),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: foreground),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                // В тёмной теме серый на красном и коричневом не читался.
+                style: theme.brightness == Brightness.light
+                    ? theme.textTheme.bodySmall
+                    : theme.textTheme.bodySmall?.copyWith(color: foreground),
+              ),
+              const SizedBox(height: 4),
+            ],
           ),
-          const SizedBox(height: 4),
           // Сумма всегда в одну строку: «12345.5 / 0 с.» читается неверно.
           FittedBox(
             fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
             child: Text(
               context.l10n.amountTjs(formatSomoni(amount)),
               style: theme.textTheme.titleLarge

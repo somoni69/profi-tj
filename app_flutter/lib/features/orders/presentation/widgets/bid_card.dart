@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/a11y/large_text.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/utils/phone_launcher.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
+import 'card_parts.dart';
 
 /// Отклик мастера в деталях заказа (клиент выбирает исполнителя).
 class BidCardWidget extends StatelessWidget {
@@ -35,19 +34,22 @@ class BidCardWidget extends StatelessWidget {
       bid.specialistPhone != null &&
       (bid.status == BidStatus.contactsExchanged || bid.status == BidStatus.accepted);
 
-  Widget _slot(bool stacked, Widget button) => stacked
+  Widget _slot(bool stacked, Widget button, {int flex = 1}) => stacked
       ? SizedBox(width: double.infinity, child: button)
-      : Expanded(child: button);
+      : Expanded(flex: flex, child: button);
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final specialist = bid.specialist;
-    final stackButtons = MediaQuery.textScalerOf(context).scale(16) > 20;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
+    // Со штатными полями 24 «Выбрать мастера» рвалось на две строки.
+    const buttonPadding = EdgeInsets.symmetric(horizontal: 12);
     final chooseButton = onChoose == null
         ? null
         : FilledButton(
             key: Key('choose_bid_${bid.id}'),
+            style: softActionStyle(context, padding: buttonPadding),
             onPressed: busy ? null : onChoose,
             child: Text(l10n.chooseSpecialist, textAlign: TextAlign.center),
           );
@@ -55,6 +57,7 @@ class BidCardWidget extends StatelessWidget {
         ? null
         : OutlinedButton(
             key: Key('write_bid_${bid.id}'),
+            style: OutlinedButton.styleFrom(padding: buttonPadding),
             onPressed: onWrite,
             child: Text(l10n.writeMessage),
           );
@@ -88,14 +91,11 @@ class BidCardWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      WholeWordsText(
-                        specialist?.name ?? '',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      CardTitle(specialist?.name ?? '', maxLines: 1),
                       // Рейтинг и бейдж переносятся, а не делят строку с
                       // именем: на 360 dp и крупном шрифте им было тесно.
                       if (specialist != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Wrap(
                           spacing: 8,
                           runSpacing: 4,
@@ -131,7 +131,7 @@ class BidCardWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (bid.proposedPrice != null) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Text(
                       l10n.proposedPrice(formatSomoni(bid.proposedPrice!)),
                       style: Theme.of(context)
@@ -140,12 +140,12 @@ class BidCardWidget extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ],
-                  const SizedBox(height: 4),
+                  SizedBox(height: bid.proposedPrice == null ? 12 : 4),
                   Text(bid.message),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             // Wrap: на 320 dp статус и дата в одну строку не помещаются.
             SizedBox(
               width: double.infinity,
@@ -153,6 +153,7 @@ class BidCardWidget extends StatelessWidget {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
+              runSpacing: 4,
               children: [
                 // Смена статуса отклика: старый статус уходит, новый появляется.
                 AnimatedSwitcher(
@@ -164,8 +165,9 @@ class BidCardWidget extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     children: [...previous, ?current],
                   ),
-                  child: LabelChip(
-                    bidStatusLabel(l10n, bid.status),
+                  child: OrderBadge.bid(
+                    context,
+                    bid.status,
                     key: ValueKey(bid.status),
                   ),
                 ),
@@ -190,7 +192,8 @@ class BidCardWidget extends StatelessWidget {
                       key: Key('call_bid_${bid.id}'),
                       // Тема растягивает кнопки на всю ширину: в Row это
                       // бесконечная ширина, и карточка с телефоном пропадала.
-                      style: FilledButton.styleFrom(
+                      style: softActionStyle(
+                        context,
                         minimumSize: const Size(0, 48),
                       ),
                       onPressed: () => callPhone(context, bid.specialistPhone!),
@@ -222,16 +225,25 @@ class BidCardWidget extends StatelessWidget {
             ],
             if (onChoose != null || onWrite != null) ...[
               const SizedBox(height: 12),
-              // Крупный шрифт: рядом кнопкам тесно, слово рвётся пополам.
-              Flex(
-                direction: stackButtons ? Axis.vertical : Axis.horizontal,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (chooseButton != null) _slot(stackButtons, chooseButton),
-                  if (chooseButton != null && writeButton != null)
-                    const SizedBox(width: 12, height: 12),
-                  if (writeButton != null) _slot(stackButtons, writeButton),
-                ],
+              // Крупный шрифт или 320 dp: рядом кнопкам тесно, подпись рвётся.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked = largeText || constraints.maxWidth < 280;
+                  return Flex(
+                    direction: stacked ? Axis.vertical : Axis.horizontal,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Место — по длине подписей: «Выбрать мастера» вдвое
+                      // длиннее «Написать».
+                      if (chooseButton != null)
+                        _slot(stacked, chooseButton, flex: 5),
+                      if (chooseButton != null && writeButton != null)
+                        const SizedBox(width: 12, height: 12),
+                      if (writeButton != null)
+                        _slot(stacked, writeButton, flex: 3),
+                    ],
+                  );
+                },
               ),
             ],
           ],
@@ -259,8 +271,17 @@ class PhoneRow extends StatelessWidget {
   final Widget button;
 
   @override
-  Widget build(BuildContext context) {
-    final stacked = MediaQuery.textScalerOf(context).scale(16) > 18;
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _row(
+      context,
+      // Уже 290 (экран 320 dp) номер рядом с кнопкой переносился по цифрам.
+      stacked:
+          constraints.maxWidth < 290 ||
+          MediaQuery.textScalerOf(context).scale(16) > 18,
+    ),
+  );
+
+  Widget _row(BuildContext context, {required bool stacked}) {
     final pretty = PhoneValidator.pretty(phone);
     final number = Semantics(
       container: true,

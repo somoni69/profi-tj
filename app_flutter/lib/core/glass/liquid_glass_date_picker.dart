@@ -38,6 +38,8 @@ class GlassDatePicker {
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              // Заголовок слева, как у остальных шторок.
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
@@ -45,7 +47,7 @@ class GlassDatePicker {
                     height: 4,
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
-                      color: scheme.outlineVariant,
+                      color: scheme.outline,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),

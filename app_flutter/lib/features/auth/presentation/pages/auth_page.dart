@@ -153,7 +153,7 @@ class _OtpConsumer extends StatelessWidget {
             ),
             body: SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   const FadeSlideIn(
                     duration: AppMotion.revealItem,
@@ -251,7 +251,7 @@ class _PhoneStep extends StatelessWidget {
         Semantics(
           container: true,
           header: true,
-          child: Text(l10n.authTitle, style: text.headlineSmall),
+          child: Text(l10n.authTitle, style: text.titleLarge),
         ),
         const SizedBox(height: 8),
         Text(
@@ -322,7 +322,7 @@ class _PhoneStep extends StatelessWidget {
             ),
             _TrustChip(
               icon: Icons.shield_outlined,
-              color: scheme.primary,
+              color: scheme.onSurfaceVariant,
               label: l10n.authBenefitNoPrepay,
             ),
             _TrustChip(
@@ -428,7 +428,7 @@ class _CodeStep extends StatelessWidget {
         Semantics(
           container: true,
           header: true,
-          child: Text(l10n.otpTitle, style: text.headlineSmall),
+          child: Text(l10n.otpTitle, style: text.titleLarge),
         ),
         const SizedBox(height: 8),
         // Wrap, а не Row: с крупным шрифтом кнопка сжимала номер в столбик.
@@ -443,6 +443,9 @@ class _CodeStep extends StatelessWidget {
             TextButton(
               key: const Key('change_number_button'),
               onPressed: onChangeNumber,
+              // Кнопка уходит на вторую строку: без полей она стоит в линию с
+              // текстом над ней.
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
               child: Text(l10n.changeNumber),
             ),
           ],
@@ -456,7 +459,7 @@ class _CodeStep extends StatelessWidget {
                     ? Icons.send_outlined
                     : Icons.sms_outlined,
                 size: 16,
-                color: scheme.primary,
+                color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -557,39 +560,39 @@ class _PinInput extends StatelessWidget {
               final value = controller.text;
               return ExcludeSemantics(
                 child: Row(
+                  // Промежутки только между ячейками: крайние стоят в линию с
+                  // кнопкой под ними.
+                  spacing: 8,
                   children: [
                     for (var i = 0; i < 4; i++)
                       Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: i < value.length
-                                  ? scheme.primaryContainer
-                                  : scheme.surfaceContainerLowest,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: i < value.length
+                                ? scheme.primaryContainer
+                                : scheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: invalid
+                                  ? scheme.error
+                                  : (i <= value.length
+                                        ? scheme.primary
+                                        : AppTheme.fieldBorder(
+                                            scheme.brightness,
+                                          )),
+                              width: i == value.length && !busy ? 1.8 : 1.2,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              i < value.length ? value[i] : '',
+                              style: text.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
                                 color: invalid
                                     ? scheme.error
-                                    : (i <= value.length
-                                          ? scheme.primary
-                                          : AppTheme.fieldBorder(
-                                              scheme.brightness,
-                                            )),
-                                width: i == value.length && !busy ? 1.8 : 1.2,
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                i < value.length ? value[i] : '',
-                                style: text.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: invalid
-                                      ? scheme.error
-                                      : scheme.onSurface,
-                                ),
+                                    : scheme.onSurface,
                               ),
                             ),
                           ),

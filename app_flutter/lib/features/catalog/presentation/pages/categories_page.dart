@@ -105,7 +105,7 @@ class _CategoriesViewState extends State<_CategoriesView> {
         )
       else
         ..._categoryTree(context, state, locale),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       const _CreateOrderCard(),
     ];
 
@@ -143,18 +143,22 @@ class _CategoriesViewState extends State<_CategoriesView> {
     }
     return [
       for (final category in matches)
-        _resultTiles[category.id] ??= ListTile(
+        _resultTiles[category.id] ??= Card(
           key: ValueKey(category.id),
-          leading: const Icon(Icons.build_outlined),
-          title: WholeWordsText(category.nameFor(locale)),
-          // Ниша, а не цена отклика: её платит мастер, клиент принимал
-          // «от 5 с.» за стоимость работы.
-          subtitle: switch (parents[category.id]) {
-            final parent? => Text(parent),
-            null => null,
-          },
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/category/${category.id}/specialists'),
+          semanticContainer: false,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            leading: const Icon(Icons.build_outlined),
+            title: WholeWordsText(category.nameFor(locale)),
+            // Ниша, а не цена отклика: её платит мастер, клиент принимал
+            // «от 5 с.» за стоимость работы.
+            subtitle: switch (parents[category.id]) {
+              final parent? => Text(parent),
+              null => null,
+            },
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/category/${category.id}/specialists'),
+          ),
         ),
     ];
   }
@@ -174,6 +178,10 @@ class _CategoriesViewState extends State<_CategoriesView> {
           child: ExpansionTile(
             key: Key('category_${category.id}'),
             shape: const Border(),
+            // Штатный отступ справа — 24: стрелка ниши стояла левее стрелок
+            // её услуг.
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
             internalAddSemanticForOnTap: true,
             // Крупный шрифт: место значка нужнее названию.
             leading: context.largeText
@@ -205,7 +213,8 @@ class _CategoriesViewState extends State<_CategoriesView> {
               for (final sub in category.children)
                 ListTile(
                   contentPadding: EdgeInsets.only(
-                    left: context.largeText ? 32 : 56,
+                    // 76 — под названием ниши: 16 + значок 44 + 16.
+                    left: context.largeText ? 32 : 76,
                     right: 16,
                   ),
                   title: WholeWordsText(sub.nameFor(locale)),

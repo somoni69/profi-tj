@@ -5,12 +5,10 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -18,6 +16,7 @@ import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/my_bids_cubit.dart';
 import '../master_bids_session.dart';
+import '../widgets/card_parts.dart';
 import '../widgets/refresh_on_return.dart';
 
 /// «Мои отклики» специалиста: статусы отправлен/просмотрен/принят/отклонён/возврат.
@@ -73,28 +72,6 @@ class _MyBidsListState extends State<_MyBidsList> {
     BidStatus.accepted => l10n.bidHintAccepted,
     BidStatus.rejected => l10n.bidHintRejected(formatSomoni(bid.paidAmount)),
     BidStatus.refunded => l10n.bidHintRefunded(formatSomoni(bid.paidAmount)),
-  };
-
-  ({Color background, Color foreground}) _statusColors(
-    ColorScheme scheme,
-    BidStatus status,
-  ) => switch (status) {
-    BidStatus.accepted => (
-      background: scheme.tertiaryContainer,
-      foreground: scheme.onTertiaryContainer,
-    ),
-    BidStatus.rejected => (
-      background: scheme.errorContainer,
-      foreground: scheme.onErrorContainer,
-    ),
-    BidStatus.refunded => (
-      background: scheme.secondaryContainer,
-      foreground: scheme.onSecondaryContainer,
-    ),
-    _ => (
-      background: scheme.primaryContainer,
-      foreground: scheme.onPrimaryContainer,
-    ),
   };
 
   @override
@@ -197,59 +174,58 @@ class _MyBidsListState extends State<_MyBidsList> {
             );
           }
           final bid = state.bids[index];
-          final statusColors = _statusColors(
-            Theme.of(context).colorScheme,
-            bid.status,
-          );
+          final text = Theme.of(context).textTheme;
           final card = Card(
-            child: ListTile(
-              key: Key('my_bid_${bid.id}'),
-              onTap: () => context.push('/order/${bid.orderId}'),
-              title: WholeWordsText(bid.orderTitle ?? l10n.orderPageTitle),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
-                  // Статус — над текстом, а не справа: на узком экране и с
-                  // крупным шрифтом он сжимал заголовок до обрывков слов.
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColors.background,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      bidStatusLabel(l10n, bid.status),
-                      style: TextStyle(
-                        color: statusColors.foreground,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                key: Key('my_bid_${bid.id}'),
+                onTap: () => context.push('/order/${bid.orderId}'),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CardTitle(bid.orderTitle ?? l10n.orderPageTitle),
+                      const SizedBox(height: 8),
+                      // Статус — над текстом, а не справа: на узком экране и с
+                      // крупным шрифтом он сжимал заголовок до обрывков слов.
+                      OrderBadge.bid(context, bid.status),
+                      const SizedBox(height: 8),
+                      Text(
+                        _statusHint(l10n, bid),
+                        key: Key('my_bid_hint_${bid.id}'),
+                        style: text.bodyMedium,
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Text(
+                        bid.message,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall,
+                      ),
+                      const SizedBox(height: 12),
+                      // Отдельными частями: одной строкой сумма рвалась
+                      // посередине.
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          for (final part in [
+                            l10n.bidPaid(formatSomoni(bid.paidAmount)),
+                            if (bid.proposedPrice != null)
+                              l10n.proposedPrice(
+                                formatSomoni(bid.proposedPrice!),
+                              ),
+                            formatDate(bid.createdAt, locale),
+                          ])
+                            Text(part, style: text.bodySmall),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _statusHint(l10n, bid),
-                    key: Key('my_bid_hint_${bid.id}'),
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    bid.message,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${l10n.bidPaid(formatSomoni(bid.paidAmount))}'
-                    '${bid.proposedPrice == null ? '' : ' • ${l10n.proposedPrice(formatSomoni(bid.proposedPrice!))}'}'
-                    ' • ${formatDate(bid.createdAt, locale)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                ),
               ),
             ),
           );

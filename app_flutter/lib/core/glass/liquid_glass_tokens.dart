@@ -81,16 +81,20 @@ class LiquidGlassTokens {
     ),
   ];
 
-  /// Блик на скруглённой кромке: светлый край сверху слева.
-  static LinearGradient specularBorder() {
+  /// Блик на скруглённой кромке: светлый край сверху слева. На тёмном стекле
+  /// слабее: белая черта вокруг панели резала глаз.
+  static LinearGradient specularBorder([
+    Brightness brightness = Brightness.light,
+  ]) {
+    final strength = brightness == Brightness.light ? 1.0 : 0.3;
     return LinearGradient(
       begin: const Alignment(-0.7, -1),
       end: const Alignment(0.7, 1),
       colors: [
-        Colors.white.withValues(alpha: 0.90),
-        Colors.white.withValues(alpha: 0.20),
-        Colors.white.withValues(alpha: 0.05),
-        Colors.white.withValues(alpha: 0.40),
+        Colors.white.withValues(alpha: 0.90 * strength),
+        Colors.white.withValues(alpha: 0.20 * strength),
+        Colors.white.withValues(alpha: 0.05 * strength),
+        Colors.white.withValues(alpha: 0.40 * strength),
       ],
       stops: const [0.0, 0.35, 0.70, 1.0],
     );

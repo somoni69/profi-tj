@@ -113,12 +113,9 @@ class AppTheme {
           // на ней написано. Штатные 38% давали контраст 2.2.
           disabledForegroundColor: scheme.onSurfaceVariant,
           elevation: 0,
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.70),
-              width: 1.2,
-            ),
-          ),
+          // Без белого ободка: он съедал край, и кнопка выглядела ниже и уже
+          // контурной рядом, а в тёмной теме светилась.
+          shape: const StadiumBorder(),
           textStyle: text.labelLarge!.copyWith(
             fontSize: 16,
             fontWeight: FontWeight.w600,
@@ -129,7 +126,8 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           backgroundBuilder: _claimPress,
           minimumSize: const Size.fromHeight(52),
-          foregroundColor: scheme.primary,
+          // Графит: красный остаётся одному главному действию экрана.
+          foregroundColor: scheme.onSurface,
           disabledForegroundColor: scheme.onSurfaceVariant,
           side: BorderSide(color: scheme.outline),
           shape: const StadiumBorder(),
@@ -255,6 +253,11 @@ class AppTheme {
         ),
       ),
       listTileTheme: ListTileThemeData(
+        // Штатные 16 слева и 24 справа: стрелки не вставали в линию с краем
+        // карточек.
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        // Справа в строке стоит цена: штатные 11 серым её прятали.
+        leadingAndTrailingTextStyle: text.titleSmall,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         iconColor: scheme.onSurfaceVariant,
         titleTextStyle: text.bodyLarge?.copyWith(color: scheme.onSurface),

@@ -5,17 +5,16 @@ import '../../../../core/glass/liquid_glass.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/a11y/large_text.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/my_orders_cubit.dart';
+import '../widgets/card_parts.dart';
 
 /// «Мои заказы» клиента. Guest → предложение войти.
 class MyOrdersPage extends StatelessWidget {
@@ -172,24 +171,47 @@ class _MyOrdersListState extends State<_MyOrdersList> {
             );
           }
           final order = state.orders[index];
-          // Крупный шрифт: цена справа сжимала название до обрывков слов.
-          final largeText = context.largeText;
-          final budget = order.budget == null
-              ? null
-              : l10n.amountTjs(formatSomoni(order.budget!));
+          final text = Theme.of(context).textTheme;
           final card = Card(
-            child: ListTile(
-              key: Key('my_order_${order.id}'),
-              // Возврат обновит список сам — см. _onRouteChanged.
-              onTap: () => context.push('/order/${order.id}'),
-              title: WholeWordsText(order.title),
-              subtitle: Text(
-                '${orderStatusLabel(l10n, order.status)}'
-                ' • ${l10n.bidsCount(order.bidsCount)}'
-                '${largeText && budget != null ? ' • $budget' : ''}'
-                ' • ${formatDate(order.createdAt, locale)}',
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                key: Key('my_order_${order.id}'),
+                // Возврат обновит список сам — см. _onRouteChanged.
+                onTap: () => context.push('/order/${order.id}'),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CardTitle(order.title),
+                      // Своей строкой, а не справа: цена сжимала название.
+                      if (order.budget != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.amountTjs(formatSomoni(order.budget!)),
+                          style: text.titleSmall,
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OrderBadge.order(context, order.status),
+                          Text(
+                            '${l10n.bidsCount(order.bidsCount)}'
+                            ' • ${formatDate(order.createdAt, locale)}',
+                            style: text.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              trailing: largeText || budget == null ? null : Text(budget),
             ),
           );
           return PressableScale(child: card);

@@ -431,6 +431,7 @@ class _ProfileFormState extends State<_ProfileForm> {
               : l10n.baseLocationSet,
           key: const Key('profile_base_location'),
         ),
+        const SizedBox(height: 4),
         Text(
           l10n.baseLocationHint,
           style: Theme.of(context).textTheme.bodySmall
@@ -441,6 +442,8 @@ class _ProfileFormState extends State<_ProfileForm> {
           alignment: Alignment.centerLeft,
           child: TextButton(
             key: const Key('profile_city_center_button'),
+            // Подпись вровень с текстом над ней.
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
             onPressed: _applyCityCenter,
             child: Text(l10n.baseLocationCityCenter),
           ),
@@ -664,6 +667,8 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final surface = Theme.of(context).colorScheme.surfaceContainerLowest;
+    // Штатный стиль списка полужирный: рядом с полем цены он выглядел чужим.
+    final valueStyle = Theme.of(context).textTheme.bodyLarge;
     return AlertDialog(
       insetPadding: EdgeInsets.zero,
       // С клавиатурой на 360 dp поля не помещаются.
@@ -675,6 +680,7 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
           DropdownButtonFormField<String>(
             key: const Key('service_category_dropdown'),
             initialValue: _categoryId,
+            style: valueStyle,
             isExpanded: true,
             // Плотная строка — 24 px: крупный шрифт в ней срезало.
             isDense: !context.largeText,
@@ -720,6 +726,7 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
             isDense: !context.largeText,
             itemHeight: context.largeText ? null : kMinInteractiveDimension,
             initialValue: _unit,
+            style: valueStyle,
             dropdownColor: surface,
             borderRadius: BorderRadius.circular(16),
             menuMaxHeight: 320,

@@ -83,22 +83,34 @@ class ProfilePage extends StatelessWidget {
             return Center(
               child: SingleChildScrollView(
                 primary: false,
-                // Крупный шрифт: «Настройки» прятались под панелью вкладок.
-                padding: context.largeText
-                    ? LiquidGlassInsets.content(
-                        context,
-                        base: const EdgeInsets.all(24),
-                      )
-                    : const EdgeInsets.all(24),
+                // Посередине между шапкой и панелью вкладок: крупным шрифтом
+                // «Настройки» прятались под ней.
+                padding: LiquidGlassInsets.content(
+                  context,
+                  base: const EdgeInsets.all(24),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.person_outline, size: 56, color: scheme.primary),
-                    const SizedBox(height: 12),
+                    // Тот же вид, что у остальных пустых экранов.
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 36,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Text(
                       l10n.guestProfileTitle,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -107,15 +119,18 @@ class ProfilePage extends StatelessWidget {
                         null => l10n.guestProfileMessage,
                       },
                       textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     FilledButton(
                       onPressed: () => context.push(
                         '/auth?returnTo=${Uri.encodeComponent('/home/profile')}',
                       ),
                       child: Text(l10n.loginAction),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     TextButton.icon(
                       onPressed: () => context.push('/settings'),
                       icon: const Icon(Icons.settings_outlined),
@@ -127,6 +142,8 @@ class ProfilePage extends StatelessWidget {
             );
           }
           final user = state.user!;
+          final name = user.name?.trim() ?? '';
+          final titleStyle = Theme.of(context).textTheme.titleLarge;
           // После входа профиль появляется сразу целиком — смягчаем скачок.
           return FadeSlideIn(
             child: ListView(
@@ -144,15 +161,23 @@ class ProfilePage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            user.name ?? '',
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
+                          if (name.isNotEmpty)
+                            Text(
+                              name,
+                              maxLines: context.largeText ? null : 2,
+                              overflow: context.largeText
+                                  ? null
+                                  : TextOverflow.ellipsis,
+                              style: titleStyle,
+                            ),
+                          // Имени ещё нет: над номером оставалась пустая
+                          // строка.
                           if (user.phone != null)
                             Text(
                               PhoneValidator.pretty(user.phone!),
-                              style: Theme.of(context).textTheme.bodySmall,
+                              style: name.isEmpty
+                                  ? titleStyle
+                                  : Theme.of(context).textTheme.bodySmall,
                             ),
                         ],
                       ),
@@ -198,18 +223,14 @@ class ProfilePage extends StatelessWidget {
                           ),
                         ),
                 ),
-                if (user.activeRole == UserRole.client) ...[
-                  const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                if (user.activeRole == UserRole.client)
                   Card(
-                    color: scheme.secondaryContainer,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.handyman_outlined,
-                            color: scheme.onSecondaryContainer,
-                          ),
+                          const Icon(Icons.handyman_outlined),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -220,72 +241,79 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
-                const SizedBox(height: 8),
-                if (user.activeRole == UserRole.specialist)
-                  ListTile(
-                    key: const Key('edit_profile_tile'),
-                    leading: const Icon(Icons.badge_outlined),
-                    title: Text(l10n.specialistProfileTitle),
-                    subtitle: Text(l10n.editProfile),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/profile/edit'),
-                  ),
-                if (user.activeRole == UserRole.specialist)
-                  ListTile(
-                    key: const Key('verification_tile'),
-                    leading: const Icon(Icons.verified_user_outlined),
-                    title: Text(l10n.verificationTitle),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/verification'),
-                  ),
-                if (user.activeRole == UserRole.specialist)
-                  UnreadSelector<bool>(
-                    selector: (unread) => unread.hasUnreadChats,
-                    builder: (context, unread) => ListTile(
-                      key: const Key('specialist_chats_tile'),
-                      leading: const Icon(Icons.chat_bubble_outline),
-                      title: Text(
-                        l10n.chatsTitle,
-                        semanticsLabel: unread
-                            ? '${l10n.chatsTitle}, ${l10n.chatsUnread}'
-                            : null,
+                // Общая карточка: значки и стрелки строк встают по её полям, а
+                // не висят на фоне со своим отступом.
+                Card(
+                  semanticContainer: false,
+                  child: Column(
+                    children: [
+                      if (user.activeRole == UserRole.specialist)
+                        ListTile(
+                          key: const Key('edit_profile_tile'),
+                          leading: const Icon(Icons.badge_outlined),
+                          title: Text(l10n.specialistProfileTitle),
+                          subtitle: Text(l10n.editProfile),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('/profile/edit'),
+                        ),
+                      if (user.activeRole == UserRole.specialist)
+                        ListTile(
+                          key: const Key('verification_tile'),
+                          leading: const Icon(Icons.verified_user_outlined),
+                          title: Text(l10n.verificationTitle),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('/verification'),
+                        ),
+                      if (user.activeRole == UserRole.specialist)
+                        UnreadSelector<bool>(
+                          selector: (unread) => unread.hasUnreadChats,
+                          builder: (context, unread) => ListTile(
+                            key: const Key('specialist_chats_tile'),
+                            leading: const Icon(Icons.chat_bubble_outline),
+                            title: Text(
+                              l10n.chatsTitle,
+                              semanticsLabel: unread
+                                  ? '${l10n.chatsTitle}, ${l10n.chatsUnread}'
+                                  : null,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (unread) const UnreadDot(),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                            onTap: () => _openChats(context),
+                          ),
+                        ),
+                      UnreadSelector<int>(
+                        selector: (unread) => unread.notifications,
+                        builder: (context, count) => ListTile(
+                          key: const Key('notifications_tile'),
+                          leading: const Icon(Icons.notifications_outlined),
+                          title: WholeWordsText(
+                            l10n.notificationsTitle,
+                            semanticsLabel: l10n.notificationsBell(count),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              UnreadBadge(count: count),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                          onTap: () => context.push('/notifications'),
+                        ),
                       ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (unread) const UnreadDot(),
-                          const Icon(Icons.chevron_right),
-                        ],
+                      ListTile(
+                        key: const Key('settings_tile'),
+                        leading: const Icon(Icons.settings_outlined),
+                        title: Text(l10n.settingsTitle),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/settings'),
                       ),
-                      onTap: () => _openChats(context),
-                    ),
+                    ],
                   ),
-                UnreadSelector<int>(
-                  selector: (unread) => unread.notifications,
-                  builder: (context, count) => ListTile(
-                    key: const Key('notifications_tile'),
-                    leading: const Icon(Icons.notifications_outlined),
-                    title: WholeWordsText(
-                      l10n.notificationsTitle,
-                      semanticsLabel: l10n.notificationsBell(count),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        UnreadBadge(count: count),
-                        const Icon(Icons.chevron_right),
-                      ],
-                    ),
-                    onTap: () => context.push('/notifications'),
-                  ),
-                ),
-                ListTile(
-                  key: const Key('settings_tile'),
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(l10n.settingsTitle),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/settings'),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -296,10 +324,6 @@ class ProfilePage extends StatelessWidget {
                           await getIt<AuthCubit>().logout();
                           if (context.mounted) context.go('/home/main');
                         },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: scheme.error,
-                    side: BorderSide(color: scheme.error),
-                  ),
                   icon: state.leaving
                       ? const BusyIndicator()
                       : const Icon(Icons.logout),

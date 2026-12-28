@@ -167,7 +167,7 @@ class _Skeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               avatar(28),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: lines([
                   bar(0.6, 16),
@@ -403,7 +403,7 @@ class _StateMessage extends StatelessWidget {
                   ],
                 ),
               ),
-              if (action != null) ...[const SizedBox(height: 20), action!],
+              if (action != null) ...[const SizedBox(height: 24), action!],
             ],
           ),
         ),
@@ -531,7 +531,14 @@ class LabelChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.largeText) return Chip(avatar: avatar, label: Text(label));
+    if (!context.largeText) {
+      return Chip(
+        avatar: avatar,
+        label: Text(label),
+        // Чип не нажимается: зона 48 раздвигала ряды пустотой.
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      );
+    }
     final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

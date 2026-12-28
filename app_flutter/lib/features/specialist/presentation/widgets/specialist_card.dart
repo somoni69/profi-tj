@@ -21,6 +21,10 @@ class SpecialistCardWidget extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
     final minPrice = specialist.minPrice;
     final theme = Theme.of(context);
+    final facts = [
+      l10n.experienceYears(specialist.experienceYears),
+      locale == 'tg' ? specialist.cityNameTg : specialist.cityNameRu,
+    ].where((fact) => fact.isNotEmpty).join(' • ');
     return PressableScale(
       child: Card(
         child: Semantics(
@@ -37,42 +41,41 @@ class SpecialistCardWidget extends StatelessWidget {
                   url: specialist.avatarUrl,
                   radius: 28,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      WholeWordsText(
-                        specialist.name,
-                        style: theme.textTheme.titleMedium,
-                      ),
+                      if (context.largeText)
+                        WholeWordsText(
+                          specialist.name,
+                          style: theme.textTheme.titleMedium,
+                        )
+                      else
+                        Text(
+                          specialist.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
                       const SizedBox(height: 4),
-                      RatingRow(
-                        rating: specialist.ratingAvg,
-                        reviewsCount: specialist.reviewsCount,
-                      ),
-                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
-                        runSpacing: 6,
+                        runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
+                          RatingRow(
+                            rating: specialist.ratingAvg,
+                            reviewsCount: specialist.reviewsCount,
+                          ),
                           if (specialist.isVerifiedPassport)
                             const PassportBadge(),
-                          Text(
-                            l10n.experienceYears(specialist.experienceYears),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          Text(
-                            locale == 'tg'
-                                ? specialist.cityNameTg
-                                : specialist.cityNameRu,
-                            style: theme.textTheme.bodySmall,
-                          ),
                         ],
                       ),
+                      const SizedBox(height: 4),
+                      Text(facts, style: theme.textTheme.bodySmall),
                       if (minPrice != null) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Text(
                           l10n.priceFrom(formatSomoni(minPrice)),
                           style: theme.textTheme.titleMedium?.copyWith(
