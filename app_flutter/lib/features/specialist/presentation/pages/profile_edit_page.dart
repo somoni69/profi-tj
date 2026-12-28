@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
@@ -14,6 +15,8 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
+import '../../../verification/presentation/pick_photo.dart';
+import '../../domain/entities.dart';
 import '../../domain/specialist_repository.dart';
 import '../cubit/profile_edit_cubit.dart';
 
@@ -95,6 +98,13 @@ class _ProfileFormState extends State<_ProfileForm> {
   double? _baseLat;
   double? _baseLng;
 
+  /// Значения формы, которые уже на сервере.
+  late _FormValues _savedValues;
+
+  static const _maxExperience = 60;
+  static const _maxRadius = 200;
+  static const _maxPhotos = 10;
+
   @override
   void initState() {
     super.initState();
@@ -117,6 +127,87 @@ class _ProfileFormState extends State<_ProfileForm> {
       _baseLat ??= city?.centerLat;
       _baseLng ??= city?.centerLng;
     }
+    _savedValues = _values;
+  }
+
+  _FormValues get _values => (
+    bio: _bioController.text.trim(),
+    experience: _experienceController.text,
+    radius: _radiusController.text,
+    cityId: _cityId,
+    isAvailable: _isAvailable,
+    baseLat: _baseLat,
+    baseLng: _baseLng,
+  );
+
+  /// Число из поля или null, если оно вне границ сервера. Раньше такое поле
+  /// молча не сохранялось, а экран говорил «Анкета сохранена».
+  static int? _inRange(String text, int min, int max) {
+    final value = int.tryParse(text.trim());
+    return value == null || value < min || value > max ? null : value;
+  }
+
+  Future<void> _save() async {
+    final experience = _inRange(_experienceController.text, 0, _maxExperience);
+    final radius = _inRange(_radiusController.text, 1, _maxRadius);
+    if (experience == null || radius == null) {
+      // Поле с ошибкой может быть выше экрана.
+      showAppSnackBar(context, context.l10n.errorValidation);
+      return;
+    }
+    final sent = _values;
+    final saved = await context.read<ProfileEditCubit>().save(
+      bio: _bioController.text.trim(),
+      experienceYears: experience,
+      cityId: _cityId,
+      serviceRadiusKm: radius,
+      isAvailable: _isAvailable,
+      baseLatitude: _baseLat,
+      baseLongitude: _baseLng,
+    );
+    // Набранное, пока летел запрос, остаётся несохранённым.
+    if (saved && mounted) setState(() => _savedValues = sent);
+  }
+
+  Future<void> _confirmLeave() async {
+    final l10n = context.l10n;
+    final leave = await _confirm(
+      title: l10n.profileUnsavedTitle,
+      message: l10n.profileUnsavedMessage,
+      dismiss: l10n.profileUnsavedStay,
+      action: l10n.profileUnsavedLeave,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    required String action,
+    String? dismiss,
+  }) async {
+    final confirmed = await showGlassDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        insetPadding: EdgeInsets.zero,
+        scrollable: true,
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            key: const Key('profile_dialog_dismiss'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(dismiss ?? dialogContext.l10n.cancel),
+          ),
+          FilledButton(
+            key: const Key('profile_dialog_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(action, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   City? _cityById(String? id) =>
@@ -150,30 +241,72 @@ class _ProfileFormState extends State<_ProfileForm> {
   Future<void> _addServiceDialog() async {
     final locale = Localizations.localeOf(context).languageCode;
     final cubit = context.read<ProfileEditCubit>();
+    // Вторую услугу в той же категории сервер не примет: не предлагаем.
+    final added = {
+      for (final service in widget.state.profile!.card.services)
+        service.categoryId,
+    };
     final leaves = flattenCategories(widget.state.categories)
-        .where((c) => c.parentId != null)
+        .where((c) => c.parentId != null && !added.contains(c.id))
         .toList();
-    if (leaves.isEmpty) return;
+    if (leaves.isEmpty) {
+      showAppSnackBar(context, context.l10n.allServicesAdded);
+      return;
+    }
     // Контроллер живёт в диалоге и освобождается в его dispose — после
     // анимации закрытия, когда TextField уже размонтирован.
-    final result = await showGlassDialog<_NewService>(
+    await showGlassDialog<void>(
       context: context,
-      builder: (_) => _AddServiceDialog(leaves: leaves, locale: locale),
-    );
-    if (result == null) return;
-    await cubit.addService(
-      categoryId: result.categoryId,
-      priceFrom: result.price,
-      priceUnit: result.unit,
+      builder: (_) => _AddServiceDialog(
+        leaves: leaves,
+        locale: locale,
+        onSubmit: (service) => cubit.addService(
+          categoryId: service.categoryId,
+          priceFrom: service.price,
+          priceUnit: service.unit,
+        ),
+      ),
     );
   }
 
   Future<void> _addPortfolioPhoto() async {
-    final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
-    if (path != null && mounted) {
-      await context.read<ProfileEditCubit>().addPortfolio([path]);
+    if (widget.state.profile!.portfolio.length >= _maxPhotos) {
+      showAppSnackBar(context, context.l10n.portfolioLimit);
+      return;
     }
+    await context.read<ProfileEditCubit>().addPortfolioFrom(
+      () => pickPhotoOrExplain(context, ImageSource.gallery),
+    );
   }
+
+  Future<void> _removeService(ServiceItem service, String name) async {
+    final l10n = context.l10n;
+    final cubit = context.read<ProfileEditCubit>();
+    final confirmed = await _confirm(
+      title: l10n.deleteService,
+      message: l10n.deleteServiceConfirm(name),
+      action: l10n.delete,
+    );
+    if (confirmed) await cubit.removeService(service.id!);
+  }
+
+  Future<void> _removePhoto(PortfolioPhoto photo) async {
+    final l10n = context.l10n;
+    final cubit = context.read<ProfileEditCubit>();
+    final confirmed = await _confirm(
+      title: l10n.deletePhoto,
+      message: l10n.deletePhotoConfirm,
+      action: l10n.delete,
+    );
+    if (confirmed) await cubit.removePortfolio(photo.id);
+  }
+
+  String _serviceName(ServiceItem service, String locale) =>
+      flattenCategories(widget.state.categories)
+          .where((c) => c.id == service.categoryId)
+          .firstOrNull
+          ?.nameFor(locale) ??
+      context.l10n.serviceCategoryOff;
 
   @override
   Widget build(BuildContext context) {
@@ -181,9 +314,9 @@ class _ProfileFormState extends State<_ProfileForm> {
     final locale = Localizations.localeOf(context).languageCode;
     final state = widget.state;
     final profile = state.profile!;
-    final cubit = context.read<ProfileEditCubit>();
-    final flat = flattenCategories(state.categories);
-    return ListView(
+    final busyPhoto = state.uploadingPhoto;
+    final hintStyle = Theme.of(context).textTheme.bodySmall;
+    final content = ListView(
       padding: LiquidGlassInsets.content(context),
       children: [
         TextField(
@@ -195,13 +328,22 @@ class _ProfileFormState extends State<_ProfileForm> {
             labelText: l10n.bioLabel,
             alignLabelWithHint: true,
           ),
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
         TextField(
           key: const Key('profile_experience_field'),
           controller: _experienceController,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: l10n.experienceLabel),
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            labelText: l10n.experienceLabel,
+            errorText:
+                _inRange(_experienceController.text, 0, _maxExperience) == null
+                ? l10n.numberRange(0, _maxExperience)
+                : null,
+          ),
+          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
         GlassPickerField<String?>(
@@ -251,7 +393,14 @@ class _ProfileFormState extends State<_ProfileForm> {
           key: const Key('profile_radius_field'),
           controller: _radiusController,
           keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: l10n.radiusLabel),
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            labelText: l10n.radiusLabel,
+            errorText: _inRange(_radiusController.text, 1, _maxRadius) == null
+                ? l10n.numberRange(1, _maxRadius)
+                : null,
+          ),
+          onChanged: (_) => setState(() {}),
         ),
         SwitchListTile(
           key: const Key('profile_availability_switch'),
@@ -264,17 +413,7 @@ class _ProfileFormState extends State<_ProfileForm> {
         const SizedBox(height: 8),
         FilledButton(
           key: const Key('profile_save_button'),
-          onPressed: state.saving
-              ? null
-              : () => cubit.save(
-                  bio: _bioController.text.trim(),
-                  experienceYears: int.tryParse(_experienceController.text),
-                  cityId: _cityId,
-                  serviceRadiusKm: int.tryParse(_radiusController.text),
-                  isAvailable: _isAvailable,
-                  baseLatitude: _baseLat,
-                  baseLongitude: _baseLng,
-                ),
+          onPressed: state.saving ? null : _save,
           child: AppStateSwitcher(
             child: state.saving
                 ? const SizedBox(
@@ -295,16 +434,16 @@ class _ProfileFormState extends State<_ProfileForm> {
             onPressed: _addServiceDialog,
           ),
         ),
+        if (profile.card.services.isEmpty)
+          Text(
+            l10n.noServicesHint,
+            key: const Key('no_services_hint'),
+            style: hintStyle,
+          ),
         for (final service in profile.card.services)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(
-              flat
-                      .where((c) => c.id == service.categoryId)
-                      .firstOrNull
-                      ?.nameFor(locale) ??
-                  service.categoryId,
-            ),
+            title: Text(_serviceName(service, locale)),
             subtitle: Text(
               '${l10n.priceFrom(formatMoney(service.priceFrom))}'
               ' • ${priceUnitLabel(l10n, service.priceUnit)}',
@@ -313,9 +452,11 @@ class _ProfileFormState extends State<_ProfileForm> {
               key: Key('remove_service_${service.id}'),
               tooltip: l10n.deleteService,
               icon: const Icon(Icons.delete_outline),
-              onPressed: service.id == null
+              onPressed:
+                  service.id == null || state.removingIds.contains(service.id)
                   ? null
-                  : () => cubit.removeService(service.id!),
+                  : () =>
+                        _removeService(service, _serviceName(service, locale)),
             ),
           ),
         SectionTitle(
@@ -324,10 +465,18 @@ class _ProfileFormState extends State<_ProfileForm> {
             key: const Key('add_portfolio_button'),
             tooltip: l10n.addPhoto,
             icon: const Icon(Icons.add_a_photo_outlined),
-            onPressed: _addPortfolioPhoto,
+            onPressed: busyPhoto ? null : _addPortfolioPhoto,
           ),
         ),
+        if (profile.portfolio.isEmpty && !busyPhoto)
+          Text(l10n.noPortfolioHint, style: hintStyle),
+        if (busyPhoto) ...[
+          const LinearProgressIndicator(key: Key('portfolio_uploading')),
+          const SizedBox(height: 8),
+        ],
         GridView.count(
+          // Иначе сетка берёт отступ шапки и оставляет дыру под заголовком.
+          padding: EdgeInsets.zero,
           crossAxisCount: 3,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -350,8 +499,14 @@ class _ProfileFormState extends State<_ProfileForm> {
                       tooltip: l10n.deletePhoto,
                       iconSize: 18,
                       visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.cancel),
-                      onPressed: () => cubit.removePortfolio(photo.id),
+                      icon: const Icon(Icons.close),
+                      // Подложка: на тёмном снимке значок терялся.
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.surface,
+                      ),
+                      onPressed: state.removingIds.contains(photo.id)
+                          ? null
+                          : () => _removePhoto(photo),
                     ),
                   ),
                 ],
@@ -361,8 +516,26 @@ class _ProfileFormState extends State<_ProfileForm> {
         const SizedBox(height: 24),
       ],
     );
+    return PopScope(
+      canPop: _values == _savedValues,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: content,
+    );
   }
 }
+
+/// Поля формы для сравнения «изменено ли что-то с последнего сохранения».
+typedef _FormValues = ({
+  String bio,
+  String experience,
+  String radius,
+  String? cityId,
+  bool isAvailable,
+  double? baseLat,
+  double? baseLng,
+});
 
 class _NewService {
   const _NewService({
@@ -377,12 +550,19 @@ class _NewService {
 }
 
 /// Диалог сам владеет полем цены: dispose после анимации закрытия,
-/// а пустая цена диалог не закрывает.
+/// а пустая цена и отказ сервера диалог не закрывают — введённое остаётся.
 class _AddServiceDialog extends StatefulWidget {
-  const _AddServiceDialog({required this.leaves, required this.locale});
+  const _AddServiceDialog({
+    required this.leaves,
+    required this.locale,
+    required this.onSubmit,
+  });
 
   final List<Category> leaves;
   final String locale;
+
+  /// Отправить услугу; null — принята.
+  final Future<Failure?> Function(_NewService service) onSubmit;
 
   @override
   State<_AddServiceDialog> createState() => _AddServiceDialogState();
@@ -393,6 +573,9 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
   String _unit = 'project';
   final _priceController = TextEditingController();
   bool _invalidPrice = false;
+  bool _zeroPrice = false;
+  bool _busy = false;
+  Failure? _failure;
 
   @override
   void dispose() {
@@ -400,14 +583,35 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     final price = parseMoney(_priceController.text);
-    if (price == null) {
-      setState(() => _invalidPrice = true);
+    if (price == null || price <= 0) {
+      setState(() {
+        _invalidPrice = true;
+        _zeroPrice = price != null;
+      });
       return;
     }
-    Navigator.of(context)
-        .pop(_NewService(categoryId: _categoryId, price: price, unit: _unit));
+    setState(() {
+      _busy = true;
+      _failure = null;
+    });
+    final failure = await widget.onSubmit(
+      _NewService(categoryId: _categoryId, price: price, unit: _unit),
+    );
+    if (!mounted) return;
+    if (failure == null) {
+      // Диалог могли закрыть, пока запрос летел: чужой экран не снимаем.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _failure = failure;
+    });
   }
 
   @override
@@ -416,6 +620,8 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
     final surface = Theme.of(context).colorScheme.surfaceContainerLowest;
     return AlertDialog(
       insetPadding: EdgeInsets.zero,
+      // С клавиатурой на 360 dp поля не помещаются.
+      scrollable: true,
       title: Text(l10n.addService),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -450,7 +656,12 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: l10n.servicePriceFrom,
-              errorText: _invalidPrice ? l10n.errorValidation : null,
+              errorText: !_invalidPrice
+                  ? null
+                  : _zeroPrice
+                  ? l10n.servicePriceInvalid
+                  : l10n.errorValidation,
+              errorMaxLines: 2,
             ),
             onChanged: (_) {
               if (_invalidPrice) setState(() => _invalidPrice = false);
@@ -459,11 +670,12 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: const Key('service_unit_dropdown'),
+            isExpanded: true,
             initialValue: _unit,
             dropdownColor: surface,
             borderRadius: BorderRadius.circular(16),
             menuMaxHeight: 320,
-            decoration: InputDecoration(labelText: l10n.servicePriceFrom),
+            decoration: InputDecoration(labelText: l10n.servicePriceUnit),
             items: [
               for (final unit in const ['project', 'hour', 'm2', 'item'])
                 DropdownMenuItem(
@@ -476,6 +688,17 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
               setState(() => _unit = value);
             },
           ),
+          if (_failure != null) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _failure!.localized(l10n),
+                key: const Key('service_error_text'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ],
         ],
       ),
       actions: [
@@ -485,8 +708,14 @@ class _AddServiceDialogState extends State<_AddServiceDialog> {
         ),
         FilledButton(
           key: const Key('service_add_confirm'),
-          onPressed: _submit,
-          child: Text(l10n.add),
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(l10n.add),
         ),
       ],
     );
