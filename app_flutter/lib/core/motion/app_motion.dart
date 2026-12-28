@@ -202,12 +202,11 @@ class _FadeSlideInState extends State<FadeSlideIn>
       child: widget.child,
       builder: (context, child) {
         final t = AppMotion.enter.transform(entrance.value);
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, widget.offsetPx * (1 - t)),
-            child: child,
-          ),
+        // Сдвиг снаружи: [Opacity] держит содержимое готовым слоем, и кадр
+        // двигает слой, а не рисует содержимое заново.
+        return Transform.translate(
+          offset: Offset(0, widget.offsetPx * (1 - t)),
+          child: Opacity(opacity: t, child: child),
         );
       },
     );
@@ -430,12 +429,10 @@ class _RevealListState extends State<RevealList>
     return AnimatedBuilder(
       animation: animation,
       child: child,
-      builder: (context, child) => Opacity(
-        opacity: animation.value,
-        child: Transform.translate(
-          offset: Offset(0, AppMotion.listOffsetPx * (1 - animation.value)),
-          child: child,
-        ),
+      // Порядок — как в [FadeSlideIn]: карточка в пути не перерисовывается.
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, AppMotion.listOffsetPx * (1 - animation.value)),
+        child: Opacity(opacity: animation.value, child: child),
       ),
     );
   }

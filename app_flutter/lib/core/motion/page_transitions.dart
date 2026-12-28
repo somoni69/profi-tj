@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../glass/liquid_glass_backdrop.dart';
+import '../widgets/hidden_media_query.dart';
 import 'app_motion.dart';
 
 /// Открытие экрана на Android: сдвиг с затуханием, жест «назад» — системный.
@@ -35,7 +36,7 @@ class AppPageTransitionsBuilder extends PredictiveBackPageTransitionsBuilder {
       animation: animation,
       // Жест общий для навигатора; нижний экран стоит, его animation доиграна.
       covered: () => route.popGestureInProgress && !animation.isCompleted,
-      child: child,
+      child: HiddenMediaQuery(child: child),
     ),
   );
 }
@@ -60,7 +61,7 @@ class AppCupertinoPageTransitionsBuilder
     _PageBacking(
       animation: animation,
       covered: () => !animation.isCompleted,
-      child: child,
+      child: HiddenMediaQuery(child: child),
     ),
   );
 }
