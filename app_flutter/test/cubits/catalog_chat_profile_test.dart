@@ -7,7 +7,6 @@ import 'package:profi_tj/core/settings/settings_cubit.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
-import 'package:profi_tj/features/catalog/domain/entities.dart';
 import 'package:profi_tj/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:profi_tj/features/chat/domain/chat_repository.dart';
 import 'package:profi_tj/features/chat/presentation/cubit/chat_cubit.dart';

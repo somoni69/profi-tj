@@ -1,4 +1,3 @@
-import '../../../core/errors/failures.dart';
 import '../../../core/network/paged.dart';
 import 'entities.dart';
 
@@ -21,7 +20,7 @@ abstract interface class ChatRepository {
   });
 
   /// Чат с мастером из анкеты, id чата. Пока чат не оплачен и мастер не
-  /// откликался, сервер отвечает 402 → [PaymentRequiredFailure].
+  /// откликался, сервер отвечает 402 → PaymentRequiredFailure.
   Future<String> openWithSpecialist(String specialistId);
 
   /// Тред по заказу для текущего пользователя.

@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import '../../../../core/network/json_converters.dart';
 import '../../domain/entities.dart';
 
 part 'catalog_models.freezed.dart';
