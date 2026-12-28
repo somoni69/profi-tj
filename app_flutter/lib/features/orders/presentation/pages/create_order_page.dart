@@ -275,6 +275,15 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
           _showStepMessage(state.error!.localized(l10n));
         }
       },
+      // Набранное показывает само поле: буква не должна перестраивать форму.
+      buildWhen: (previous, current) =>
+          previous.copyWith(
+            title: current.title,
+            description: current.description,
+            address: current.address,
+            budgetInput: current.budgetInput,
+          ) !=
+          current,
       builder: (context, state) {
         final catalog = context.watch<CatalogCubit>().state;
         final catalogReady = !catalog.loading && catalog.error == null;
@@ -624,10 +633,11 @@ class _StepTransitionState extends State<_StepTransition>
     required double opacity,
     required double dx,
     required Widget child,
-  }) => Opacity(
+  }) => Transform.translate(
     key: key,
-    opacity: opacity,
-    child: Transform.translate(offset: Offset(dx, 0), child: child),
+    offset: Offset(dx, 0),
+    // Сдвиг снаружи: форма едет готовым слоем, а не рисуется каждый кадр.
+    child: Opacity(opacity: opacity, child: child),
   );
 }
 

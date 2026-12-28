@@ -16,6 +16,11 @@ import 'features/auth/presentation/cubit/auth_cubit.dart';
 class ProfiApp extends StatefulWidget {
   const ProfiApp({super.key});
 
+  /// Память под уже показанные картинки. Штатные 100 МБ на телефоне с 2 ГБ
+  /// заполняли восемь фото, открытых на весь экран (по 13 МБ). Миниатюра
+  /// занимает 0,2 МБ: списку хватает с запасом.
+  static const int imageCacheBytes = 48 << 20;
+
   @override
   State<ProfiApp> createState() => _ProfiAppState();
 }
@@ -25,10 +30,18 @@ class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
   late final SettingsCubit _settingsCubit = getIt<SettingsCubit>();
   late final GoRouter _router = buildRouter(_authCubit, _settingsCubit);
 
+  /// Темы собираем один раз: новая не равна прежней (в ней функции), и любая
+  /// запись настроек запускала переход темы — всё приложение перестраивалось
+  /// на каждом из его кадров.
+  late final ThemeData _light = AppTheme.light();
+  late final ThemeData _dark = AppTheme.dark();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PaintingBinding.instance.imageCache.maximumSizeBytes =
+        ProfiApp.imageCacheBytes;
   }
 
   @override
@@ -56,8 +69,9 @@ class _ProfiAppState extends State<ProfiApp> with WidgetsBindingObserver {
           return MaterialApp.router(
             title: 'Profi TJ',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
+            theme: _light,
+            // Тёмная собирается, когда её включили, а не при каждом запуске.
+            darkTheme: settings.themeMode == ThemeMode.light ? null : _dark,
             themeMode: settings.themeMode,
             locale: settings.locale,
             supportedLocales: AppL10n.supportedLocales,
