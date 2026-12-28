@@ -124,7 +124,14 @@ class WalletCubit extends Cubit<WalletState> {
           wallet: Wallet(
             balance: next.balance,
             bonusBalance: next.bonusBalance,
-            transactions: [...wallet.transactions, ...next.transactions],
+            // Новая операция сдвигает страницы: последняя из прошлой пришла
+            // бы дважды и выглядела как второе списание.
+            transactions: [
+              ...wallet.transactions,
+              ...next.transactions.where(
+                (tx) => !wallet.transactions.any((shown) => shown.id == tx.id),
+              ),
+            ],
             transactionsHasMore: next.transactionsHasMore,
             transactionsCurrentPage: next.transactionsCurrentPage,
           ),
@@ -136,6 +143,11 @@ class WalletCubit extends Cubit<WalletState> {
         state.copyWith(loadingMoreTransactions: false, loadMoreError: failure),
       );
     }
+  }
+
+  /// Сумму или способ оплаты поменяли: прежняя ошибка больше не про них.
+  void clearError() {
+    if (state.error != null) emit(state.copyWith());
   }
 
   Future<void> topup(double amount, String provider) async {

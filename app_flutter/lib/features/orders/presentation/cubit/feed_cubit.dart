@@ -42,6 +42,9 @@ class FeedState extends Equatable {
   /// сообщается снекбаром (список не выбрасывается).
   final Failure? loadMoreError;
 
+  bool get hasFilters =>
+      categoryId != null || cityId != null || districtId != null;
+
   List<District> get districts {
     final city = cities.where((c) => c.id == cityId).firstOrNull;
     return city?.districts ?? const [];
@@ -157,7 +160,7 @@ class FeedCubit extends Cubit<FeedState> {
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loadingMore: false,
-        orders: [...state.orders, ...result.items],
+        orders: _appendNew(state.orders, result.items),
         hasMore: result.hasMore,
         page: result.currentPage,
       ));
@@ -166,6 +169,22 @@ class FeedCubit extends Cubit<FeedState> {
       emit(state.copyWith(loadingMore: false, loadMoreError: failure));
     }
   }
+
+  /// Пока мастер листал, появился новый заказ — страницы сдвинулись, и
+  /// последний заказ прошлой страницы пришёл бы второй раз.
+  static List<Order> _appendNew(List<Order> shown, List<Order> next) {
+    final ids = {for (final order in shown) order.id};
+    return [...shown, ...next.where((order) => !ids.contains(order.id))];
+  }
+
+  /// Вернулись на вкладку. Прочитанные дальше первой страницы не трогаем:
+  /// обновление обрезало бы список и сбило прокрутку.
+  Future<void> refreshOnReturn() async {
+    if (state.loading || state.loadingMore || state.page > 1) return;
+    await load();
+  }
+
+  Future<void> resetFilters() => applyFilters();
 
   Future<void> applyFilters({
     String? categoryId,

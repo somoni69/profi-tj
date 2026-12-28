@@ -13,6 +13,7 @@ import '../../../../core/utils/labels.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../orders/presentation/widgets/refresh_on_return.dart';
 import '../../domain/wallet_repository.dart';
 import '../cubit/wallet_cubit.dart';
 
@@ -36,7 +37,13 @@ class WalletPage extends StatelessWidget {
           }
           return BlocProvider(
             create: (_) => WalletCubit(getIt<WalletRepository>())..load(),
-            child: const _WalletView(),
+            // Баланс меняется откликами с других вкладок.
+            child: Builder(
+              builder: (context) => RefreshOnReturn(
+                onReturn: context.read<WalletCubit>().load,
+                child: const _WalletView(),
+              ),
+            ),
           );
         },
       ),
@@ -93,30 +100,33 @@ class _WalletView extends StatelessWidget {
     }
     final wallet = state.wallet!;
     final children = <Widget>[
-      Row(
-        children: [
-          Expanded(
-            child: _BalanceCard(
-              key: const Key('real_balance_card'),
-              title: l10n.realBalance,
-              amount: wallet.balance,
-              background: scheme.primaryContainer,
-              foreground: scheme.onPrimaryContainer,
-              icon: Icons.account_balance_wallet_outlined,
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _BalanceCard(
+                key: const Key('real_balance_card'),
+                title: l10n.realBalance,
+                amount: wallet.balance,
+                background: scheme.primaryContainer,
+                foreground: scheme.onPrimaryContainer,
+                icon: Icons.account_balance_wallet_outlined,
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _BalanceCard(
-              key: const Key('bonus_balance_card'),
-              title: l10n.bonusBalance,
-              amount: wallet.bonusBalance,
-              background: scheme.secondaryContainer,
-              foreground: scheme.onSecondaryContainer,
-              icon: Icons.card_giftcard_outlined,
+            const SizedBox(width: 12),
+            Expanded(
+              child: _BalanceCard(
+                key: const Key('bonus_balance_card'),
+                title: l10n.bonusBalance,
+                amount: wallet.bonusBalance,
+                background: scheme.secondaryContainer,
+                foreground: scheme.onSecondaryContainer,
+                icon: Icons.card_giftcard_outlined,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       const SizedBox(height: 12),
       Row(
@@ -136,10 +146,8 @@ class _WalletView extends StatelessWidget {
         width: double.infinity,
         child: FilledButton.icon(
           key: const Key('wallet_topup_button'),
-          onPressed: () async {
-            await context.push('/wallet/topup');
-            if (context.mounted) context.read<WalletCubit>().load();
-          },
+          // Баланс после возврата обновит RefreshOnReturn.
+          onPressed: () => context.push('/wallet/topup'),
           icon: const Icon(Icons.add_card),
           label: Text(l10n.topupAction),
         ),
@@ -202,10 +210,19 @@ class _WalletView extends StatelessWidget {
                   size: 20,
                 ),
               ),
-              title: Text(transactionTypeLabel(l10n, tx.type)),
+              title: Text(
+                tx.isContactOpen
+                    ? l10n.txContactOpen
+                    : transactionTypeLabel(l10n, tx.type),
+              ),
               subtitle: Text(
-                '${tx.balanceType == 'bonus' ? l10n.bonusBalance : l10n.realBalance}'
-                ' • ${formatDateTime(tx.createdAt, locale)}',
+                [
+                  if (tx.orderTitle != null) '«${tx.orderTitle}»\n',
+                  tx.balanceType == 'bonus'
+                      ? l10n.bonusBalance
+                      : l10n.realBalance,
+                  ' • ${formatDateTime(tx.createdAt, locale)}',
+                ].join(),
               ),
               trailing: Text(
                 '${tx.amount >= 0 ? '+' : ''}${formatMoney(tx.amount)}',
@@ -254,10 +271,14 @@ class _BalanceCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(title, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text(
-            context.l10n.amountTjs(formatMoney(amount)),
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800, color: foreground),
+          // Сумма всегда в одну строку: «12345.5 / 0 с.» читается неверно.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              context.l10n.amountTjs(formatMoney(amount)),
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800, color: foreground),
+            ),
           ),
         ],
       ),

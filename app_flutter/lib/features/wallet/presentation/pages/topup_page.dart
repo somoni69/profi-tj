@@ -48,6 +48,18 @@ class _TopupViewState extends State<_TopupView> {
     super.dispose();
   }
 
+  /// Сумма меньше минимума — ошибка у поля, а не исчезающий снекбар.
+  bool _belowMinimum(WalletState state) => switch (state.error) {
+    ValidationFailure(:final errors) => errors.isEmpty,
+    _ => false,
+  };
+
+  /// 503: приём платежей на сервере не включён. Повтор не поможет.
+  bool _unavailable(WalletState state) => switch (state.error) {
+    ServerFailure(statusCode: 503) => true,
+    _ => false,
+  };
+
   String _providerLabel(AppL10n l10n, String provider) => switch (provider) {
     'alif' => l10n.providerAlif,
     'dcnext' => l10n.providerDcnext,
@@ -102,14 +114,10 @@ class _TopupViewState extends State<_TopupView> {
               ],
             ),
           );
-        } else if (state.error != null) {
-          showAppSnackBar(
-            context,
-            state.error is ValidationFailure &&
-                    (state.error! as ValidationFailure).errors.isEmpty
-                ? l10n.topupMinAmount
-                : state.error!.localized(l10n),
-          );
+        } else if (state.error != null &&
+            !_belowMinimum(state) &&
+            !_unavailable(state)) {
+          showAppSnackBar(context, state.error!.localized(l10n));
         }
       },
       child: Scaffold(
@@ -129,7 +137,13 @@ class _TopupViewState extends State<_TopupView> {
                   decoration: InputDecoration(
                     labelText: l10n.topupAmountLabel,
                     helperText: l10n.topupMinAmount,
+                    helperMaxLines: 2,
+                    errorText: _belowMinimum(state)
+                        ? l10n.topupMinAmount
+                        : null,
+                    errorMaxLines: 2,
                   ),
+                  onChanged: (_) => context.read<WalletCubit>().clearError(),
                 ),
                 const SizedBox(height: 16),
                 GlassPickerField<String>(
@@ -143,10 +157,16 @@ class _TopupViewState extends State<_TopupView> {
                         label: _providerLabel(l10n, provider),
                       ),
                   ],
-                  onChanged: (value) =>
-                      setState(() => _provider = value ?? 'smartpay'),
+                  onChanged: (value) {
+                    setState(() => _provider = value ?? 'smartpay');
+                    context.read<WalletCubit>().clearError();
+                  },
                 ),
                 const SizedBox(height: 24),
+                if (_unavailable(state)) ...[
+                  const _TopupUnavailable(),
+                  const SizedBox(height: 16),
+                ],
                 FilledButton(
                   key: const Key('topup_pay_button'),
                   onPressed: state.toppingUp
@@ -170,6 +190,55 @@ class _TopupViewState extends State<_TopupView> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Почему не пополнить и что делать: остаётся на экране, в отличие от
+/// снекбара, и говорит главное — деньги не списаны.
+class _TopupUnavailable extends StatelessWidget {
+  const _TopupUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final foreground = theme.colorScheme.onSecondaryContainer;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('topup_unavailable'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, color: foreground),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.topupUnavailableTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: foreground,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.topupUnavailableMessage,
+                    style: TextStyle(color: foreground),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

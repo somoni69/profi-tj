@@ -498,10 +498,34 @@ class AppL10nTg extends AppL10n {
   String get noFeedOrders => 'Фармоиши мувофиқ нест';
 
   @override
+  String get noFeedOrdersHint =>
+      'Ҳоло аз рӯи хизматрасониҳои шумо фармоиш нест. Ба лента танҳо фармоишҳои категорияҳои анкетаи шумо меоянд.';
+
+  @override
+  String get noFeedOrdersFiltered => 'Аз рӯи ин филтрҳо фармоиш нест';
+
+  @override
+  String get resetFilters => 'Бекор кардани филтрҳо';
+
+  @override
+  String get checkMyServices => 'Санҷидани хизматрасониҳои ман';
+
+  @override
+  String get refresh => 'Навсозӣ';
+
+  @override
   String get filterCategory => 'Категория';
 
   @override
   String get bidAction => 'Посух додан';
+
+  @override
+  String bidActionWithPrice(String amount) {
+    return 'Посух додан — $amount с.';
+  }
+
+  @override
+  String get bidAlreadySent => 'Шумо ба ин фармоиш аллакай посух додаед';
 
   @override
   String get bidTitle => 'Посух ба фармоиш';
@@ -512,7 +536,15 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
+  String get bidCostUnknown =>
+      'Нархи посух маълум нашуд. Формаро пӯшед ва фармоишро навсозӣ кунед: бе нарх посух фиристода намешавад.';
+
+  @override
   String get bidPriceLabel => 'Нархи шумо, сомонӣ';
+
+  @override
+  String get bidPriceInvalid =>
+      'Нархро бо рақам нависед ё майдонро холӣ гузоред';
 
   @override
   String get bidMessageLabel => 'Шарҳ ба мизоҷ';
@@ -537,6 +569,11 @@ class AppL10nTg extends AppL10n {
       'Барои посух додан ҳамёнро пур кунед.';
 
   @override
+  String insufficientBalanceForBid(String amount) {
+    return 'Посух $amount сомонӣ арзиш дорад, дар ҳисоб камтар аст. Маблағ хориҷ нашуд, матни посух нигоҳ дошта мешавад.';
+  }
+
+  @override
   String get topupAction => 'Пур кардан';
 
   @override
@@ -544,6 +581,9 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get noBids => 'Шумо ҳоло ба фармоишҳо посух надодаед';
+
+  @override
+  String get openFeedAction => 'Кушодани лентаи фармоишҳо';
 
   @override
   String get bidStatusSent => 'Фиристодашуда';
@@ -562,6 +602,30 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get bidStatusRefunded => 'Баргардонидан';
+
+  @override
+  String get bidHintSent => 'Мизоҷ посухро ҳоло надидааст';
+
+  @override
+  String get bidHintViewed => 'Мизоҷ посухро дид, ҳоло қарор нест';
+
+  @override
+  String get bidHintContacts =>
+      'Мизоҷ тамосҳоро кушод. Телефони ӯ дар фармоиш аст';
+
+  @override
+  String get bidHintAccepted =>
+      'Мизоҷ шуморо интихоб кард. Телефони ӯ дар фармоиш аст';
+
+  @override
+  String bidHintRejected(String amount) {
+    return 'Мизоҷ устои дигарро интихоб кард. $amount с. пас аз 48 соати посух ба ҳисоб бармегардад';
+  }
+
+  @override
+  String bidHintRefunded(String amount) {
+    return '$amount с. ба ҳисоби шумо баргашт';
+  }
 
   @override
   String bidPaid(String amount) {
@@ -591,6 +655,9 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get txBidCharge => 'Пардохти посух';
+
+  @override
+  String get txContactOpen => 'Кушодани тамосҳо';
 
   @override
   String get txBidRefund => 'Баргардонидани посух';
@@ -631,6 +698,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get topupMinAmount => 'Ҳадди ақали маблағ — 10 сомонӣ';
+
+  @override
+  String get topupUnavailableTitle => 'Ҳоло пур кардан мумкин нест';
+
+  @override
+  String get topupUnavailableMessage =>
+      'Қабули пардохт ҳоло кор намекунад. Маблағ хориҷ нашуд, ҳисобнома сохта нашуд. Дертар кӯшиш кунед. Агар дар ҳисоб маблағ бошад, метавонед мисли пештара посух диҳед.';
 
   @override
   String get topupUnsafeUrl =>
@@ -674,6 +748,18 @@ class AppL10nTg extends AppL10n {
   }
 
   @override
+  String get verificationHintPending =>
+      'Модератор аксҳоро месанҷад. Қарор дар ҳамин экран пайдо мешавад, чизе фиристодан лозим нест.';
+
+  @override
+  String get verificationHintApproved =>
+      'Мизоҷон дар анкетаи шумо нишони «Санҷида шуд»-ро мебинанд.';
+
+  @override
+  String get verificationHintRejected =>
+      'Аксҳои нав гиред ва бори дигар фиристед.';
+
+  @override
   String get passportPhoto => 'Акси шиноснома';
 
   @override
@@ -686,6 +772,17 @@ class AppL10nTg extends AppL10n {
   String get takePhoto => 'Бо камера гирифтан';
 
   @override
+  String get cameraAccessDenied =>
+      'Ба камера дастрасӣ нест. Онро дар танзимоти телефон иҷозат диҳед.';
+
+  @override
+  String get photoAccessDenied =>
+      'Ба аксҳо дастрасӣ нест. Онро дар танзимоти телефон иҷозат диҳед.';
+
+  @override
+  String get photoPickFailed => 'Аксро гирифтан нашуд. Бори дигар кӯшиш кунед.';
+
+  @override
   String get submitVerification => 'Ба санҷиш фиристодан';
 
   @override
@@ -693,6 +790,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get attachBothPhotos => 'Ҳарду аксро замима кунед';
+
+  @override
+  String get photosLost =>
+      'Аксҳо дигар дар хотираи телефон нестанд. Онҳоро аз нав замима кунед.';
 
   @override
   String get chatsTitle => 'Чатҳо';
@@ -809,16 +910,37 @@ class AppL10nTg extends AppL10n {
   String get myServices => 'Хизматрасониҳои ман';
 
   @override
+  String get noServicesHint =>
+      'Ҳоло хизматрасонӣ нест. Ақаллан якто илова кунед: бе он фармоишҳо ба лента намеоянд.';
+
+  @override
+  String get allServicesAdded => 'Ҳама категорияҳо аллакай илова шудаанд';
+
+  @override
+  String get serviceCategoryOff => 'Категория хомӯш аст';
+
+  @override
   String get addService => 'Иловаи хизматрасонӣ';
 
   @override
   String get deleteService => 'Нест кардани хизматрасонӣ';
 
   @override
+  String deleteServiceConfirm(String name) {
+    return 'Хизматрасонии «$name»-ро нест кунем? Фармоишҳои ин категория дигар ба лента намеоянд.';
+  }
+
+  @override
   String get serviceCategory => 'Категория';
 
   @override
   String get servicePriceFrom => 'Нарх аз, сомонӣ';
+
+  @override
+  String get servicePriceInvalid => 'Нархи аз сифр зиёдро нависед';
+
+  @override
+  String get servicePriceUnit => 'Нарх барои чӣ';
 
   @override
   String get priceUnitProject => 'барои кор';
@@ -836,7 +958,36 @@ class AppL10nTg extends AppL10n {
   String get myPortfolio => 'Портфолиои ман';
 
   @override
+  String get noPortfolioHint =>
+      'Аксҳои корҳои худро илова кунед: мизоҷон аз рӯи онҳо усторо интихоб мекунанд.';
+
+  @override
+  String get portfolioLimit =>
+      'Дар портфолио аллакай 10 акс ҳаст. Барои иловаи нав якеашро нест кунед.';
+
+  @override
+  String get deletePhotoConfirm => 'Ин аксро аз портфолио нест кунем?';
+
+  @override
   String get profileSaved => 'Анкета нигоҳ дошта шуд';
+
+  @override
+  String get profileUnsavedTitle => 'Анкета нигоҳ дошта нашуд';
+
+  @override
+  String get profileUnsavedMessage =>
+      'Агар ҳоло бароед, тағйирот гум мешаванд.';
+
+  @override
+  String get profileUnsavedStay => 'Мондан';
+
+  @override
+  String get profileUnsavedLeave => 'Бе нигоҳдорӣ баромадан';
+
+  @override
+  String numberRange(int min, int max) {
+    return 'Рақам аз $min то $max';
+  }
 
   @override
   String get guestProfileTitle => 'Шумо дар реҷаи меҳмон ҳастед';

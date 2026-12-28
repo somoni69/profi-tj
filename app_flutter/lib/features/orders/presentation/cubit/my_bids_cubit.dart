@@ -88,6 +88,22 @@ class MyBidsCubit extends Cubit<MyBidsState> {
     }
   }
 
+  /// Новый отклик сдвигает страницы: последний из прошлой пришёл бы дважды и
+  /// выглядел как второе списание.
+  static List<Bid> _appendNew(List<Bid> shown, List<Bid> next) {
+    final ids = {for (final bid in shown) bid.id};
+    return [...shown, ...next.where((bid) => !ids.contains(bid.id))];
+  }
+
+  /// Вернулись на вкладку. [force] — появился новый отклик; иначе список,
+  /// прочитанный дальше первой страницы, не обрезаем.
+  Future<void> refreshOnReturn({bool force = false}) async {
+    if (!force && (state.loading || state.loadingMore || state.page > 1)) {
+      return;
+    }
+    await load();
+  }
+
   Future<void> loadMore() async {
     if (!state.hasMore || state.loadingMore || state.loading) return;
     final generation = _generation;
@@ -97,7 +113,7 @@ class MyBidsCubit extends Cubit<MyBidsState> {
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(
         loadingMore: false,
-        bids: [...state.bids, ...result.items],
+        bids: _appendNew(state.bids, result.items),
         hasMore: result.hasMore,
         page: result.currentPage,
       ));

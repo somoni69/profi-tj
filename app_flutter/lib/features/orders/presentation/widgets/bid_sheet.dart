@@ -12,24 +12,69 @@ import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/bid_cubit.dart';
+import '../master_bids_session.dart';
 
 /// Модалка отклика: цена лида, списание с бонусного баланса, 402 → пополнение.
 class BidSheet extends StatelessWidget {
-  const BidSheet({super.key, required this.order});
+  const BidSheet({super.key, required this.order, this._cubit});
 
   final Order order;
 
-  static Future<void> show(BuildContext context, Order order) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => BidSheet(order: order),
+  /// Кубит от [show]: он переживает шторку. Без него шторка заводит свой.
+  final BidCubit? _cubit;
+
+  /// `true` — отклик на заказ теперь точно есть (отправлен или уже был).
+  static Future<bool> show(BuildContext context, Order order) async {
+    final session = MasterBidsSession.current();
+    final cubit = BidCubit(
+      getIt<OrdersRepository>(),
+      order,
+      draft: session.draftFor(order.id),
     );
+    final navigator = Navigator.of(context, rootNavigator: true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        // Поверх нижней панели вкладок: навигатор вкладки лежит под ней, и
+        // панель закрывала кнопку отправки.
+        useRootNavigator: true,
+        builder: (_) => BidSheet(order: order, cubit: cubit),
+      );
+      // Шторку смахнули, пока запрос в пути: деньги могли списаться, поэтому
+      // итог всё равно сообщаем.
+      if (cubit.state.submitting) {
+        await cubit.stream.firstWhere((state) => !state.submitting);
+        if (navigator.mounted) _announce(navigator.context, cubit.state);
+      }
+      final state = cubit.state;
+      final responded = state.sentBid != null || state.alreadySent;
+      if (responded) session.bidPlaced(order.id);
+      return responded;
+    } finally {
+      await cubit.close();
+    }
+  }
+
+  static void _announce(BuildContext context, BidState state) {
+    final l10n = context.l10n;
+    final message = state.sentBid != null
+        ? l10n.bidSent
+        : state.alreadySent
+        ? l10n.bidAlreadySent
+        : state.insufficientBalance
+        ? l10n.errorInsufficientBalance
+        : state.error?.localized(l10n);
+    if (message != null) showAppSnackBar(context, message);
   }
 
   @override
   Widget build(BuildContext context) {
+    final cubit = _cubit;
+    if (cubit != null) {
+      return BlocProvider.value(value: cubit, child: const _BidSheetView());
+    }
     return BlocProvider(
       create: (_) => BidCubit(getIt<OrdersRepository>(), order),
       child: const _BidSheetView(),
@@ -37,8 +82,32 @@ class BidSheet extends StatelessWidget {
   }
 }
 
-class _BidSheetView extends StatelessWidget {
+class _BidSheetView extends StatefulWidget {
   const _BidSheetView();
+
+  @override
+  State<_BidSheetView> createState() => _BidSheetViewState();
+}
+
+class _BidSheetViewState extends State<_BidSheetView> {
+  late final TextEditingController _price;
+  late final TextEditingController _message;
+
+  @override
+  void initState() {
+    super.initState();
+    // Набранное в прошлый раз возвращается в поля.
+    final state = context.read<BidCubit>().state;
+    _price = TextEditingController(text: state.priceInput);
+    _message = TextEditingController(text: state.message);
+  }
+
+  @override
+  void dispose() {
+    _price.dispose();
+    _message.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,16 +115,20 @@ class _BidSheetView extends StatelessWidget {
     final cubit = context.read<BidCubit>();
     return BlocConsumer<BidCubit, BidState>(
       listener: (context, state) async {
-        if (state.sentBid != null) {
+        // Шторку уже смахнули: итог сообщит BidSheet.show.
+        if (ModalRoute.of(context)?.isActive != true) return;
+        if (state.sentBid != null || state.alreadySent) {
           Navigator.of(context).pop();
-          showAppSnackBar(context, l10n.bidSent);
+          BidSheet._announce(context, state);
         } else if (state.insufficientBalance) {
           final topup = await showGlassDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               insetPadding: EdgeInsets.zero,
               title: Text(l10n.insufficientBalanceTitle),
-              content: Text(l10n.insufficientBalanceMessage),
+              content: Text(
+                l10n.insufficientBalanceForBid(formatMoney(cubit.leadPrice)),
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -70,11 +143,9 @@ class _BidSheetView extends StatelessWidget {
             ),
           );
           if (topup == true && context.mounted) {
-            // push, а не go: «назад» с пополнения возвращает к заказу, а не
-            // закрывает приложение.
-            final router = GoRouter.of(context);
-            Navigator.of(context).pop();
-            router.push('/wallet/topup');
+            // push поверх шторки: «назад» с пополнения возвращает к отклику с
+            // тем же текстом и тем же ключом идемпотентности.
+            context.push('/wallet/topup');
           }
         }
       },
@@ -90,7 +161,10 @@ class _BidSheetView extends StatelessWidget {
             left: 16,
             right: 16,
             top: 10,
-            bottom: MediaQuery.viewInsetsOf(context).bottom + 16,
+            bottom:
+                MediaQuery.viewInsetsOf(context).bottom +
+                MediaQuery.paddingOf(context).bottom +
+                16,
           ),
           // С клавиатурой на невысоком экране форма длиннее шторки.
           child: SingleChildScrollView(
@@ -135,13 +209,19 @@ class _BidSheetView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              l10n.bidCostNotice(formatMoney(cubit.leadPrice)),
+                              cubit.leadPriceKnown
+                                  ? l10n.bidCostNotice(
+                                      formatMoney(cubit.leadPrice),
+                                    )
+                                  : l10n.bidCostUnknown,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              l10n.bonusFirstNotice,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                            if (cubit.leadPriceKnown) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.bonusFirstNotice,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                             // Вторая плата — до отклика, а не сюрпризом после.
                             if (cubit.order.categoryContactOpenPrice > 0) ...[
                               const SizedBox(height: 2),
@@ -163,15 +243,23 @@ class _BidSheetView extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('bid_price_field'),
+                  controller: _price,
+                  enabled: !state.submitting,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: InputDecoration(labelText: l10n.bidPriceLabel),
+                  decoration: InputDecoration(
+                    labelText: l10n.bidPriceLabel,
+                    errorText: state.priceInvalid ? l10n.bidPriceInvalid : null,
+                    errorMaxLines: 2,
+                  ),
                   onChanged: (value) => cubit.update(priceInput: value),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('bid_message_field'),
+                  controller: _message,
+                  enabled: !state.submitting,
                   maxLines: 3,
                   maxLength: 1000,
                   decoration: InputDecoration(
@@ -202,7 +290,9 @@ class _BidSheetView extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton(
                     key: const Key('bid_submit_button'),
-                    onPressed: state.submitting ? null : () => cubit.submit(),
+                    onPressed: state.submitting || !cubit.leadPriceKnown
+                        ? null
+                        : () => cubit.submit(),
                     // Отправка идёт: кнопка меняет состояние, а не прыгает.
                     child: AppStateSwitcher(
                       child: state.submitting
