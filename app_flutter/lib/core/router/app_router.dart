@@ -330,13 +330,33 @@ class HomeShell extends StatelessWidget {
 /// как переход, а не как переключение.
 ///
 /// Дети обязаны иметь разные `key` — иначе `AnimatedSwitcher` не даст перехода.
-class _RoleContentSwitcher extends StatelessWidget {
+class _RoleContentSwitcher extends StatefulWidget {
   const _RoleContentSwitcher({required this.child});
 
   final Widget child;
 
   @override
+  State<_RoleContentSwitcher> createState() => _RoleContentSwitcherState();
+}
+
+class _RoleContentSwitcherState extends State<_RoleContentSwitcher> {
+  int _hiddenSwitches = 0;
+
+  @override
+  void didUpdateWidget(_RoleContentSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Роль меняют на вкладке профиля, эта вкладка спрятана, и переход стоял бы
+    // до возвращения на неё: экран прежней роли жил, снова ходил на сервер и
+    // просвечивал под новым. Перехода никто не видит — меняем сразу.
+    if (oldWidget.child.key != widget.child.key &&
+        !TickerMode.valuesOf(context).enabled) {
+      _hiddenSwitches++;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => AnimatedSwitcher(
+    key: ValueKey(_hiddenSwitches),
     duration: AppMotion.duration(context, AppMotion.standard),
     reverseDuration: AppMotion.duration(context, AppMotion.fast),
     switchInCurve: AppMotion.enter,
@@ -352,6 +372,6 @@ class _RoleContentSwitcher extends StatelessWidget {
         ),
       ),
     ),
-    child: child,
+    child: widget.child,
   );
 }

@@ -61,6 +61,11 @@ class LiquidGlassAppBar extends StatelessWidget implements PreferredSizeWidget {
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
+                  // Имя собеседника крупным шрифтом уходило второй строкой под
+                  // край шапки.
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   child: title,
                 ),
               ),

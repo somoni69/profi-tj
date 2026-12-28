@@ -27,6 +27,12 @@ class ServiceSplash extends StatefulWidget {
   static const Duration introDuration = Duration(milliseconds: 2350);
   static const Duration exitDuration = Duration(milliseconds: 420);
 
+  /// Экран закрыт только заставкой. Тикеры под ней выключены, как на спрятанной
+  /// вкладке, но с экрана никто не уходил.
+  static bool coversOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SplashCover>()?.covers ??
+      false;
+
   @override
   State<ServiceSplash> createState() => _ServiceSplashState();
 }
@@ -99,47 +105,59 @@ class _ServiceSplashState extends State<ServiceSplash>
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      // Под непрозрачной заставкой ничего не двигаем: пульс скелетона отнимал
-      // бы кадры у неё, а появление экрана прошло бы невидимым.
-      TickerMode(
-        enabled: _done || !_exit.isDismissed,
-        child: widget.child,
-      ),
-      if (!_done)
-        BlockSemantics(
-          child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: SystemUiOverlayStyle.light,
-            child: GestureDetector(
-              key: const Key('service_splash'),
-              behavior: HitTestBehavior.opaque,
-              onTap: _skip,
-              child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_intro, _exit]),
-                  builder: (context, _) => ClipPath(
-                    clipBehavior: _exit.isDismissed
-                        ? Clip.none
-                        : Clip.antiAlias,
-                    clipper: _HoleClipper(
-                      Curves.easeInOutCubic.transform(_exit.value),
-                    ),
-                    child: _SplashScene(
-                      ms:
-                          _intro.value *
-                          ServiceSplash.introDuration.inMilliseconds,
-                      waiting: _intro.isCompleted && !widget.ready,
+  Widget build(BuildContext context) {
+    final open = _done || !_exit.isDismissed;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Под непрозрачной заставкой ничего не двигаем: пульс скелетона отнимал
+        // бы кадры у неё, а появление экрана прошло бы невидимым.
+        _SplashCover(
+          covers: !open,
+          child: TickerMode(enabled: open, child: widget.child),
+        ),
+        if (!_done)
+          BlockSemantics(
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: GestureDetector(
+                key: const Key('service_splash'),
+                behavior: HitTestBehavior.opaque,
+                onTap: _skip,
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: Listenable.merge([_intro, _exit]),
+                    builder: (context, _) => ClipPath(
+                      clipBehavior: _exit.isDismissed
+                          ? Clip.none
+                          : Clip.antiAlias,
+                      clipper: _HoleClipper(
+                        Curves.easeInOutCubic.transform(_exit.value),
+                      ),
+                      child: _SplashScene(
+                        ms:
+                            _intro.value *
+                            ServiceSplash.introDuration.inMilliseconds,
+                        waiting: _intro.isCompleted && !widget.ready,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-    ],
-  );
+      ],
+    );
+  }
+}
+
+class _SplashCover extends InheritedWidget {
+  const _SplashCover({required this.covers, required super.child});
+
+  final bool covers;
+
+  @override
+  bool updateShouldNotify(_SplashCover oldWidget) => covers != oldWidget.covers;
 }
 
 /// Доля отрезка [from]..[to] (мс), пройденная к моменту [ms].
@@ -379,10 +397,7 @@ class _LogoPlate extends StatelessWidget {
     // Толчок, когда услуги влетают обратно в знак.
     final pulse = 0.07 * math.sin(math.pi * _seg(ms, 1560, 1780));
     final logoScale = 1.18 - 0.18 * open;
-    final plate = Size(
-      112 + (_area.width - 112) * open,
-      112 - 8 * open,
-    );
+    final plate = Size(112 + (_area.width - 112) * open, 112 - 8 * open);
 
     return Transform.scale(
       scale: pop + pulse,
@@ -522,8 +537,7 @@ class _BackdropPainter extends CustomPainter {
       // Дальние и ближние искры через одну.
       final reach = distance * (i.isEven ? 1 : 0.76);
       canvas.drawCircle(
-        center +
-            Offset.fromDirection(angle, (60 + (reach - 60) * t) * scale),
+        center + Offset.fromDirection(angle, (60 + (reach - 60) * t) * scale),
         (i.isEven ? 4.5 : 3) * (1 - t) * scale,
         Paint()..color = i % 3 == 0 ? const Color(0xFFFFC9CB) : Colors.white,
       );
@@ -553,6 +567,5 @@ class _HoleClipper extends CustomClipper<Path> {
     );
 
   @override
-  bool shouldReclip(_HoleClipper oldClipper) =>
-      oldClipper.progress != progress;
+  bool shouldReclip(_HoleClipper oldClipper) => oldClipper.progress != progress;
 }

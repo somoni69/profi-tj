@@ -22,9 +22,6 @@ class AppL10nTg extends AppL10n {
   String get errorTitle => 'Чизе нодуруст шуд';
 
   @override
-  String get emptyTitle => 'Ҳоло холӣ';
-
-  @override
   String get cancel => 'Бекор кардан';
 
   @override
@@ -68,9 +65,6 @@ class AppL10nTg extends AppL10n {
   String get logout => 'Баромадан';
 
   @override
-  String get currencyTjs => 'сомонӣ';
-
-  @override
   String priceFrom(String amount) {
     return 'аз $amount с.';
   }
@@ -98,9 +92,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get continueGuest => 'Бе вуруд идома додан';
-
-  @override
-  String get continueAction => 'Идома додан';
 
   @override
   String get authTitle => 'Вуруд бо телефон';
@@ -169,7 +160,7 @@ class AppL10nTg extends AppL10n {
   String get authBenefitNoPrepay => 'Бидуни пешпардохт';
 
   @override
-  String get authBenefitFast => 'Ҷавоб дар чанд дақиқа';
+  String get authBenefitFast => 'Посух дар чанд дақиқа';
 
   @override
   String get changeNumber => 'Иваз кардани рақам';
@@ -196,12 +187,6 @@ class AppL10nTg extends AppL10n {
   String get tabWallet => 'Ҳамён';
 
   @override
-  String get tabSpecialistProfile => 'Анкета';
-
-  @override
-  String get categoriesTitle => 'Категорияҳои хизматрасонӣ';
-
-  @override
   String get searchHint => 'Кадом хизмат лозим аст?';
 
   @override
@@ -215,7 +200,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get createOrderHint =>
-      'Вазифаро тавсиф кунед — устоҳо худашон ҷавоб медиҳанд';
+      'Вазифаро тавсиф кунед — устоҳо худашон посух медиҳанд';
 
   @override
   String get specialistsTitle => 'Устоҳо';
@@ -228,9 +213,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get filterAll => 'Ҳама';
-
-  @override
-  String get filtersTitle => 'Филтрҳо';
 
   @override
   String get applyFilters => 'Истифода бурдан';
@@ -428,9 +410,6 @@ class AppL10nTg extends AppL10n {
   String get publishOrder => 'Нашри фармоиш';
 
   @override
-  String get draftSaved => 'Лоиҳа нигоҳ дошта шуд';
-
-  @override
   String get publishRequiresAuth => 'Барои нашр вуруд лозим аст';
 
   @override
@@ -439,10 +418,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get orderPublished =>
-      'Фармоиш нашр шуд! Устоҳо ба наздикӣ ҷавоб медиҳанд.';
-
-  @override
-  String get fillRequiredFields => 'Майдонҳои ҳатмиро пур кунед';
+      'Фармоиш нашр шуд! Устоҳо ба наздикӣ посух медиҳанд.';
 
   @override
   String get orderPageTitle => 'Фармоиш';
@@ -524,7 +500,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String contactOpenCostNotice(String amount) {
-    return 'Агар фармоишгар тамосҳоро кушояд ё шуморо интихоб кунад, аз ҳисоби шумо $amount сомонӣ хориҷ мешавад';
+    return 'Агар мизоҷ тамосҳоро кушояд ё шуморо интихоб кунад, аз ҳисоби шумо $amount сомонӣ хориҷ мешавад';
   }
 
   @override
@@ -564,9 +540,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get feedTitle => 'Лентаи фармоишҳо';
-
-  @override
-  String get noFeedOrders => 'Фармоиши мувофиқ нест';
 
   @override
   String get noFeedOrdersHint =>
@@ -634,10 +607,6 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get insufficientBalanceTitle => 'Маблағ кофӣ нест';
-
-  @override
-  String get insufficientBalanceMessage =>
-      'Барои посух додан ҳамёнро пур кунед.';
 
   @override
   String insufficientBalanceForBid(String amount) {
@@ -785,14 +754,14 @@ class AppL10nTg extends AppL10n {
   String get topupLinkOpenFailed => 'Пайванди пардохт кушода нашуд';
 
   @override
-  String get specialistFeedLockedTitle => 'Аввал санҷидро гузаред';
+  String get specialistFeedLockedTitle => 'Аввал аз санҷиш гузаред';
 
   @override
   String get specialistFeedLockedMessage =>
-      'Лентаи фармоишҳо баъди тафтиши шиноснома аз ҷониби модератор мешавад. Акси шиноснома ва селфиро бор кун.';
+      'Лентаи фармоишҳо пас аз он кушода мешавад, ки модератор шиносномаро санҷад. Акси шиноснома ва селфиро бор кунед.';
 
   @override
-  String get specialistFeedLockedCta => 'Санҷиди шиноснома';
+  String get specialistFeedLockedCta => 'Санҷиши шиноснома';
 
   @override
   String get verificationTitle => 'Санҷиш';
@@ -1170,7 +1139,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String ordersFeedCardClient(String name) {
-    return 'Фармоишгар: $name';
+    return 'Мизоҷ: $name';
   }
 
   @override

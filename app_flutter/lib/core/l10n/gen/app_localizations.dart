@@ -121,12 +121,6 @@ abstract class AppL10n {
   /// **'Что-то пошло не так'**
   String get errorTitle;
 
-  /// No description provided for @emptyTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пока пусто'**
-  String get emptyTitle;
-
   /// No description provided for @cancel.
   ///
   /// In ru, this message translates to:
@@ -211,12 +205,6 @@ abstract class AppL10n {
   /// **'Выйти'**
   String get logout;
 
-  /// No description provided for @currencyTjs.
-  ///
-  /// In ru, this message translates to:
-  /// **'сомони'**
-  String get currencyTjs;
-
   /// No description provided for @priceFrom.
   ///
   /// In ru, this message translates to:
@@ -264,12 +252,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Продолжить без входа'**
   String get continueGuest;
-
-  /// No description provided for @continueAction.
-  ///
-  /// In ru, this message translates to:
-  /// **'Продолжить'**
-  String get continueAction;
 
   /// No description provided for @authTitle.
   ///
@@ -439,18 +421,6 @@ abstract class AppL10n {
   /// **'Кошелёк'**
   String get tabWallet;
 
-  /// No description provided for @tabSpecialistProfile.
-  ///
-  /// In ru, this message translates to:
-  /// **'Анкета'**
-  String get tabSpecialistProfile;
-
-  /// No description provided for @categoriesTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Категории услуг'**
-  String get categoriesTitle;
-
   /// No description provided for @searchHint.
   ///
   /// In ru, this message translates to:
@@ -504,12 +474,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Все'**
   String get filterAll;
-
-  /// No description provided for @filtersTitle.
-  ///
-  /// In ru, this message translates to:
-  /// **'Фильтры'**
-  String get filtersTitle;
 
   /// No description provided for @applyFilters.
   ///
@@ -841,12 +805,6 @@ abstract class AppL10n {
   /// **'Опубликовать заказ'**
   String get publishOrder;
 
-  /// No description provided for @draftSaved.
-  ///
-  /// In ru, this message translates to:
-  /// **'Черновик сохранён'**
-  String get draftSaved;
-
   /// No description provided for @publishRequiresAuth.
   ///
   /// In ru, this message translates to:
@@ -864,12 +822,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Заказ опубликован! Мастера скоро откликнутся.'**
   String get orderPublished;
-
-  /// No description provided for @fillRequiredFields.
-  ///
-  /// In ru, this message translates to:
-  /// **'Заполните обязательные поля'**
-  String get fillRequiredFields;
 
   /// No description provided for @orderPageTitle.
   ///
@@ -1069,12 +1021,6 @@ abstract class AppL10n {
   /// **'Лента заказов'**
   String get feedTitle;
 
-  /// No description provided for @noFeedOrders.
-  ///
-  /// In ru, this message translates to:
-  /// **'Нет подходящих заказов'**
-  String get noFeedOrders;
-
   /// No description provided for @noFeedOrdersHint.
   ///
   /// In ru, this message translates to:
@@ -1194,12 +1140,6 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Недостаточно средств'**
   String get insufficientBalanceTitle;
-
-  /// No description provided for @insufficientBalanceMessage.
-  ///
-  /// In ru, this message translates to:
-  /// **'Пополните кошелёк, чтобы откликнуться на этот заказ.'**
-  String get insufficientBalanceMessage;
 
   /// No description provided for @insufficientBalanceForBid.
   ///
@@ -2164,7 +2104,7 @@ abstract class AppL10n {
   /// No description provided for @ordersFeedCardClient.
   ///
   /// In ru, this message translates to:
-  /// **'Заказчик: {name}'**
+  /// **'Клиент: {name}'**
   String ordersFeedCardClient(String name);
 
   /// No description provided for @distanceKm.

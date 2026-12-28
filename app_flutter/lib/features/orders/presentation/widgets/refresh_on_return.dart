@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../core/splash/service_splash.dart';
+
 /// Зовёт [onReturn], когда экран снова становится видимым: вернулись на
 /// вкладку или закрыли экран поверх неё.
 ///
@@ -27,7 +29,10 @@ class _RefreshOnReturnState extends State<RefreshOnReturn> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = TickerMode.valuesOf(context).enabled;
+    // Открылась заставка — это не возвращение: экран под ней только что
+    // загрузился, и лента уходила на сервер дважды за запуск.
+    final visible =
+        TickerMode.valuesOf(context).enabled || ServiceSplash.coversOf(context);
     final returned = _visible == false && visible;
     _visible = visible;
     if (!returned) return;

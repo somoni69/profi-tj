@@ -580,11 +580,14 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                             children: [
                               Expanded(
                                 child: LiquidGlassSurface(
-                                  // Поле ввода непрозрачное: blur на слабых GPU не
-                                  // виден и не нужен — как у нижней панели.
-                                  sigma: LiquidGlassQuality.reducedOf(context)
-                                      ? 0
-                                      : LiquidGlassTokens.blurMd,
+                                  // Заливка сплошная и рисует её сама капсула:
+                                  // фон поля стоял в ней серым прямоугольником.
+                                  // Blur под сплошной заливкой не нужен.
+                                  sigma: 0,
+                                  tint: LiquidGlassTokens.fill(
+                                    Theme.of(context).colorScheme,
+                                    solid: true,
+                                  ),
                                   borderRadius: BorderRadius.circular(24),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -600,10 +603,7 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                                       hintText: l10n.messageHint,
                                       hintMaxLines: 1,
                                       counterText: '',
-                                      filled: true,
-                                      fillColor: Theme.of(context)
-                                          .colorScheme
-                                          .surface,
+                                      filled: false,
                                       // Рамку рисует стекло вокруг: вторая
                                       // внутри съедала ширину поля.
                                       contentPadding:

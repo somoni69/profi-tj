@@ -258,6 +258,8 @@ class _PhoneStep extends StatelessWidget {
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.telephoneNumber],
           inputFormatters: [PhoneInputFormatter()],
+          // Над клавиатурой видны и поле, и кнопка с ошибкой под ним.
+          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
           decoration: InputDecoration(
             labelText: l10n.phoneLabel,
             hintText: l10n.phoneHint,
@@ -610,6 +612,8 @@ class _PinInput extends StatelessWidget {
                 // Клавиатура и служба автозаполнения предложат код из SMS.
                 autofillHints: const [AutofillHints.oneTimeCode],
                 showCursor: false,
+                // Над клавиатурой видны и ячейки, и «Неверный код» с кнопкой.
+                scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 176),
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: const TextStyle(color: Colors.transparent, fontSize: 1),
                 cursorColor: Colors.transparent,

@@ -125,7 +125,13 @@ class BidCardWidget extends StatelessWidget {
             const SizedBox(height: 4),
             Text(bid.message),
             const SizedBox(height: 8),
-            Row(
+            // Wrap: на 320 dp статус и дата в одну строку не помещаются.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
                 // Смена статуса отклика: старый статус уходит, новый появляется.
                 AnimatedSwitcher(
@@ -142,12 +148,12 @@ class BidCardWidget extends StatelessWidget {
                     label: Text(bidStatusLabel(l10n, bid.status)),
                   ),
                 ),
-                const Spacer(),
                 Text(
                   formatDate(bid.createdAt, Localizations.localeOf(context).languageCode),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
+            ),
             ),
             if (_phoneRevealed) ...[
               const SizedBox(height: 12),

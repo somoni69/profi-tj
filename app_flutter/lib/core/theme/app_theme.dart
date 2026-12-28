@@ -206,6 +206,9 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: Colors.transparent,
         elevation: 0,
+        // На всю ширину стеклянной панели: короткий текст сжимал содержимое, и
+        // поля у разных диалогов были разными.
+        constraints: const BoxConstraints(minWidth: double.infinity),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_radiusSheet),
         ),
@@ -264,11 +267,16 @@ class AppTheme {
   }
 
   /// Кнопка внутри карточки отзывается сама, карточка под ней не сжимается.
+  /// Подпись в две строки (крупный шрифт, таджикский) стоит по центру.
   static Widget _claimPress(
     BuildContext context,
     Set<WidgetState> states,
     Widget? child,
-  ) => PressClaim(child: child);
+  ) => PressClaim(
+    child: child == null
+        ? null
+        : DefaultTextStyle.merge(textAlign: TextAlign.center, child: child),
+  );
 
   /// Тональная палитра M3: брендовые группы primary/secondary/tertiary
   /// плюс согласованные surfaceContainer-роли для аккуратной глубины.

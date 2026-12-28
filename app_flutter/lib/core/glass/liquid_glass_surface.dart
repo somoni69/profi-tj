@@ -62,20 +62,34 @@ class LiquidGlassSurface extends StatelessWidget {
         : ClipRRect(borderRadius: innerRadius, child: layer);
 
     if (useRim) {
-      return RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            gradient: LiquidGlassTokens.specularBorder(),
-            boxShadow: showShadow
-                ? LiquidGlassTokens.depth(scheme.primary)
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(rimWidth),
-            child: frosted,
-          ),
+      final rim = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          gradient: LiquidGlassTokens.specularBorder(),
+          boxShadow: showShadow && !opaque
+              ? LiquidGlassTokens.depth(scheme.primary)
+              : null,
         ),
+        child: Padding(
+          padding: const EdgeInsets.all(rimWidth),
+          child: frosted,
+        ),
+      );
+      return RepaintBoundary(
+        // Блик почти прозрачен снизу: сквозь кромку сплошной шторки
+        // просвечивала красной чертой кнопка экрана под ней.
+        child: opaque
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: borderRadius,
+                  boxShadow: showShadow
+                      ? LiquidGlassTokens.depth(scheme.primary)
+                      : null,
+                ),
+                child: rim,
+              )
+            : rim,
       );
     }
 

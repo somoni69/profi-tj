@@ -800,17 +800,20 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               for (var i = 1; i <= 5; i++)
-                IconButton(
-                  key: Key('review_star_$i'),
-                  icon: Icon(
-                    i <= _rating ? Icons.star : Icons.star_border,
-                    color: scheme.secondary,
+                // Flexible: на 320 dp пять кнопок по 48 шире диалога.
+                Flexible(
+                  child: IconButton(
+                    key: Key('review_star_$i'),
+                    icon: Icon(
+                      i <= _rating ? Icons.star : Icons.star_border,
+                      color: scheme.secondary,
+                    ),
+                    tooltip: '$i / 5',
+                    onPressed: () => setState(() {
+                      _rating = i;
+                      widget.draft.rating = i;
+                    }),
                   ),
-                  tooltip: '$i / 5',
-                  onPressed: () => setState(() {
-                    _rating = i;
-                    widget.draft.rating = i;
-                  }),
                 ),
             ],
           ),

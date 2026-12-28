@@ -89,7 +89,9 @@ class _SpecialistsView extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             16,
-            8 + LiquidGlassInsets.top(context),
+            // Подпись поля стоит на его верхней кромке: с меньшим отступом она
+            // упиралась в шапку.
+            16 + LiquidGlassInsets.top(context),
             16,
             0,
           ),

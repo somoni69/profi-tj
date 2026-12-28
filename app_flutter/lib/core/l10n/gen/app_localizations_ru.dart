@@ -22,9 +22,6 @@ class AppL10nRu extends AppL10n {
   String get errorTitle => 'Что-то пошло не так';
 
   @override
-  String get emptyTitle => 'Пока пусто';
-
-  @override
   String get cancel => 'Отмена';
 
   @override
@@ -68,9 +65,6 @@ class AppL10nRu extends AppL10n {
   String get logout => 'Выйти';
 
   @override
-  String get currencyTjs => 'сомони';
-
-  @override
   String priceFrom(String amount) {
     return 'от $amount с.';
   }
@@ -98,9 +92,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get continueGuest => 'Продолжить без входа';
-
-  @override
-  String get continueAction => 'Продолжить';
 
   @override
   String get authTitle => 'Вход по телефону';
@@ -196,12 +187,6 @@ class AppL10nRu extends AppL10n {
   String get tabWallet => 'Кошелёк';
 
   @override
-  String get tabSpecialistProfile => 'Анкета';
-
-  @override
-  String get categoriesTitle => 'Категории услуг';
-
-  @override
   String get searchHint => 'Какая услуга нужна?';
 
   @override
@@ -227,9 +212,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get filterAll => 'Все';
-
-  @override
-  String get filtersTitle => 'Фильтры';
 
   @override
   String get applyFilters => 'Применить';
@@ -433,9 +415,6 @@ class AppL10nRu extends AppL10n {
   String get publishOrder => 'Опубликовать заказ';
 
   @override
-  String get draftSaved => 'Черновик сохранён';
-
-  @override
   String get publishRequiresAuth => 'Для публикации нужен вход';
 
   @override
@@ -443,9 +422,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get orderPublished => 'Заказ опубликован! Мастера скоро откликнутся.';
-
-  @override
-  String get fillRequiredFields => 'Заполните обязательные поля';
 
   @override
   String get orderPageTitle => 'Заказ';
@@ -570,9 +546,6 @@ class AppL10nRu extends AppL10n {
   String get feedTitle => 'Лента заказов';
 
   @override
-  String get noFeedOrders => 'Нет подходящих заказов';
-
-  @override
   String get noFeedOrdersHint =>
       'Пока нет заказов по вашим услугам. В ленту попадают только заказы тех категорий, что есть в анкете.';
 
@@ -637,10 +610,6 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get insufficientBalanceTitle => 'Недостаточно средств';
-
-  @override
-  String get insufficientBalanceMessage =>
-      'Пополните кошелёк, чтобы откликнуться на этот заказ.';
 
   @override
   String insufficientBalanceForBid(String amount) {
@@ -1169,7 +1138,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String ordersFeedCardClient(String name) {
-    return 'Заказчик: $name';
+    return 'Клиент: $name';
   }
 
   @override

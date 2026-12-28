@@ -33,6 +33,15 @@ class _GlassDialog extends StatelessWidget {
 
   final WidgetBuilder builder;
 
+  /// Поле подводит себя к клавиатуре по её последнему кадру, а панель сжимается
+  /// чуть дольше: на невысоком экране от поля оставалась полоска.
+  static void _revealFocusedField() => FocusManager
+      .instance
+      .primaryFocus
+      ?.context
+      ?.findRenderObject()
+      ?.showOnScreen(duration: AppMotion.fast, curve: AppMotion.enter);
+
   @override
   Widget build(BuildContext context) {
     final panel = LiquidGlassSurface(
@@ -59,6 +68,7 @@ class _GlassDialog extends StatelessWidget {
         24,
         24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
+      onEnd: _revealFocusedField,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),

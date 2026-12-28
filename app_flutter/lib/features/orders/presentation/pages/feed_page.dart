@@ -71,7 +71,9 @@ class _FeedView extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 16,
-                8 + LiquidGlassInsets.top(context),
+                // Подпись поля стоит на его верхней кромке: с меньшим отступом
+                // она упиралась в шапку.
+                16 + LiquidGlassInsets.top(context),
                 16,
                 0,
               ),
@@ -97,7 +99,7 @@ class _FeedView extends StatelessWidget {
                       districtId: state.districtId,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(

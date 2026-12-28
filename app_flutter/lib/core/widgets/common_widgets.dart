@@ -604,9 +604,12 @@ class RatingRow extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       const SizedBox(width: 6),
-      Text(
-        context.l10n.reviewsCount(reviewsCount),
-        style: Theme.of(context).textTheme.bodySmall,
+      // Flexible: на 320 dp с крупным шрифтом строка вылезала за карточку.
+      Flexible(
+        child: Text(
+          context.l10n.reviewsCount(reviewsCount),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ),
     ],
   );

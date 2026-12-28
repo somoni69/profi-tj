@@ -37,6 +37,10 @@ class _SplashPageState extends State<SplashPage>
 
   bool _started = false;
 
+  /// Онбординг пройден раньше: этот экран только ждёт сессию. Роутер уводит с
+  /// него сразу, но на время перехода кнопки онбординга успевали мелькнуть.
+  final bool _onboarded = getIt<SettingsCubit>().state.onboardingDone;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -44,8 +48,7 @@ class _SplashPageState extends State<SplashPage>
     // появление блоков.
     if (_started) return;
     // Под заставкой блоков не видно: каскад ждёт, пока она откроется.
-    if (!AppMotion.disabled(context) &&
-        !TickerMode.valuesOf(context).enabled) {
+    if (!AppMotion.disabled(context) && !TickerMode.valuesOf(context).enabled) {
       return;
     }
     _started = true;
@@ -100,7 +103,8 @@ class _SplashPageState extends State<SplashPage>
     // Пока bootstrap не завершён — нейтральный загрузочный экран вместо
     // онбординга: первый кадр не ждёт токен, а пользователь не видит
     // мигание кнопок для уже онборденного устройства.
-    if (context.watch<AuthCubit>().state.status == AuthStatus.initializing) {
+    if (_onboarded ||
+        context.watch<AuthCubit>().state.status == AuthStatus.initializing) {
       return Scaffold(
         body: SafeArea(
           child: Center(
@@ -130,121 +134,137 @@ class _SplashPageState extends State<SplashPage>
     }
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: BlocBuilder<SettingsCubit, SettingsState>(
-            builder: (context, settings) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Spacer(),
-                  _reveal(
-                    0,
-                    Center(
-                      child: Image.asset(
-                        scheme.brightness == Brightness.dark
-                            ? 'assets/brand/profi_tj_logo_dark.png'
-                            : 'assets/brand/profi_tj_logo_light.png',
-                        height: 56,
-                        semanticLabel: l10n.appName,
-                        filterQuality: FilterQuality.medium,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _reveal(
-                    1,
-                    Text(
-                      l10n.onboardingTitle,
-                      textAlign: TextAlign.center,
-                      style: text.titleLarge,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _reveal(
-                    2,
-                    Text(
-                      l10n.onboardingSubtitle,
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _reveal(
-                    3,
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _Chip(
-                          icon: Icons.verified_user_outlined,
-                          color: scheme.tertiary,
-                          label: l10n.passportVerified,
-                        ),
-                        _Chip(
-                          icon: Icons.shield_outlined,
-                          color: scheme.primary,
-                          label: l10n.authBenefitNoPrepay,
-                        ),
-                        _Chip(
-                          icon: Icons.bolt_outlined,
-                          color: scheme.secondary,
-                          label: l10n.authBenefitFast,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Spacer(),
-                  _reveal(
-                    4,
-                    Column(
+        // Крупный шрифт или экран 320×640: содержимое выше экрана, и кнопки
+        // входа уходили за край. Помещается — стоит как раньше, без прокрутки.
+        child: LayoutBuilder(
+          builder: (context, viewport) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: viewport.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: BlocBuilder<SettingsCubit, SettingsState>(
+                  builder: (context, settings) {
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(l10n.chooseLanguage, style: text.titleSmall),
-                        const SizedBox(height: 8),
-                        LiquidGlassSegmentedControl<String>(
-                          segments: [
-                            LiquidGlassSegment(
-                              value: 'ru',
-                              label: Text(l10n.languageRu),
+                        const SizedBox.shrink(),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _reveal(
+                              0,
+                              Center(
+                                child: Image.asset(
+                                  scheme.brightness == Brightness.dark
+                                      ? 'assets/brand/profi_tj_logo_dark.png'
+                                      : 'assets/brand/profi_tj_logo_light.png',
+                                  height: 56,
+                                  semanticLabel: l10n.appName,
+                                  filterQuality: FilterQuality.medium,
+                                ),
+                              ),
                             ),
-                            LiquidGlassSegment(
-                              value: 'tg',
-                              label: Text(l10n.languageTg),
+                            const SizedBox(height: 12),
+                            _reveal(
+                              1,
+                              Text(
+                                l10n.onboardingTitle,
+                                textAlign: TextAlign.center,
+                                style: text.titleLarge,
+                              ),
                             ),
+                            const SizedBox(height: 8),
+                            _reveal(
+                              2,
+                              Text(
+                                l10n.onboardingSubtitle,
+                                textAlign: TextAlign.center,
+                                style: text.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            _reveal(
+                              3,
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _Chip(
+                                    icon: Icons.verified_user_outlined,
+                                    color: scheme.tertiary,
+                                    label: l10n.passportVerified,
+                                  ),
+                                  _Chip(
+                                    icon: Icons.shield_outlined,
+                                    color: scheme.primary,
+                                    label: l10n.authBenefitNoPrepay,
+                                  ),
+                                  _Chip(
+                                    icon: Icons.bolt_outlined,
+                                    color: scheme.secondary,
+                                    label: l10n.authBenefitFast,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
                           ],
-                          selected: settings.locale.languageCode,
-                          onChanged: getIt<SettingsCubit>().setLocale,
                         ),
-                        const SizedBox(height: 24),
-                        FilledButton(
-                          onPressed: () async {
-                            await getIt<SettingsCubit>().completeOnboarding();
-                            if (context.mounted) context.push('/auth');
-                          },
-                          child: Text(l10n.loginAction),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: () async {
-                            await getIt<SettingsCubit>().completeOnboarding();
-                            if (context.mounted) context.go('/home/main');
-                          },
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(48),
+                        _reveal(
+                          4,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(l10n.chooseLanguage, style: text.titleSmall),
+                              const SizedBox(height: 8),
+                              LiquidGlassSegmentedControl<String>(
+                                segments: [
+                                  LiquidGlassSegment(
+                                    value: 'ru',
+                                    label: Text(l10n.languageRu),
+                                  ),
+                                  LiquidGlassSegment(
+                                    value: 'tg',
+                                    label: Text(l10n.languageTg),
+                                  ),
+                                ],
+                                selected: settings.locale.languageCode,
+                                onChanged: getIt<SettingsCubit>().setLocale,
+                              ),
+                              const SizedBox(height: 24),
+                              FilledButton(
+                                onPressed: () async {
+                                  await getIt<SettingsCubit>()
+                                      .completeOnboarding();
+                                  if (context.mounted) context.push('/auth');
+                                },
+                                child: Text(l10n.loginAction),
+                              ),
+                              const SizedBox(height: 8),
+                              OutlinedButton(
+                                onPressed: () async {
+                                  await getIt<SettingsCubit>()
+                                      .completeOnboarding();
+                                  if (context.mounted) context.go('/home/main');
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(48),
+                                ),
+                                child: Text(l10n.continueGuest),
+                              ),
+                            ],
                           ),
-                          child: Text(l10n.continueGuest),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-              );
-            },
+                    );
+                  },
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -274,10 +294,12 @@ class _Chip extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: scheme.onSurface),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: scheme.onSurface),
+            ),
           ),
         ],
       ),
