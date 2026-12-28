@@ -54,6 +54,30 @@ class GoRouterRefreshStream extends ChangeNotifier {
   }
 }
 
+/// Только то, от чего зависит redirect: конец загрузки, онбординг, выход.
+///
+/// Каждое обновление пересоздаёт записи открытых экранов, и future их `push`
+/// уже не завершается, поэтому имя, роль, язык и тема роутер не трогают. Вход
+/// тоже: с экрана входа уводит [leaveTo], остальные экраны гостю и так открыты.
+List<Stream<dynamic>> _redirectChanges(AuthCubit auth, SettingsCubit settings) {
+  var status = auth.state.status;
+  var onboarding = settings.state.onboardingDone;
+  return [
+    auth.stream.where((state) {
+      final before = status;
+      status = state.status;
+      final login =
+          before == AuthStatus.guest && status == AuthStatus.authenticated;
+      return status != before && !login;
+    }),
+    settings.stream.where((state) {
+      final before = onboarding;
+      onboarding = state.onboardingDone;
+      return onboarding != before;
+    }),
+  ];
+}
+
 bool _isProtected(String path) {
   if (path == '/order/create') return false; // guest заполняет черновик
   if (path.startsWith('/report/')) return false; // POST /reports public
@@ -67,10 +91,9 @@ bool _isProtected(String path) {
 GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
   return GoRouter(
     initialLocation: '/splash',
-    refreshListenable: GoRouterRefreshStream([
-      authCubit.stream,
-      settingsCubit.stream,
-    ]),
+    refreshListenable: GoRouterRefreshStream(
+      _redirectChanges(authCubit, settingsCubit),
+    ),
     redirect: (context, state) {
       final settings = settingsCubit.state;
       final auth = authCubit.state;
