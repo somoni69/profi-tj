@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
+import '../widgets/hidden_media_query.dart';
 import 'app_motion.dart';
 
 /// Содержимое вкладок нижней панели: все живут одновременно, видна одна.
@@ -85,29 +87,70 @@ class _TabSwitcherState extends State<TabSwitcher>
       for (var i = 0; i < widget.children.length; i++)
         Offstage(
           offstage: !_from.containsKey(i),
-          child: TickerMode(
-            enabled: i == widget.index,
-            child: IgnorePointer(
-              ignoring: i != widget.index,
-              child: AnimatedBuilder(
-                animation: _controller,
-                child: widget.children[i],
-                builder: (context, child) {
-                  final frame = _from.containsKey(i)
-                      ? _frame(i, widget.index)
-                      : (opacity: 1.0, shift: 0.0);
-                  return Opacity(
-                    opacity: frame.opacity,
-                    child: Transform.translate(
+          child: _KeepSize(
+            keep: !_from.containsKey(i),
+            child: TickerMode(
+              enabled: i == widget.index,
+              child: IgnorePointer(
+                ignoring: i != widget.index,
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  child: HiddenMediaQuery(child: widget.children[i]),
+                  builder: (context, child) {
+                    final frame = _from.containsKey(i)
+                        ? _frame(i, widget.index)
+                        : (opacity: 1.0, shift: 0.0);
+                    // Сдвиг снаружи: вкладка едет готовым слоем. Внутри он
+                    // заставлял рисовать весь экран на каждом кадре.
+                    return Transform.translate(
                       offset: Offset(frame.shift, 0),
-                      child: child,
-                    ),
-                  );
-                },
+                      child: Opacity(opacity: frame.opacity, child: child),
+                    );
+                  },
+                ),
               ),
             ),
           ),
         ),
     ],
   );
+}
+
+/// Спрятанная вкладка держит прежний размер. [Offstage] не рисует её, но
+/// раскладывает: клавиатура в поиске пересчитывала на каждом кадре и все
+/// остальные вкладки со списками.
+class _KeepSize extends SingleChildRenderObjectWidget {
+  const _KeepSize({required this.keep, super.child});
+
+  final bool keep;
+
+  @override
+  _RenderKeepSize createRenderObject(BuildContext context) =>
+      _RenderKeepSize(keep);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderKeepSize renderObject) {
+    renderObject.keep = keep;
+  }
+}
+
+class _RenderKeepSize extends RenderProxyBox {
+  _RenderKeepSize(this._keep);
+
+  bool _keep;
+  set keep(bool value) {
+    if (value == _keep) return;
+    _keep = value;
+    markNeedsLayout();
+  }
+
+  BoxConstraints? _shown;
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+    final shown = (_keep ? _shown : null) ?? constraints;
+    _shown = shown;
+    child?.layout(shown);
+  }
 }

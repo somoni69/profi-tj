@@ -20,6 +20,7 @@ class OfflineCache {
   Future<dynamic> getOrFetch(String key, Future<dynamic> Function() fetch) async {
     try {
       final data = await fetch();
+      await _dropExpired();
       await _prefs.setString(
         '$_prefix$key',
         jsonEncode({'at': DateTime.now().millisecondsSinceEpoch, 'data': data}),
@@ -46,6 +47,22 @@ class OfflineCache {
       rethrow;
     }
   }
+
+  /// Протухшая запись не нужна уже никому, но оставалась навсегда: каждый
+  /// фильтр ленты добавлял свою, а настройки читаются целиком при запуске и
+  /// целиком переписываются при каждой записи.
+  Future<void> _dropExpired() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final key in _prefs.getKeys().toList()) {
+      if (!key.startsWith(_prefix)) continue;
+      final stamp = _stamp.matchAsPrefix(_prefs.getString(key) ?? '');
+      final at = int.tryParse(stamp?.group(1) ?? '');
+      if (at == null || now - at > ttl.inMilliseconds) await _prefs.remove(key);
+    }
+  }
+
+  /// Время записи стоит первым: разбирать ради него весь ответ незачем.
+  static final _stamp = RegExp(r'\{"at":(\d+)');
 
   Future<void> clear() async {
     for (final key in _prefs.getKeys().where((k) => k.startsWith(_prefix)).toList()) {

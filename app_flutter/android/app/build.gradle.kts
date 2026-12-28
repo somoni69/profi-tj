@@ -38,6 +38,14 @@ android {
     }
 }
 
+// x86_64 нужен только эмулятору, а в общем APK занимал 20 МБ из 60.
+// Отладочную сборку не трогаем: её на эмуляторе и запускают.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

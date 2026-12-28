@@ -84,6 +84,11 @@ class RemoteOrdersRepository implements OrdersRepository {
     return _ensurePrices();
   }
 
+  /// Цены запрашиваем вместе с заказами, а не после них: на медленной сети
+  /// список ждал второго круга, а лента тянула каталог дважды — запрос экрана
+  /// к этому времени уже заканчивался. Сбой достаётся тому, кто их ждёт.
+  Future<void> _pricesAlongside() => _ensurePrices()..ignore();
+
   Future<Order> _withCategoryPrices(Order order) async {
     await _ensurePrices();
     return order.copyWith(
@@ -137,8 +142,10 @@ class RemoteOrdersRepository implements OrdersRepository {
 
   @override
   Future<Page<Order>> myOrders({int page = 1}) async {
+    final prices = _pricesAlongside();
     final body = await _api.getBody('/orders/my', query: {'page': page});
     final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    if (orders.isNotEmpty) await prices;
     final priced = await Future.wait(orders.map(_withCategoryPrices));
     return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
   }
@@ -151,19 +158,23 @@ class RemoteOrdersRepository implements OrdersRepository {
       'district_id': ?districtId,
       'page': page,
     };
+    final prices = _pricesAlongside();
     final key = 'orders.feed:${categoryId ?? ''}:${cityId ?? ''}:${districtId ?? ''}:$page';
     final cache = _cache;
     final body = cache == null
         ? await _api.getBody('/orders/feed', query: query)
         : await cache.getOrFetch(key, () => _api.getBody('/orders/feed', query: query));
     final orders = jsonList(body['data']).map((e) => OrderModel.fromApiJson(e).toEntity()).toList();
+    if (orders.isNotEmpty) await prices;
     final priced = await Future.wait(orders.map(_withCategoryPrices));
     return pageFrom(priced, body['meta'] as Map<String, dynamic>?);
   }
 
   @override
   Future<Order> byId(String orderId) async {
+    final prices = _pricesAlongside();
     final data = await _api.get('/orders/$orderId');
+    await prices;
     final json = jsonMap(data);
     // has_review читается мимо freezed-модели: поле необязательное.
     return _withCategoryPrices(

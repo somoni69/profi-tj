@@ -215,7 +215,9 @@ class _TabsState extends State<_Tabs> with SingleTickerProviderStateMixin {
           fit: StackFit.expand,
           children: [
             ExcludeSemantics(
-              child: Flow.unwrapped(
+              // Flow сам кладёт каждую часть на свой слой: пилюля едет, а
+              // иконки и подписи не рисуются заново на каждом кадре.
+              child: Flow(
                 delegate: _TabsFlow(
                   position: _position,
                   geometry: geometry,

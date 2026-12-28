@@ -39,6 +39,15 @@ class _CategoriesViewState extends State<_CategoriesView> {
   /// его текст терялся бы, а отбор по нему оставался.
   final _searchController = TextEditingController();
 
+  /// Один и тот же виджет на все состояния: буква в поиске меняет результаты,
+  /// а поле и карточка заказа не перестраиваются.
+  late final Widget _searchField = _SearchField(controller: _searchController);
+
+  /// Строки результатов этого списка услуг и языка. Услуга, которая осталась в
+  /// выдаче после новой буквы, не собирается заново.
+  final Map<String, Widget> _resultTiles = {};
+  Object? _resultTilesFor;
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -80,31 +89,9 @@ class _CategoriesViewState extends State<_CategoriesView> {
         onRetry: () => context.read<CatalogCubit>().load(),
       );
     }
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     final locale = Localizations.localeOf(context).languageCode;
     final children = <Widget>[
-      TextField(
-        key: const Key('catalog_search_field'),
-        controller: _searchController,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: l10n.searchHint,
-          prefixIcon: const Icon(Icons.search),
-          suffixIcon: state.query.isEmpty
-              ? null
-              : IconButton(
-                  key: const Key('catalog_search_clear'),
-                  tooltip: l10n.searchClear,
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    _searchController.clear();
-                    context.read<CatalogCubit>().search('');
-                  },
-                ),
-        ),
-        onChanged: context.read<CatalogCubit>().search,
-      ),
+      _searchField,
       const SizedBox(height: 12),
       if (state.query.trim().isNotEmpty)
         // Первый переход к результатам поиска — мягкое появление. Дальше
@@ -118,37 +105,15 @@ class _CategoriesViewState extends State<_CategoriesView> {
       else
         ..._categoryTree(context, state, locale),
       const SizedBox(height: 16),
-      Card(
-        color: scheme.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                l10n.createOrderHint,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                key: const Key('create_order_button'),
-                onPressed: () => context.push('/order/create'),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.createOrder),
-              ),
-            ],
-          ),
-        ),
-      ),
+      const _CreateOrderCard(),
     ];
 
     return RevealList(
       key: const ValueKey('catalog-list'),
       padding: LiquidGlassInsets.content(context),
       itemCount: children.length,
-      // RepaintBoundary на элемент: статичная карточка растрируется один раз
-      // и дальше только компонуется при скролле, а не перерисовывается.
-      itemBuilder: (context, index) => RepaintBoundary(child: children[index]),
+      // RepaintBoundary на каждый элемент список добавляет сам.
+      itemBuilder: (context, index) => children[index],
     );
   }
 
@@ -170,9 +135,15 @@ class _CategoriesViewState extends State<_CategoriesView> {
         ),
       ];
     }
+    final shownFor = (state.categories, locale);
+    if (_resultTilesFor != shownFor) {
+      _resultTilesFor = shownFor;
+      _resultTiles.clear();
+    }
     return [
       for (final category in matches)
-        ListTile(
+        _resultTiles[category.id] ??= ListTile(
+          key: ValueKey(category.id),
           leading: const Icon(Icons.build_outlined),
           title: Text(category.nameFor(locale)),
           // Ниша, а не цена отклика: её платит мастер, клиент принимал
@@ -234,6 +205,71 @@ class _CategoriesViewState extends State<_CategoriesView> {
           ),
         ),
     ];
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final cubit = context.read<CatalogCubit>();
+    return BlocSelector<CatalogCubit, CatalogState, bool>(
+      selector: (state) => state.query.isEmpty,
+      builder: (context, empty) => TextField(
+        key: const Key('catalog_search_field'),
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: l10n.searchHint,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: empty
+              ? null
+              : IconButton(
+                  key: const Key('catalog_search_clear'),
+                  tooltip: l10n.searchClear,
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    controller.clear();
+                    cubit.search('');
+                  },
+                ),
+        ),
+        onChanged: cubit.search,
+      ),
+    );
+  }
+}
+
+class _CreateOrderCard extends StatelessWidget {
+  const _CreateOrderCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.createOrderHint, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              key: const Key('create_order_button'),
+              onPressed: () => context.push('/order/create'),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.createOrder),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -87,7 +87,13 @@ class DeviceImagePickerService implements ImagePickerService {
   @override
   Future<String?> pick(ImageSource source) async {
     try {
-      final file = await _picker.pickImage(source: source, maxWidth: 2400);
+      // Обе стороны: с одной шириной вертикальный снимок оставался до 5400 px
+      // в высоту и дважды занимал в памяти десятки мегабайт.
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 2400,
+        maxHeight: 2400,
+      );
       if (file == null) return null;
       return await compressImageTo300Kb(file.path);
     } on PlatformException catch (e) {

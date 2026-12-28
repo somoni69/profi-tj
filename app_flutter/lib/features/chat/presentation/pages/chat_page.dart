@@ -405,7 +405,13 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                             imageUrl: attachmentUrl,
                             width: 200,
                             fit: BoxFit.cover,
-                            memCacheWidth: 480,
+                            // Под ширину показа: на экране 2x это 400 px, а не
+                            // 480, на треть меньше памяти на снимок.
+                            memCacheWidth: math.min(
+                              480,
+                              (200 * MediaQuery.devicePixelRatioOf(context))
+                                  .ceil(),
+                            ),
                             placeholder: (context, url) => Container(
                               width: 200,
                               height: 140,

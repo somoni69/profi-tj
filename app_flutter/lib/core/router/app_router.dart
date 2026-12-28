@@ -384,15 +384,13 @@ class _RoleContentSwitcherState extends State<_RoleContentSwitcher> {
     reverseDuration: AppMotion.duration(context, AppMotion.fast),
     switchInCurve: AppMotion.enter,
     switchOutCurve: AppMotion.leave,
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: AnimatedBuilder(
-        animation: animation,
+    // Сдвиг снаружи прозрачности: экран едет готовым слоем.
+    transitionBuilder: (child, animation) => AnimatedBuilder(
+      animation: animation,
+      child: FadeTransition(opacity: animation, child: child),
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, AppMotion.blockOffsetPx * (1 - animation.value)),
         child: child,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, AppMotion.blockOffsetPx * (1 - animation.value)),
-          child: child,
-        ),
       ),
     ),
     child: widget.child,
