@@ -70,7 +70,6 @@ class UnreadCubit extends Cubit<UnreadState> {
   late final StreamSubscription<AuthState> _authSub;
 
   String? _userId;
-  UserRole? _role;
 
   /// Меняется с каждым пользователем: чужой ответ не должен показаться новому.
   int _session = 0;
@@ -84,41 +83,37 @@ class UnreadCubit extends Cubit<UnreadState> {
   /// Открыты, пока летел запрос списка: в ответе они ещё непрочитанные.
   final Set<String> _readMeanwhile = {};
 
-  /// У мастера вход в чаты только на вкладке профиля: на остальных список
-  /// чатов ради невидимой точки не запрашиваем.
-  bool _onProfile = false;
+  /// Список чатов перед глазами. При возврате в приложение он обновится сам и
+  /// сообщит в [chatsLoaded]: второй такой же запрос не нужен.
+  bool chatListVisible = false;
 
-  bool get _showsChats => _role == UserRole.client || _onProfile;
+  /// Третью вкладку уже открывали, и она живёт дальше. У клиента это «Чаты»:
+  /// после входа она загрузит список сама, даже спрятанная.
+  bool chatTabBuilt = false;
 
   void _onAuth(AuthState auth) {
     final userId = auth.isAuthenticated ? auth.user!.id : null;
-    if (userId != _userId) {
-      _session++;
-      _userId = userId;
-      _countAt = null;
-      _chatsAt = null;
-      _onProfile = false;
-      _role = auth.role;
-      emit(const UnreadState());
-      refresh();
-    } else if (auth.role != _role) {
-      _role = auth.role;
-      refresh();
-    }
+    // Смена роли ничего не меняет: лента и чаты у человека одни.
+    if (userId == _userId) return;
+    _session++;
+    _userId = userId;
+    _countAt = null;
+    _chatsAt = null;
+    emit(const UnreadState());
+    _loadCount();
+    if (!chatTabBuilt || auth.role != UserRole.client) _loadChats();
   }
 
-  /// Возврат в приложение, вход, смена роли.
+  /// Возврат в приложение.
   void refresh() {
     _loadCount();
-    if (_showsChats) _loadChats();
+    if (!chatListVisible) _loadChats();
   }
 
-  /// Смена вкладки. Список чатов загрузится сам и сообщит в [chatsLoaded],
-  /// второй такой же запрос не нужен.
-  void tabOpened({required bool profile, required bool chatList}) {
-    _onProfile = profile;
+  /// Смена вкладки; [chatList] — открывают сам список чатов, он загрузится сам.
+  void tabOpened({required bool chatList}) {
     _loadCount();
-    if (_showsChats && !chatList) _loadChats();
+    if (!chatList) _loadChats();
   }
 
   /// Пришёл push: в ленте точно что-то новое.

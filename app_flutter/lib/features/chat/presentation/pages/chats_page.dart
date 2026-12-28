@@ -50,7 +50,11 @@ class ChatsPage extends StatelessWidget {
             return const LoginRequiredView(returnTo: '/home/third');
           }
           return BlocProvider(
-            create: (_) => ChatListCubit(getIt<ChatRepository>())..load(),
+            create: (_) => ChatListCubit(
+              getIt<ChatRepository>(),
+              // Точка в нижней панели — по этому же ответу.
+              onLoaded: unreadCounters()?.chatsLoaded,
+            )..load(),
             child: const _UnreadSync(child: _ChatsList()),
           );
         },
@@ -59,8 +63,7 @@ class ChatsPage extends StatelessWidget {
   }
 }
 
-/// Связывает список с общим счётчиком: загруженные чаты обновляют точку на
-/// вкладке без второго запроса, а push о новом сообщении обновляет список.
+/// Push о новом сообщении обновляет список, который перед глазами.
 class _UnreadSync extends StatelessWidget {
   const _UnreadSync({required this.child});
 
@@ -70,31 +73,20 @@ class _UnreadSync extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = unreadCounters();
     if (unread == null) return child;
-    return MultiBlocListener(
-      listeners: [
-        BlocListener<ChatListCubit, ChatListState>(
-          listenWhen: (previous, current) =>
-              current.error == null &&
-              !current.loading &&
-              (previous.loading || previous.threads != current.threads),
-          listener: (_, state) => unread.chatsLoaded(state.threads),
-        ),
-        BlocListener<UnreadCubit, UnreadState>(
-          bloc: unread,
-          listenWhen: (previous, current) =>
-              current.chatIds.difference(previous.chatIds).isNotEmpty,
-          listener: (context, state) {
-            // Спрятанный список обновится сам, когда его откроют.
-            if (!TickerMode.valuesOf(context).enabled) return;
-            final cubit = context.read<ChatListCubit>();
-            final shown = {
-              for (final thread in cubit.state.threads)
-                if (thread.unreadCount > 0) thread.id,
-            };
-            if (!shown.containsAll(state.chatIds)) cubit.refresh();
-          },
-        ),
-      ],
+    return BlocListener<UnreadCubit, UnreadState>(
+      bloc: unread,
+      listenWhen: (previous, current) =>
+          current.chatIds.difference(previous.chatIds).isNotEmpty,
+      listener: (context, state) {
+        // Спрятанный список обновится сам, когда его откроют.
+        if (!TickerMode.valuesOf(context).enabled) return;
+        final cubit = context.read<ChatListCubit>();
+        final shown = {
+          for (final thread in cubit.state.threads)
+            if (thread.unreadCount > 0) thread.id,
+        };
+        if (!shown.containsAll(state.chatIds)) cubit.refresh();
+      },
       child: child,
     );
   }
@@ -111,6 +103,7 @@ class _ChatsList extends StatefulWidget {
 /// его снова видно: иначе непрочитанные не появлялись до ручного обновления.
 class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
   bool? _visible;
+  final UnreadCubit? _unread = unreadCounters();
 
   @override
   void initState() {
@@ -121,6 +114,7 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_visible ?? false) _unread?.chatListVisible = false;
     super.dispose();
   }
 
@@ -130,6 +124,7 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
     // Скрытой вкладке и экрану под чатом тикеры выключают.
     final visible = TickerMode.valuesOf(context).enabled;
     if (visible && _visible == false) context.read<ChatListCubit>().refresh();
+    if (visible != (_visible ?? false)) _unread?.chatListVisible = visible;
     _visible = visible;
   }
 

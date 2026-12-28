@@ -276,6 +276,9 @@ class HomeShell extends StatelessWidget {
       bloc: authCubit,
       builder: (context, auth) {
         final isSpecialist = auth.role == UserRole.specialist;
+        if (navigationShell.currentIndex == 2) {
+          unreadCounters()?.chatTabBuilt = true;
+        }
         return Scaffold(
           extendBody: true,
           body: navigationShell,
@@ -286,7 +289,6 @@ class HomeShell extends StatelessWidget {
             selectedIndex: navigationShell.currentIndex,
             onTabSelected: (index) {
               unreadCounters()?.tabOpened(
-                profile: index == 3,
                 chatList: index == 2 && !isSpecialist,
               );
               navigationShell.goBranch(
@@ -328,6 +330,10 @@ class HomeShell extends StatelessWidget {
                 icon: Icons.person_outline,
                 activeIcon: Icons.person,
                 title: l10n.tabProfile,
+                // У мастера вход в чаты в профиле.
+                unreadLabel: isSpecialist && unreadChats
+                    ? l10n.chatsUnread
+                    : null,
               ),
             ],
           ),

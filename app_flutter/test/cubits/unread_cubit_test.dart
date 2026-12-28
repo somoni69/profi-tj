@@ -62,8 +62,7 @@ void main() {
   AuthCubit auth() => getIt<AuthCubit>();
 
   int counts() => feed.calls.where((call) => call == 'count').length;
-  void tab({bool profile = false, bool chatList = false}) =>
-      unread.tabOpened(profile: profile, chatList: chatList);
+  void tab({bool chatList = false}) => unread.tabOpened(chatList: chatList);
   void pass(Duration time) => now = now.add(time);
 
   setUp(() async {
@@ -97,7 +96,6 @@ void main() {
   test('гость: ни одного запроса', () async {
     unread.refresh();
     tab();
-    tab(profile: true);
     unread.notificationArrived();
     unread.chatMessageArrived('c1');
     await unread.markRead(ids: ['a']);
@@ -115,7 +113,7 @@ void main() {
     expect(unread.state.chatIds, {'c1'});
 
     for (var i = 0; i < 10; i++) {
-      tab(profile: i.isOdd);
+      tab();
       unread.refresh();
       pass(const Duration(seconds: 5));
     }
@@ -143,19 +141,45 @@ void main() {
     expect(chats.calls, 1);
   });
 
-  test('мастер: чаты запрашиваются только для вкладки профиля', () async {
+  test('мастер: те же правила, смена роли запросов не добавляет', () async {
     await login(role: UserRole.specialist);
-    expect((counts(), chats.calls), (1, 0));
-    pass(const Duration(minutes: 2));
+    expect((counts(), chats.calls), (1, 1));
+    expect(unread.state.hasUnreadChats, isTrue);
     tab();
+    pass(const Duration(seconds: 30));
     unread.refresh();
     await pumpEventQueue();
-    expect(chats.calls, 0);
+    expect((counts(), chats.calls), (1, 1));
 
-    tab(profile: true);
+    pass(const Duration(minutes: 1));
+    tab();
     await pumpEventQueue();
-    expect(chats.calls, 1);
+    expect((counts(), chats.calls), (2, 2));
+
+    pass(const Duration(minutes: 2));
+    await auth().switchRole(UserRole.client);
+    await pumpEventQueue();
+    expect((counts(), chats.calls), (2, 2));
     expect(unread.state.hasUnreadChats, isTrue);
+  });
+
+  test('список чатов грузит себя сам — счётчик не дублирует', () async {
+    // Гость открывал «Чаты»: после входа вкладка запросит список сама.
+    unread.chatTabBuilt = true;
+    await login();
+    expect((counts(), chats.calls), (1, 0));
+
+    // Возврат в приложение на открытом списке.
+    unread.chatListVisible = true;
+    pass(const Duration(minutes: 2));
+    unread.refresh();
+    await pumpEventQueue();
+    expect((counts(), chats.calls), (2, 0));
+
+    // У мастера на этом месте кошелёк, он чатов не грузит.
+    await auth().logout();
+    await login(role: UserRole.specialist);
+    expect(chats.calls, 1);
   });
 
   test('push: счётчик сразу, сообщение чата — без запроса', () async {

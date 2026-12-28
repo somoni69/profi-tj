@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:profi_tj/app.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/glass/liquid_glass.dart';
+import 'package:profi_tj/core/network/paged.dart';
 import 'package:profi_tj/core/network/token_storage.dart';
 import 'package:profi_tj/core/push/push_message.dart';
 import 'package:profi_tj/core/settings/settings_cubit.dart';
@@ -14,6 +15,8 @@ import 'package:profi_tj/core/widgets/unread_dot.dart';
 import 'package:profi_tj/features/auth/domain/auth_repository.dart';
 import 'package:profi_tj/features/auth/domain/entities.dart';
 import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:profi_tj/features/chat/domain/chat_repository.dart';
+import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/chat/presentation/pages/chat_page.dart';
 import 'package:profi_tj/features/notifications/domain/entities.dart';
 import 'package:profi_tj/features/notifications/domain/notifications_repository.dart';
@@ -24,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/harness.dart';
 import '../support/demo/demo_auth_repository.dart';
+import '../support/demo/demo_chat_repository.dart';
 import '../support/demo/demo_dependencies.dart';
 import '../support/demo/demo_notifications_repository.dart';
 import '../support/demo/demo_store.dart';
@@ -39,6 +43,19 @@ class _Push implements PushMessageSource {
   Stream<PushMessage> get onOpened => opened.stream;
   @override
   Future<PushMessage?> initialMessage() async => initial;
+}
+
+/// Считает запросы списка чатов.
+class _Chats extends DemoChatRepository {
+  _Chats(super.store);
+
+  int calls = 0;
+
+  @override
+  Future<Page<ChatThread>> threads({int page = 1}) {
+    calls++;
+    return super.threads(page: page);
+  }
 }
 
 /// Профиль приходит, когда разрешит тест.
@@ -70,13 +87,14 @@ void main() {
   setUp(() => push = _Push());
   tearDown(tearDownDependencies);
 
-  Future<void> configure({
+  Future<_Chats> configure({
     bool token = false,
     bool onboarded = true,
     int unreadInChat = 0,
   }) async {
     SharedPreferences.setMockInitialValues({'onboarding_done': onboarded});
     final tokens = InMemoryTokenStorage();
+    late final _Chats chats;
     if (token) await tokens.writeToken('token');
     await configureDependencies(
       tokenStorage: tokens,
@@ -87,6 +105,10 @@ void main() {
           for (final (i, thread) in store.threads.indexed)
             thread.copyWith(unreadCount: i == 0 ? unreadInChat : 0),
         ];
+        chats = _Chats(store);
+        getIt
+          ..unregister<ChatRepository>()
+          ..registerSingleton<ChatRepository>(chats);
         slowAuth = _SlowAuth(store);
         if (token) {
           store.login('+992901234567');
@@ -101,6 +123,7 @@ void main() {
         getIt.registerSingleton<PushMessageSource>(push);
       },
     );
+    return chats;
   }
 
   Future<GoRouter> pumpApp(WidgetTester tester) async {
@@ -174,23 +197,90 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('мастер: в панели точки нет, она у чатов в профиле', (
+    testWidgets('роль переносит точку между «Чатами» и «Профилем»', (
       tester,
     ) async {
       await configure(unreadInChat: 1);
       await loginDemo();
-      await getIt<AuthCubit>().switchRole(UserRole.specialist);
       await pumpApp(tester);
+      final semantics = tester.ensureSemantics();
+      String label(int tab) =>
+          tester.getSemantics(find.byKey(Key('nav_tab_$tab'))).label;
+      final auth = getIt<AuthCubit>();
+
+      expect(label(2), 'Чаты, есть новые сообщения');
+      expect(label(3), 'Профиль');
+
+      await auth.switchRole(UserRole.specialist);
+      await tester.pumpAndSettle();
       expect(bell, findsOneWidget);
-      expect(dotIn(bar), findsNothing);
+      expect(dotIn(bar), findsOneWidget);
+      expect(label(2), 'Кошелёк');
+      expect(label(3), 'Профиль, есть новые сообщения');
 
       await tester.tap(find.byKey(const Key('nav_tab_3')));
       await tester.pumpAndSettle();
+      final tile = find.byKey(const Key('specialist_chats_tile'));
+      expect(dotIn(tile), findsOneWidget);
+
+      // Прочитали — точек нет ни там, ни там.
+      getIt<UnreadCubit>().chatRead(getIt<DemoStore>().threads.first.id);
+      await tester.pumpAndSettle();
+      expect(find.byType(UnreadDot), findsNothing);
+
+      getIt<UnreadCubit>().chatMessageArrived('chat-new');
+      await tester.pumpAndSettle();
+      expect(label(3), 'Профиль, есть новые сообщения');
+      await auth.switchRole(UserRole.client);
+      await tester.pumpAndSettle();
+      expect(label(2), 'Чаты, есть новые сообщения');
+      expect(label(3), 'Профиль');
+
+      await auth.switchRole(UserRole.specialist);
+      await auth.logout();
+      await tester.pumpAndSettle();
       expect(dotIn(bar), findsNothing);
-      expect(
-        dotIn(find.byKey(const Key('specialist_chats_tile'))),
-        findsOneWidget,
-      );
+      expect(label(3), 'Профиль');
+      semantics.dispose();
+    });
+
+    testWidgets('экран чатов мастера: возврат в приложение — один запрос', (
+      tester,
+    ) async {
+      final chats = await configure(unreadInChat: 1);
+      await loginDemo();
+      await getIt<AuthCubit>().switchRole(UserRole.specialist);
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('nav_tab_3')));
+      await tester.pumpAndSettle();
+      expect(chats.calls, 1);
+      await tester.tap(find.byKey(const Key('specialist_chats_tile')));
+      await tester.pumpAndSettle();
+      expect(chats.calls, 2);
+      expect(getIt<UnreadCubit>().chatListVisible, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(chats.calls, 3);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(getIt<UnreadCubit>().chatListVisible, isFalse);
+    });
+
+    testWidgets('вход со вкладки «Чаты»: список один раз, точка есть', (
+      tester,
+    ) async {
+      final chats = await configure(unreadInChat: 1);
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('nav_tab_2')));
+      await tester.pumpAndSettle();
+      expect(chats.calls, 0);
+      await loginDemo();
+      await tester.pumpAndSettle();
+      expect(chats.calls, 1);
+      expect(dotIn(bar), findsOneWidget);
     });
 
     testWidgets('мастер без проверки паспорта тоже видит колокольчик', (

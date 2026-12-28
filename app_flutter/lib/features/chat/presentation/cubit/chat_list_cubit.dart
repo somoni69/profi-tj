@@ -46,9 +46,13 @@ class ChatListState extends Equatable {
 }
 
 class ChatListCubit extends Cubit<ChatListState> {
-  ChatListCubit(this._repository) : super(const ChatListState());
+  ChatListCubit(this._repository, {this.onLoaded})
+    : super(const ChatListState());
 
   final ChatRepository _repository;
+
+  /// Свежая первая страница пришла: по ней же считают непрочитанные чаты.
+  final void Function(List<ChatThread> threads)? onLoaded;
 
   /// Номер последней загрузки: ответ, начатый до более новой [load],
   /// устарел и не должен менять список.
@@ -67,6 +71,7 @@ class ChatListCubit extends Cubit<ChatListState> {
         hasMore: result.hasMore,
         page: result.currentPage,
       ));
+      onLoaded?.call(result.items);
     } on Failure catch (failure) {
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(loading: false, error: failure));
@@ -95,6 +100,7 @@ class ChatListCubit extends Cubit<ChatListState> {
         hasMore: paged ? state.hasMore : result.hasMore,
         page: paged ? state.page : result.currentPage,
       ));
+      onLoaded?.call(result.items);
     } on Failure {
       // Следующий возврат на экран повторит запрос.
     }
