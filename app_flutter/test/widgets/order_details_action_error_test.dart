@@ -145,6 +145,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('choose_bid_bid-1')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm_choose_bid')));
+    await tester.pumpAndSettle();
     // Текст ошибки — в снекбаре, а не в экране ошибки.
     expect(find.text('Отклик уже отозван'), findsOneWidget);
     expect(find.byKey(const ValueKey('order-error')), findsNothing);

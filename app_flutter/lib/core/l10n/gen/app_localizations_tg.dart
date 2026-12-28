@@ -200,6 +200,9 @@ class AppL10nTg extends AppL10n {
   String get searchNothingFound => 'Чизе ёфт нашуд';
 
   @override
+  String get searchClear => 'Тоза кардан';
+
+  @override
   String get createOrder => 'Эҷоди фармоиш';
 
   @override
@@ -226,6 +229,12 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get noSpecialists => 'Дар ин категория ҳоло усто нест';
+
+  @override
+  String get noSpecialistsInCity => 'Дар ин шаҳр ҳоло устои ин хизмат нест';
+
+  @override
+  String get showAllCities => 'Нишон додани ҳамаи шаҳрҳо';
 
   @override
   String get passportVerified => 'Санҷида шуд';
@@ -329,6 +338,18 @@ class AppL10nTg extends AppL10n {
       'Чӣ кор кардан лозим аст, тафсилот, масолеҳ…';
 
   @override
+  String get orderCategoryRequired => 'Хизматро интихоб кунед';
+
+  @override
+  String get orderTitleRequired => 'Сарлавҳаро нависед';
+
+  @override
+  String get orderDescriptionRequired => 'Вазифаро тавсиф кунед';
+
+  @override
+  String get orderCityRequired => 'Шаҳрро интихоб кунед';
+
+  @override
   String get addPhotos => 'Иловаи акс (то 5)';
 
   @override
@@ -344,6 +365,21 @@ class AppL10nTg extends AppL10n {
   String get photoCompressed => 'Акс то 300 КБ фишурда мешавад';
 
   @override
+  String get photosUnavailable =>
+      'Баъзе аксҳо дигар дар телефон нестанд. Онҳоро нест карда, аз нав илова кунед';
+
+  @override
+  String get photoPickFailed => 'Аксро кушодан нашуд. Иҷозати галереяро санҷед';
+
+  @override
+  String openPhoto(int index, int total) {
+    return 'Кушодани акси $index аз $total';
+  }
+
+  @override
+  String get photoLoadFailed => 'Акс бор нашуд';
+
+  @override
   String get addressLabel => 'Суроға';
 
   @override
@@ -354,6 +390,13 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get pickDate => 'Интихоби сана';
+
+  @override
+  String get clearDate => 'Нест кардани сана';
+
+  @override
+  String get orderDatePast =>
+      'Ин сана гузаштааст — санаи дигарро интихоб кунед';
 
   @override
   String get urgencyLabel => 'Фаврият';
@@ -374,6 +417,9 @@ class AppL10nTg extends AppL10n {
   String get budgetHint => 'Масалан 300 (ихтиёрӣ)';
 
   @override
+  String get orderBudgetInvalid => 'Маблағро бо рақам нависед, масалан 300';
+
+  @override
   String get publishOrder => 'Нашри фармоиш';
 
   @override
@@ -381,6 +427,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get publishRequiresAuth => 'Барои нашр вуруд лозим аст';
+
+  @override
+  String get publishAfterLogin =>
+      'Шумо ворид шудед. Танҳо нашри фармоиш мондааст';
 
   @override
   String get orderPublished =>
@@ -432,6 +482,14 @@ class AppL10nTg extends AppL10n {
   String get chooseSpecialist => 'Интихоби усто';
 
   @override
+  String chooseSpecialistConfirm(String name) {
+    return 'Усто $name-ро интихоб мекунед? Шумо рақами якдигарро мебинед, посухҳои дигар баста мешаванд. Барои шумо ройгон аст.';
+  }
+
+  @override
+  String get openProfile => 'Кушодани анкета';
+
+  @override
   String get cancelOrder => 'Бекор кардани фармоиш';
 
   @override
@@ -450,6 +508,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get openContactsAction => 'Кушодани тамосҳо';
+
+  @override
+  String get openContactsHint =>
+      'Шумо ва усто рақами якдигарро мебинед. Барои шумо ройгон аст';
 
   @override
   String get contactsOpened =>
@@ -475,6 +537,10 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get completeOrder => 'Анҷом додани фармоиш';
+
+  @override
+  String get completeOrderConfirm =>
+      'Кор иҷро шуд? Фармоиши анҷомёфтаро ба кор баргардондан мумкин нест.';
 
   @override
   String get orderCompleted => 'Фармоиш анҷом ёфт';

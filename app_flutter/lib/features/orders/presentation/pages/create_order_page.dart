@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/glass/liquid_glass.dart';
 
@@ -24,6 +26,7 @@ import '../../../catalog/presentation/cubit/catalog_cubit.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/order_draft_cubit.dart';
+import '../widgets/photo_viewer.dart';
 
 /// Создание заказа: 3 шага, локальный черновик, guest может заполнить всё.
 class CreateOrderPage extends StatelessWidget {
@@ -74,6 +77,28 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
   late final TextEditingController _addressController;
   late final TextEditingController _budgetController;
 
+  /// Поля формы: к полю с ошибкой экран прокручивает и ставит фокус.
+  final Map<OrderDraftField, GlobalKey> _fieldKeys = {
+    for (final field in OrderDraftField.values) field: GlobalKey(),
+  };
+  final Map<OrderDraftField, FocusNode> _focusNodes = {
+    for (final field in [
+      OrderDraftField.title,
+      OrderDraftField.description,
+      OrderDraftField.address,
+      OrderDraftField.budget,
+    ])
+      field: FocusNode(),
+  };
+
+  /// Область шага со своими снекбарами: общий снекбар ложился поверх кнопки
+  /// внизу, и повторное нажатие попадало в него, а не в кнопку.
+  final _stepAreaKey = GlobalKey<ScaffoldState>();
+
+  bool _pickingPhoto = false;
+  int _shownAttempt = 0;
+  StreamSubscription<AuthState>? _loginSubscription;
+
   @override
   void initState() {
     super.initState();
@@ -90,22 +115,38 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     _descriptionController.dispose();
     _addressController.dispose();
     _budgetController.dispose();
+    _loginSubscription?.cancel();
+    for (final node in _focusNodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _addPhoto() async {
     final cubit = context.read<OrderDraftCubit>();
+    // Снимок ещё сжимается: второй вызов галереи упал бы с already_active.
+    if (_pickingPhoto) return;
     if (cubit.state.photos.length >= OrderDraftCubit.maxPhotos) return;
-    final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
-    if (path != null) cubit.addPhoto(path);
+    setState(() => _pickingPhoto = true);
+    try {
+      final path = await getIt<ImagePickerService>().pick(ImageSource.gallery);
+      if (path != null && !cubit.isClosed) cubit.addPhoto(path);
+    } on Exception {
+      // Нет доступа к галерее или снимок не прочитался — раньше молчали.
+      if (mounted) _showStepMessage(context.l10n.photoPickFailed);
+    } finally {
+      if (mounted) setState(() => _pickingPhoto = false);
+    }
   }
 
   Future<void> _pickDate() async {
     final cubit = context.read<OrderDraftCubit>();
     final now = DateTime.now();
+    final saved = cubit.state.desiredDate;
     final picked = await GlassDatePicker.show(
       context: context,
-      initialDate: cubit.state.desiredDate ?? now,
+      // Дата из старого черновика могла уже пройти.
+      initialDate: saved == null || saved.isBefore(now) ? now : saved,
       firstDate: now,
       lastDate: now.add(const Duration(days: 90)),
     );
@@ -121,24 +162,89 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     context.read<OrderDraftCubit>().setStep(step);
   }
 
+  /// Услуги, на которые сервер примет заказ. Корневая ниша (пришли из поиска) —
+  /// ещё не услуга.
+  Set<String>? get _serviceIds {
+    final categories = context.read<CatalogCubit>().state.categories;
+    if (categories.isEmpty) return null;
+    return {
+      for (final category in flattenCategories(categories))
+        if (category.children.isEmpty) category.id,
+    };
+  }
+
+  Set<String>? get _cityIds {
+    final cities = context.read<CatalogCubit>().state.cities;
+    return cities.isEmpty ? null : {for (final city in cities) city.id};
+  }
+
   void _next() {
-    final cubit = context.read<OrderDraftCubit>();
-    final state = cubit.state;
-    // Корневая ниша (пришли из поиска) — ещё не услуга: заказ на неё сервер
-    // не примет.
-    final isRoot = context.read<CatalogCubit>().state.categories.any(
-      (c) => c.id == state.categoryId && c.children.isNotEmpty,
+    if (context.read<OrderDraftCubit>().nextStep(serviceIds: _serviceIds)) {
+      // Подсказка прошлого шага не должна висеть над следующим.
+      _stepMessenger?.removeCurrentSnackBar();
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+  }
+
+  void _publish() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _stepMessenger?.removeCurrentSnackBar();
+    context.read<OrderDraftCubit>().publish(
+      serviceIds: _serviceIds,
+      cityIds: _cityIds,
     );
-    if (state.step == 0 && (state.categoryId == null || isRoot)) {
-      showAppSnackBar(context, context.l10n.fillRequiredFields);
-      return;
+  }
+
+  ScaffoldMessengerState? get _stepMessenger {
+    final area = _stepAreaKey.currentContext;
+    return area == null ? null : ScaffoldMessenger.of(area);
+  }
+
+  void _showStepMessage(String message) =>
+      showAppSnackBar(_stepAreaKey.currentContext ?? context, message);
+
+  /// Показать, что не заполнено: текст ошибки уже стоит у поля, здесь экран
+  /// подводит к нему. Срабатывает на каждое нажатие кнопки.
+  void _revealFieldError(OrderDraftState state) {
+    final field = OrderDraftField.values.firstWhere(
+      state.fieldErrors.containsKey,
+    );
+    HapticFeedback.mediumImpact();
+    final focus = _focusNodes[field];
+    _stepMessenger?.removeCurrentSnackBar();
+    if (focus == null) {
+      _showStepMessage(_fieldErrorText(context.l10n, state, field)!);
     }
-    if (state.step == 1 &&
-        (state.title.trim().isEmpty || state.description.trim().isEmpty)) {
-      showAppSnackBar(context, context.l10n.fillRequiredFields);
-      return;
-    }
-    _setStep(state.step + 1);
+    // Шаг мог только что смениться — ждём, пока поле появится в дереве.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      focus?.requestFocus();
+      final target = _fieldKeys[field]!.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.1,
+        duration: AppMotion.duration(context, AppMotion.standard),
+        curve: AppMotion.enter,
+      );
+    });
+  }
+
+  void _requestLogin() {
+    context.read<OrderDraftCubit>().clearAuthRequired();
+    showAppSnackBar(context, context.l10n.publishRequiresAuth);
+    // Future от push не годится: после входа роутер пересобирает стек, и он
+    // не завершается. Ждём саму сессию.
+    _loginSubscription ??= getIt<AuthCubit>().stream
+        .where((auth) => auth.isAuthenticated)
+        .take(1)
+        .listen((_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+          // Заказ ещё не опубликован — говорим об этом на вернувшемся черновике.
+          _showStepMessage(context.l10n.publishAfterLogin);
+        });
+    context.push('/auth?returnTo=${Uri.encodeComponent('/order/create')}');
   }
 
   @override
@@ -152,28 +258,37 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
     return BlocConsumer<OrderDraftCubit, OrderDraftState>(
       listener: (context, state) {
         if (state.authRequired) {
-          context.read<OrderDraftCubit>().clearAuthRequired();
-          showAppSnackBar(context, l10n.publishRequiresAuth);
-          context.push(
-            '/auth?returnTo=${Uri.encodeComponent('/order/create')}',
-          );
+          _requestLogin();
         } else if (state.publishedOrder != null) {
           showAppSnackBar(context, l10n.orderPublished);
           leaveTo(GoRouter.of(context), '/order/${state.publishedOrder!.id}');
-        } else if (state.validationError) {
-          showAppSnackBar(context, l10n.fillRequiredFields);
+        } else if (state.validationAttempt != _shownAttempt) {
+          _shownAttempt = state.validationAttempt;
+          _revealFieldError(state);
         } else if (state.error != null) {
-          showAppSnackBar(context, state.error!.localized(l10n));
+          _showStepMessage(state.error!.localized(l10n));
         }
       },
       builder: (context, state) {
-        return Scaffold(
+        final catalog = context.watch<CatalogCubit>().state;
+        final catalogReady = !catalog.loading && catalog.error == null;
+        // Каталог не загрузился — шагов на экране нет, листать назад нечего.
+        final canLeave = state.step == 0 || catalog.error != null;
+        return PopScope(
+          // Системное «назад» ведёт на предыдущий шаг. Значение известно до
+          // жеста: иначе predictive back показал бы уход с экрана.
+          canPop: canLeave,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _setStep(state.step - 1);
+          },
+          child: Scaffold(
           extendBodyBehindAppBar: true,
           appBar: LiquidGlassAppBar(
             title: Text(l10n.newOrderTitle),
-            leading: state.step == 0
+            leading: canLeave
                 ? null
                 : IconButton(
+                    tooltip: l10n.back,
                     icon: const Icon(Icons.arrow_back),
                     onPressed: () => _setStep(state.step - 1),
                   ),
@@ -213,14 +328,22 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                   child: MediaQuery.removePadding(
                     context: context,
                     removeTop: true,
-                    child: BlocBuilder<CatalogCubit, CatalogState>(
-                      builder: (context, catalog) {
-                        // Смена состояния каталога (спиннер → данные) — плавным
-                        // перекрёстным затуханием, а не скачком.
-                        return AppStateSwitcher(
-                          child: _catalogBody(context, catalog, state),
-                        );
-                      },
+                    child: ScaffoldMessenger(
+                      child: Scaffold(
+                        key: _stepAreaKey,
+                        backgroundColor: Colors.transparent,
+                        // Клавиатуру уже учёл внешний Scaffold.
+                        resizeToAvoidBottomInset: false,
+                        // Пока заказ уходит, правки не попали бы в него.
+                        body: AbsorbPointer(
+                          absorbing: state.publishing,
+                          // Смена состояния каталога (спиннер → данные) —
+                          // плавным перекрёстным затуханием, а не скачком.
+                          child: AppStateSwitcher(
+                            child: _catalogBody(context, catalog, state),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -244,13 +367,9 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                               ? 'publish_order_button'
                               : 'next_step_button',
                         ),
-                        onPressed: state.publishing
+                        onPressed: state.publishing || !catalogReady
                             ? null
-                            : (state.step == 2
-                                  ? () => context
-                                        .read<OrderDraftCubit>()
-                                        .publish()
-                                  : _next),
+                            : (state.step == 2 ? _publish : _next),
                         // Публикация меняет содержимое кнопки — перекрёстным
                         // затуханием, а не мгновенным скачком «текст → спиннер».
                         child: AppStateSwitcher(
@@ -276,6 +395,7 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },
@@ -321,6 +441,9 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
         titleController: _titleController,
         descriptionController: _descriptionController,
         onAddPhoto: _addPhoto,
+        pickingPhoto: _pickingPhoto,
+        fieldKeys: _fieldKeys,
+        focusNodes: _focusNodes,
       ),
       _ => _PlaceStep(
         state: state,
@@ -328,6 +451,8 @@ class _CreateOrderViewState extends State<_CreateOrderView> {
         addressController: _addressController,
         budgetController: _budgetController,
         onPickDate: _pickDate,
+        fieldKeys: _fieldKeys,
+        focusNodes: _focusNodes,
       ),
     };
   }
@@ -499,6 +624,55 @@ class _StepTransitionState extends State<_StepTransition>
   );
 }
 
+/// Текст ошибки поля: слова сервера, а если их нет — что нужно исправить.
+String? _fieldErrorText(
+  AppL10n l10n,
+  OrderDraftState state,
+  OrderDraftField field,
+) {
+  if (!state.fieldErrors.containsKey(field)) return null;
+  return state.fieldErrors[field] ??
+      switch (field) {
+        OrderDraftField.category => l10n.orderCategoryRequired,
+        OrderDraftField.title => l10n.orderTitleRequired,
+        OrderDraftField.description => l10n.orderDescriptionRequired,
+        OrderDraftField.photos => l10n.photosUnavailable,
+        OrderDraftField.city => l10n.orderCityRequired,
+        OrderDraftField.date => l10n.orderDatePast,
+        OrderDraftField.budget => l10n.orderBudgetInvalid,
+        OrderDraftField.district ||
+        OrderDraftField.address => l10n.errorValidation,
+      };
+}
+
+/// Ошибка под полем, у которого нет своего `errorText` (выбор, дата, фото).
+class _FieldError extends StatelessWidget {
+  const _FieldError({required this.field, required this.state});
+
+  final OrderDraftField field;
+  final OrderDraftState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _fieldErrorText(context.l10n, state, field);
+    if (text == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: Text(
+          text,
+          key: Key('field_error_${field.name}'),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CategoryStep extends StatelessWidget {
   const _CategoryStep({required this.categories, required this.state});
 
@@ -508,7 +682,12 @@ class _CategoryStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).languageCode;
-    return ListView(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Над списком, а не в нём: видно при любой прокрутке.
+        _FieldError(field: OrderDraftField.category, state: state),
+        Expanded(child: ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: [
         for (final category in categories)
@@ -525,9 +704,6 @@ class _CategoryStep extends StatelessWidget {
                   onTap: () =>
                       context.read<OrderDraftCubit>().setCategory(sub.id),
                   title: Text(sub.nameFor(locale)),
-                  subtitle: Text(
-                    context.l10n.amountTjs(formatMoney(sub.leadPrice)),
-                  ),
                   trailing: Icon(
                     state.categoryId == sub.id
                         ? Icons.check_circle
@@ -540,6 +716,8 @@ class _CategoryStep extends StatelessWidget {
             ],
           ),
       ],
+        )),
+      ],
     );
   }
 }
@@ -550,12 +728,18 @@ class _DetailsStep extends StatelessWidget {
     required this.titleController,
     required this.descriptionController,
     required this.onAddPhoto,
+    required this.pickingPhoto,
+    required this.fieldKeys,
+    required this.focusNodes,
   });
 
   final OrderDraftState state;
   final TextEditingController titleController;
   final TextEditingController descriptionController;
   final VoidCallback onAddPhoto;
+  final bool pickingPhoto;
+  final Map<OrderDraftField, GlobalKey> fieldKeys;
+  final Map<OrderDraftField, FocusNode> focusNodes;
 
   @override
   Widget build(BuildContext context) {
@@ -566,17 +750,21 @@ class _DetailsStep extends StatelessWidget {
       children: [
         TextField(
           key: const Key('order_title_field'),
+          focusNode: focusNodes[OrderDraftField.title],
           controller: titleController,
           maxLength: 100,
           decoration: InputDecoration(
             labelText: l10n.orderTitleLabel,
             hintText: l10n.orderTitleHint,
+            errorText: _fieldErrorText(l10n, state, OrderDraftField.title),
+            errorMaxLines: 3,
           ),
           onChanged: (value) => cubit.updateDetails(title: value),
         ),
         const SizedBox(height: 8),
         TextField(
           key: const Key('order_description_field'),
+          focusNode: focusNodes[OrderDraftField.description],
           controller: descriptionController,
           maxLines: 5,
           maxLength: 2000,
@@ -584,21 +772,32 @@ class _DetailsStep extends StatelessWidget {
             labelText: l10n.orderDescriptionLabel,
             hintText: l10n.orderDescriptionHint,
             alignLabelWithHint: true,
+            errorText: _fieldErrorText(
+              l10n,
+              state,
+              OrderDraftField.description,
+            ),
+            errorMaxLines: 3,
           ),
           onChanged: (value) => cubit.updateDetails(description: value),
         ),
         const SizedBox(height: 8),
-        SectionTitle(l10n.addPhotos),
+        SectionTitle(l10n.addPhotos, key: fieldKeys[OrderDraftField.photos]),
         Text(l10n.photosLimit, style: Theme.of(context).textTheme.bodySmall),
+        _FieldError(field: OrderDraftField.photos, state: state),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final path in state.photos)
+            for (final (index, path) in state.photos.indexed)
               Stack(
                 children: [
-                  ClipRRect(
+                  PhotoThumbnail(
+                    key: Key('draft_photo_$index'),
+                    sources: state.photos,
+                    index: index,
+                    child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: Image.file(
                       File(path),
@@ -615,6 +814,7 @@ class _DetailsStep extends StatelessWidget {
                             .surfaceContainerHighest,
                         child: const Icon(Icons.image_outlined),
                       ),
+                    ),
                     ),
                   ),
                   Positioned(
@@ -633,9 +833,15 @@ class _DetailsStep extends StatelessWidget {
             if (state.photos.length < OrderDraftCubit.maxPhotos)
               OutlinedButton.icon(
                 key: const Key('add_photo_button'),
-                onPressed: onAddPhoto,
-                icon: const Icon(Icons.add_a_photo_outlined),
-                label: Text(l10n.addPhotos),
+                onPressed: pickingPhoto ? null : onAddPhoto,
+                icon: pickingPhoto
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.add_a_photo_outlined),
+                label: Text(l10n.addPhoto),
               ),
           ],
         ),
@@ -658,6 +864,8 @@ class _PlaceStep extends StatelessWidget {
     required this.addressController,
     required this.budgetController,
     required this.onPickDate,
+    required this.fieldKeys,
+    required this.focusNodes,
   });
 
   final OrderDraftState state;
@@ -665,6 +873,8 @@ class _PlaceStep extends StatelessWidget {
   final TextEditingController addressController;
   final TextEditingController budgetController;
   final VoidCallback onPickDate;
+  final Map<OrderDraftField, GlobalKey> fieldKeys;
+  final Map<OrderDraftField, FocusNode> focusNodes;
 
   @override
   Widget build(BuildContext context) {
@@ -675,7 +885,9 @@ class _PlaceStep extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        GlassPickerField<String?>(
+        KeyedSubtree(
+          key: fieldKeys[OrderDraftField.city],
+          child: GlassPickerField<String?>(
           key: const Key('draft_city_dropdown'),
           label: l10n.cityLabel,
           value: state.cityId,
@@ -684,7 +896,9 @@ class _PlaceStep extends StatelessWidget {
               GlassOption(value: c.id, label: c.nameFor(locale)),
           ],
           onChanged: (value) => cubit.updatePlace(cityId: value),
+          ),
         ),
+        _FieldError(field: OrderDraftField.city, state: state),
         const SizedBox(height: 12),
         if (city != null && city.districts.isNotEmpty)
           GlassPickerField<String?>(
@@ -697,26 +911,52 @@ class _PlaceStep extends StatelessWidget {
             ],
             onChanged: (value) => cubit.updatePlace(districtId: value),
           ),
+        KeyedSubtree(
+          key: fieldKeys[OrderDraftField.district],
+          child: _FieldError(field: OrderDraftField.district, state: state),
+        ),
         const SizedBox(height: 12),
         TextField(
           key: const Key('order_address_field'),
+          focusNode: focusNodes[OrderDraftField.address],
           controller: addressController,
+          maxLength: 255,
           decoration: InputDecoration(
             labelText: l10n.addressLabel,
             hintText: l10n.addressHint,
+            // Предел сервера; счётчик под полем не нужен.
+            counterText: '',
+            errorText: _fieldErrorText(l10n, state, OrderDraftField.address),
+            errorMaxLines: 3,
           ),
           onChanged: (value) => cubit.updatePlace(address: value),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: onPickDate,
-          icon: const Icon(Icons.calendar_today_outlined),
-          label: Text(
-            state.desiredDate == null
-                ? l10n.pickDate
-                : '${l10n.desiredDateLabel}: ${formatDate(state.desiredDate!, locale)}',
-          ),
+        Row(
+          key: fieldKeys[OrderDraftField.date],
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('order_date_button'),
+                onPressed: onPickDate,
+                icon: const Icon(Icons.calendar_today_outlined),
+                label: Text(
+                  state.desiredDate == null
+                      ? l10n.pickDate
+                      : '${l10n.desiredDateLabel}: ${formatDate(state.desiredDate!, locale)}',
+                ),
+              ),
+            ),
+            if (state.desiredDate != null)
+              IconButton(
+                key: const Key('order_date_clear'),
+                tooltip: l10n.clearDate,
+                icon: const Icon(Icons.close),
+                onPressed: () => cubit.updatePlace(clearDesiredDate: true),
+              ),
+          ],
         ),
+        _FieldError(field: OrderDraftField.date, state: state),
         const SizedBox(height: 12),
         SectionTitle(l10n.urgencyLabel),
         LiquidGlassSegmentedControl<Urgency>(
@@ -734,11 +974,14 @@ class _PlaceStep extends StatelessWidget {
         const SizedBox(height: 12),
         TextField(
           key: const Key('order_budget_field'),
+          focusNode: focusNodes[OrderDraftField.budget],
           controller: budgetController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             labelText: l10n.budgetLabel,
             hintText: l10n.budgetHint,
+            errorText: _fieldErrorText(l10n, state, OrderDraftField.budget),
+            errorMaxLines: 3,
           ),
           onChanged: (value) => cubit.updatePlace(budgetInput: value),
         ),

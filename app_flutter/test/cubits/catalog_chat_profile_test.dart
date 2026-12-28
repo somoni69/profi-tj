@@ -51,6 +51,16 @@ void main() {
       expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-electric'));
       cubit.search('барқчиҳо');
       expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-electric'));
+      // Русская раскладка вместо таджикских букв, верхний регистр, порядок слов.
+      cubit.search('  БАРКЧИХО ');
+      expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-electric'));
+      cubit.search('чомашуи');
+      expect(cubit.state.searchMatches.map((c) => c.id), contains('sub-washing'));
+      cubit.search('квартир  уборка');
+      expect(
+        cubit.state.searchMatches.map((c) => c.id),
+        ['sub-apartment-cleaning'],
+      );
       cubit.search('несуществующая услуга');
       expect(cubit.state.searchMatches, isEmpty);
     });

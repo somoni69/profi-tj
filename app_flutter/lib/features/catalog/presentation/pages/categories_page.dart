@@ -8,7 +8,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
-import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../domain/catalog_repository.dart';
 import '../../domain/entities.dart';
@@ -27,8 +26,23 @@ class CategoriesPage extends StatelessWidget {
   }
 }
 
-class _CategoriesView extends StatelessWidget {
+class _CategoriesView extends StatefulWidget {
   const _CategoriesView();
+
+  @override
+  State<_CategoriesView> createState() => _CategoriesViewState();
+}
+
+class _CategoriesViewState extends State<_CategoriesView> {
+  /// Свой контроллер: поле стоит в ленивом списке, и при прокрутке каталога
+  /// его текст терялся бы, а отбор по нему оставался.
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,9 +84,22 @@ class _CategoriesView extends StatelessWidget {
     final children = <Widget>[
       TextField(
         key: const Key('catalog_search_field'),
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: l10n.searchHint,
           prefixIcon: const Icon(Icons.search),
+          suffixIcon: state.query.isEmpty
+              ? null
+              : IconButton(
+                  key: const Key('catalog_search_clear'),
+                  tooltip: l10n.searchClear,
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _searchController.clear();
+                    context.read<CatalogCubit>().search('');
+                  },
+                ),
         ),
         onChanged: context.read<CatalogCubit>().search,
       ),
@@ -128,6 +155,10 @@ class _CategoriesView extends StatelessWidget {
     CatalogState state,
     String locale,
   ) {
+    final parents = {
+      for (final root in state.categories)
+        for (final sub in root.children) sub.id: root.nameFor(locale),
+    };
     final matches = state.searchMatches;
     if (matches.isEmpty) {
       return [
@@ -142,9 +173,12 @@ class _CategoriesView extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.build_outlined),
           title: Text(category.nameFor(locale)),
-          subtitle: Text(
-            context.l10n.priceFrom(formatMoney(_leadPriceFrom(category))),
-          ),
+          // Ниша, а не цена отклика: её платит мастер, клиент принимал
+          // «от 5 с.» за стоимость работы.
+          subtitle: switch (parents[category.id]) {
+            final parent? => Text(parent),
+            null => null,
+          },
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push('/category/${category.id}/specialists'),
         ),
@@ -179,9 +213,13 @@ class _CategoriesView extends StatelessWidget {
               category.nameFor(locale),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            subtitle: Text(
-              context.l10n.priceFrom(formatMoney(_leadPriceFrom(category))),
-            ),
+            subtitle: category.children.isEmpty
+                ? null
+                : Text(
+                    category.children.map((c) => c.nameFor(locale)).join(', '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
             children: [
               for (final sub in category.children)
                 ListTile(
@@ -225,11 +263,4 @@ IconData _categoryIcon(Category category) {
     if (name.contains(entry.key)) return entry.value;
   }
   return Icons.home_repair_service_outlined;
-}
-
-/// У корневой ниши своей цены отклика нет (API отдаёт 0.00) — показываем
-/// минимальную цену подкатегорий, иначе в каталоге «от 0 сомони».
-double _leadPriceFrom(Category category) {
-  if (category.children.isEmpty) return category.leadPrice;
-  return category.children.map(_leadPriceFrom).reduce((a, b) => a < b ? a : b);
 }

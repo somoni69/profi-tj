@@ -66,10 +66,11 @@ class _SpecialistsView extends StatelessWidget {
 
   /// Содержимое экрана: фильтры + список мастеров с каскадным появлением.
   Widget _content(BuildContext context, SpecialistListState state) {
-    if (state.loading && state.specialists.isEmpty) {
+    // Города есть — фильтр уже на экране, меняется только список под ним.
+    if (state.loading && state.cities.isEmpty) {
       return const LoadingView(key: ValueKey('specialists-loading'));
     }
-    if (state.error != null && state.specialists.isEmpty) {
+    if (state.error != null && state.cities.isEmpty) {
       return ErrorView(
         key: const ValueKey('specialists-error'),
         failure: state.error!,
@@ -114,19 +115,40 @@ class _SpecialistsView extends StatelessWidget {
             // в переключении не участвуют, поэтому в дереве всегда ровно одна
             // строка фильтров.
             child: AppStateSwitcher(
-              child: isEmpty
+              child: state.loading && isEmpty
+                  ? const LoadingView(key: ValueKey('specialists-list-loading'))
+                  : state.error != null && isEmpty
+                  ? ErrorView(
+                      key: const ValueKey('specialists-list-error'),
+                      failure: state.error!,
+                      onRetry: cubit.load,
+                    )
+                  : isEmpty
                   ? EmptyView(
                       key: const ValueKey('specialists-empty-view'),
-                      message: l10n.noSpecialists,
+                      message: state.cityId == null
+                          ? l10n.noSpecialists
+                          : l10n.noSpecialistsInCity,
                       icon: Icons.person_search,
                       // Мастеров нет — заказ всё равно можно опубликовать.
-                      action: FilledButton.icon(
+                      action: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                      FilledButton.icon(
                         key: const Key('specialists_empty_create_order'),
                         onPressed: () => context.push(
                           '/order/create?categoryId=${cubit.categoryId ?? ''}',
                         ),
                         icon: const Icon(Icons.add),
                         label: Text(l10n.createOrder),
+                      ),
+                          if (state.cityId != null)
+                            TextButton(
+                              key: const Key('specialists_all_cities'),
+                              onPressed: () => cubit.applyFilters(),
+                              child: Text(l10n.showAllCities),
+                            ),
+                        ],
                       ),
                     )
                   : Builder(
