@@ -128,7 +128,7 @@ class _SpecialistsView extends StatelessWidget {
                   : isEmpty
                   ? EmptyView(
                       key: const ValueKey('specialists-empty-view'),
-                      message: state.cityId == null
+                      message: state.cityId == null || state.noneAnywhere
                           ? l10n.noSpecialists
                           : l10n.noSpecialistsInCity,
                       icon: Icons.person_search,
@@ -136,15 +136,20 @@ class _SpecialistsView extends StatelessWidget {
                       action: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                      FilledButton.icon(
-                        key: const Key('specialists_empty_create_order'),
-                        onPressed: () => context.push(
-                          '/order/create?categoryId=${cubit.categoryId ?? ''}',
-                        ),
-                        icon: const Icon(Icons.add),
-                        label: Text(l10n.createOrder),
-                      ),
-                          if (state.cityId != null)
+                          Text(
+                            l10n.createOrderHint,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            key: const Key('specialists_empty_create_order'),
+                            onPressed: () => context.push(
+                              '/order/create?categoryId=${cubit.categoryId ?? ''}',
+                            ),
+                            icon: const Icon(Icons.add),
+                            label: Text(l10n.createOrder),
+                          ),
+                          if (state.cityId != null && !state.noneAnywhere)
                             TextButton(
                               key: const Key('specialists_all_cities'),
                               onPressed: () => cubit.applyFilters(),

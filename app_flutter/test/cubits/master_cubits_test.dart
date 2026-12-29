@@ -127,6 +127,25 @@ void main() {
       expect(cubit.state.error, isNull);
     });
 
+    test('правка отклонённой анкеты показывает новый статус', () async {
+      await load(profile().copyWith(approval: ApprovalStatus.declined));
+      answerAddService(() async => service);
+      when(repo.myProfile).thenAnswer(
+        (_) async => profile(
+          services: const [service],
+        ).copyWith(approval: ApprovalStatus.pending),
+      );
+      await addService();
+      await pumpEventQueue();
+      expect(cubit.state.profile!.approval, ApprovalStatus.pending);
+
+      // На проверке перечитывать нечего.
+      clearInteractions(repo);
+      await addService();
+      await pumpEventQueue();
+      verifyNever(repo.myProfile);
+    });
+
     test('ответ потерялся, но услуга на сервере есть — это успех', () async {
       await load(profile());
       answerAddService(() async => throw const NetworkFailure());

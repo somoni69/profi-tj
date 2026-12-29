@@ -21,6 +21,8 @@ import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../chat/domain/chat_repository.dart';
 import '../../../chat/domain/entities.dart';
+import '../../../specialist/presentation/master_approval.dart';
+import '../../../specialist/presentation/widgets/approval_notice.dart';
 import '../../data/pending_bids_viewed.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
@@ -414,7 +416,11 @@ class _OrderDetailsViewState extends State<_OrderDetailsView>
                   child: RefreshIndicator(
                   key: const ValueKey('order-refresh'),
                   displacement: LiquidGlassInsets.top(context) + 40,
-                  onRefresh: () => context.read<OrderDetailsCubit>().load(),
+                  onRefresh: () => Future.wait([
+                    context.read<OrderDetailsCubit>().load(),
+                    if (!isOwner && auth.role == UserRole.specialist)
+                      MasterApproval.current().refresh(),
+                  ]),
                   child: CustomScrollView(
                     key: const ValueKey('order-content'),
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -890,6 +896,13 @@ class _RespondSection extends StatelessWidget {
 
   final Order order;
 
+  Future<void> _respond(BuildContext context) async {
+    final cubit = context.read<OrderDetailsCubit>();
+    final responded = await BidSheet.show(context, order);
+    // Закрыли без отклика — перечитывать нечего.
+    if (responded && !cubit.isClosed) await cubit.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -901,16 +914,21 @@ class _RespondSection extends StatelessWidget {
           builder: (context, responded, _) =>
               order.myBidStatus != null || responded.contains(order.id)
               ? const _AlreadyRespondedNotice()
-              : FilledButton(
-                  key: const Key('feed_order_bid_button'),
-                  onPressed: () async {
-                    final responded = await BidSheet.show(context, order);
-                    // Закрыли без отклика — перечитывать нечего.
-                    if (responded && context.mounted) {
-                      context.read<OrderDetailsCubit>().load();
-                    }
-                  },
-                  child: Text(l10n.bidAction, textAlign: TextAlign.center),
+              : MasterApprovalBuilder(
+                  builder: (context, approval) => approval.blocked
+                      ? ApprovalNotice(
+                          key: const Key('order_approval_notice'),
+                          status: approval.value.status,
+                          reason: approval.value.reason,
+                        )
+                      : FilledButton(
+                          key: const Key('feed_order_bid_button'),
+                          onPressed: () => _respond(context),
+                          child: Text(
+                            l10n.bidAction,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
                 ),
         ),
       ],

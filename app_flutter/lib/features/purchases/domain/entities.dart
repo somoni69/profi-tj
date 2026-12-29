@@ -97,6 +97,12 @@ class PurchaseOverview extends Equatable {
   final String? paymentDetails;
   final List<Purchase> purchases;
 
+  /// Реквизитов нет — оплатить нельзя, `POST /purchases` ответит 503.
+  bool get paymentsEnabled => paymentDetails != null;
+
+  /// Откликаться не на что: пакет пуст, тарифа компании нет.
+  bool get outOfResponses => companyUntil == null && responsesLeft < 1;
+
   /// Последняя заявка на чат с этим мастером: сервер отдаёт новые первыми.
   Purchase? chatWith(String specialistId) => purchases
       .where(

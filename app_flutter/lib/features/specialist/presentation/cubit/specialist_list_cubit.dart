@@ -17,6 +17,7 @@ class SpecialistListState extends Equatable {
     this.hasMore = false,
     this.loadingMore = false,
     this.page = 1,
+    this.noneAnywhere = false,
     this.error,
     this.loadMoreError,
   });
@@ -28,6 +29,9 @@ class SpecialistListState extends Equatable {
   final bool hasMore;
   final bool loadingMore;
   final int page;
+
+  /// Мастеров этой услуги нет ни в одном городе: снимать фильтр незачем.
+  final bool noneAnywhere;
   final Failure? error;
   final Failure? loadMoreError;
 
@@ -39,6 +43,7 @@ class SpecialistListState extends Equatable {
     bool? hasMore,
     bool? loadingMore,
     int? page,
+    bool? noneAnywhere,
     Failure? error,
     Failure? loadMoreError,
   }) =>
@@ -50,13 +55,25 @@ class SpecialistListState extends Equatable {
         hasMore: hasMore ?? this.hasMore,
         loadingMore: loadingMore ?? this.loadingMore,
         page: page ?? this.page,
+        noneAnywhere: noneAnywhere ?? this.noneAnywhere,
         error: error,
         loadMoreError: loadMoreError,
       );
 
   @override
   List<Object?> get props =>
-      [loading, specialists, cities, cityId, hasMore, loadingMore, page, error, loadMoreError];
+      [
+        loading,
+        specialists,
+        cities,
+        cityId,
+        hasMore,
+        loadingMore,
+        page,
+        noneAnywhere,
+        error,
+        loadMoreError,
+      ];
 }
 
 /// Список мастеров категории: фильтр по городу + пагинация.
@@ -99,6 +116,8 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
         loading: false,
         cities: cities,
         specialists: result.items,
+        noneAnywhere: result.items.isEmpty &&
+            (state.cityId == null || state.noneAnywhere),
         hasMore: result.hasMore,
         page: result.currentPage,
       ));
@@ -135,7 +154,11 @@ class SpecialistListCubit extends Cubit<SpecialistListState> {
   Future<void> applyFilters({String? cityId}) async {
     // Мастера прежнего города под новым фильтром вводили бы в заблуждение,
     // особенно если загрузка сорвётся.
-    emit(SpecialistListState(cities: state.cities, cityId: cityId));
+    emit(SpecialistListState(
+      cities: state.cities,
+      cityId: cityId,
+      noneAnywhere: state.noneAnywhere,
+    ));
     await load();
   }
 }

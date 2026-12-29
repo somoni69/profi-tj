@@ -150,6 +150,16 @@ class FakeServer {
   int get unread =>
       notifications.where((item) => item['read_at'] == null).length;
   String bio = 'Опыт десять лет';
+
+  /// Решение по анкете; до `approved` отклик — 403, а пакет не продаётся.
+  String approval = 'approved';
+  String? declineReason;
+
+  /// Реквизиты заданы: иначе `POST /purchases` отвечает 503, кроме `company`.
+  bool paymentsEnabled = true;
+
+  /// Одобренные мастера каталога: город и карточка.
+  late List<Json> masters = [_card];
   int responsesLeft = 20;
   int reports = 0;
   int reviews = 0;
@@ -157,6 +167,9 @@ class FakeServer {
   /// Чат из анкеты оплачен: иначе `POST /chats` отвечает 402.
   bool chatPaid = true;
   int chatsOpened = 0;
+
+  /// По заказу уже есть переписка, то есть и отклик.
+  bool hasOrderChat = true;
   final List<Map<String, dynamic>> purchases = [];
   int otpSent = 0;
   int logins = 0;
@@ -273,6 +286,7 @@ class FakeServer {
   static bool _isPublic(String request) =>
       request.startsWith('GET /catalog') ||
       request.startsWith('GET /specialists') ||
+      request == 'GET /plans' ||
       request == 'POST /reports' ||
       request == 'POST /auth/send-otp' ||
       request == 'POST /auth/verify-otp';
@@ -380,10 +394,23 @@ class FakeServer {
               'center_lng': 68.77,
               'districts': <Json>[],
             },
+            {
+              'id': 'city-2',
+              'slug': 'khujand',
+              'name_ru': 'Худжанд',
+              'name_tg': 'Хуҷанд',
+              'center_lat': 40.28,
+              'center_lng': 69.62,
+              'districts': <Json>[],
+            },
           ],
         });
       case 'GET /specialists':
-        return (200, _page([_card]));
+        final city = options.queryParameters['city_id'];
+        return (200, _page([
+          for (final card in masters)
+            if (city == null || (card['city'] as Json)['id'] == city) card,
+        ]));
       case 'GET /specialists/:id':
         return (200, {
           'data': {..._card, 'portfolio': portfolio, 'reviews': [_review('r-1')]},
@@ -394,12 +421,14 @@ class FakeServer {
         return (200, {'data': _profile});
       case 'PUT /specialist/profile':
         bio = data['bio'] as String;
+        _requeue();
         return (200, {'data': _profile});
       case 'POST /specialist/services':
         if (services.any((item) => item['category_id'] == data['category_id'])) {
           return invalid('category_id', 'Услуга уже добавлена.');
         }
         services.add({'id': 's-${services.length + 1}', ...data});
+        _requeue();
         return (201, {'data': services.last});
       case 'DELETE /specialist/services/:id':
         final key = options.path.split('/').last;
@@ -436,8 +465,14 @@ class FakeServer {
       case 'POST /orders/:id/bids/viewed':
         return (200, {'data': {'viewed': 1}});
       case 'POST /orders/:id/bids':
+        if (approval != 'approved') {
+          return (403, {'message': 'Откликаться можно после одобрения анкеты.'});
+        }
         if (bids.any((bid) => bid['mine'] == true && bid['order_id'] == id)) {
           return invalid('bid', 'Вы уже откликнулись.');
+        }
+        if (responsesLeft < 1) {
+          return (402, {'message': 'Отклики закончились.'});
         }
         responsesLeft--;
         bids.add({
@@ -492,7 +527,7 @@ class FakeServer {
         return (200, {
           'data': {
             'chat_price_tjs': '5.00',
-            'payments_enabled': true,
+            'payments_enabled': paymentsEnabled,
             'plans': [
               {
                 'code': 'usto',
@@ -509,11 +544,22 @@ class FakeServer {
           'data': {
             'responses_left': responsesLeft,
             'company_until': null,
-            'payment_details': 'Карта 1234',
+            'payment_details': paymentsEnabled ? 'Карта 1234' : null,
             'purchases': purchases,
           },
         });
       case 'POST /purchases':
+        if (!paymentsEnabled && data['kind'] != 'company') {
+          return (503, {
+            'message': 'Оплата пока не настроена. Попробуйте позже.',
+          });
+        }
+        if (data['kind'] == 'responses' && approval != 'approved') {
+          return invalid(
+            'plan_code',
+            'Пакет можно купить после одобрения анкеты.',
+          );
+        }
         final purchase = <String, dynamic>{
           'id': 'purchase-${purchases.length + 1}',
           'kind': data['kind'],
@@ -527,7 +573,7 @@ class FakeServer {
         return (201, {'data': purchases.first});
       case 'GET /chats':
         return (200, _page([
-          {
+          if (hasOrderChat) {
             'id': 'chat-1',
             'order': {'id': 'o-1', 'title': 'Починить кран'},
             'interlocutor': {'id': 'u-other', 'name': 'Собеседник'},
@@ -612,8 +658,17 @@ class FakeServer {
     'revoked_reason': revokedReason,
   };
 
+  /// Правка отклонённой анкеты возвращает её на проверку.
+  void _requeue() {
+    if (approval != 'declined') return;
+    approval = 'pending';
+    declineReason = null;
+  }
+
   Json get _profile => {
     ..._card,
+    'approval_status': approval,
+    'decline_reason': declineReason,
     'portfolio': portfolio,
     'service_radius_km': 15,
     'base_latitude': '38.5500000',

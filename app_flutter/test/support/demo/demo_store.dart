@@ -32,6 +32,9 @@ class DemoStore {
       ];
 
   int responsesLeft = 10;
+
+  /// Реквизиты заданы: без них `POST /purchases` отвечает 503.
+  bool paymentsEnabled = true;
   List<Purchase> purchases = [];
   SocialLinks socials = const SocialLinks();
   SpecialistProfile? mySpecialistProfile;

@@ -85,7 +85,39 @@ void main() {
       await cubit.submit();
       expect(cubit.state.noResponses, isTrue);
       expect(cubit.state.responses!.responsesLeft, 0);
+      // Реквизиты известны: пакет купить можно.
+      expect(cubit.state.stuck, isFalse);
       expect(cubit.state.sentBid, isNull);
+    });
+
+    test('откликов нет: с оплатой сервер решает сам, без оплаты запроса нет, '
+        'тариф компании важнее', () async {
+      const card = 'Карта 1234';
+      for (final (overview, stuck) in [
+        (const PurchaseOverview(paymentDetails: card), false),
+        (const PurchaseOverview(), true),
+        (const PurchaseOverview(responsesLeft: 1), false),
+        (PurchaseOverview(companyUntil: DateTime(2027)), false),
+      ]) {
+        final state = BidState(responses: overview);
+        expect(state.stuck, stuck, reason: '$overview');
+        expect(state.canSubmit, !stuck, reason: '$overview');
+      }
+
+      final repo = MockOrdersRepository();
+      getIt<DemoStore>()
+        ..responsesLeft = 0
+        ..paymentsEnabled = false;
+      final cubit = await bidCubit(repo, feedOrder());
+      addTearDown(cubit.close);
+      cubit.update(message: 'Готов помочь');
+      await cubit.submit();
+      expect(cubit.state.submitting, isFalse);
+      verifyNever(() => repo.createBid(
+        any(),
+        message: any(named: 'message'),
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ));
     });
 
     test('успех → sentBid с ценой и сообщением', () async {

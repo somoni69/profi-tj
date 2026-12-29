@@ -13,9 +13,12 @@ class _Repository implements PurchasesRepository {
   Completer<Purchase>? gate;
   int requests = 0;
   int left = 3;
+  bool enabled = true;
 
   @override
-  Future<PriceList> prices() async => _prices;
+  Future<PriceList> prices() async => enabled
+      ? _prices
+      : const PriceList(chatPrice: 5, plans: [], paymentsEnabled: false);
 
   @override
   Future<PurchaseOverview> overview() async {
@@ -32,6 +35,7 @@ class _Repository implements PurchasesRepository {
   }) async {
     requests++;
     if (failure != null) throw failure!;
+    if (!enabled) throw const ServerFailure(statusCode: 503);
     if (gate != null) return gate!.future;
     return Purchase(id: 'p-1', kind: kind, status: PurchaseStatus.pending);
   }
@@ -61,6 +65,20 @@ void main() {
     expect(cubit.state.error, isNull);
     expect(cubit.state.actionError, isA<NetworkFailure>());
     expect(cubit.state.ready, isTrue);
+  });
+
+  test('503 на заявку: узнаём, что оплату выключили', () async {
+    final repo = _Repository();
+    final cubit = PurchasesCubit(repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+    repo.enabled = false;
+    final failures = <Failure>[];
+    cubit.stream.listen((state) => failures.addAll([?state.actionError]));
+    expect(await cubit.request(kind: PurchaseKind.chat), isFalse);
+    expect(failures, [isA<ServerFailure>()]);
+    expect(cubit.state.prices!.paymentsEnabled, isFalse);
+    expect(cubit.state.busy, isFalse);
   });
 
   test('второй тап по покупке не уходит вторым запросом', () async {

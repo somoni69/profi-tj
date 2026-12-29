@@ -44,6 +44,15 @@ class BidState extends Equatable {
   final Failure? responsesError;
   final Failure? error;
 
+  /// Пакет пуст, а купить новый нельзя: отправка кончится отказом.
+  bool get stuck =>
+      responses != null &&
+      responses!.outOfResponses &&
+      !responses!.paymentsEnabled;
+
+  /// Остаток неизвестен — вслепую не отправляем.
+  bool get canSubmit => !submitting && responses != null && !stuck;
+
   /// Набранное и ошибка отправки при этом остаются.
   BidState withResponsesError(Failure? failure) => BidState(
     priceInput: priceInput,
@@ -148,7 +157,7 @@ class BidCubit extends Cubit<BidState> {
   }
 
   Future<void> submit() async {
-    if (state.submitting || state.responses == null) return;
+    if (!state.canSubmit) return;
     final message = state.message.trim();
     final price = parseMoney(state.priceInput);
     final priceInvalid =
@@ -180,7 +189,9 @@ class BidCubit extends Cubit<BidState> {
       emit(state.copyWith(
         submitting: false,
         noResponses: true,
-        responses: const PurchaseOverview(),
+        responses: PurchaseOverview(
+          paymentDetails: state.responses?.paymentDetails,
+        ),
       ));
     } on ValidationFailure catch (failure) {
       if (isClosed) return;

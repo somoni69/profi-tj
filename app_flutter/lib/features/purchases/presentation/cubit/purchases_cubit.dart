@@ -117,6 +117,8 @@ class PurchasesCubit extends Cubit<PurchasesState> {
     } on Failure catch (failure) {
       if (isClosed) return false;
       emit(state.copyWith(busy: false, actionError: failure));
+      // Оплату могли выключить, пока экран открыт: покажет обновление.
+      if (failure case ServerFailure(statusCode: 503)) await load();
       return false;
     }
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:equatable/equatable.dart';
@@ -161,6 +162,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
           ],
         ),
       );
+      _syncDeclined();
       return null;
     } on Failure catch (failure) {
       // «Уже добавлена» или обрыв: прошлая попытка могла дойти до сервера.
@@ -210,6 +212,7 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
           portfolio: [...profile.portfolio, ...photos],
         ),
       ));
+      _syncDeclined();
     } on NetworkFailure catch (failure) {
       // Ответ потерялся: фото могло дойти, и второе нажатие загрузило бы его
       // дважды. Сверяемся с сервером и только потом сообщаем о сбое.
@@ -265,12 +268,20 @@ class ProfileEditCubit extends Cubit<ProfileEditState> {
       profile: error == null && profile != null ? without(profile) : null,
       error: error,
     ));
+    if (error == null) _syncDeclined();
   }
 
   void _updateCard(SpecialistCard Function(SpecialistCard card) change) {
     final profile = state.profile;
     if (isClosed || profile == null) return;
     emit(state.copyWith(profile: profile.copyWith(card: change(profile.card))));
+  }
+
+  /// Правка услуг или фото возвращает отклонённую анкету на проверку: новый
+  /// статус знает только сервер.
+  void _syncDeclined() {
+    if (isClosed || state.profile?.approval != ApprovalStatus.declined) return;
+    unawaited(_syncProfile());
   }
 
   Future<void> _syncProfile() async {

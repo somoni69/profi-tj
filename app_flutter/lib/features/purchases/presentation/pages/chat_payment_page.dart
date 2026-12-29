@@ -124,9 +124,22 @@ class _ChatPaymentPageState extends State<ChatPaymentPage> {
           PaymentInstructions(details: details, amount: purchase!.amount),
           const SizedBox(height: 12),
           Text(l10n.chatPaymentPending, key: const Key('chat_payment_pending')),
-        ] else if (!prices.paymentsEnabled || details == null)
-          Text(l10n.paymentsUnavailable, key: const Key('payments_unavailable'))
-        else
+        ] else if (!prices.paymentsEnabled || details == null) ...[
+          Text(
+            l10n.paymentsUnavailable,
+            key: const Key('payments_unavailable'),
+          ),
+          // Написать пока нельзя, а бесплатный заказ создать можно.
+          const SizedBox(height: 24),
+          Text(l10n.createOrderHint),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('chat_payment_create_order'),
+            onPressed: () => context.push('/order/create'),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.createOrder),
+          ),
+        ] else
           FilledButton(
             key: const Key('chat_payment_button'),
             onPressed: state.busy

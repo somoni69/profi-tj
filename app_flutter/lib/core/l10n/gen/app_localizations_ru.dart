@@ -1169,7 +1169,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get paymentsUnavailable =>
-      'Приём оплаты ещё не настроен. Попробуйте позже.';
+      'Оплата временно недоступна. Попробуйте позже.';
 
   @override
   String get companyTitle => 'Тариф для компаний';
@@ -1293,5 +1293,14 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get approvalDeclinedHint =>
-      'Исправьте анкету и сохраните её: мы проверим снова.';
+      'Исправьте анкету и сохраните её: мы проверим снова. До одобрения откликаться нельзя.';
+
+  @override
+  String approvalMissing(String items) {
+    return 'Мы проверяем услуги, раздел «О себе» и фото работ. Ещё не заполнено: $items.';
+  }
+
+  @override
+  String get packsUnavailable =>
+      'Купить пакет сейчас нельзя: оплата временно недоступна. Попробуйте позже.';
 }

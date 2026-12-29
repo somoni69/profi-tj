@@ -20,6 +20,7 @@ import 'package:profi_tj/features/chat/domain/chat_repository.dart';
 import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
+import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
 
 import '../helpers/harness.dart';
@@ -336,6 +337,15 @@ class Walk {
     await look('выбор города');
     await tap('glass_option_5');
     await look('мастера, пусто');
+    // Каталог до первых одобренных мастеров.
+    final specialists = store.specialists;
+    store.specialists = [];
+    await open('/category/sub-washing/specialists');
+    await look('мастеров нет нигде');
+    await tap('city_filter');
+    await tap('glass_option_5');
+    await look('мастеров нет нигде, город');
+    store.specialists = specialists;
 
     await open('/specialist/spec-firdavs');
     await look('анкета мастера');
@@ -454,6 +464,9 @@ class Walk {
     await look('чаты, пусто');
     await open('/notifications');
     await look('уведомления');
+    store.paymentsEnabled = false;
+    await open('/chat-payment/spec-firdavs');
+    await look('оплата чата недоступна');
   }
 
   Future<void> _master() async {
@@ -513,7 +526,43 @@ class Walk {
   }
 
   Future<void> _newMaster() async {
+    // Так приложение встречает каждого нового мастера: анкета на проверке,
+    // откликов нет, оплата ещё не включена.
+    void approval(ApprovalStatus status, {String? reason}) =>
+        store.mySpecialistProfile = store.ensureMyProfile().copyWith(
+          approval: status,
+          declineReason: reason,
+        );
+    approval(ApprovalStatus.pending);
+    store
+      ..responsesLeft = 0
+      ..paymentsEnabled = false;
+    await tab(1);
+    await tab(0);
     await look('лента нового мастера');
+    await tap('respond_order_order-101');
+    await look('отклик, анкета на проверке');
+    await back();
+    await open('/order/order-102');
+    await look('заказ, анкета на проверке');
+    await tab(2);
+    await look('пакеты, оплата недоступна');
+    await open('/profile/edit');
+    await look('анкета на проверке, пустая');
+    await tab(0);
+    await tap('feed_city_filter');
+    await tap('glass_option_6');
+    await look('лента пуста, анкета на проверке');
+    await tap('feed_reset_filters');
+    approval(ApprovalStatus.declined, reason: 'Нет фото работ');
+    await tab(1);
+    await tab(0);
+    await look('лента, анкету не одобрили');
+    approval(ApprovalStatus.approved);
+    await tab(1);
+    await tab(0);
+    await tap('respond_order_order-101');
+    await look('отклик, пакет купить нельзя');
     await open('/verification?first=1');
     await look('знак, первый шаг');
     await tap('socials_save_button');

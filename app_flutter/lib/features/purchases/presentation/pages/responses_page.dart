@@ -10,6 +10,8 @@ import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../orders/presentation/widgets/refresh_on_return.dart';
+import '../../../specialist/presentation/master_approval.dart';
+import '../../../specialist/presentation/widgets/approval_notice.dart';
 import '../../domain/entities.dart';
 import '../../domain/purchases_repository.dart';
 import '../cubit/purchases_cubit.dart';
@@ -87,12 +89,18 @@ class _ResponsesView extends StatelessWidget {
         context,
         state.actionError!.localized(context.l10n),
       ),
-      builder: (context, state) =>
-          AppStateSwitcher(child: _content(context, state)),
+      builder: (context, state) => MasterApprovalBuilder(
+        builder: (context, approval) =>
+            AppStateSwitcher(child: _content(context, state, approval)),
+      ),
     );
   }
 
-  Widget _content(BuildContext context, PurchasesState state) {
+  Widget _content(
+    BuildContext context,
+    PurchasesState state,
+    MasterApproval approval,
+  ) {
     final l10n = context.l10n;
     if (state.error != null && !state.ready) {
       return ErrorView(
@@ -120,7 +128,10 @@ class _ResponsesView extends StatelessWidget {
     return RefreshIndicator(
       key: const ValueKey('responses-list'),
       displacement: LiquidGlassInsets.top(context) + 40,
-      onRefresh: () => context.read<PurchasesCubit>().load(),
+      onRefresh: () => Future.wait([
+        context.read<PurchasesCubit>().load(),
+        approval.refresh(),
+      ]),
       child: ListView(
         padding: LiquidGlassInsets.content(context),
         children: [
@@ -154,6 +165,13 @@ class _ResponsesView extends StatelessWidget {
             ),
           ],
           SectionTitle(l10n.plansTitle),
+          // Пакет до одобрения анкеты сервер не продаёт.
+          if (approval.blocked)
+            ApprovalNotice(
+              key: const Key('responses_approval_notice'),
+              status: approval.value.status,
+              reason: approval.value.reason,
+            ),
           if (!prices.paymentsEnabled)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -182,7 +200,10 @@ class _ResponsesView extends StatelessWidget {
                     const SizedBox(height: 12),
                     FilledButton(
                       key: Key('buy_plan_${plan.code}'),
-                      onPressed: state.busy || !prices.paymentsEnabled
+                      onPressed:
+                          state.busy ||
+                              !prices.paymentsEnabled ||
+                              approval.blocked
                           ? null
                           : () => _buy(context, plan),
                       child: Text(l10n.buyPlan, textAlign: TextAlign.center),

@@ -15,6 +15,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../catalog/domain/catalog_repository.dart';
 import '../../../catalog/domain/entities.dart';
 import '../../../notifications/presentation/widgets/notifications_bell.dart';
+import '../../../specialist/presentation/master_approval.dart';
+import '../../../specialist/presentation/widgets/approval_notice.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/feed_cubit.dart';
@@ -185,8 +187,10 @@ class _FeedView extends StatelessWidget {
                           showAppSnackBar(context, failure.localized(l10n));
                         }
                       },
-                      child: AppStateSwitcher(
-                        child: _content(context, state, cubit),
+                      child: MasterApprovalBuilder(
+                        builder: (context, approval) => AppStateSwitcher(
+                          child: _content(context, state, cubit, approval),
+                        ),
                       ),
                     );
                   },
@@ -200,8 +204,24 @@ class _FeedView extends StatelessWidget {
   }
 
   /// Содержимое ленты: список заказов с каскадным появлением.
-  Widget _content(BuildContext context, FeedState state, FeedCubit cubit) {
+  Widget _content(
+    BuildContext context,
+    FeedState state,
+    FeedCubit cubit,
+    MasterApproval approval,
+  ) {
     final l10n = context.l10n;
+    Future<void> refresh() =>
+        Future.wait([cubit.load(), approval.refresh()]);
+    // Откликаться ещё нельзя: говорим до того, как мастер выберет заказ.
+    ApprovalNotice? notice({bool openProfile = true}) => approval.blocked
+        ? ApprovalNotice(
+            key: const Key('feed_approval_notice'),
+            status: approval.value.status,
+            reason: approval.value.reason,
+            openProfile: openProfile,
+          )
+        : null;
     // Скелетон — только когда показать нечего: обновление не должно
     // выбрасывать список, прокрутку и RefreshIndicator.
     if (state.loading && state.orders.isEmpty) {
@@ -225,6 +245,8 @@ class _FeedView extends StatelessWidget {
         icon: Icons.assignment_outlined,
         action: Column(
           children: [
+            // Без фильтров в анкету и так ведёт кнопка ниже.
+            ?notice(openProfile: false),
             if (state.hasFilters)
               FilledButton(
                 key: const Key('feed_reset_filters'),
@@ -246,7 +268,7 @@ class _FeedView extends StatelessWidget {
             // Пустой экран не тянется вниз: без кнопки обновить его нечем.
             TextButton(
               key: const Key('feed_refresh'),
-              onPressed: cubit.load,
+              onPressed: refresh,
               child: Text(l10n.refresh),
             ),
             // С крупным шрифтом кнопки иначе остаются под панелью вкладок.
@@ -255,13 +277,16 @@ class _FeedView extends StatelessWidget {
         ),
       );
     }
+    final top = [?notice()];
     return RefreshIndicator(
       key: const ValueKey('feed-list'),
-      onRefresh: cubit.load,
+      onRefresh: refresh,
       child: RevealList(
         padding: LiquidGlassInsets.content(context),
-        itemCount: state.orders.length + (state.hasMore ? 1 : 0),
-        itemBuilder: (context, index) {
+        itemCount: top.length + state.orders.length + (state.hasMore ? 1 : 0),
+        itemBuilder: (context, position) {
+          if (position < top.length) return top[position];
+          final index = position - top.length;
           if (index == state.orders.length) {
             return Padding(
               padding: const EdgeInsets.only(top: 8),

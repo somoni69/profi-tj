@@ -14,6 +14,8 @@ import '../../../../core/router/session_gate.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../purchases/domain/purchases_repository.dart';
+import '../../../specialist/presentation/master_approval.dart';
+import '../../../specialist/presentation/widgets/approval_notice.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/bid_cubit.dart';
@@ -126,7 +128,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
       onReturn: cubit.loadResponses,
       child: RetryAfterLogin(
         onLogin: cubit.loadResponses,
-        child: _form(context),
+        child: MasterApprovalBuilder(builder: _form),
       ),
     );
   }
@@ -135,7 +137,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
   /// текстом и ключом идемпотентности.
   void _openPlans(BuildContext context) => context.push('/responses');
 
-  Widget _form(BuildContext context) {
+  Widget _form(BuildContext context, MasterApproval approval) {
     final l10n = context.l10n;
     final cubit = context.read<BidCubit>();
     return BlocConsumer<BidCubit, BidState>(
@@ -143,10 +145,17 @@ class _BidSheetViewState extends State<_BidSheetView> {
       listenWhen: (previous, current) =>
           previous.sentBid != current.sentBid ||
           previous.alreadySent != current.alreadySent ||
-          previous.noResponses != current.noResponses,
+          previous.noResponses != current.noResponses ||
+          (previous.error != current.error &&
+              current.error is ForbiddenFailure),
       listener: (context, state) async {
         // Шторку уже смахнули: итог сообщит BidSheet.show.
         if (ModalRoute.of(context)?.isActive != true) return;
+        if (state.error is ForbiddenFailure) {
+          // Анкету сняли с показа, пока шторка открыта: статус объяснит отказ.
+          await approval.refresh(force: true);
+          return;
+        }
         if (state.sentBid != null || state.alreadySent) {
           Navigator.of(context).pop();
           BidSheet._announce(context, state);
@@ -157,17 +166,20 @@ class _BidSheetViewState extends State<_BidSheetView> {
               insetPadding: EdgeInsets.zero,
               scrollable: true,
               title: Text(l10n.noResponsesTitle),
-              content: Text(l10n.noResponsesMessage),
+              content: Text(
+                state.stuck ? l10n.packsUnavailable : l10n.noResponsesMessage,
+              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(l10n.cancel),
+                  child: Text(state.stuck ? l10n.close : l10n.cancel),
                 ),
-                FilledButton(
-                  key: const Key('bid_plans_button'),
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  child: Text(l10n.openPlans),
-                ),
+                if (!state.stuck)
+                  FilledButton(
+                    key: const Key('bid_plans_button'),
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: Text(l10n.openPlans),
+                  ),
               ],
             ),
           );
@@ -219,91 +231,98 @@ class _BidSheetViewState extends State<_BidSheetView> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                  key: const Key('bid_cost_notice'),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.info_outline, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _CostNotice(
-                          state: state,
-                          onOpenPlans: () => _openPlans(context),
-                          onRetry: cubit.loadResponses,
+                // Анкету не одобрили — отклик не примут: формы нет, набранное
+                // раньше остаётся в черновике.
+                if (approval.blocked)
+                  ApprovalNotice(
+                    key: const Key('bid_approval_notice'),
+                    status: approval.value.status,
+                    reason: approval.value.reason,
+                  )
+                else ...[
+                  Container(
+                    key: const Key('bid_cost_notice'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _CostNotice(
+                            state: state,
+                            onOpenPlans: () => _openPlans(context),
+                            onRetry: cubit.loadResponses,
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('bid_price_field'),
+                    controller: _price,
+                    enabled: !state.submitting,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: context.largeText ? null : l10n.bidPriceLabel,
+              label: fittedLabel(context, l10n.bidPriceLabel),
+                      errorText: state.priceInvalid ? l10n.bidPriceInvalid : null,
+                      errorMaxLines: 4,
+                    ),
+                    onChanged: (value) => cubit.update(priceInput: value),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('bid_message_field'),
+                    controller: _message,
+                    enabled: !state.submitting,
+                    maxLines: 3,
+                    maxLength: 1000,
+                    decoration: InputDecoration(
+                      labelText: context.largeText ? null : l10n.bidMessageLabel,
+              label: fittedLabel(context, l10n.bidMessageLabel),
+                      hintText: l10n.bidMessageHint,
+                      errorText: messageMissing ? l10n.bidMessageRequired : null,
+                      errorMaxLines: 4,
+                      alignLabelWithHint: true,
+                    ),
+                    onChanged: (value) => cubit.update(message: value),
+                  ),
+                  const SizedBox(height: 8),
+                  // Ошибка — внутри шторки: снекбар рисуется под ней, и отказ
+                  // выглядел как не сработавшая кнопка.
+                  if (state.error != null && !messageMissing)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ModalFailure(
+                        failure: state.error!,
+                        textKey: const Key('bid_error_text'),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('bid_price_field'),
-                  controller: _price,
-                  enabled: !state.submitting,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: context.largeText ? null : l10n.bidPriceLabel,
-            label: fittedLabel(context, l10n.bidPriceLabel),
-                    errorText: state.priceInvalid ? l10n.bidPriceInvalid : null,
-                    errorMaxLines: 4,
-                  ),
-                  onChanged: (value) => cubit.update(priceInput: value),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('bid_message_field'),
-                  controller: _message,
-                  enabled: !state.submitting,
-                  maxLines: 3,
-                  maxLength: 1000,
-                  decoration: InputDecoration(
-                    labelText: context.largeText ? null : l10n.bidMessageLabel,
-            label: fittedLabel(context, l10n.bidMessageLabel),
-                    hintText: l10n.bidMessageHint,
-                    errorText: messageMissing ? l10n.bidMessageRequired : null,
-                    errorMaxLines: 4,
-                    alignLabelWithHint: true,
-                  ),
-                  onChanged: (value) => cubit.update(message: value),
-                ),
-                const SizedBox(height: 8),
-                // Ошибка — внутри шторки: снекбар рисуется под ней, и отказ
-                // выглядел как не сработавшая кнопка.
-                if (state.error != null && !messageMissing)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: ModalFailure(
-                      failure: state.error!,
-                      textKey: const Key('bid_error_text'),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const Key('bid_submit_button'),
+                      onPressed: state.canSubmit ? () => cubit.submit() : null,
+                      // Отправка идёт: кнопка меняет состояние, а не прыгает.
+                      child: AppStateSwitcher(
+                        child: state.submitting
+                            ? const BusyIndicator(key: ValueKey('busy'))
+                            : Text(l10n.bidSubmit, key: const ValueKey('idle')),
+                      ),
                     ),
                   ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const Key('bid_submit_button'),
-                    // Остаток неизвестен — вслепую не отправляем.
-                    onPressed: state.submitting || state.responses == null
-                        ? null
-                        : () => cubit.submit(),
-                    // Отправка идёт: кнопка меняет состояние, а не прыгает.
-                    child: AppStateSwitcher(
-                      child: state.submitting
-                          ? const BusyIndicator(key: ValueKey('busy'))
-                          : Text(l10n.bidSubmit, key: const ValueKey('idle')),
-                    ),
-                  ),
-                ),
+                ],
               ],
             ),
           ),
@@ -353,12 +372,23 @@ class _CostNotice extends StatelessWidget {
             key: const Key('bid_responses_left'),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          if (responses.responsesLeft < 1)
-            TextButton(
-              key: const Key('bid_open_plans'),
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: onOpenPlans,
-              child: Text(l10n.openPlans),
+          if (state.stuck) ...[
+            const SizedBox(height: 4),
+            Text(l10n.packsUnavailable, key: const Key('bid_payments_off')),
+          ],
+          // Без оплаты на той же странице остаётся заявка от компании.
+          if (responses.outOfResponses)
+            // Красный текст на сером фоне читался плохо: контраст 4,42.
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                key: const Key('bid_open_plans'),
+                onPressed: onOpenPlans,
+                child: Text(
+                  state.stuck ? l10n.companyTitle : l10n.openPlans,
+                  textAlign: TextAlign.center,
+                ),
+              ),
             ),
         ] else if (failure != null) ...[
           const SizedBox(height: 4),

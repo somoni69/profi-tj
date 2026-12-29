@@ -1165,7 +1165,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get paymentsUnavailable =>
-      'Қабули пардохт ҳанӯз танзим нашудааст. Дертар кӯшиш кунед.';
+      'Пардохт муваққатан дастнорас аст. Баъдтар кӯшиш кунед.';
 
   @override
   String get companyTitle => 'Тариф барои ширкатҳо';
@@ -1290,5 +1290,14 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get approvalDeclinedHint =>
-      'Анкетаро ислоҳ карда, нигоҳ доред: мо онро аз нав месанҷем.';
+      'Анкетаро ислоҳ карда, нигоҳ доред: мо онро аз нав месанҷем. То тасдиқ посух додан мумкин нест.';
+
+  @override
+  String approvalMissing(String items) {
+    return 'Мо хизматрасониҳо, бахши «Дар бораи худ» ва аксҳои корҳоро месанҷем. Ҳоло пур нашудааст: $items.';
+  }
+
+  @override
+  String get packsUnavailable =>
+      'Ҳоло баста харидан мумкин нест: пардохт муваққатан дастнорас аст. Баъдтар кӯшиш кунед.';
 }

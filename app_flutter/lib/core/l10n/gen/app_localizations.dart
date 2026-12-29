@@ -2104,7 +2104,7 @@ abstract class AppL10n {
   /// No description provided for @paymentsUnavailable.
   ///
   /// In ru, this message translates to:
-  /// **'Приём оплаты ещё не настроен. Попробуйте позже.'**
+  /// **'Оплата временно недоступна. Попробуйте позже.'**
   String get paymentsUnavailable;
 
   /// No description provided for @companyTitle.
@@ -2308,8 +2308,20 @@ abstract class AppL10n {
   /// No description provided for @approvalDeclinedHint.
   ///
   /// In ru, this message translates to:
-  /// **'Исправьте анкету и сохраните её: мы проверим снова.'**
+  /// **'Исправьте анкету и сохраните её: мы проверим снова. До одобрения откликаться нельзя.'**
   String get approvalDeclinedHint;
+
+  /// No description provided for @approvalMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Мы проверяем услуги, раздел «О себе» и фото работ. Ещё не заполнено: {items}.'**
+  String approvalMissing(String items);
+
+  /// No description provided for @packsUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Купить пакет сейчас нельзя: оплата временно недоступна. Попробуйте позже.'**
+  String get packsUnavailable;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

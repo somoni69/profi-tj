@@ -8,10 +8,10 @@ class DemoPurchasesRepository implements PurchasesRepository {
   final DemoStore _store;
 
   @override
-  Future<PriceList> prices() async => const PriceList(
+  Future<PriceList> prices() async => PriceList(
     chatPrice: 5,
-    paymentsEnabled: true,
-    plans: [
+    paymentsEnabled: _store.paymentsEnabled,
+    plans: const [
       ResponsePlan(
         code: 'usto',
         nameRu: 'Усто',
@@ -39,7 +39,7 @@ class DemoPurchasesRepository implements PurchasesRepository {
   @override
   Future<PurchaseOverview> overview() async => PurchaseOverview(
     responsesLeft: _store.responsesLeft,
-    paymentDetails: 'Карта 1234, Фарзод',
+    paymentDetails: _store.paymentsEnabled ? 'Карта 1234, Фарзод' : null,
     purchases: _store.purchases,
   );
 
