@@ -21,6 +21,7 @@ use App\Modules\Reviews\Models\Report;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Reviews\Services\ReviewService;
 use App\Modules\Specialist\Models\MasterLead;
+use App\Modules\Specialist\Models\SpecialistPortfolioItem;
 use App\Modules\Specialist\Models\SpecialistProfile;
 use App\Modules\Specialist\Models\SpecialistService;
 use App\Modules\Specialist\Services\SpecialistApprovalService;
@@ -33,6 +34,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -142,7 +144,8 @@ class AdminDeskController
     }
 
     /**
-     * Мастера, указавшие Instagram или Telegram: свежие сверху.
+     * Мастера с Instagram или Telegram, свежие сверху. За ними — с бейджем,
+     * полученным раньше по паспорту: иначе отозвать его неоткуда.
      *
      * @return Builder<SpecialistProfile>
      */
@@ -153,7 +156,10 @@ class AdminDeskController
             ->whereHas('user')
             ->where(fn (Builder $handles) => $handles
                 ->whereNotNull('instagram_username')
-                ->orWhereNotNull('telegram_username'))
+                ->orWhereNotNull('telegram_username')
+                ->orWhere('is_verified_passport', true))
+            // PostgreSQL при DESC ставит NULL первыми, SQLite — последними.
+            ->orderByRaw('CASE WHEN socials_added_at IS NULL THEN 1 ELSE 0 END')
             ->orderByDesc('socials_added_at')
             ->orderByDesc('user_id');
     }
@@ -191,6 +197,14 @@ class AdminDeskController
                     ? Str::limit($target->comment, 200)
                     : "без текста, оценка {$target->rating}"),
                 default => $target !== null ? 'Объект' : 'Объект удалён',
+            },
+            'targetType' => $report->reportable_type,
+            'targetId' => $report->reportable_id,
+            // О ком жалоба: сам человек, клиент заказа или автор отзыва.
+            'targetUserId' => match (true) {
+                $target instanceof User => $target->id,
+                $target instanceof Order, $target instanceof Review => $target->client_id,
+                default => null,
             },
             // Кнопка «Скрыть отзыв»: жалоба на отзыв, который ещё виден.
             'canHideReview' => $target instanceof Review && $target->hidden_at === null,
@@ -258,7 +272,8 @@ class AdminDeskController
     }
 
     /**
-     * Сразу все строки: услуги берутся одним запросом. Телефон — только админу.
+     * Сразу все строки: услуги и портфолио берутся одним запросом на всех.
+     * Телефон — только админу.
      *
      * @param  Collection<int, SpecialistProfile>  $rows
      * @return list<array<string, mixed>>
@@ -268,18 +283,42 @@ class AdminDeskController
         $services = SpecialistService::query()
             ->with('category')
             ->whereIn('user_id', $rows->pluck('user_id'))
+            ->orderBy('created_at')
             ->get()
             ->groupBy('user_id');
+        $portfolio = SpecialistPortfolioItem::query()
+            ->whereIn('user_id', $rows->pluck('user_id'))
+            ->orderBy('sort_order')
+            ->get()
+            ->groupBy('user_id');
+        $disk = Storage::disk('public_media');
 
         return $rows
             ->map(fn (SpecialistProfile $row): array => [
                 'id' => $row->user_id,
                 'name' => $row->user?->name ?? '',
                 'phone' => $admin ? ($row->user?->phone ?? '') : '',
+                'avatarUrl' => $row->user?->avatar_url,
                 'city' => $row->user?->city?->name_ru ?? '',
                 'services' => $services->get($row->user_id, collect())
                     ->map(fn (SpecialistService $service): string => $service->category?->name_ru ?? '')
                     ->filter()
+                    ->values()
+                    ->all(),
+                'prices' => $services->get($row->user_id, collect())
+                    ->map(fn (SpecialistService $service): array => [
+                        'service' => $service->category?->name_ru ?? '',
+                        'from' => $service->price_from_tjs,
+                        'unit' => $service->price_unit?->value,
+                    ])
+                    ->values()
+                    ->all(),
+                'portfolio' => $portfolio->get($row->user_id, collect())
+                    ->take(10)
+                    ->map(fn (SpecialistPortfolioItem $item): array => [
+                        'id' => $item->id,
+                        'url' => $disk->url($item->s3_key),
+                    ])
                     ->values()
                     ->all(),
                 'experienceYears' => (int) $row->experience_years,

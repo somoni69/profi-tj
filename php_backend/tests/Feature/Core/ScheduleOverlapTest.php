@@ -20,4 +20,5 @@ it('releases a stuck schedule lock within half an hour', function (string $comma
     'orders:cancel-stale',
     'orders:prune-idempotency-records',
     'notifications:prune',
+    'billing:prune-webhook-events',
 ]);

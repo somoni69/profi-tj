@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Specialist;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Auth\Events\PublicProfileChanged;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Reviews\Events\SpecialistRatingUpdated;
 use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use App\Modules\Specialist\Listeners\AnonymizeSpecialistOnAccountDeleted;
 use App\Modules\Specialist\Listeners\ApplySpecialistRating;
 use App\Modules\Specialist\Listeners\CreateSpecialistProfile;
+use App\Modules\Specialist\Listeners\RequeueDeclinedProfile;
 use App\Modules\Specialist\Services\EloquentSpecialistDirectory;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -36,6 +38,7 @@ class SpecialistServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(SpecialistActivated::class, CreateSpecialistProfile::class);
+        Event::listen(PublicProfileChanged::class, RequeueDeclinedProfile::class);
         Event::listen(SpecialistRatingUpdated::class, ApplySpecialistRating::class);
         Event::listen(AccountDeleted::class, AnonymizeSpecialistOnAccountDeleted::class);
 

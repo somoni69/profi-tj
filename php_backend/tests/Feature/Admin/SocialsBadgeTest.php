@@ -131,3 +131,31 @@ it('keeps handles and decisions away from a moderator', function (): void {
 
     expect($profile->fresh()->is_verified_passport)->toBeTrue();
 });
+
+it('lists and revokes an old passport badge without handles', function (): void {
+    $legacy = CreatesMasters::make(['is_verified_passport' => true], ['name' => 'Старый бейдж']);
+    $fresh = CreatesMasters::make(['instagram_username' => 'usto.ali', 'socials_added_at' => now(), 'is_verified_passport' => true]);
+    CreatesMasters::make();
+
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $rows = $this->getJson('/api/v1/admin/verifications')->assertOk()->json('data');
+    expect(array_column($rows, 'id'))->toBe([$fresh->user_id, $legacy->user_id])
+        ->and($rows[1])->toBe([
+            'id' => $legacy->user_id,
+            'userName' => 'Старый бейдж',
+            'phone' => $legacy->user->phone,
+            'instagram' => null,
+            'telegram' => null,
+            'status' => 'approved',
+            'submittedOn' => '',
+            'reason' => null,
+        ])
+        ->and($this->getJson('/api/v1/admin/desk')->json('data.verifications'))->toBe($rows);
+
+    $this->postJson("/api/v1/admin/verifications/{$legacy->user_id}/reject", ['reason' => 'Не мастер'])->assertOk();
+
+    expect($legacy->fresh()->is_verified_passport)->toBeFalse()
+        ->and($legacy->fresh()->badge_revoked_reason)->toBe('Не мастер');
+    $this->getJson('/api/v1/admin/verifications')->assertJsonPath('meta.total', 1);
+});

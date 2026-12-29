@@ -7,6 +7,7 @@ namespace App\Modules\Specialist\Http\Controllers;
 use App\Modules\Auth\Models\User;
 use App\Modules\Specialist\Http\Requests\StorePortfolioRequest;
 use App\Modules\Specialist\Models\SpecialistPortfolioItem;
+use App\Modules\Specialist\Services\SpecialistApprovalService;
 use App\Support\Media\PhotoMetadata;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,8 @@ use Throwable;
 class SpecialistPortfolioController
 {
     private const MAX_ITEMS = 10;
+
+    public function __construct(private readonly SpecialistApprovalService $approvals) {}
 
     public function store(StorePortfolioRequest $request): JsonResponse
     {
@@ -77,6 +80,8 @@ class SpecialistPortfolioController
                     $created[] = ['id' => $item->id, 'url' => $disk->url($key)];
                 }
 
+                $this->approvals->requeueDeclined($user->id);
+
                 return $created;
             });
         } catch (Throwable $e) {
@@ -103,7 +108,10 @@ class SpecialistPortfolioController
         abort_unless($item->user_id === $request->user()->id, 404, 'Фото не найдено.');
 
         Storage::disk('public_media')->delete($item->s3_key);
-        $item->delete();
+        DB::transaction(function () use ($item): void {
+            $item->delete();
+            $this->approvals->requeueDeclined($item->user_id);
+        });
 
         return response()->json(null, 204);
     }

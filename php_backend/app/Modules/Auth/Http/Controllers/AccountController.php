@@ -42,7 +42,7 @@ class AccountController
     public function updateProfile(UpdateProfileRequest $request): UserResource
     {
         $user = $request->user();
-        $user->update(['name' => $request->validated('name')]);
+        $this->accounts->updatePublicProfile($user, ['name' => $request->validated('name')]);
 
         return new UserResource($user);
     }

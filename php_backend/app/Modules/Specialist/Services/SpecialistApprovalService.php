@@ -80,6 +80,18 @@ class SpecialistApprovalService
     }
 
     /**
+     * Мастер исправил анкету: отклонённая снова ждёт проверки. Одобренную и
+     * ждущую не трогает.
+     */
+    public function requeueDeclined(string $userId): void
+    {
+        SpecialistProfile::query()
+            ->whereKey($userId)
+            ->whereNotNull('declined_at')
+            ->update(['declined_at' => null, 'decline_reason' => null]);
+    }
+
+    /**
      * @param  array{0: string, 1: string}  $ru
      * @param  array{0: string, 1: string}  $tg
      */

@@ -18,6 +18,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Поиск по всей базе с постраничным выводом. Деск отдаёт только последние
@@ -36,7 +37,8 @@ class AdminSearchController
 
         $page = User::query()
             ->with(['city', 'specialistProfile'])
-            ->when($term !== null, function (Builder $query) use ($term): void {
+            ->when($this->isId($term), fn (Builder $query) => $query->whereKey($term))
+            ->when($term !== null && ! $this->isId($term), function (Builder $query) use ($term): void {
                 $query->where(function (Builder $match) use ($term): void {
                     $like = $this->like($term);
                     $phone = $this->phoneLike($term);
@@ -67,7 +69,8 @@ class AdminSearchController
 
         $page = Order::query()
             ->with(['client', 'category', 'city'])
-            ->when($term !== null, function (Builder $query) use ($term, $byPhone): void {
+            ->when($this->isId($term), fn (Builder $query) => $query->whereKey($term))
+            ->when($term !== null && ! $this->isId($term), function (Builder $query) use ($term, $byPhone): void {
                 $query->where(function (Builder $match) use ($term, $byPhone): void {
                     $like = $this->like($term);
                     $phone = $byPhone ? $this->phoneLike($term) : null;
@@ -189,7 +192,9 @@ class AdminSearchController
         $term = $this->term($request);
         $admin = $request->user()->isAdmin();
 
-        if ($term !== null) {
+        if ($this->isId($term)) {
+            $query->whereKey($term);
+        } elseif ($term !== null) {
             $query->whereHas('user', fn (Builder $user) => $admin
                 ? $this->matchPerson($user, $term)
                 : $user->whereLike('name', $this->like($term), caseSensitive: false));
@@ -259,6 +264,14 @@ class AdminSearchController
         $term = trim((string) ($data['q'] ?? ''));
 
         return $term === '' ? null : $term;
+    }
+
+    /**
+     * Полный id вместо текста: по нему панель открывает запись из жалобы.
+     */
+    private function isId(?string $term): bool
+    {
+        return $term !== null && Str::isUuid($term);
     }
 
     private function like(string $term): string

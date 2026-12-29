@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Billing;
 
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Billing\Console\PruneWebhookEventsCommand;
 use App\Modules\Billing\Contracts\ResponseLedgerInterface;
 use App\Modules\Billing\Listeners\RejectPurchasesOnAccountDeleted;
 use App\Modules\Billing\Services\ResponseLedger;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -35,5 +37,15 @@ class BillingServiceProvider extends ServiceProvider
         Route::middleware('api')
             ->prefix('api/v1')
             ->group(__DIR__.'/routes/api.php');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([PruneWebhookEventsCommand::class]);
+
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                $schedule->command('billing:prune-webhook-events')
+                    ->daily()
+                    ->withoutOverlapping(30);
+            });
+        }
     }
 }

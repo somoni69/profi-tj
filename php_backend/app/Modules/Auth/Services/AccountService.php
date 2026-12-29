@@ -7,6 +7,7 @@ namespace App\Modules\Auth\Services;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Events\AccountDeleted;
+use App\Modules\Auth\Events\PublicProfileChanged;
 use App\Modules\Auth\Events\SpecialistActivated;
 use App\Modules\Auth\Jobs\FinishAccountDeletionJob;
 use App\Modules\Auth\Models\User;
@@ -36,6 +37,22 @@ class AccountService
         }
 
         return $user;
+    }
+
+    /**
+     * @param  array{name?: string, avatar_url?: string|null}  $changes
+     */
+    public function updatePublicProfile(User $user, array $changes): void
+    {
+        DB::transaction(function () use ($user, $changes): void {
+            $user->fill($changes);
+            $changed = $user->isDirty(['name', 'avatar_url']);
+            $user->save();
+
+            if ($changed) {
+                PublicProfileChanged::dispatch($user);
+            }
+        });
     }
 
     /**

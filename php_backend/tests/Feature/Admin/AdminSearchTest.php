@@ -156,3 +156,19 @@ it('opens only complaints to a moderator', function (string $section): void {
     $this->getJson('/api/v1/admin/reports')->assertOk();
     $this->getJson("/api/v1/admin/{$section}")->assertForbidden();
 })->with(['verifications', 'leads', 'requests', 'purchases']);
+
+it('finds exactly one row by its full id', function (string $section, Closure $make): void {
+    $make();
+    $wanted = $make();
+
+    Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
+
+    $this->getJson("/api/v1/admin/{$section}?q={$wanted}")
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $wanted);
+})->with([
+    'пользователь' => ['users', fn (): string => User::factory()->create()->id],
+    'заказ' => ['orders', fn (): string => Order::factory()->create()->id],
+    'мастер' => ['masters', fn (): string => CreatesMasters::make()->user_id],
+]);

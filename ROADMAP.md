@@ -6,6 +6,8 @@
 
 ---
 
+> **Заменено.** Модель с кошельком и ценой отклика (`lead_price_tjs`, `contact_open_price_tjs`, `wallets`, `wallet_transactions`, `payment_invoices`, `WalletService`, пополнение и вебхуки) больше не действует: мастер покупает пакет откликов, клиент платит за чат, оплату подтверждает админ. Правила — в [AGENTS.md](AGENTS.md), раздел «Деньги и форматы», и в [docs/api-contract.md](docs/api-contract.md). Всё про кошелёк ниже — история.
+
 ## 1. Глобальные архитектурные правила (Strict Rules for AI Agents)
 
 При генерации любого кода в рамках этого проекта ИИ-агент обязан строго соблюдать следующие правила:
@@ -155,6 +157,8 @@ profi-tj-backend/
   - `UNIQUE(order_id, specialist_id)`
 
 ### 4.4. Биллинг и Кошелек (`wallets`, `wallet_transactions`, `payment_invoices`)
+> Заменено пакетами откликов, см. примечание в начале документа.
+
 - **`wallets`**:
   - `user_id` (`UUID`, PK, FK -> `users.id`)
   - `balance_tjs` (`DECIMAL(10,2)`, default `0.00` — основной баланс в сомони)

@@ -89,6 +89,10 @@ return [
         // нужны для повтора с тем же ключом, дальше клиент всё равно приходит
         // с новым ключом.
         'idempotency_retention_days' => (int) env('IDEMPOTENCY_RETENTION_DAYS', 30),
+        // Архив платёжных вебхуков: обработанные события и карантин
+        // (billing:prune-webhook-events).
+        'webhook_event_retention_days' => 30,
+        'webhook_quarantine_ttl_hours' => 168,
     ],
 
     'push' => [

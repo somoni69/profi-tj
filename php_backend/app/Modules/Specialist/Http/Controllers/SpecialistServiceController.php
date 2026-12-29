@@ -7,10 +7,12 @@ namespace App\Modules\Specialist\Http\Controllers;
 use App\Modules\Specialist\Http\Requests\StoreSpecialistServiceRequest;
 use App\Modules\Specialist\Http\Resources\SpecialistServiceResource;
 use App\Modules\Specialist\Models\SpecialistService;
+use App\Modules\Specialist\Services\SpecialistApprovalService;
 use App\Support\Database\Savepoint;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -19,6 +21,8 @@ use Illuminate\Validation\ValidationException;
  */
 class SpecialistServiceController
 {
+    public function __construct(private readonly SpecialistApprovalService $approvals) {}
+
     public function store(StoreSpecialistServiceRequest $request): JsonResponse
     {
         $user = $request->user();
@@ -41,13 +45,18 @@ class SpecialistServiceController
             // Savepoint: конфликт уникальности не должен прерывать внешнюю
             // транзакцию (на PostgreSQL ошибка abort'ит её — catch ниже получил бы
             // 25P02 вместо исходной ошибки).
-            $service = Savepoint::run(fn (): SpecialistService => SpecialistService::query()->create([
-                'user_id' => $user->id,
-                'category_id' => $data['category_id'],
-                'price_from_tjs' => $data['price_from_tjs'],
-                'price_unit' => $data['price_unit'],
-                'comment' => $data['comment'] ?? null,
-            ]));
+            $service = Savepoint::run(function () use ($user, $data): SpecialistService {
+                $service = SpecialistService::query()->create([
+                    'user_id' => $user->id,
+                    'category_id' => $data['category_id'],
+                    'price_from_tjs' => $data['price_from_tjs'],
+                    'price_unit' => $data['price_unit'],
+                    'comment' => $data['comment'] ?? null,
+                ]);
+                $this->approvals->requeueDeclined($user->id);
+
+                return $service;
+            });
         } catch (UniqueConstraintViolationException) {
             // Гонка: параллельный запрос успел добавить услугу в эту категорию.
             throw ValidationException::withMessages([
@@ -69,7 +78,10 @@ class SpecialistServiceController
         // 403 подтверждал бы по UUID, что объект существует.
         abort_unless($service->user_id === $request->user()->id, 404, 'Услуга не найдена.');
 
-        $service->delete();
+        DB::transaction(function () use ($service): void {
+            $service->delete();
+            $this->approvals->requeueDeclined($service->user_id);
+        });
 
         return response()->json(null, 204);
     }
