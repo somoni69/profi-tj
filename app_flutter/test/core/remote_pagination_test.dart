@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:profi_tj/core/network/paged.dart';
 import 'package:profi_tj/features/chat/data/repositories/remote_chat_repository.dart';

@@ -288,6 +288,10 @@ class AppL10nRu extends AppL10n {
   String get reportAction => 'Пожаловаться';
 
   @override
+  String get specialistOrderHint =>
+      'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.';
+
+  @override
   String get chatOpensAfterBid =>
       'Написать можно, когда мастер откликнется на ваш заказ';
 
@@ -544,6 +548,10 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get completeOrder => 'Завершить заказ';
+
+  @override
+  String get completeOrderConfirm =>
+      'Работа выполнена? Оцените мастера: без оценки заказ не завершить. Вернуть его в работу потом нельзя.';
 
   @override
   String get orderCompleted => 'Заказ завершён';
@@ -1138,100 +1146,81 @@ class AppL10nRu extends AppL10n {
   String get splashRepair => 'Мелкий ремонт';
 
   @override
-  String get tabResponses =>
-      'Отклики';
+  String get tabResponses => 'Отклики';
 
   @override
-  String get errorPaymentRequired =>
-      'Сначала нужна оплата';
+  String get errorPaymentRequired => 'Сначала нужна оплата';
 
   @override
-  String get responsesTitle =>
-      'Отклики';
+  String get responsesTitle => 'Отклики';
 
   @override
   String get responsesHint =>
       'Один заказ стоит один отклик. Чат и контакты после отклика бесплатные.';
 
   @override
-  String get plansTitle =>
-      'Пакеты откликов';
+  String get plansTitle => 'Пакеты откликов';
 
   @override
-  String get buyPlan =>
-      'Купить';
+  String get buyPlan => 'Купить';
 
   @override
-  String get openPlans =>
-      'Посмотреть пакеты';
+  String get openPlans => 'Посмотреть пакеты';
 
   @override
   String get paymentsUnavailable =>
       'Приём оплаты ещё не настроен. Попробуйте позже.';
 
   @override
-  String get companyTitle =>
-      'Тариф для компаний';
+  String get companyTitle => 'Тариф для компаний';
 
   @override
   String get companyHint =>
       'Отклики без лимита. Цена договорная: оставьте заявку, и мы позвоним.';
 
   @override
-  String get companyRequest =>
-      'Оставить заявку';
+  String get companyRequest => 'Оставить заявку';
 
   @override
-  String get companyComment =>
-      'Название компании и чем занимаетесь';
+  String get companyComment => 'Название компании и чем занимаетесь';
 
   @override
-  String get companySent =>
-      'Заявка отправлена. Мы позвоним';
+  String get companySent => 'Заявка отправлена. Мы позвоним';
 
   @override
-  String get purchasesTitle =>
-      'Мои оплаты';
+  String get purchasesTitle => 'Мои оплаты';
 
   @override
-  String get purchaseChat =>
-      'Чат с мастером';
+  String get purchaseChat => 'Чат с мастером';
 
   @override
-  String get purchasePending =>
-      'Ждёт подтверждения';
+  String get purchasePending => 'Ждёт подтверждения';
 
   @override
-  String get purchasePaid =>
-      'Оплачено';
+  String get purchasePaid => 'Оплачено';
 
   @override
-  String get purchaseRejected =>
-      'Отклонено';
+  String get purchaseRejected => 'Отклонено';
 
   @override
-  String get purchaseSent =>
-      'Заявка создана. Переведите деньги по реквизитам';
+  String get purchaseSent => 'Заявка создана. Переведите деньги по реквизитам';
 
   @override
-  String get paymentTransferTitle =>
-      'Переведите деньги по реквизитам';
+  String get paymentTransferTitle => 'Переведите деньги по реквизитам';
 
   @override
   String get paymentTransferHint =>
       'Мы увидим перевод и подтвердим оплату. Придёт уведомление.';
 
   @override
-  String get chatPaymentTitle =>
-      'Написать мастеру';
+  String get chatPaymentTitle => 'Написать мастеру';
 
   @override
   String get chatPaymentPending =>
       'Ждём ваш перевод. После подтверждения чат откроется.';
 
   @override
-  String get noResponsesTitle =>
-      'Отклики закончились';
+  String get noResponsesTitle => 'Отклики закончились';
 
   @override
   String get noResponsesMessage =>
@@ -1242,12 +1231,10 @@ class AppL10nRu extends AppL10n {
       'Спишется 1 отклик из пакета. Он не возвращается.';
 
   @override
-  String get bidHintRejected =>
-      'Клиент выбрал другого мастера';
+  String get bidHintRejected => 'Клиент выбрал другого мастера';
 
   @override
-  String get bidHintRefunded =>
-      'Оплата за отклик возвращена';
+  String get bidHintRefunded => 'Оплата за отклик возвращена';
 
   @override
   String responsesLeft(int count) {
@@ -1278,12 +1265,4 @@ class AppL10nRu extends AppL10n {
   String planTerms(int count, String amount) {
     return 'Откликов: $count. Цена: $amount сомони';
   }
-
-  @override
-  String get completeOrderConfirm =>
-      'Работа выполнена? Оцените мастера: без оценки заказ не завершить. Вернуть его в работу потом нельзя.';
-
-  @override
-  String get specialistOrderHint =>
-      'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.';
 }

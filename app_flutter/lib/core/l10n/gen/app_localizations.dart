@@ -574,7 +574,7 @@ abstract class AppL10n {
   /// No description provided for @specialistOrderHint.
   ///
   /// In ru, this message translates to:
-  /// **'Сначала создайте заказ. Когда мастер откликнется, вы сможете написать ему, а когда выберете его — увидите телефон'**
+  /// **'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.'**
   String get specialistOrderHint;
 
   /// No description provided for @chatOpensAfterBid.
@@ -1006,7 +1006,7 @@ abstract class AppL10n {
   /// No description provided for @completeOrderConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Работа выполнена? Вернуть завершённый заказ в работу нельзя.'**
+  /// **'Работа выполнена? Оцените мастера: без оценки заказ не завершить. Вернуть его в работу потом нельзя.'**
   String get completeOrderConfirm;
 
   /// No description provided for @orderCompleted.

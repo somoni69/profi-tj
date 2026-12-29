@@ -17,18 +17,6 @@ Map<String, dynamic> _bidJson() => {
       'created_at': '2026-11-20T10:00:00+05:00',
     };
 
-Map<String, dynamic> _orderJson(String id) => {
-      'id': id,
-      'title': 'Течёт кран',
-      'description': 'Кран течёт',
-      'category': {'id': 'cat-1', 'name_ru': 'Сантехника', 'name_tg': 'Сантехника'},
-      'city': {'id': 'city-1', 'name_ru': 'Душанбе', 'name_tg': 'Душанбе'},
-      'urgency': 'flexible',
-      'status': 'published',
-      'created_at': '2026-11-20T10:00:00+05:00',
-      'client': {'name': 'Фирдавс'},
-    };
-
 void main() {
   group('Idempotency-Key на денежных POST', () {
     test('отклик: заголовок = ключ вызывающего, тело не тронуто', () async {

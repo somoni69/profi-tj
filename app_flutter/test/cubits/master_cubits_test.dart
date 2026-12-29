@@ -5,7 +5,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
 import 'package:profi_tj/features/catalog/domain/catalog_repository.dart';
-import 'package:profi_tj/features/orders/data/repositories/remote_orders_repository.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
 import 'package:profi_tj/features/orders/presentation/cubit/feed_cubit.dart';
@@ -13,8 +12,6 @@ import 'package:profi_tj/features/orders/presentation/cubit/my_bids_cubit.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/specialist/presentation/cubit/profile_edit_cubit.dart';
-
-import '../helpers/fake_http.dart';
 
 class _Orders extends Mock implements OrdersRepository {}
 
