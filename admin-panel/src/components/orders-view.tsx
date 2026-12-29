@@ -5,7 +5,7 @@ import { orderStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForOrder } from "./view-tones";
 import type { OrderRow } from "@/lib/types";
-import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, LinkedMark, ListStatus, PageHeader, Pager, Panel, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (row: OrderRow) => [row.title, row.clientName, row.city, row.category];
 
@@ -44,7 +44,10 @@ export function OrdersView() {
             ) : null}
             {rows.map((row) => (
               <tr key={row.id}>
-                <Td label="Заказ">{row.title}</Td>
+                <Td label="Заказ">
+                  {row.title}
+                  <LinkedMark list={list} id={row.id} />
+                </Td>
                 <Td label="Клиент">{row.clientName}</Td>
                 <Td label="Категория">{row.category}</Td>
                 <Td label="Город">{row.city}</Td>

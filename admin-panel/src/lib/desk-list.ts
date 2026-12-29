@@ -1,3 +1,4 @@
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { matchesQuery } from "./search";
 import type { DeskListName } from "./types";
@@ -19,6 +20,8 @@ export interface DeskList<T> {
   rows: T[];
   query: string;
   setQuery: (query: string) => void;
+  /** Строка, ради которой пришли по ссылке `?q=…&id=…`. */
+  linkedId: string | null;
   page: number;
   lastPage: number;
   setPage: (page: number) => void;
@@ -40,10 +43,22 @@ export function useDeskList<T>(
   total: number | undefined,
   searchText: (row: T) => Array<string | null | undefined>,
 ): DeskList<T> {
-  const [query, setQueryState] = useState("");
+  // Раздел рисуется только после проверки сессии, поэтому Suspense для сборки не нужен.
+  const address = useSearchParams();
+  const linkedQuery = address?.get("q") ?? "";
+  const linkedId = address?.get("id") ?? null;
+  const [query, setQueryState] = useState(linkedQuery);
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
+
+  // Пункт меню ведёт в тот же раздел без запроса: поиск из ссылки надо сбросить.
+  const [lastLinkedQuery, setLastLinkedQuery] = useState(linkedQuery);
+  if (linkedQuery !== lastLinkedQuery) {
+    setLastLinkedQuery(linkedQuery);
+    setQueryState(linkedQuery);
+    setPage(1);
+  }
 
   const term = query.trim();
   const remote = term !== "" || page > 1;
@@ -73,7 +88,7 @@ export function useDeskList<T>(
     setPage(1);
   };
   const retry = () => setAttempt((value) => value + 1);
-  const base = { query, setQuery, page, setPage, retry };
+  const base = { query, setQuery, linkedId, page, setPage, retry };
 
   if (!remote) {
     const lastPage = Math.max(1, Math.ceil((total ?? latest.length) / LIST_PER_PAGE));

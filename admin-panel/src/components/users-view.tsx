@@ -5,7 +5,7 @@ import { roleLabel, userStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import { toneForUser } from "./view-tones";
 import type { AdminUser } from "@/lib/types";
-import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
+import { Badge, Button, DeskState, emptyListText, LinkedMark, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
 
 const searchText = (user: AdminUser) => [user.name, user.phone, user.city, user.role];
 
@@ -45,6 +45,7 @@ export function UsersView() {
                 <Td label="Имя">
                   {user.name || <span className="text-muted">Без имени</span>}
                   {user.verified ? <span className="ml-2"><Badge tone="success">Проверено</Badge></span> : null}
+                  <LinkedMark list={list} id={user.id} />
                 </Td>
                 <Td label="Телефон"><PhoneLink phone={user.phone} /></Td>
                 <Td label="Роль">{roleLabel[user.role]}</Td>

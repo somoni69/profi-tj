@@ -5,6 +5,7 @@ import { useDeskList } from "@/lib/desk-list";
 import { planLabel, purchaseStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminStatus } from "@/lib/store";
 import type { PurchaseRow } from "@/lib/types";
+import { PaymentsNotice } from "./payments-notice";
 import { ReasonAction } from "./reason-action";
 import { toneForPurchase } from "./view-tones";
 import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager, Panel, PhoneLink, SearchBox, Table, Td, Th } from "./ui";
@@ -69,6 +70,7 @@ export function PurchasesView() {
   return (
     <>
       <PageHeader title="Оплаты" hint="Нажимайте «Оплачено» только когда деньги пришли: доступ откроется сразу, отменить это нельзя." />
+      <PaymentsNotice />
       <SearchBox label="Найти по имени, телефону или комментарию" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <ListStatus list={list} />

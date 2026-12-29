@@ -18,12 +18,13 @@ const securityHeaders = [
     // 'unsafe-inline' для script/style — сознательный компромисс: Next.js
     // отдаёт инлайн-скрипты и стили, nonce потребовал бы рендера на каждый запрос.
     // connect-src 'self': браузер ходит только в свои Next-роуты, Laravel —
-    // серверным прокси.
+    // серверным прокси. Фото мастеров тоже идут через свой /api/media, поэтому
+    // img-src не открыт ни для API, ни для бакета.
     value: [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
+      "img-src 'self' data:",
       "font-src 'self'",
       "connect-src 'self'",
       "form-action 'self'",

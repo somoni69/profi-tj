@@ -153,6 +153,16 @@ export function ListStatus({ list }: { list: ListState & { retry: () => void } }
   );
 }
 
+/** Имя не уникально: по ссылке из жалобы отмечаем именно ту строку. */
+export function LinkedMark({ list, id }: { list: Pick<DeskList<unknown>, "linkedId">; id: string }) {
+  if (list.linkedId !== id) return null;
+  return (
+    <p className="mt-1">
+      <Badge tone="primary">Из жалобы</Badge>
+    </p>
+  );
+}
+
 /** Номер набирается касанием: оператор звонит прямо с телефона. */
 export function PhoneLink({ phone }: { phone: string }) {
   if (!phone) return <span className="text-muted">—</span>;

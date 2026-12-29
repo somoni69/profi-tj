@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { canOpen } from "@/lib/access";
 import { queueCounts } from "@/lib/queues";
 import {
   dismissNotice,
@@ -24,8 +25,6 @@ interface AdminSession {
   phone: string;
   role: "admin" | "moderator";
 }
-
-const MODERATOR_NAV = new Set(["/", "/orders", "/reports", "/masters"]);
 
 // Разделы, где модератор должен увидеть «нет доступа», а не быть молча уведённым на «/».
 const ACCESS_MESSAGE_PAGES = new Set(["/journal"]);
@@ -109,8 +108,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (
       session &&
-      session.role !== "admin" &&
-      !MODERATOR_NAV.has(pathname) &&
+      !canOpen(session.role, pathname) &&
       !ACCESS_MESSAGE_PAGES.has(pathname)
     ) {
       router.replace("/");
@@ -182,7 +180,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
       ? NAV_GROUPS
       : NAV_GROUPS.map((group) => ({
           ...group,
-          items: group.items.filter((item) => MODERATOR_NAV.has(item.href)),
+          items: group.items.filter((item) => canOpen(session.role, item.href)),
         })).filter((group) => group.items.length > 0);
   const roleLabel = session.role === "admin" ? "Администратор" : "Модератор · мастера, заказы, жалобы";
 

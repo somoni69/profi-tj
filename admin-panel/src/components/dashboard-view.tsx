@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { orderStatusLabel, reasonLabel } from "@/lib/labels";
 import { newLeadsCount, newMastersCount, newPurchasesCount, newRequestsCount } from "@/lib/queues";
 import { loadDesk, useAdminData, useAdminRole, useAdminStats, useAdminStatus } from "@/lib/store";
+import { PaymentsNotice } from "./payments-notice";
 import { purchaseTitle } from "./purchases-view";
 import { Badge, DeskState, PageHeader } from "./ui";
 import { toneForOrder } from "./view-tones";
@@ -104,6 +105,7 @@ export function DashboardView() {
   return (
     <>
       <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
+      <PaymentsNotice />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
         <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-3" : "max-w-xl"}`}>

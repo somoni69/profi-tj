@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useDeskList } from "@/lib/desk-list";
 import { reasonLabel, reportStatusLabel } from "@/lib/labels";
+import { reportLinks } from "@/lib/report-links";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
 import type { ReportRow } from "@/lib/types";
 import { toneForReport } from "./view-tones";
@@ -10,10 +12,12 @@ import { Badge, Button, DeskState, emptyListText, ListStatus, PageHeader, Pager,
 const searchText = (row: ReportRow) => [row.target, row.comment];
 
 export function ReportsView() {
-  const { reports, totals } = useAdminData();
+  const data = useAdminData();
+  const { reports, totals } = data;
   const list = useDeskList("reports", reports, totals?.reports, searchText);
   const rows = list.rows;
-  const canWrite = useAdminRole() === "admin";
+  const role = useAdminRole();
+  const canWrite = role === "admin";
   const status = useAdminStatus();
   const pending = useAdminPending();
   return (
@@ -42,7 +46,16 @@ export function ReportsView() {
             ) : null}
             {rows.map((row) => (
               <tr key={row.id}>
-                <Td label="Объект">{row.target}</Td>
+                <Td label="Объект">
+                  <p className="break-words">{row.target}</p>
+                  {reportLinks(row, data, role).map((link) => (
+                    <p key={link.href} className="mt-1">
+                      <Link href={link.href} className="inline-block py-2 text-sm font-semibold text-primary hover:underline md:py-0">
+                        {link.label}
+                      </Link>
+                    </p>
+                  ))}
+                </Td>
                 <Td label="Причина">{reasonLabel[row.reason]}</Td>
                 <Td label="Комментарий">{row.comment}</Td>
                 <Td label="Подана">{row.createdOn}</Td>

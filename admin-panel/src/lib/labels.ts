@@ -64,6 +64,14 @@ export const planLabel: Record<string, string> = {
   usto_pro: "Усто Про",
 };
 
+/** Неизвестная единица даёт пустую строку, а не «undefined». */
+export const priceUnitLabel: Record<string, string> = {
+  project: "за работу",
+  hour: "в час",
+  m2: "за м²",
+  item: "за шт.",
+};
+
 export const reasonLabel = {
   spam: "Спам",
   fraud: "Мошенничество",

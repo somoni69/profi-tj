@@ -71,6 +71,11 @@ export interface ReportRow {
   reason: "spam" | "fraud" | "abuse" | "other";
   status: ReportStatus;
   canHideReview?: boolean;
+  /** «user», «order» или «review». Прежний бэкенд этих трёх ключей не присылает. */
+  targetType?: string;
+  targetId?: string | null;
+  /** Сам человек, клиент заказа или автор отзыва. */
+  targetUserId?: string | null;
   comment: string;
   createdOn: string;
 }
@@ -96,6 +101,17 @@ export interface ClientRequestRow {
   createdOn: string;
 }
 
+export interface PortfolioPhoto {
+  id: string;
+  url: string;
+}
+
+export interface ServicePrice {
+  service: string;
+  from: string | null;
+  unit: string | null;
+}
+
 export interface MasterRow {
   id: string;
   name: string;
@@ -104,6 +120,10 @@ export interface MasterRow {
   city: string;
   services: string[];
   experienceYears: number;
+  /** Прежний бэкенд этих трёх ключей не присылает. */
+  avatarUrl?: string | null;
+  portfolio?: PortfolioPhoto[];
+  prices?: ServicePrice[];
   bio: string;
   status: MasterStatus;
   reason: string | null;
