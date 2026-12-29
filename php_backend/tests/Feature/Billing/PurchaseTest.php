@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\PurchaseKind;
 use App\Enums\PurchaseStatus;
+use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Services\AccountService;
 use App\Modules\Billing\Models\Purchase;
 use App\Modules\Billing\Models\ResponseAccount;
 use App\Modules\Billing\Models\ResponseEntry;
@@ -11,6 +14,7 @@ use App\Modules\Billing\Services\PurchaseService;
 use App\Modules\Billing\Services\ResponseLedger;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Specialist\Services\SpecialistApprovalService;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -159,3 +163,26 @@ it('gives a company unlimited responses for the agreed term', function (): void 
     expect(ResponseEntry::query()->count())->toBe(0)
         ->and(ResponseAccount::query()->findOrFail($this->master->id)->companyActive())->toBeTrue();
 });
+
+it('does not open a paid chat with a master hidden from clients', function (Closure $hide): void {
+    $purchase = Purchase::factory()->create([
+        'user_id' => $this->client->id,
+        'kind' => PurchaseKind::Chat,
+        'plan_code' => null,
+        'responses' => null,
+        'specialist_id' => $this->master->id,
+        'amount_tjs' => '5.00',
+    ]);
+    $hide($this->master);
+
+    expect(fn () => app(PurchaseService::class)->markPaid($purchase, $this->operator))
+        ->toThrow(ValidationException::class);
+
+    // Заявка осталась неразобранной: оператор отклонит её и вернёт деньги.
+    expect(Chat::query()->count())->toBe(0)
+        ->and($purchase->fresh()->status)->toBe(PurchaseStatus::Pending);
+})->with([
+    'заблокирован' => [fn (User $master) => $master->update(['status' => UserStatus::Blocked])],
+    'анкета отклонена' => [fn (User $master) => app(SpecialistApprovalService::class)->decline($master->id, 'Жалобы')],
+    'аккаунт удалён' => [fn (User $master) => app(AccountService::class)->deleteAccount($master)],
+]);

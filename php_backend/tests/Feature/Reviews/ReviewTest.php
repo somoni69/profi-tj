@@ -130,6 +130,7 @@ it('validates rating bounds', function (int $rating): void {
 
 it('serves public paginated reviews with client names and anonymized deleted clients', function (): void {
     $specialist = User::factory()->specialist()->create();
+    SpecialistProfile::factory()->for($specialist, 'user')->create();
     $activeClient = User::factory()->create(['name' => 'Далер']);
     $deletedClient = User::factory()->create(['name' => 'Бывший']);
 
@@ -164,6 +165,7 @@ it('serves public paginated reviews with client names and anonymized deleted cli
 
 it('paginates public reviews with 20 per page (api-contract)', function (): void {
     $specialist = User::factory()->specialist()->create();
+    SpecialistProfile::factory()->for($specialist, 'user')->create();
 
     Review::factory()->count(25)->create(['specialist_id' => $specialist->id]);
 

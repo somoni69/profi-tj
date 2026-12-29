@@ -193,9 +193,10 @@ class PurchaseService
 
     private function openChat(Purchase $purchase): void
     {
-        // Мастер удалил аккаунт насовсем: открывать не с кем, деньги надо вернуть.
-        if ($purchase->specialist_id === null || $purchase->specialist === null) {
-            throw ValidationException::withMessages(['purchase' => 'Мастер удалил аккаунт. Отклоните заявку и верните деньги.']);
+        // Пока шёл перевод, мастер удалил аккаунт, заблокирован или снят с
+        // показа: открывать не с кем, деньги надо вернуть.
+        if ($purchase->specialist_id === null || ! $this->specialists->isPublished($purchase->specialist_id)) {
+            throw ValidationException::withMessages(['purchase' => 'Мастер сейчас недоступен клиентам. Отклоните заявку и верните деньги.']);
         }
 
         $this->chats->openDirect($purchase->user_id, $purchase->specialist_id);

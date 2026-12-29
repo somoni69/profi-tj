@@ -1,6 +1,6 @@
 # API-контракт v1 — Profi TJ (единый для backend / web / flutter)
 
-Базовый URL: `{API}/api/v1`. Ответы — JSON. Успех: ресурс/коллекция в поле `data` (Laravel API Resources). Ошибка: `{"message": "...", "errors": {...}}`. Коды: 401 неавторизован, 402 недостаточно средств, 403 запрещено, 404 не найдено, 422 валидация, 429 rate limit. Блокировка или удаление аккаунта — тоже 403, но с машинным кодом `errors.code = "account_blocked"` и `message`: «Аккаунт заблокирован.» Обычный 403 (нет прав, мастер не активирован) этого кода не содержит. Клиент по `account_blocked` сбрасывает сессию так же, как по 401.
+Базовый URL: `{API}/api/v1`. Ответы — JSON. Успех: ресурс/коллекция в поле `data` (Laravel API Resources). Ошибка: `{"message": "...", "errors": {...}}`. Коды: 401 неавторизован, 402 не оплачено (нет откликов или чат не оплачен), 403 запрещено, 404 не найдено, 422 валидация, 429 rate limit. Блокировка или удаление аккаунта — тоже 403, но с машинным кодом `errors.code = "account_blocked"` и `message`: «Аккаунт заблокирован.» Обычный 403 (нет прав, мастер не активирован) этого кода не содержит. Клиент по `account_blocked` сбрасывает сессию так же, как по 401.
 
 Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинты помечены `public`.
 Деньги — строки decimal `"5.00"` (TJS). ID — UUID v7 строки. Даты — ISO 8601. Локаль: заголовок `Accept-Language: ru|tg` (ответы каталога содержат оба имени `name_ru`/`name_tg`).
@@ -30,7 +30,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 - `POST /leads` public — предрегистрация мастера с лендинга: `{name, phone: "+992XXXXXXXXX", city_slug, category_slug, experience_years?, comment?}` → `201 {data: {id, status: "new"}}`. Хранится в `master_leads`, модерация в админке. Rate limit 5/сутки на IP **и** 3/сутки на телефон (ключ — нормализованный `+992XXXXXXXXX`), поэтому подмена `X-Forwarded-For` квоту не обходит; лимиты считают каждую попытку. Повтор той же анкеты (те же телефон, имя, город и категория за сутки) возвращает `201` с id уже созданной заявки — в очереди модератора дублей не появляется.
 - `GET /specialists` public — фильтры `category_id, city_id, lat, lng, radius_km, q, sort=rating|experience` → пагинированный список SpecialistCardResource `{id(user_id), name, avatar_url, bio, experience_years, is_verified_passport, rating_avg, reviews_count, completed_orders_count, is_available, city: {id,slug,name_ru,name_tg}|null, services: [{category_id, category_slug, price_from_tjs, price_unit}], distance_km?}`. Района у мастера в схеме нет, поэтому `district_id` не поддерживается и отвечает **422 (`errors.district_id`)** — раньше он молча игнорировался и клиент получал неотфильтрованный список. Район уточняйте через `lat`/`lng` + `radius_km`.
 - `GET /specialists/{userId}` public → полный профиль + services + portfolio `[{id, url}]` + последние reviews. `base_latitude`/`base_longitude` в публичном ответе нет (дом мастера). Свои координаты — только `GET /specialist/profile`. `distance_km` в списке — целые километры.
-- Клиенты видят только одобренных мастеров: `GET /specialists`, `GET /specialists/{userId}` и рассылка новых заказов остальных не отдают (404).
+- Клиенты видят только одобренных мастеров: `GET /specialists`, `GET /specialists/{userId}`, `GET /specialists/{userId}/reviews` и рассылка новых заказов остальных не отдают (404).
 - `GET /specialist/profile` (specialist) → свой профиль и `approval_status: pending|approved|declined`, `decline_reason`. Правка отклонённой анкеты возвращает её на проверку.
 - `PUT /specialist/profile` — `{bio, experience_years, base_latitude, base_longitude, service_radius_km, is_available, city_id}` → профиль.
 - `GET /specialist/socials`, `PUT /specialist/socials` (активированный мастер, иначе 403; 20/мин на пользователя) → `{data: {instagram: string|null, telegram: string|null, verified: bool, revoked_reason: string|null}}`. Тело `PUT`: `instagram` и `telegram`, оба ключа обязательны, значение может быть `null`. Принимаются `name`, `@name` и ссылка на профиль (`instagram.com/name`, `t.me/name`), хранится только имя в нижнем регистре: Instagram — 1–30 символов `[a-z0-9._]`, Telegram — 5–32 символа `[a-z0-9_]`, первая буква. Иначе 422 на этом поле. Имена видят только сам мастер и admin; в публичных ответах, откликах, заказах и чате их нет.
@@ -67,7 +67,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 
 - `GET /plans` public → `{data: {chat_price_tjs: "5.00", payments_enabled, plans: [{code, name_ru, name_tg, responses, price_tjs}]}}`. Пакеты: `usto` 10 откликов за 100, `usto_plus` 15 за 150, `usto_pro` 30 за 250 сомони.
 - `GET /purchases` → `{data: {responses_left, company_until, payment_details, purchases: [{id, kind, plan_code, specialist_id, amount_tjs, responses, period_days, status: pending|paid|rejected, reject_reason, created_at}]}}`, последние 50 заявок.
-- `POST /purchases` — `{kind: chat|responses|company, plan_code?, specialist_id?, comment?}` → 201. `chat` требует `specialist_id`, `responses` — `plan_code`, `company` — `comment`. Повтор неразобранной заявки возвращает прежнюю. 503 — реквизиты не заданы (кроме `company`). Цену и срок для `company` назначает админ.
+- `POST /purchases` — `{kind: chat|responses|company, plan_code?, specialist_id?, comment?}` → 201. `chat` требует `specialist_id`, `responses` — `plan_code`, `company` — `comment`. Повтор неразобранной заявки возвращает прежнюю. 503 — реквизиты не заданы (кроме `company`). Цену и срок для `company` назначает админ. Если мастер к моменту подтверждения `chat` заблокирован, удалён или не одобрен, подтвердить оплату нельзя (422): админ отклоняет заявку и возвращает деньги.
 
 ## Chat
 
@@ -117,7 +117,7 @@ Auth: `Authorization: Bearer {sanctum_token}`. Гостевые эндпоинт
 | `PATCH /auth/*` | 20/мин | пользователь |
 | `POST /specialist/portfolio` | 10/мин | пользователь |
 
-Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос, фото паспорта — 2 файла по 5 МБ. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в хранилище на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
+Загрузка файлов ограничена отдельно от общего лимита API: портфолио — до 10 фото по 5 МБ за запрос. Без своих потолков общий лимит (60/мин) допускал бы десятки мегабайт в хранилище на аккаунт. При превышении — 429 (`Retry-After`), файлы не сохраняются.
 
 Пределы настраиваются переменными `API_RATE_LIMIT`, `SITE_RATE_LIMIT`, `OTP_SEND_RATE_LIMIT`, `OTP_IP_DAILY_LIMIT`, `OTP_DAILY_LIMIT`, `OTP_GLOBAL_DAILY_LIMIT`, `ORDERS_RATE_LIMIT`, `CHAT_MESSAGES_RATE_LIMIT`, `AUTH_UPDATE_RATE_LIMIT`, `PORTFOLIO_UPLOAD_RATE_LIMIT`, `HEALTH_RATE_LIMIT` (`/health`, по умолчанию 60/мин на IP) (в `config/profi.php` → `rate_limits`).
 
@@ -140,7 +140,7 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 События копятся в базе и доступны, даже если push выключены. Только свои записи, `auth:sanctum`.
 
-- `GET /notifications` — пагинация по 20, свежие сверху; `?unread=1` — только непрочитанные. Элемент: `{id, type, title, body, data: {order_id?, bid_id?, invoice_id?, verification_id?, status?}, read_at, created_at}`. Текст готовый, на языке получателя (`users.locale`). Чтение списка ничего не отмечает.
+- `GET /notifications` — пагинация по 20, свежие сверху; `?unread=1` — только непрочитанные. Элемент: `{id, type, title, body, data: {order_id?, bid_id?, purchase_id?, kind?, verification_id?, status?}, read_at, created_at}`. Текст готовый, на языке получателя (`users.locale`). Чтение списка ничего не отмечает.
 - `GET /notifications/unread-count` → `{data: {unread: N}}`.
 - `POST /notifications/read` — `{ids?: [uuid] 1–100}`; без `ids` отмечаются все → `{data: {read: N}}`. Чужие id молча пропускаются, пустой список — 422.
 
@@ -196,4 +196,4 @@ Laravel standard: `{data: [...], links: {first,last,prev,next}, meta: {current_p
 
 ## Demo-режим (web/flutter, пока бэкенд не поднят)
 
-Клиенты принимают `baseUrl` из env (`NEXT_PUBLIC_API_URL` / `--dart-define=API_URL=`). Если не задан — работают на demo-данных, идентичных сидеру каталога (6 городов, 5 категорий с подкатегориями, цены откликов 3–8 TJS). Demo-данные помечаются в UI как примеры, формы честно сообщают, что сервис не запущен.
+Клиенты принимают `baseUrl` из env (`NEXT_PUBLIC_API_URL` / `--dart-define=API_URL=`). Если не задан — работают на demo-данных, идентичных сидеру каталога (6 городов, 5 категорий с подкатегориями). Demo-данные помечаются в UI как примеры, формы честно сообщают, что сервис не запущен.

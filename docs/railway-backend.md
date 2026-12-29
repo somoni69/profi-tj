@@ -77,7 +77,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 | Очередь | Задачи |
 |---|---|
-| `high` | `SendOtpJob` (SMS с кодом входа), `ProcessPaymentWebhookJob` (зачисление оплаты) |
+| `high` | `SendOtpJob` (SMS с кодом входа) |
 | `default` | всё остальное: личные push (`SendPushJob`, `DeliverPushJob`: отклик, выбор мастера, чат, анкета, оплата), `MatchSpecialistsJob`, пересчёт рейтинга, удаление KYC-фото, доделка удаления аккаунта (`FinishAccountDeletionJob`) |
 | `low` | массовая рассылка: push о новом заказе, те же `SendPushJob`, но поставленные из `MatchSpecialistsJob` |
 

@@ -447,10 +447,8 @@ class OrderService
     {
         $this->assertOwner($client, $order);
 
-        if ($order->status !== OrderStatus::InProgress) {
-            throw ValidationException::withMessages(['order' => 'Завершить можно только заказ в работе.']);
-        }
-
+        // Статус смотрим только под блокировкой: внешняя транзакция при
+        // повторе передаёт ту же модель, где уже стоит «завершён».
         DB::transaction(function () use ($order): void {
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();

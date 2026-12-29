@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Reviews\Http\Controllers;
 
-use App\Modules\Auth\Models\User;
 use App\Modules\Reviews\Http\Requests\StoreReviewRequest;
 use App\Modules\Reviews\Http\Resources\ReviewResource;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Reviews\Services\ReviewService;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -18,6 +18,7 @@ class ReviewController
 {
     public function __construct(
         private readonly ReviewService $reviews,
+        private readonly SpecialistDirectory $specialists,
     ) {}
 
     /**
@@ -49,11 +50,8 @@ class ReviewController
     {
         $this->assertUuid($userId);
 
-        abort_unless(
-            User::query()->withTrashed()->whereKey($userId)->exists(),
-            404,
-            'Мастер не найден.',
-        );
+        // Как и анкета: только одобренный активный мастер.
+        abort_unless($this->specialists->isPublished($userId), 404, 'Мастер не найден.');
 
         return ReviewResource::collection(
             Review::query()

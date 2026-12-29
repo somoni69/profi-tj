@@ -386,3 +386,31 @@ it('saves the review together with the completion', function () {
         ->and($review->comment)->toBe('Сделал быстро')
         ->and($review->specialist_id)->toBe($this->master->id);
 });
+
+it('completes on retry after the surrounding transaction was rolled back', function () {
+    $this->order->forceFill([
+        'status' => OrderStatus::InProgress,
+        'chosen_specialist_id' => $this->master->id,
+    ])->save();
+
+    $service = app(OrderService::class);
+
+    // Взаимная блокировка при записи отзыва: DB::transaction повторяет
+    // замыкание с той же моделью заказа.
+    try {
+        DB::transaction(function () use ($service): void {
+            $service->complete($this->client, $this->order);
+
+            throw new RuntimeException('deadlock');
+        });
+    } catch (RuntimeException) {
+        // откат
+    }
+
+    expect(Order::query()->findOrFail($this->order->id)->status)->toBe(OrderStatus::InProgress);
+
+    $service->complete($this->client, $this->order);
+
+    expect(Order::query()->findOrFail($this->order->id)->status)->toBe(OrderStatus::Completed)
+        ->and($this->masterProfile->refresh()->completed_orders_count)->toBe(1);
+});

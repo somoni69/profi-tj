@@ -87,3 +87,13 @@ it('hides a reported review and removes it from the rating', function (): void {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.rating', 5);
 });
+
+it('hides the reviews of a master who is not shown to clients', function (array $profile, array $user): void {
+    $master = CreatesMasters::make($profile, $user)->user;
+    Review::factory()->create(['specialist_id' => $master->id]);
+
+    $this->getJson("/api/v1/specialists/{$master->id}/reviews")->assertNotFound();
+})->with([
+    'ждёт проверки' => [['approved_at' => null], []],
+    'заблокирован' => [[], ['status' => 'blocked']],
+]);
