@@ -261,17 +261,20 @@ void main() {
       expect(orders.reads, 2);
     });
 
-    testWidgets('чужой заказ и закрытый заказ не опрашиваются', (tester) async {
-      for (final orders in [
-        _Orders([[]])..clientId = 'client-2',
-        _Orders([[]])..status = OrderStatus.cancelled,
-      ]) {
-        await open(tester, orders);
-        await wait(tester);
-        expect(orders.reads, 1);
-        await tester.pumpWidget(const SizedBox());
-        await tearDownDependencies();
-      }
+    // Два теста, а не цикл: закрытие кубитов внутри testWidgets ждёт микрозадач,
+    // которые тестовые часы без кадра не выполняют, и тест зависал навсегда.
+    testWidgets('чужой заказ не опрашивается', (tester) async {
+      final orders = _Orders([[]])..clientId = 'client-2';
+      await open(tester, orders);
+      await wait(tester);
+      expect(orders.reads, 1);
+    });
+
+    testWidgets('закрытый заказ не опрашивается', (tester) async {
+      final orders = _Orders([[]])..status = OrderStatus.cancelled;
+      await open(tester, orders);
+      await wait(tester);
+      expect(orders.reads, 1);
     });
   });
 

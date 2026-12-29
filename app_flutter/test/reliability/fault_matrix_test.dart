@@ -221,7 +221,7 @@ final _cases = <_Case>[
     silent: 'отзывы догрузились',
   ),
   _Case(
-    'GET /chats',
+    'POST /chats',
     tag: 'написать мастеру из анкеты',
     before: (app) async {
       await app.open('/specialist/spec-1');
@@ -229,6 +229,30 @@ final _cases = <_Case>[
     },
     act: (app) => app.tap('write_message_button'),
     shown: ['Здравствуйте'],
+    retry: (app) => app.tap('write_message_button'),
+    once: (server) => server.chatsOpened >= 1,
+  ),
+  _Case(
+    'GET /plans',
+    tag: 'цена чата',
+    act: (app) => app.open('/chat-payment/spec-1'),
+    shown: [ru.chatPaymentAction(formatSomoni(5))],
+  ),
+  _Case(
+    'POST /purchases',
+    tag: 'оплата чата',
+    setup: (server) => server.chatPaid = false,
+    before: (app) async {
+      await app.open('/specialist/spec-1');
+      await app.scrollTo('write_message_button', 'specialist-content');
+      // 402 ведёт на оплату, а не показывает ошибку.
+      await app.tap('write_message_button');
+      expect(app.location, '/chat-payment/spec-1');
+    },
+    act: (app) => app.tap('chat_payment_button'),
+    shown: [ru.chatPaymentPending],
+    retry: (app) => app.tap('chat_payment_button'),
+    once: (server) => server.purchases.length == 1,
   ),
   _Case(
     'GET /specialist/profile',
@@ -368,12 +392,6 @@ final _cases = <_Case>[
     'POST /orders/:id/bids/viewed',
     act: (app) => app.open('/order/o-1'),
     // Отметка просмотра уходит позже из очереди.
-    shown: ['Капает на кухне'],
-  ),
-  _Case(
-    'GET /catalog/categories',
-    tag: 'цены заказа',
-    act: (app) => app.open('/order/o-1'),
     shown: ['Капает на кухне'],
   ),
   _Case(

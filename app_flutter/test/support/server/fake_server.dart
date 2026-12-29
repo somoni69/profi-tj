@@ -153,6 +153,10 @@ class FakeServer {
   int responsesLeft = 20;
   int reports = 0;
   int reviews = 0;
+
+  /// Чат из анкеты оплачен: иначе `POST /chats` отвечает 402.
+  bool chatPaid = true;
+  int chatsOpened = 0;
   final List<Map<String, dynamic>> purchases = [];
   int otpSent = 0;
   int logins = 0;
@@ -515,7 +519,7 @@ class FakeServer {
           'kind': data['kind'],
           'plan_code': data['plan_code'],
           'specialist_id': data['specialist_id'],
-          'amount_tjs': '100.00',
+          'amount_tjs': data['kind'] == 'chat' ? '5.00' : '100.00',
           'status': 'pending',
         };
         // Как на сервере: повтор неразобранной заявки возвращает прежнюю.
@@ -531,6 +535,17 @@ class FakeServer {
             'unread_count': 0,
           },
         ]));
+      case 'POST /chats':
+        if (!chatPaid) {
+          return (402, {
+            'message': 'Чтобы написать мастеру, оплатите чат один раз.',
+            'errors': {
+              'chat': ['Чат с этим мастером ещё не оплачен.'],
+            },
+          });
+        }
+        chatsOpened++;
+        return (200, {'data': {'id': 'chat-1', 'order_id': null}});
       case 'GET /chats/:id/messages':
         return (200, _page([for (final message in messages.reversed) message]));
       case 'POST /chats/:id/messages':

@@ -155,8 +155,11 @@ class BidCardWidget extends StatelessWidget {
               spacing: 8,
               runSpacing: 4,
               children: [
+                // Своя остановка TalkBack: иначе статус звучал раньше имени.
                 // Смена статуса отклика: старый статус уходит, новый появляется.
-                AnimatedSwitcher(
+                Semantics(
+                  container: true,
+                  child: AnimatedSwitcher(
                   duration: AppMotion.duration(context, AppMotion.standard),
                   switchInCurve: AppMotion.enter,
                   switchOutCurve: AppMotion.exit,
@@ -170,6 +173,7 @@ class BidCardWidget extends StatelessWidget {
                     bid.status,
                     key: ValueKey(bid.status),
                   ),
+                ),
                 ),
                 Semantics(
                   container: true,

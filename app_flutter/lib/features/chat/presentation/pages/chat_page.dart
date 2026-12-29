@@ -502,11 +502,15 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
                 child: Semantics(
                   container: true,
                   header: true,
-                  child: Text(
-                    chatDay(message.createdAt, context.l10n, locale),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  // Center, а не текст во всю ширину: контраст меряется по
+                  // рамке текста, и на широком экране в ней был один фон.
+                  child: Center(
+                    child: Text(
+                      chatDay(message.createdAt, context.l10n, locale),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -550,8 +554,13 @@ class _ChatViewState extends State<_ChatView> with WidgetsBindingObserver {
       textAlign: TextAlign.end,
       style: theme.textTheme.labelSmall?.copyWith(
         fontWeight: FontWeight.w500,
+        // Цвет сразу смешан с пузырём: полупрозрачный текст не проверить на
+        // контраст.
         color: mine
-            ? scheme.onPrimary.withValues(alpha: 0.85)
+            ? Color.alphaBlend(
+                scheme.onPrimary.withValues(alpha: 0.85),
+                scheme.primary,
+              )
             : scheme.onSurfaceVariant,
       ),
     );
