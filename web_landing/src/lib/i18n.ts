@@ -26,7 +26,6 @@ export const OG_ALTERNATE_LOCALES: string[] = [];
 
 const ru = {
   brand: "Profi TJ",
-  tagline: "Проверенные мастера Таджикистана",
   nav: {
     categories: "Категории",
     howItWorks: "Как это работает",
@@ -55,10 +54,6 @@ const ru = {
     send: "Отправить",
     sending: "Отправляем…",
   },
-  master: {
-    ctaTitle: "Станьте проверенным усто в Душанбе",
-    ctaBonus: "и откликайтесь на заказы в своём городе",
-  },
 } as const;
 
 type Widen<T> = T extends string ? string : { [K in keyof T]: Widen<T[K]> };
@@ -67,7 +62,6 @@ export type Dictionary = Widen<typeof ru>;
 
 const tg: Dictionary = {
   brand: "Profi TJ",
-  tagline: "Устодони санҷидашудаи Тоҷикистон",
   nav: {
     categories: "Категорияҳо",
     howItWorks: "Чӣ тавр кор мекунад",
@@ -95,10 +89,6 @@ const tg: Dictionary = {
     leaveRequest: "Дархост гузоштан",
     send: "Фиристодан",
     sending: "Фиристода истодаем…",
-  },
-  master: {
-    ctaTitle: "Устои санҷидашуда дар Душанбе шавед",
-    ctaBonus: "ва ба фармоишҳои шаҳри худ посух диҳед",
   },
 };
 

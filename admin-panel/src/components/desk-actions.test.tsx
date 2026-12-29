@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,6 +83,57 @@ describe("действия, которые нельзя вернуть, спра
     confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole("button", { name: button }));
     expect(calls).toEqual([request]);
+  });
+});
+
+describe("жалоба на отзыв", () => {
+  const show = async (row: object) => {
+    search = () => Response.json({ data: [{ ...rows.reports[0], target: "Отзыв: грубость", ...row }], meta: { last_page: 1, total: 1 } });
+    render(<ReportsView />);
+    await userEvent.type(screen.getByRole("searchbox"), "грубость");
+    await screen.findByText("Отзыв: грубость");
+  };
+
+  it("после «Решить» видимый отзыв ещё можно скрыть", async () => {
+    await show({ status: "resolved", canHideReview: true });
+    expect(screen.queryByRole("button", { name: /Решить|Отклонить/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Скрыть отзыв" }));
+    expect(calls).toEqual(["POST /api/desk/reports/p1/hide-review {}"]);
+  });
+
+  it("у скрытого отзыва и закрытой жалобы действий нет", async () => {
+    await show({ status: "resolved", canHideReview: false });
+    expect(screen.queryByRole("button", { name: /Решить|Отклонить|Скрыть отзыв/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("оплата", () => {
+  it("второе нажатие, пока идёт первое, не подтверждает оплату дважды", async () => {
+    render(<PurchasesView />);
+    const button = screen.getByRole("button", { name: "Оплачено" });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    expect(calls).toEqual(["POST /api/desk/purchases/b1/paid {}"]);
+  });
+
+  it("тариф компании без цены не подтверждает и говорит почему", async () => {
+    const row = { ...rows.purchases[0], userName: "Стройка", kind: "company", amount: null };
+    search = () => Response.json({ data: [row], meta: { last_page: 1, total: 1 } });
+    render(<PurchasesView />);
+    await userEvent.type(screen.getByRole("searchbox"), "Стройка");
+    await screen.findByText("Стройка");
+
+    await userEvent.click(screen.getByRole("button", { name: "Оплачено" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Цена — от 1");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Цена, сомони" }), "1500,50");
+    await userEvent.click(screen.getByRole("button", { name: "Оплачено" }));
+    expect(calls).toEqual(['POST /api/desk/purchases/b1/paid {"amount_tjs":"1500.50","period_days":30}']);
   });
 });
 

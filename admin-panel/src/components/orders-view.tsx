@@ -18,7 +18,7 @@ export function OrdersView() {
   const rows = list.rows;
   return (
     <>
-      <PageHeader title="Заказы" hint="Отмена идёт через сервис заказов и возвращает деньги за отклики. Телефон и адрес клиента здесь не показываются." />
+      <PageHeader title="Заказы" hint="Отмена не возвращает мастерам потраченные отклики. Телефон и адрес клиента здесь не показываются." />
       <SearchBox label="Найти заказ, клиента или город" value={list.query} onChange={list.setQuery} />
       <DeskState status={status} onRetry={() => void loadDesk()}>
       <ListStatus list={list} />

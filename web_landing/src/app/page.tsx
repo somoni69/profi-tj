@@ -13,7 +13,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { CITIES, ROOT_CATEGORIES } from "@/lib/catalog";
 import { getSiteUrl } from "@/lib/config";
 import { buildHomeJsonLd, buildStaticMetadata, serializeJsonLd } from "@/lib/seo";
-import type { FaqItem } from "@/lib/service-content";
+import { VERIFIED_ANSWER, type FaqItem } from "@/lib/service-content";
 
 export const metadata: Metadata = buildStaticMetadata({
   title: "Мастера и репетиторы в Душанбе и по всему Таджикистану | Profi TJ",
@@ -29,7 +29,7 @@ export const metadata: Metadata = buildStaticMetadata({
 const TRUST = [
   {
     term: "Галочка «Проверено»",
-    text: "Её ставит администратор, когда проверил мастера. Нет галочки, значит, проверки ещё не было.",
+    text: "Её получает мастер, который указал нам свой Instagram или Telegram. Администратор может её снять.",
   },
   {
     term: "Отзыв только после заказа",
@@ -56,7 +56,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Сколько стоит заявка?",
-    a: "Нисколько. Вы платите только за работу, прямо мастеру.",
+    a: "Нисколько. За работу вы платите прямо мастеру.",
   },
   {
     q: "Сколько стоит работа?",
@@ -68,7 +68,7 @@ const FAQ: FaqItem[] = [
   },
   {
     q: "Все ли мастера проверены?",
-    a: "Нет. У проверенных рядом с именем стоит галочка «Проверено».",
+    a: VERIFIED_ANSWER,
   },
   {
     q: "Кто отвечает за качество?",

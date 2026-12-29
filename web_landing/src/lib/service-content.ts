@@ -410,8 +410,8 @@ export interface FaqItem {
 
 const HOW_IT_GOES =
   "Опишите задачу и оставьте телефон в форме на этой странице. Profi TJ подберёт мастера и позвонит вам: назовёт цену и время. Соглашаться или нет, решаете вы.";
-const VERIFIED =
-  "Не все. Галочку «Проверено» рядом с именем ставит администратор, когда проверил мастера. Нет галочки, значит, проверки ещё не было.";
+export const VERIFIED_ANSWER =
+  "Анкету каждого мастера администрация смотрит до публикации. Галочка «Проверено» есть не у всех: её получает мастер, который указал нам свой Instagram или Telegram. Администратор может её снять.";
 
 export function serviceFaq(city: CatalogCity, category: CatalogCategory): FaqItem[] {
   const { ask, cost, tell } = serviceContent(category);
@@ -422,7 +422,7 @@ export function serviceFaq(city: CatalogCity, category: CatalogCategory): FaqIte
       a: "Единой цены нет: её называет мастер, когда узнает задачу. Заявка на Profi TJ бесплатная, за работу вы платите прямо мастеру.",
     },
     { q: "Что написать в заявке?", a: tell },
-    { q: "Все ли мастера проверены?", a: VERIFIED },
+    { q: "Все ли мастера проверены?", a: VERIFIED_ANSWER },
   ];
 }
 
@@ -435,8 +435,8 @@ export function cityFaq(city: CatalogCity): FaqItem[] {
     },
     {
       q: "Сколько стоит заявка?",
-      a: "Нисколько. Вы платите только за работу, прямо мастеру.",
+      a: "Нисколько. За работу вы платите прямо мастеру.",
     },
-    { q: "Все ли мастера проверены?", a: VERIFIED },
+    { q: "Все ли мастера проверены?", a: VERIFIED_ANSWER },
   ];
 }

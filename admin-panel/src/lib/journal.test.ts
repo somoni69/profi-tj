@@ -22,6 +22,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("formatActionMeta: оплаты", () => {
+  it("вид оплаты пишет по-русски", () => {
+    expect(formatActionMeta({ kind: "responses", amount: "100.00" })).toBe("вид: пакет откликов; сумма: 100.00");
+  });
+});
+
 describe("buildJournalQuery", () => {
   it("без фильтров просит только первую страницу", () => {
     expect(buildJournalQuery(emptyJournalFilters, 1)).toBe("page=1");

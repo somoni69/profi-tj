@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useDeskList } from "@/lib/desk-list";
 import { planLabel, purchaseStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminStatus } from "@/lib/store";
@@ -23,6 +23,8 @@ const inputClass = "mt-1 w-full rounded-lg border border-line px-2 py-2 text-bas
 function CompanyTerms({ row, busy }: { row: PurchaseRow; busy: boolean }) {
   const [amount, setAmount] = useState("");
   const [days, setDays] = useState("30");
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
   const price = amount.trim().replace(",", ".");
   const valid = /^\d{1,7}(\.\d{1,2})?$/.test(price) && Number(price) >= 1 && Number(price) <= 1_000_000
     && /^\d{1,4}$/.test(days) && Number(days) >= 1 && Number(days) <= 3660;
@@ -30,15 +32,19 @@ function CompanyTerms({ row, busy }: { row: PurchaseRow; busy: boolean }) {
     <div className="flex flex-col gap-2">
       <label className="text-left text-xs text-muted">
         Цена, сомони
-        <input value={amount} inputMode="decimal" onChange={(event) => setAmount(event.target.value)} className={inputClass} />
+        <input value={amount} inputMode="decimal" aria-describedby={invalid ? errorId : undefined} onChange={(event) => { setAmount(event.target.value); setInvalid(false); }} className={inputClass} />
       </label>
       <label className="text-left text-xs text-muted">
         Срок, дней
-        <input value={days} inputMode="numeric" onChange={(event) => setDays(event.target.value)} className={inputClass} />
+        <input value={days} inputMode="numeric" aria-describedby={invalid ? errorId : undefined} onChange={(event) => { setDays(event.target.value); setInvalid(false); }} className={inputClass} />
       </label>
       <Button
-        disabled={busy || !valid}
+        disabled={busy}
         onClick={() => {
+          if (!valid) {
+            setInvalid(true);
+            return;
+          }
           if (window.confirm(`Компания «${row.userName}» заплатила ${price} сомони за ${days} дн.? Тариф включится сразу.`)) {
             adminActions.payPurchase(row.id, { amount_tjs: price, period_days: Number(days) });
           }
@@ -46,6 +52,11 @@ function CompanyTerms({ row, busy }: { row: PurchaseRow; busy: boolean }) {
       >
         Оплачено
       </Button>
+      {invalid ? (
+        <p id={errorId} role="alert" className="text-xs text-danger-text">
+          Цена — от 1 до 1 000 000 сомони, срок — от 1 до 3660 дней.
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -82,69 +82,6 @@ export interface SpecialistProfile extends SpecialistCard {
   reviews: Review[];
 }
 
-export type OrderUrgency = "urgent" | "today" | "flexible";
-export type OrderStatus = "published" | "in_progress" | "completed" | "cancelled";
-export type BidStatus =
-  | "sent"
-  | "viewed_by_client"
-  | "contacts_exchanged"
-  | "accepted"
-  | "rejected"
-  | "refunded";
-
-export interface Order {
-  id: string;
-  title: string;
-  description: string;
-  budget_tjs: string | null;
-  category: { id: string; name_ru: string; name_tg?: string };
-  city: SpecialistCityRef | null;
-  district?: { id: string; name_ru: string; name_tg?: string } | null;
-  address_text?: string | null;
-  desired_date?: string | null;
-  urgency: OrderUrgency;
-  status: OrderStatus;
-  chosen_specialist_id?: string | null;
-  attachments?: { id: string; url: string }[];
-  bids_count: number;
-  created_at: string;
-  client?: { name: string };
-}
-
-export interface Bid {
-  id: string;
-  order_id?: string;
-  specialist?: SpecialistCard;
-  proposed_price_tjs: string | null;
-  message: string;
-  paid_amount_tjs?: string;
-  status: BidStatus;
-  created_at: string;
-}
-
-export type WalletTransactionType =
-  | "topup"
-  | "bid_charge"
-  | "bid_refund"
-  | "vip_boost"
-  | "subscription";
-
-export interface WalletTransaction {
-  id: string;
-  type: WalletTransactionType;
-  amount_tjs: string;
-  balance_type: "real" | "bonus";
-  balance_after_tjs: string;
-  description: string;
-  created_at: string;
-}
-
-export interface Wallet {
-  balance_tjs: string;
-  bonus_balance_tjs: string;
-  transactions: WalletTransaction[];
-}
-
 export interface PaginationMeta {
   current_page: number;
   last_page: number;

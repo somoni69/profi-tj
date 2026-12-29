@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CITIES, allCategories, findCity } from "@/lib/catalog";
 import { buildLlmsTxt } from "@/lib/llms";
-import { cityFaq, serviceContent, serviceFaq, serviceHeading } from "@/lib/service-content";
+import { VERIFIED_ANSWER, cityFaq, serviceContent, serviceFaq, serviceHeading } from "@/lib/service-content";
 
 const SITE = "https://profi.tj";
 
@@ -29,6 +29,23 @@ describe("тексты услуг", () => {
 
   it("вопросы города склоняют его название", () => {
     expect(cityFaq(findCity("kulob")!)[0].q).toBe("Как найти мастера в Кулябе?");
+  });
+});
+
+describe("ответы о проверке и оплате", () => {
+  const texts = [
+    ...cityFaq(CITIES[0]).map((item) => item.a),
+    ...serviceFaq(CITIES[0], allCategories()[1]).map((item) => item.a),
+    buildLlmsTxt(SITE),
+  ];
+
+  it("«Проверено» — это Instagram или Telegram, а не проверка администратором", () => {
+    expect(VERIFIED_ANSWER).toMatch(/Instagram или Telegram/);
+    for (const text of texts) expect(text).not.toMatch(/когда проверил мастера|паспорт/i);
+  });
+
+  it("не обещают, что платить нужно только за работу: чат из анкеты платный", () => {
+    for (const text of texts) expect(text).not.toMatch(/платите только за работу/i);
   });
 });
 

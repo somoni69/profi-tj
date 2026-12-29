@@ -183,6 +183,9 @@ export const adminMetaValueLabels: Record<string, string> = {
   published: "опубликован",
   in_progress: "в работе",
   completed: "завершён",
+  chat: "чат с мастером",
+  responses: "пакет откликов",
+  company: "тариф компании",
 };
 
 /** Ключ детали: известный — по-русски, неизвестный — как прислал сервер. */

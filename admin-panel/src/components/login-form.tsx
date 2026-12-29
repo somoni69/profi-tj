@@ -18,6 +18,8 @@ export function LoginForm() {
     let cancelled = false;
     void fetch("/api/session", { headers: { Accept: "application/json" } }).then((response) => {
       if (!cancelled && response.ok) router.replace("/");
+    }).catch(() => {
+      // Нет сети: форма остаётся, об ошибке скажет сам вход.
     });
     return () => {
       cancelled = true;
