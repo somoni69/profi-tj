@@ -97,3 +97,19 @@ it('hides the reviews of a master who is not shown to clients', function (array 
     'ждёт проверки' => [['approved_at' => null], []],
     'заблокирован' => [[], ['status' => 'blocked']],
 ]);
+
+it('approves the masters who worked before the review was introduced', function (): void {
+    $pending = CreatesMasters::make(['approved_at' => null]);
+    $declined = CreatesMasters::make(['approved_at' => null, 'declined_at' => now(), 'decline_reason' => 'Чужие фото']);
+    $blocked = CreatesMasters::make(['approved_at' => null]);
+    $blocked->user->forceFill(['status' => 'blocked'])->save();
+    $approvedAt = now()->subDay()->startOfSecond();
+    $approved = CreatesMasters::make(['approved_at' => $approvedAt]);
+
+    (require database_path('migrations/2026_12_29_000004_approve_existing_masters.php'))->up();
+
+    expect($pending->refresh()->approvalStatus())->toBe('approved')
+        ->and($declined->refresh()->approvalStatus())->toBe('declined')
+        ->and($blocked->refresh()->approvalStatus())->toBe('pending')
+        ->and($approved->refresh()->approved_at->equalTo($approvedAt))->toBeTrue();
+});
