@@ -209,20 +209,26 @@ export default async function CategoryCityPage({ params }: { params: Promise<Pag
           <div className="mt-6 flex flex-col gap-4">
             {isDemo && specialists.length > 0 && <DemoNotice />}
             {specialists.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {specialists.map((specialist) => (
                   <SpecialistCard key={specialist.id} specialist={specialist} isDemo={isDemo} />
                 ))}
               </div>
             ) : (
-              <p className="max-w-2xl leading-relaxed text-muted">
-                Анкет в категории «{category.name.ru}» в {city.nameIn.ru} пока нет: сервис
-                запускается. Вы мастер?{" "}
-                <Link href="/master" className="font-semibold text-primary underline">
-                  Оставьте анкету
-                </Link>{" "}
-                и станьте первым.
-              </p>
+              <>
+                <p className="max-w-2xl leading-relaxed text-muted">
+                  Анкет в категории «{category.name.ru}» в {city.nameIn.ru} пока нет. Оставьте
+                  заявку: поищем мастера и позвоним. Вы сами мастер? Станьте первым.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <ButtonLink href="#request" size="lg">
+                    Оставить заявку
+                  </ButtonLink>
+                  <ButtonLink href="/master" size="lg" variant="outline">
+                    Оставить анкету мастера
+                  </ButtonLink>
+                </div>
+              </>
             )}
             {specialistsResult.truncated && (
               <TruncationNotice truncation={specialistsResult.truncated} />

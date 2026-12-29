@@ -60,9 +60,8 @@ export async function generateMetadata({
   params: Promise<PageParams>;
 }): Promise<Metadata> {
   const { id } = await params;
-  if (!isUuid(id)) return {};
   const { data, source } = await getSpecialist(id);
-  if (!data) return {};
+  if (!data) return { title: "Анкета не найдена | Profi TJ" };
   return {
     ...buildSpecialistMetadata({ profile: data, siteUrl: getSiteUrl() }),
     // Демо-анкета вымышленная — не индексировать (аудит H4).
@@ -314,7 +313,9 @@ export default async function SpecialistProfilePage({
               Хотите заказать у мастера {profile.name}?
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">
-              Напишите, что нужно сделать. Мы свяжемся с мастером и позвоним вам.
+              {canRequest
+                ? "Напишите, что нужно сделать. Мы свяжемся с мастером и позвоним вам."
+                : "Мастер ещё не указал город или услуги. Оставьте общую заявку и впишите в неё его имя: мы свяжемся с ним и позвоним вам."}
               {telegramUrl && (
                 <>
                   {" "}
@@ -332,7 +333,7 @@ export default async function SpecialistProfilePage({
               )}
             </p>
             <div className="mt-5 flex flex-col gap-2">
-              {canRequest && <ButtonLink href="#request">Оставить заявку</ButtonLink>}
+              <ButtonLink href={canRequest ? "#request" : "/#request"}>Оставить заявку</ButtonLink>
               <ButtonLink href="/master" variant="accent">
                 Я мастер: хочу получать заказы
               </ButtonLink>

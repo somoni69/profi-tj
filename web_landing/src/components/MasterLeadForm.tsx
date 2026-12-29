@@ -83,8 +83,7 @@ export default function MasterLeadForm() {
         <FormResult className="rounded-xl border border-green-200 bg-success-light p-6">
           <h3 className="text-lg font-semibold text-success-text">Заявка отправлена!</h3>
           <p className="mt-2 text-sm text-navy">
-            Спасибо, {values.name.trim()}! Мы свяжемся с вами по номеру {values.phone.trim()} при
-            запуске сервиса.
+            Спасибо, {values.name.trim()}! Мы позвоним вам на {values.phone.trim()}.
           </p>
         </FormResult>
       );
@@ -258,7 +257,7 @@ export default function MasterLeadForm() {
         <Link href="/privacy" className="text-primary underline">
           политикой конфиденциальности
         </Link>
-        . Телефон нужен только для связи при запуске сервиса.
+        . Телефон нужен только для связи с вами.
       </p>
     </form>
   );

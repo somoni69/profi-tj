@@ -3,6 +3,7 @@ import MasterLeadForm from "@/components/MasterLeadForm";
 import MasterPath from "@/components/MasterPath";
 import MasterPlans from "@/components/MasterPlans";
 import MasterScene from "@/components/MasterScene";
+import { getPaymentsEnabled } from "@/lib/api";
 import { getSiteUrl } from "@/lib/config";
 import { buildStaticMetadata } from "@/lib/seo";
 
@@ -14,10 +15,15 @@ export const metadata: Metadata = buildStaticMetadata({
   siteUrl: getSiteUrl(),
   ogTitle: "Вы мастер? Заказы найдут вас",
   ogDescription:
-    "Анкета займёт минуту. Позвоним, когда сервис запустится.",
+    "Анкета займёт минуту и ничего не стоит. Мы вам позвоним.",
 });
 
-export default function MasterPage() {
+// Приём оплаты включают на бэкенде: страница узнаёт об этом без редеплоя.
+export const revalidate = 3600;
+
+export default async function MasterPage() {
+  const paymentsEnabled = await getPaymentsEnabled();
+
   return (
     <>
       {/* Небо заходит под плавающую шапку, как на главной. */}
@@ -31,7 +37,7 @@ export default function MasterPage() {
           <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pb-16">
             <h2 className="text-2xl font-bold tracking-tight text-navy">Анкета на минуту</h2>
             <p className="mt-1 text-sm leading-snug text-muted">
-              Позвоним, когда сервис запустится.
+              Это бесплатно. Мы вам позвоним.
             </p>
             <div className="mt-5">
               <MasterLeadForm />
@@ -54,7 +60,7 @@ export default function MasterPage() {
           Сколько стоят отклики
         </h2>
         <div className="mt-8 sm:mt-10">
-          <MasterPlans />
+          <MasterPlans paymentsEnabled={paymentsEnabled} />
         </div>
       </section>
     </>

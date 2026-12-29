@@ -255,6 +255,20 @@ export const getSpecialist = cache(async function getSpecialist(
 });
 
 /**
+ * Принимает ли сервис оплату (GET /plans, payments_enabled). null — неизвестно:
+ * демо-режим или сбой. Из-за одной строки о платеже страница мастера не падает.
+ */
+export async function getPaymentsEnabled(): Promise<boolean | null> {
+  if (!getApiBaseUrl()) return null;
+  try {
+    const plans = await request<{ payments_enabled?: unknown }>("/plans");
+    return typeof plans.payments_enabled === "boolean" ? plans.payments_enabled : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Отправка заявки мастера на бэкенд (POST /api/v1/leads, api-contract.md §Specialist).
  * clientIp — IP из доверенного источника платформы (см. getTrustedClientIp).
  * Если он не задан или некорректен, заголовок с IP не уходит вовсе.
