@@ -475,10 +475,9 @@ class Walk {
     await look('отклики закончились');
     await tap('bid_plans_button');
     await look('пакеты откликов');
-    await tab(0);
+    // «Назад» возвращает к тому же отклику.
+    await back();
     _orders.bidFailure = null;
-    // Черновик отклика сохранился.
-    await tap('respond_order_order-101');
     await tap('bid_submit_button');
     await look('отклик отправлен', whole: false);
     await waitSnackBar();

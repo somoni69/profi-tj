@@ -89,6 +89,7 @@ bool _isProtected(String path) {
       path == '/verification' ||
       path.startsWith('/chat-payment/') ||
       path == '/notifications' ||
+      path == '/responses' ||
       path == '/profile/edit';
 }
 
@@ -235,6 +236,11 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
             firstStep: state.uri.queryParameters['first'] == '1',
           ),
         ),
+      ),
+      // Пакеты поверх отклика: вкладка увела бы с заказа.
+      GoRoute(
+        path: '/responses',
+        builder: (_, state) => _private(state, const ResponsesPage()),
       ),
       GoRoute(
         path: '/chat-payment/:id',

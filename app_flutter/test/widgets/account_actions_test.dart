@@ -79,7 +79,7 @@ void main() {
     await tester.tap(find.byKey(const Key('delete_account_button')));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Деньги на балансе пропадут'), findsOneWidget);
+    expect(find.textContaining('Оставшиеся отклики пропадут'), findsOneWidget);
     expect(find.textContaining('активные заказы отменятся'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('confirm_delete_account')));

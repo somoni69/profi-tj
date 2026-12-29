@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
 import '../../../../core/utils/money.dart';
+import '../../../purchases/domain/entities.dart';
+import '../../../purchases/domain/purchases_repository.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../master_bids_session.dart';
@@ -16,6 +18,8 @@ class BidState extends Equatable {
     this.noResponses = false,
     this.alreadySent = false,
     this.priceInvalid = false,
+    this.responses,
+    this.responsesError,
     this.error,
   });
 
@@ -32,7 +36,27 @@ class BidState extends Equatable {
 
   /// В поле цены не число: без проверки отклик ушёл бы вообще без цены.
   final bool priceInvalid;
+
+  /// Остаток откликов и тариф компании; null — ещё не узнали.
+  final PurchaseOverview? responses;
+
+  /// Остаток узнать не удалось: вслепую отклик не отправляем.
+  final Failure? responsesError;
   final Failure? error;
+
+  /// Набранное и ошибка отправки при этом остаются.
+  BidState withResponsesError(Failure? failure) => BidState(
+    priceInput: priceInput,
+    message: message,
+    submitting: submitting,
+    sentBid: sentBid,
+    noResponses: noResponses,
+    alreadySent: alreadySent,
+    priceInvalid: priceInvalid,
+    responses: responses,
+    responsesError: failure,
+    error: error,
+  );
 
   BidState copyWith({
     String? priceInput,
@@ -42,6 +66,7 @@ class BidState extends Equatable {
     bool? noResponses,
     bool? alreadySent,
     bool? priceInvalid,
+    PurchaseOverview? responses,
     Failure? error,
   }) =>
       BidState(
@@ -52,6 +77,8 @@ class BidState extends Equatable {
         noResponses: noResponses ?? this.noResponses,
         alreadySent: alreadySent ?? this.alreadySent,
         priceInvalid: priceInvalid ?? this.priceInvalid,
+        responses: responses ?? this.responses,
+        responsesError: responses == null ? responsesError : null,
         error: error,
       );
 
@@ -64,22 +91,29 @@ class BidState extends Equatable {
         noResponses,
         alreadySent,
         priceInvalid,
+        responses,
+        responsesError,
         error,
       ];
 }
 
 /// Отклик мастера: списание из пакета, обработка 402.
 class BidCubit extends Cubit<BidState> {
-  BidCubit(OrdersRepository repository, Order order, {BidDraft? draft})
-      : this._(repository, order, draft ?? BidDraft());
+  BidCubit(
+    OrdersRepository repository,
+    PurchasesRepository purchases,
+    Order order, {
+    BidDraft? draft,
+  }) : this._(repository, purchases, order, draft ?? BidDraft());
 
-  BidCubit._(this._repository, this.order, this._draft)
+  BidCubit._(this._repository, this._purchases, this.order, this._draft)
       : super(BidState(
           priceInput: _draft.priceInput,
           message: _draft.message,
         ));
 
   final OrdersRepository _repository;
+  final PurchasesRepository _purchases;
   final Order order;
 
   /// Набранное и ключ идемпотентности: повтор того же отклика после обрыва
@@ -98,8 +132,23 @@ class BidCubit extends Cubit<BidState> {
     ));
   }
 
+  /// Узнать остаток откликов: при открытии формы и по возвращении с пакетов.
+  Future<void> loadResponses() async {
+    if (isClosed) return;
+    if (state.responsesError != null) emit(state.withResponsesError(null));
+    try {
+      final responses = await _purchases.overview();
+      if (isClosed) return;
+      emit(state.copyWith(responses: responses, error: state.error));
+    } on Failure catch (failure) {
+      // Прежний остаток полезнее ошибки: последнее слово всё равно за сервером.
+      if (isClosed || state.responses != null) return;
+      emit(state.withResponsesError(failure));
+    }
+  }
+
   Future<void> submit() async {
-    if (state.submitting) return;
+    if (state.submitting || state.responses == null) return;
     final message = state.message.trim();
     final price = parseMoney(state.priceInput);
     final priceInvalid =
@@ -128,7 +177,11 @@ class BidCubit extends Cubit<BidState> {
       emit(state.copyWith(submitting: false, sentBid: bid));
     } on PaymentRequiredFailure {
       if (isClosed) return;
-      emit(state.copyWith(submitting: false, noResponses: true));
+      emit(state.copyWith(
+        submitting: false,
+        noResponses: true,
+        responses: const PurchaseOverview(),
+      ));
     } on ValidationFailure catch (failure) {
       if (isClosed) return;
       // `errors.bid` — отклик на заказ уже есть: повторять нечего.

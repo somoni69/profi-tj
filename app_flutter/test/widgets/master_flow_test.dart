@@ -18,6 +18,8 @@ import 'package:profi_tj/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/orders_repository.dart';
+import 'package:profi_tj/features/purchases/domain/entities.dart';
+import 'package:profi_tj/features/purchases/domain/purchases_repository.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
@@ -25,6 +27,7 @@ import 'package:profi_tj/features/verification/domain/verification_repository.da
 
 import '../helpers/harness.dart';
 import '../support/demo/demo_orders_repository.dart';
+import '../support/demo/demo_purchases_repository.dart';
 import '../support/demo/demo_specialist_repository.dart';
 import '../support/demo/demo_store.dart';
 
@@ -51,6 +54,25 @@ class _Orders extends DemoOrdersRepository {
       proposedPrice: proposedPrice,
       message: message,
       idempotencyKey: idempotencyKey,
+    );
+  }
+}
+
+class _Purchases extends DemoPurchasesRepository {
+  _Purchases(super.store);
+
+  Failure? failure;
+  DateTime? companyUntil;
+
+  @override
+  Future<PurchaseOverview> overview() async {
+    if (failure case final failure?) throw failure;
+    final overview = await super.overview();
+    return PurchaseOverview(
+      responsesLeft: overview.responsesLeft,
+      companyUntil: companyUntil,
+      paymentDetails: overview.paymentDetails,
+      purchases: overview.purchases,
     );
   }
 }
@@ -279,7 +301,7 @@ void main() {
       expect(orders.calls.last, orders.calls.first);
     });
 
-    testWidgets('нехватка средств: с пополнения возвращаемся к тому же '
+    testWidgets('отклики кончились: с пакетов возвращаемся к тому же '
         'отклику', (tester) async {
       late final _Orders orders;
       final router = await _pumpMaster(
@@ -289,24 +311,34 @@ void main() {
           _replace<OrdersRepository>(orders = _Orders(store));
         },
       );
-      orders.failure = const PaymentRequiredFailure();
+      final store = getIt<DemoStore>()..responsesLeft = 0;
       await _openSheet(tester);
+      expect(find.text('Осталось откликов: 0'), findsOneWidget);
       await tester.enterText(_message, 'Приеду сегодня');
       await tester.tap(_submit);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Отклик стоит 7 сомони'), findsOneWidget);
+      expect(find.text('Отклики закончились'), findsOneWidget);
+      expect(find.textContaining('Текст отклика сохранится'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('bid_plans_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Пополнение баланса'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('buy_plan_usto')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('payment_instructions')), findsOneWidget);
+      // Администратор подтвердил перевод.
+      store.responsesLeft = 10;
       router.pop();
       await tester.pumpAndSettle();
 
       expect(find.text('Приеду сегодня'), findsOneWidget);
-      orders.failure = null;
+      // Остаток свежий, и окно «закончились» второй раз не выскакивает.
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
+      expect(find.text('Отклики закончились'), findsNothing);
       await tester.tap(_submit);
       await tester.pumpAndSettle();
+      expect(orders.calls, hasLength(2));
       expect(orders.calls.last, orders.calls.first);
+      expect(store.responsesLeft, 9);
       expect(find.text('Отклик отправлен!'), findsOneWidget);
     });
 
@@ -386,19 +418,75 @@ void main() {
       );
     });
 
-    testWidgets('цена отклика неизвестна — отправить вслепую нельзя', (
+    testWidgets('остаток откликов неизвестен — отправить вслепую нельзя', (
+      tester,
+    ) async {
+      late final _Purchases purchases;
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<PurchasesRepository>(
+            purchases = _Purchases(store)..failure = const NetworkFailure(),
+          );
+        },
+      );
+      await _openSheet(tester);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.pump();
+
+      expect(find.byKey(const Key('bid_responses_unknown')), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+
+      purchases.failure = null;
+      await tester.tap(find.byKey(const Key('bid_responses_retry')));
+      await tester.pumpAndSettle();
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
+      expect(find.text('Приеду сегодня'), findsOneWidget);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+    });
+
+    testWidgets('с тарифом компании не обещает списать отклик', (tester) async {
+      await _pumpMaster(
+        tester,
+        arrange: (store) {
+          _singleOrder(store..responsesLeft = 0);
+          _replace<PurchasesRepository>(
+            _Purchases(store)..companyUntil = DateTime(2027, 6),
+          );
+        },
+      );
+      await _openSheet(tester);
+      expect(find.textContaining('не спишется'), findsOneWidget);
+      expect(find.textContaining('Осталось откликов'), findsNothing);
+      expect(find.byKey(const Key('bid_open_plans')), findsNothing);
+      expect(tester.widget<FilledButton>(_submit).onPressed, isNotNull);
+    });
+
+    testWidgets('анкета не одобрена: причина видна в шторке, текст цел', (
       tester,
     ) async {
       await _pumpMaster(
         tester,
-        arrange: (store) => store.orders = [
-          store.orderById(_orderId).copyWith(),
-        ],
+        arrange: (store) {
+          _singleOrder(store);
+          _replace<OrdersRepository>(
+            _Orders(store)
+              ..failure = const ForbiddenFailure(
+                message: 'Откликаться можно после одобрения анкеты.',
+              ),
+          );
+        },
       );
       await _openSheet(tester);
-
-      expect(find.textContaining('Не удалось узнать цену'), findsOneWidget);
-      expect(tester.widget<FilledButton>(_submit).onPressed, isNull);
+      await tester.enterText(_message, 'Приеду сегодня');
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Откликаться можно после одобрения анкеты.'),
+        findsOneWidget,
+      );
+      expect(find.text('Приеду сегодня'), findsOneWidget);
     });
   });
 
@@ -455,16 +543,16 @@ void main() {
       expect(_respond, findsNothing);
     });
 
-    testWidgets('цена отклика стоит на кнопке', (tester) async {
+    testWidgets('цена отклика и остаток видны до отправки', (tester) async {
       final router = await _pumpMaster(tester, arrange: _singleOrder);
       await _push(tester, router, '/order/$_orderId');
+      await tester.tap(find.byKey(const Key('feed_order_bid_button')));
+      await tester.pumpAndSettle();
       expect(
-        find.descendant(
-          of: find.byKey(const Key('feed_order_bid_button')),
-          matching: find.text('Откликнуться за 7 сомони'),
-        ),
+        find.text('Спишется 1 отклик из пакета. Он не возвращается.'),
         findsOneWidget,
       );
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
     });
   });
 
@@ -562,7 +650,17 @@ void main() {
         hints.add(tester.widget<Text>(hint).data);
       }
       expect(hints, hasLength(BidStatus.values.length));
-      expect(hints.where((h) => h!.contains('5 сомон')), hasLength(2));
+      // Судьба потраченного отклика ясна и при отказе, и у старых возвратов.
+      final l10n = lookupAppL10n(Locale(locale));
+      String hint(BidStatus status) => tester
+          .widget<Text>(find.byKey(Key('my_bid_hint_${status.name}')))
+          .data!;
+      expect(hints, contains(l10n.bidHintRefunded));
+      await _reveal(tester, find.byKey(const Key('my_bid_hint_rejected')));
+      expect(
+        hint(BidStatus.rejected),
+        contains(locale == 'ru' ? 'не возвращается' : 'барнамегардад'),
+      );
     });
   }
 
@@ -658,6 +756,37 @@ void main() {
       await _push(tester, router, '/profile/edit');
       return router;
     }
+
+    testWidgets('решение по анкете и причина отказа видны', (tester) async {
+      final router = await _pumpMaster(
+        tester,
+        arrange: (store) =>
+            store.mySpecialistProfile = store.ensureMyProfile().copyWith(
+              approval: ApprovalStatus.declined,
+              declineReason: 'Нет фото работ',
+            ),
+      );
+      await _push(tester, router, '/profile/edit');
+      expect(find.text('Анкету не одобрили'), findsOneWidget);
+      expect(find.text('Причина: Нет фото работ'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+
+      final store = getIt<DemoStore>();
+      store.mySpecialistProfile = store.mySpecialistProfile!.copyWith(
+        approval: ApprovalStatus.pending,
+      );
+      await _push(tester, router, '/profile/edit');
+      expect(find.text('Анкета на проверке'), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+
+      store.mySpecialistProfile = store.mySpecialistProfile!.copyWith(
+        approval: ApprovalStatus.approved,
+      );
+      await _push(tester, router, '/profile/edit');
+      expect(find.byKey(const Key('profile_approval_notice')), findsNothing);
+    });
 
     testWidgets('запрет галереи объяснён', (tester) async {
       await open(tester);

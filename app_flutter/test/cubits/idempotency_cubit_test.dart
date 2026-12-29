@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import '../support/demo/demo_purchases_repository.dart';
 import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
@@ -148,11 +149,18 @@ final _order = Order(
   createdAt: DateTime(2026, 1, 1),
 );
 
+/// Отклик отправляется только с известным остатком.
+Future<BidCubit> _bidCubit(OrdersRepository repo) async {
+  final cubit = BidCubit(repo, DemoPurchasesRepository(DemoStore()), _order);
+  await cubit.loadResponses();
+  return cubit;
+}
+
 void main() {
   group('BidCubit: ключ идемпотентности', () {
     test('повтор после сбоя уходит с тем же ключом', () async {
       final repo = _RecordingOrdersRepository()..failBid = true;
-      final cubit = BidCubit(repo, _order);
+      final cubit = await _bidCubit(repo);
       addTearDown(cubit.close);
       cubit.update(message: 'Приеду сегодня', priceInput: '120');
 
@@ -167,7 +175,7 @@ void main() {
 
     test('другая цена или текст — новый ключ', () async {
       final repo = _RecordingOrdersRepository();
-      final cubit = BidCubit(repo, _order);
+      final cubit = await _bidCubit(repo);
       addTearDown(cubit.close);
 
       cubit.update(message: 'Приеду сегодня', priceInput: '120');
@@ -181,7 +189,7 @@ void main() {
 
     test('после успеха следующий отклик получает новый ключ', () async {
       final repo = _RecordingOrdersRepository();
-      final cubit = BidCubit(repo, _order);
+      final cubit = await _bidCubit(repo);
       addTearDown(cubit.close);
 
       cubit.update(message: 'Приеду сегодня', priceInput: '120');

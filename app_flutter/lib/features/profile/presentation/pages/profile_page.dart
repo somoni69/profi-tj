@@ -25,7 +25,7 @@ import '../widgets/account_dialogs.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  /// У мастера третья вкладка — кошелёк, и списка чатов в панели нет: без
+  /// У мастера третья вкладка — отклики, и списка чатов в панели нет: без
   /// этого входа ответ клиента он нашёл бы, только открыв нужный заказ.
   void _openChats(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).push(

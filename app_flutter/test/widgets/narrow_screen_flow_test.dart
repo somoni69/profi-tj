@@ -461,7 +461,7 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets('«назад» с пополнения возвращает к заказу', (tester) async {
+    testWidgets('«назад» с пакетов возвращает к отклику на заказ', (tester) async {
       final router = await openSheet(
         tester,
         const PaymentRequiredFailure(),
@@ -474,11 +474,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('bid_plans_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Пополнение баланса'), findsOneWidget);
+      expect(find.byKey(const Key('buy_plan_usto')), findsOneWidget);
 
       expect(router.canPop(), isTrue);
       router.pop();
       await tester.pumpAndSettle();
+      expect(find.text('Приеду сегодня'), findsOneWidget);
       expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
     });
   });

@@ -52,7 +52,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
   @override
   Future<SpecialistProfile> myProfile() async {
     final data = jsonMap(await _api.get('/specialist/profile'));
-    return _withBase(
+    return _withOwnFields(
       jsonItem(data, (json) => SpecialistProfileModel.fromApiJson(json).toEntity()),
       data,
     );
@@ -77,7 +77,7 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       'base_latitude': ?baseLatitude,
       'base_longitude': ?baseLongitude,
     }));
-    return _withBase(
+    return _withOwnFields(
       jsonItem(data, (json) => SpecialistProfileModel.fromApiJson(json).toEntity()),
       data,
     );
@@ -118,13 +118,15 @@ class RemoteSpecialistRepository implements SpecialistRepository {
       _api.delete('/specialist/portfolio/$photoId');
 }
 
-SpecialistProfile _withBase(SpecialistProfile profile, Map<String, dynamic> json) {
+/// Поля, которые сервер отдаёт только владельцу анкеты.
+SpecialistProfile _withOwnFields(SpecialistProfile profile, Map<String, dynamic> json) {
   final latitude = _coord(json['base_latitude']);
   final longitude = _coord(json['base_longitude']);
-  if (latitude == null && longitude == null) return profile;
   return profile.copyWith(
     baseLatitude: latitude ?? profile.baseLatitude,
     baseLongitude: longitude ?? profile.baseLongitude,
+    approval: ApprovalStatus.values.asNameMap()[json['approval_status']],
+    declineReason: json['decline_reason'] as String?,
   );
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:profi_tj/features/specialist/data/repositories/remote_specialist_repository.dart';
+import 'package:profi_tj/features/specialist/domain/entities.dart';
 
 import '../helpers/fake_http.dart';
 
@@ -21,6 +22,19 @@ Map<String, dynamic> _profile({
     };
 
 void main() {
+  test('свой профиль читает решение по анкете и причину отказа', () async {
+    final body = _profile();
+    (body['data'] as Map<String, dynamic>)
+      ..['approval_status'] = 'declined'
+      ..['decline_reason'] = 'Нет фото';
+    final repo = RemoteSpecialistRepository(
+      fakeApi(FakeAdapter((_) async => jsonResponse(200, body))),
+    );
+    final profile = await repo.myProfile();
+    expect(profile.approval, ApprovalStatus.declined);
+    expect(profile.declineReason, 'Нет фото');
+  });
+
   test('свой профиль читает точку выезда, в том числе строкой decimal', () async {
     final adapter = FakeAdapter(
       (_) async => jsonResponse(200, _profile(

@@ -127,6 +127,10 @@ class SpecialistCard extends Equatable {
       ];
 }
 
+/// Решение администрации по анкете: до одобрения клиенты мастера не видят,
+/// и откликаться нельзя.
+enum ApprovalStatus { pending, approved, declined }
+
 class SpecialistProfile extends Equatable {
   const SpecialistProfile({
     required this.card,
@@ -136,6 +140,8 @@ class SpecialistProfile extends Equatable {
     this.districtId,
     this.baseLatitude,
     this.baseLongitude,
+    this.approval,
+    this.declineReason,
   });
 
   final SpecialistCard card;
@@ -148,6 +154,10 @@ class SpecialistProfile extends Equatable {
   final double? baseLatitude;
   final double? baseLongitude;
 
+  /// Решение по анкете; null — сервер его не прислал (чужая анкета).
+  final ApprovalStatus? approval;
+  final String? declineReason;
+
   SpecialistProfile copyWith({
     SpecialistCard? card,
     List<PortfolioPhoto>? portfolio,
@@ -156,6 +166,8 @@ class SpecialistProfile extends Equatable {
     String? districtId,
     double? baseLatitude,
     double? baseLongitude,
+    ApprovalStatus? approval,
+    String? declineReason,
   }) =>
       SpecialistProfile(
         card: card ?? this.card,
@@ -165,6 +177,8 @@ class SpecialistProfile extends Equatable {
         districtId: districtId ?? this.districtId,
         baseLatitude: baseLatitude ?? this.baseLatitude,
         baseLongitude: baseLongitude ?? this.baseLongitude,
+        approval: approval ?? this.approval,
+        declineReason: declineReason ?? this.declineReason,
       );
 
   @override
@@ -176,5 +190,7 @@ class SpecialistProfile extends Equatable {
         districtId,
         baseLatitude,
         baseLongitude,
+        approval,
+        declineReason,
       ];
 }

@@ -215,7 +215,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(bell, findsOneWidget);
       expect(dotIn(bar), findsOneWidget);
-      expect(label(2), 'Кошелёк');
+      expect(label(2), 'Отклики');
       expect(label(3), 'Профиль, есть новые сообщения');
 
       await tester.tap(find.byKey(const Key('nav_tab_3')));

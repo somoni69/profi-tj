@@ -311,7 +311,7 @@ void main() {
       tester,
     ) async {
       final router = await pumpFeed(tester, [
-        _item('a', type: 'purchase_paid'),
+        _item('a', type: 'purchase_paid', data: {'kind': 'responses'}),
       ]);
       await tester.tap(card('a'));
       await tester.pumpAndSettle();
@@ -338,7 +338,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(getIt<AuthCubit>().state.role, UserRole.specialist);
       expect(currentLocation(router), '/home/third');
-      expect(find.text('Кошелёк'), findsWidgets);
+      // Начисленные отклики сразу на экране.
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
     });
   });
