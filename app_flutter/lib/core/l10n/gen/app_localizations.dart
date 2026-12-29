@@ -1438,7 +1438,7 @@ abstract class AppL10n {
   /// No description provided for @notificationsEmptySpecialist.
   ///
   /// In ru, this message translates to:
-  /// **'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, и о возврате денег за отклик.'**
+  /// **'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, а анкета или оплата проверены.'**
   String get notificationsEmptySpecialist;
 
   /// No description provided for @notificationForSpecialistTitle.
@@ -1582,7 +1582,7 @@ abstract class AppL10n {
   /// No description provided for @deleteAccountConfirm.
   ///
   /// In ru, this message translates to:
-  /// **'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.'**
+  /// **'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Оставшиеся отклики пропадут. Вернуть аккаунт нельзя.'**
   String get deleteAccountConfirm;
 
   /// No description provided for @accountDeleted.
@@ -2218,7 +2218,7 @@ abstract class AppL10n {
   /// No description provided for @bidHintRejected.
   ///
   /// In ru, this message translates to:
-  /// **'Клиент выбрал другого мастера'**
+  /// **'Клиент выбрал другого мастера. Отклик не возвращается'**
   String get bidHintRejected;
 
   /// No description provided for @bidHintRefunded.
@@ -2262,6 +2262,54 @@ abstract class AppL10n {
   /// In ru, this message translates to:
   /// **'Откликов: {count}. Цена: {amount} сомони'**
   String planTerms(int count, String amount);
+
+  /// No description provided for @bidCostCompany.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тариф компании действует: отклик из пакета не спишется.'**
+  String get bidCostCompany;
+
+  /// No description provided for @bidResponsesUnknown.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось узнать, сколько откликов осталось. Повторите, чтобы отправить отклик.'**
+  String get bidResponsesUnknown;
+
+  /// No description provided for @chatPaymentPaid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Оплата подтверждена, чат открыт.'**
+  String get chatPaymentPaid;
+
+  /// No description provided for @chatPaymentRejected.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прошлую оплату не подтвердили.'**
+  String get chatPaymentRejected;
+
+  /// No description provided for @approvalPendingTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Анкета на проверке'**
+  String get approvalPendingTitle;
+
+  /// No description provided for @approvalPendingHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Когда её одобрят, клиенты увидят вас и вы сможете откликаться. Придёт уведомление.'**
+  String get approvalPendingHint;
+
+  /// No description provided for @approvalDeclinedTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Анкету не одобрили'**
+  String get approvalDeclinedTitle;
+
+  /// No description provided for @approvalDeclinedHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'Исправьте анкету и сохраните её: мы проверим снова.'**
+  String get approvalDeclinedHint;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

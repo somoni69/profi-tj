@@ -261,7 +261,7 @@ void main() {
   });
 
   group('Модалка отклика', () {
-    testWidgets('показывает списание цены лида и правило «бонус первым»', (
+    testWidgets('до отправки показывает списание одного отклика и остаток', (
       tester,
     ) async {
       await setupDemoDependencies();
@@ -280,13 +280,10 @@ void main() {
 
       expect(find.byKey(const Key('bid_cost_notice')), findsOneWidget);
       expect(
-        find.text('Спишется 5 сомони за отклик'),
+        find.text('Спишется 1 отклик из пакета. Он не возвращается.'),
         findsOneWidget,
       );
-      expect(
-        find.text('Если есть бонусы, сначала спишутся они'),
-        findsOneWidget,
-      );
+      expect(find.text('Осталось откликов: 10'), findsOneWidget);
       expect(find.byKey(const Key('bid_price_field')), findsOneWidget);
       expect(find.byKey(const Key('bid_message_field')), findsOneWidget);
     });

@@ -354,6 +354,49 @@ class _ProfileFormState extends State<_ProfileForm> {
           ?.nameFor(locale) ??
       context.l10n.serviceCategoryOff;
 
+  /// Почему клиенты ещё не видят мастера и что делать.
+  Widget? _approvalNotice(SpecialistProfile profile) {
+    final l10n = context.l10n;
+    final reason = profile.declineReason?.trim() ?? '';
+    final (title, lines) = switch (profile.approval) {
+      ApprovalStatus.pending => (
+        l10n.approvalPendingTitle,
+        [l10n.approvalPendingHint],
+      ),
+      ApprovalStatus.declined => (
+        l10n.approvalDeclinedTitle,
+        [
+          if (reason.isNotEmpty) l10n.rejectionReason(reason),
+          l10n.approvalDeclinedHint,
+        ],
+      ),
+      _ => (null, const <String>[]),
+    };
+    if (title == null) return null;
+    final theme = Theme.of(context);
+    return Container(
+      key: const Key('profile_approval_notice'),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          for (final line in lines) ...[const SizedBox(height: 4), Text(line)],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -370,6 +413,7 @@ class _ProfileFormState extends State<_ProfileForm> {
     final content = ListView(
       padding: LiquidGlassInsets.content(context),
       children: [
+        ?_approvalNotice(profile),
         TextField(
           key: const Key('profile_bio_field'),
           controller: _bioController,

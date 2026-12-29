@@ -801,7 +801,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get notificationsEmptySpecialist =>
-      'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, и о возврате денег за отклик.';
+      'Здесь мы сообщим, что клиент выбрал вас или открыл контакты, а анкета или оплата проверены.';
 
   @override
   String get notificationForSpecialistTitle => 'Уведомление для мастера';
@@ -879,7 +879,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Деньги на балансе пропадут. Вернуть аккаунт нельзя.';
+      'Телефон, имя, ссылки на Instagram и Telegram удалятся, сообщения и отклики сотрутся, активные заказы отменятся. Оставшиеся отклики пропадут. Вернуть аккаунт нельзя.';
 
   @override
   String get accountDeleted => 'Аккаунт удалён';
@@ -1231,7 +1231,8 @@ class AppL10nRu extends AppL10n {
       'Спишется 1 отклик из пакета. Он не возвращается.';
 
   @override
-  String get bidHintRejected => 'Клиент выбрал другого мастера';
+  String get bidHintRejected =>
+      'Клиент выбрал другого мастера. Отклик не возвращается';
 
   @override
   String get bidHintRefunded => 'Оплата за отклик возвращена';
@@ -1265,4 +1266,32 @@ class AppL10nRu extends AppL10n {
   String planTerms(int count, String amount) {
     return 'Откликов: $count. Цена: $amount сомони';
   }
+
+  @override
+  String get bidCostCompany =>
+      'Тариф компании действует: отклик из пакета не спишется.';
+
+  @override
+  String get bidResponsesUnknown =>
+      'Не удалось узнать, сколько откликов осталось. Повторите, чтобы отправить отклик.';
+
+  @override
+  String get chatPaymentPaid => 'Оплата подтверждена, чат открыт.';
+
+  @override
+  String get chatPaymentRejected => 'Прошлую оплату не подтвердили.';
+
+  @override
+  String get approvalPendingTitle => 'Анкета на проверке';
+
+  @override
+  String get approvalPendingHint =>
+      'Когда её одобрят, клиенты увидят вас и вы сможете откликаться. Придёт уведомление.';
+
+  @override
+  String get approvalDeclinedTitle => 'Анкету не одобрили';
+
+  @override
+  String get approvalDeclinedHint =>
+      'Исправьте анкету и сохраните её: мы проверим снова.';
 }

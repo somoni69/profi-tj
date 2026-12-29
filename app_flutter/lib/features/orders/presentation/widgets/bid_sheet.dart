@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -9,11 +11,14 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
 import '../../../../core/router/session_gate.dart';
+import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/common_widgets.dart';
+import '../../../purchases/domain/purchases_repository.dart';
 import '../../domain/entities.dart';
 import '../../domain/orders_repository.dart';
 import '../cubit/bid_cubit.dart';
 import '../master_bids_session.dart';
+import 'refresh_on_return.dart';
 
 /// Модалка отклика: спишется один отклик из пакета, 402 → пакеты.
 class BidSheet extends StatelessWidget {
@@ -29,9 +34,11 @@ class BidSheet extends StatelessWidget {
     final session = MasterBidsSession.current();
     final cubit = BidCubit(
       getIt<OrdersRepository>(),
+      getIt<PurchasesRepository>(),
       order,
       draft: session.draftFor(order.id),
     );
+    unawaited(cubit.loadResponses());
     final navigator = Navigator.of(context, rootNavigator: true);
     try {
       await showGlassSheet<void>(
@@ -60,7 +67,7 @@ class BidSheet extends StatelessWidget {
         : state.alreadySent
         ? l10n.bidAlreadySent
         : state.noResponses
-        ? l10n.errorPaymentRequired
+        ? l10n.noResponsesTitle
         : state.error?.localized(l10n);
     if (message != null) {
       showAppSnackBar(context, message, success: state.sentBid != null);
@@ -74,7 +81,11 @@ class BidSheet extends StatelessWidget {
       return BlocProvider.value(value: cubit, child: const _BidSheetView());
     }
     return BlocProvider(
-      create: (_) => BidCubit(getIt<OrdersRepository>(), order),
+      create: (_) => BidCubit(
+        getIt<OrdersRepository>(),
+        getIt<PurchasesRepository>(),
+        order,
+      )..loadResponses(),
       child: const _BidSheetView(),
     );
   }
@@ -109,9 +120,30 @@ class _BidSheetViewState extends State<_BidSheetView> {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<BidCubit>();
+    return RefreshOnReturn(
+      // Вернулись с пакетов: откликов могло прибавиться.
+      onReturn: cubit.loadResponses,
+      child: RetryAfterLogin(
+        onLogin: cubit.loadResponses,
+        child: _form(context),
+      ),
+    );
+  }
+
+  /// Поверх шторки: «назад» с пакетов возвращает к тому же отклику с тем же
+  /// текстом и ключом идемпотентности.
+  void _openPlans(BuildContext context) => context.push('/responses');
+
+  Widget _form(BuildContext context) {
     final l10n = context.l10n;
     final cubit = context.read<BidCubit>();
     return BlocConsumer<BidCubit, BidState>(
+      // Только новый исход: обновление остатка не должно повторять диалог.
+      listenWhen: (previous, current) =>
+          previous.sentBid != current.sentBid ||
+          previous.alreadySent != current.alreadySent ||
+          previous.noResponses != current.noResponses,
       listener: (context, state) async {
         // Шторку уже смахнули: итог сообщит BidSheet.show.
         if (ModalRoute.of(context)?.isActive != true) return;
@@ -140,9 +172,7 @@ class _BidSheetViewState extends State<_BidSheetView> {
             ),
           );
           if (openPlans == true && context.mounted) {
-            // Набранный текст остаётся в черновике отклика.
-            Navigator.of(context).pop();
-            context.go('/home/third');
+            _openPlans(context);
           }
         }
       },
@@ -204,7 +234,13 @@ class _BidSheetViewState extends State<_BidSheetView> {
                     children: [
                       const Icon(Icons.info_outline, size: 20),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(l10n.bidCostNotice)),
+                      Expanded(
+                        child: _CostNotice(
+                          state: state,
+                          onOpenPlans: () => _openPlans(context),
+                          onRetry: cubit.loadResponses,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -256,7 +292,8 @@ class _BidSheetViewState extends State<_BidSheetView> {
                   width: double.infinity,
                   child: FilledButton(
                     key: const Key('bid_submit_button'),
-                    onPressed: state.submitting
+                    // Остаток неизвестен — вслепую не отправляем.
+                    onPressed: state.submitting || state.responses == null
                         ? null
                         : () => cubit.submit(),
                     // Отправка идёт: кнопка меняет состояние, а не прыгает.
@@ -272,6 +309,75 @@ class _BidSheetViewState extends State<_BidSheetView> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Во что обойдётся отклик и сколько их осталось — до отправки.
+class _CostNotice extends StatelessWidget {
+  const _CostNotice({
+    required this.state,
+    required this.onOpenPlans,
+    required this.onRetry,
+  });
+
+  final BidState state;
+  final VoidCallback onOpenPlans;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    final responses = state.responses;
+    final failure = state.responsesError;
+    final companyUntil = responses?.companyUntil;
+    if (companyUntil != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.bidCostCompany),
+          const SizedBox(height: 4),
+          Text(l10n.companyActive(formatDate(companyUntil, locale))),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.bidCostNotice),
+        if (responses != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            l10n.responsesLeft(responses.responsesLeft),
+            key: const Key('bid_responses_left'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (responses.responsesLeft < 1)
+            TextButton(
+              key: const Key('bid_open_plans'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: onOpenPlans,
+              child: Text(l10n.openPlans),
+            ),
+        ] else if (failure != null) ...[
+          const SizedBox(height: 4),
+          if (isSessionFailure(failure))
+            ModalFailure(failure: failure)
+          else ...[
+            Text(
+              l10n.bidResponsesUnknown,
+              key: const Key('bid_responses_unknown'),
+            ),
+            TextButton(
+              key: const Key('bid_responses_retry'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: onRetry,
+              child: Text(l10n.retry),
+            ),
+          ],
+        ],
+      ],
     );
   }
 }

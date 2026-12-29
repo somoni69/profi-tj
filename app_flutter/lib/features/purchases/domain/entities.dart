@@ -97,14 +97,24 @@ class PurchaseOverview extends Equatable {
   final String? paymentDetails;
   final List<Purchase> purchases;
 
-  Purchase? pendingChat(String specialistId) => purchases
+  /// Последняя заявка на чат с этим мастером: сервер отдаёт новые первыми.
+  Purchase? chatWith(String specialistId) => purchases
       .where(
-        (p) =>
-            p.kind == PurchaseKind.chat &&
-            p.status == PurchaseStatus.pending &&
-            p.specialistId == specialistId,
+        (p) => p.kind == PurchaseKind.chat && p.specialistId == specialistId,
       )
       .firstOrNull;
+
+  /// Добавить заявку, о которой уже ответил сервер. Повтор возвращает прежнюю.
+  PurchaseOverview withPurchase(Purchase purchase) => PurchaseOverview(
+    responsesLeft: responsesLeft,
+    companyUntil: companyUntil,
+    paymentDetails: paymentDetails,
+    purchases: [
+      purchase,
+      for (final known in purchases)
+        if (known.id != purchase.id) known,
+    ],
+  );
 
   @override
   List<Object?> get props => [

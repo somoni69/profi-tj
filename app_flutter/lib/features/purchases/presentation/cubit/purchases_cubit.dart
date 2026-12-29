@@ -98,14 +98,20 @@ class PurchasesCubit extends Cubit<PurchasesState> {
     if (state.busy) return false;
     emit(state.copyWith(busy: true));
     try {
-      await _repository.request(
+      final purchase = await _repository.request(
         kind: kind,
         planCode: planCode,
         specialistId: specialistId,
         comment: comment,
       );
       if (isClosed) return false;
-      emit(state.copyWith(busy: false));
+      // Заявка принята: реквизиты показываем, даже если обновление сорвётся.
+      emit(
+        state.copyWith(
+          busy: false,
+          overview: state.overview?.withPurchase(purchase),
+        ),
+      );
       await load();
       return true;
     } on Failure catch (failure) {

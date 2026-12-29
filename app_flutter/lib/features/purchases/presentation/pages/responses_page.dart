@@ -112,7 +112,7 @@ class _ResponsesView extends StatelessWidget {
     final prices = state.prices!;
     final overview = state.overview!;
     final details = overview.paymentDetails;
-    final hasPending = overview.purchases.any(
+    final pending = overview.purchases.where(
       (p) =>
           p.kind == PurchaseKind.responses &&
           p.status == PurchaseStatus.pending,
@@ -145,9 +145,13 @@ class _ResponsesView extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(l10n.responsesHint, style: theme.textTheme.bodySmall),
-          if (hasPending && details != null) ...[
+          if (pending.isNotEmpty && details != null) ...[
             const SizedBox(height: 16),
-            PaymentInstructions(details: details),
+            PaymentInstructions(
+              details: details,
+              // Заявок несколько — суммы стоят в списке ниже.
+              amount: pending.length == 1 ? pending.single.amount : null,
+            ),
           ],
           SectionTitle(l10n.plansTitle),
           if (!prices.paymentsEnabled)

@@ -83,4 +83,30 @@ void main() {
     expect(await first, isTrue);
     expect(repo.requests, 1);
   });
+
+  test('заявка принята, обновление сорвалось: заявка всё равно видна', () async {
+    final repo = _Repository()..gate = Completer<Purchase>();
+    final cubit = PurchasesCubit(repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+    final request = cubit.request(
+      kind: PurchaseKind.chat,
+      specialistId: 's-1',
+    );
+    repo.failure = const NetworkFailure();
+    repo.gate!.complete(
+      const Purchase(
+        id: 'p-1',
+        kind: PurchaseKind.chat,
+        status: PurchaseStatus.pending,
+        specialistId: 's-1',
+      ),
+    );
+    expect(await request, isTrue);
+    expect(
+      cubit.state.overview!.chatWith('s-1')!.status,
+      PurchaseStatus.pending,
+    );
+    expect(cubit.state.actionError, isA<NetworkFailure>());
+  });
 }

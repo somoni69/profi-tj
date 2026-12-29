@@ -48,8 +48,8 @@ void main() {
 
     final overview = await repo.overview();
     expect(overview.responsesLeft, 7);
-    expect(overview.pendingChat('s-1')!.amount, 5);
-    expect(overview.pendingChat('s-2'), isNull);
+    expect(overview.chatWith('s-1')!.amount, 5);
+    expect(overview.chatWith('s-2'), isNull);
   });
 
   test('неоплаченный чат с мастером → PaymentRequiredFailure', () async {

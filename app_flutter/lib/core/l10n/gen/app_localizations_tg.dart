@@ -181,7 +181,7 @@ class AppL10nTg extends AppL10n {
   String get tabFeed => 'Лентаи фармоишҳо';
 
   @override
-  String get tabMyBids => 'Посухҳо';
+  String get tabMyBids => 'Посухҳои ман';
 
   @override
   String get searchHint => 'Кадом хизмат лозим аст?';
@@ -792,7 +792,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get notificationsEmptySpecialist =>
-      'Дар ин ҷо хабар медиҳем, ки мизоҷ шуморо интихоб кард ё тамосҳоро кушод ва пули посух баргашт.';
+      'Дар ин ҷо хабар медиҳем, ки мизоҷ шуморо интихоб кард ё тамосҳоро кушод ва анкета ё пардохт санҷида шуд.';
 
   @override
   String get notificationForSpecialistTitle => 'Огоҳинома барои усто';
@@ -870,7 +870,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get deleteAccountConfirm =>
-      'Телефон, ном, пайвандҳои Instagram ва Telegram нест мешаванд, паёмҳо ва посухҳо пок мешаванд, фармоишҳои фаъол бекор мешаванд. Пули дар ҳисоб буда аз байн меравад. Ҳисобро барқарор кардан мумкин нест.';
+      'Телефон, ном, пайвандҳои Instagram ва Telegram нест мешаванд, паёмҳо ва посухҳо пок мешаванд, фармоишҳои фаъол бекор мешаванд. Посухҳои боқимонда аз байн мераванд. Ҳисобро барқарор кардан мумкин нест.';
 
   @override
   String get accountDeleted => 'Ҳисоб нест шуд';
@@ -1228,7 +1228,8 @@ class AppL10nTg extends AppL10n {
       'Аз баста 1 посух хориҷ мешавад. Он барнамегардад.';
 
   @override
-  String get bidHintRejected => 'Мизоҷ устои дигарро интихоб кард';
+  String get bidHintRejected =>
+      'Мизоҷ устои дигарро интихоб кард. Посух барнамегардад';
 
   @override
   String get bidHintRefunded => 'Маблағи посух баргашт';
@@ -1262,4 +1263,32 @@ class AppL10nTg extends AppL10n {
   String planTerms(int count, String amount) {
     return 'Посухҳо: $count. Нарх: $amount сомонӣ';
   }
+
+  @override
+  String get bidCostCompany =>
+      'Тарифи ширкат фаъол аст: посух аз баста хориҷ намешавад.';
+
+  @override
+  String get bidResponsesUnknown =>
+      'Маълум нашуд, ки чанд посух мондааст. Барои фиристодани посух такрор кунед.';
+
+  @override
+  String get chatPaymentPaid => 'Пардохт тасдиқ шуд, чат кушода аст.';
+
+  @override
+  String get chatPaymentRejected => 'Пардохти пешина тасдиқ нашуд.';
+
+  @override
+  String get approvalPendingTitle => 'Анкета дар санҷиш аст';
+
+  @override
+  String get approvalPendingHint =>
+      'Вақте тасдиқ шавад, мизоҷон шуморо мебинанд ва шумо посух дода метавонед. Огоҳинома меояд.';
+
+  @override
+  String get approvalDeclinedTitle => 'Анкета тасдиқ нашуд';
+
+  @override
+  String get approvalDeclinedHint =>
+      'Анкетаро ислоҳ карда, нигоҳ доред: мо онро аз нав месанҷем.';
 }
