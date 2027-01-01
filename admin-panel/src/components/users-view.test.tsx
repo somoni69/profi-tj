@@ -15,9 +15,9 @@ function stub(search: () => Response) {
       : Response.json({
           data: {
             role: "admin",
-            stats: { ordersToday: 0, paidToday: "0.00", openReports: 0 },
+            stats: { ordersToday: 0, openReports: 0 },
             users: [user("u1", "Свежий")],
-            categories: [], orders: [], verifications: [], reports: [], leads: [], masters: [], purchases: [],
+            categories: [], orders: [], verifications: [], reports: [], leads: [], masters: [],
             totals: { users: 120 },
           },
         }),

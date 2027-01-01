@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
 use App\Modules\Orders\Models\Order;
@@ -112,11 +111,6 @@ it('finds an old row of every section by what the operator knows', function (str
 
         return ClientRequest::factory()->create(['description' => 'Не греет бойлер'])->id;
     }],
-    'оплата по комментарию' => ['purchases', '4821', function (): string {
-        Purchase::factory()->create();
-
-        return Purchase::factory()->create(['comment' => 'Карта на 4821'])->id;
-    }],
     'мастер по имени' => ['masters', 'Далер', function (): string {
         CreatesMasters::make();
 
@@ -155,7 +149,7 @@ it('opens only complaints to a moderator', function (string $section): void {
 
     $this->getJson('/api/v1/admin/reports')->assertOk();
     $this->getJson("/api/v1/admin/{$section}")->assertForbidden();
-})->with(['verifications', 'leads', 'requests', 'purchases']);
+})->with(['verifications', 'leads', 'requests']);
 
 it('finds exactly one row by its full id', function (string $section, Closure $make): void {
     $make();

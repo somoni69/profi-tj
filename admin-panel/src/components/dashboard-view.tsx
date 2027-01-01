@@ -3,10 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { orderStatusLabel, reasonLabel } from "@/lib/labels";
-import { newLeadsCount, newMastersCount, newPurchasesCount, newRequestsCount } from "@/lib/queues";
+import { newLeadsCount, newMastersCount, newRequestsCount } from "@/lib/queues";
 import { loadDesk, useAdminData, useAdminRole, useAdminStats, useAdminStatus } from "@/lib/store";
-import { PaymentsNotice } from "./payments-notice";
-import { purchaseTitle } from "./purchases-view";
 import { Badge, DeskState, PageHeader } from "./ui";
 import { toneForOrder } from "./view-tones";
 
@@ -96,16 +94,11 @@ export function DashboardView() {
     .filter((row) => row.status === "pending")
     .slice(0, PREVIEW)
     .map((row) => ({ id: row.id, title: row.name || "Без имени", meta: [row.services.join(", "), row.city].filter(Boolean).join(" · ") }));
-  const purchases = (data.purchases ?? [])
-    .filter((row) => row.status === "pending")
-    .slice(0, PREVIEW)
-    .map((row) => ({ id: row.id, title: row.userName, meta: `${purchaseTitle(row)} · ${row.amount ? `${row.amount} TJS` : "договорная"}` }));
   const orders = data.orders.slice(0, RECENT_ORDERS);
 
   return (
     <>
       <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
-      <PaymentsNotice />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
         <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-3" : "max-w-xl"}`}>
@@ -113,9 +106,6 @@ export function DashboardView() {
             <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
           ) : null}
           <QueueCard href="/masters" title="Мастера" count={newMastersCount(data)} rows={masters} empty="Новых анкет нет." />
-          {isAdmin ? (
-            <QueueCard href="/purchases" title="Оплаты" count={newPurchasesCount(data)} rows={purchases} empty="Новых оплат нет." />
-          ) : null}
           <QueueCard href="/reports" title="Жалобы" count={stats.openReports} rows={reports} empty="Открытых жалоб нет." />
           {isAdmin ? (
             <QueueCard href="/leads" title="Лиды" count={newLeadsCount(data)} rows={leads} empty="Новых лидов нет." />
@@ -125,7 +115,6 @@ export function DashboardView() {
         <h2 className="mt-8 mb-3 text-base font-semibold text-navy">Сегодня</h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:max-w-2xl">
           <Metric href="/orders" label="Новые заказы" value={stats.ordersToday} />
-          {isAdmin ? <Metric href="/purchases" label="Оплачено" value={`${stats.paidToday ?? "0.00"} TJS`} /> : null}
         </div>
 
         <div className="mt-8 mb-3 flex items-center justify-between gap-3">

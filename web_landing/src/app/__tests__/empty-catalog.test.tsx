@@ -4,7 +4,6 @@ import CategoryCityPage from "@/app/[city]/[categorySlug]/page";
 import MasterPage from "@/app/master/page";
 import SpecialistNotFound from "@/app/specialists/[id]/not-found";
 import SpecialistProfilePage, { generateMetadata } from "@/app/specialists/[id]/page";
-import { getPaymentsEnabled } from "@/lib/api";
 
 /** Живой API без одобренных мастеров: так выглядит production на старте. */
 const CATEGORY = { id: "c1", parent_id: null, slug: "santekhniki", children: [] };
@@ -28,7 +27,7 @@ const MASTER = {
 
 let base = 0;
 
-function stubApi({ masters = [], plans }: { masters?: unknown[]; plans?: () => Response } = {}) {
+function stubApi({ masters = [] }: { masters?: unknown[] } = {}) {
   // Свой адрес на каждый тест: каталог и города кэшируются в модуле на минуту.
   vi.stubEnv("NEXT_PUBLIC_API_URL", `https://api${++base}.example.tj`);
   vi.stubGlobal(
@@ -36,7 +35,6 @@ function stubApi({ masters = [], plans }: { masters?: unknown[]; plans?: () => R
     vi.fn(async (url: string) => {
       if (url.endsWith("/catalog/categories")) return Response.json({ data: [CATEGORY] });
       if (url.endsWith("/catalog/cities")) return Response.json({ data: [CITY] });
-      if (url.endsWith("/plans") && plans) return plans();
       if (url.includes("/specialists?")) return Response.json({ data: masters, meta: { last_page: 1 } });
       const profile = (masters as { id: string }[]).find((m) => url.endsWith(`/specialists/${m.id}`));
       if (profile) return Response.json({ data: { ...profile, portfolio: [], reviews: [] } });
@@ -44,8 +42,6 @@ function stubApi({ masters = [], plans }: { masters?: unknown[]; plans?: () => R
     }),
   );
 }
-
-const plansWith = (enabled: unknown) => () => Response.json({ data: { payments_enabled: enabled } });
 
 const renderCategory = async () =>
   render(
@@ -98,28 +94,13 @@ describe("страница услуги", () => {
   });
 });
 
-describe("приём оплаты на странице мастера", () => {
-  it("закрыт: прямо сказано, что пакет купить пока нельзя", async () => {
-    stubApi({ plans: plansWith(false) });
-    render(await MasterPage());
-    expect(screen.getByText(/приём оплаты ещё не открыт/)).toBeInTheDocument();
-    expect(screen.queryByText(/оплачивают переводом/)).not.toBeInTheDocument();
-  });
-
-  it("открыт: сказано, как платить", async () => {
-    stubApi({ plans: plansWith(true) });
-    render(await MasterPage());
-    expect(screen.getByText(/оплачивают переводом/)).toBeInTheDocument();
-    expect(screen.queryByText(/ещё не открыт/)).not.toBeInTheDocument();
-  });
-
-  it("сбой, чужой формат и демо-режим дают «неизвестно», а не ошибку", async () => {
-    stubApi({ plans: () => Response.json({}, { status: 500 }) });
-    expect(await getPaymentsEnabled()).toBeNull();
-    stubApi({ plans: plansWith("yes") });
-    expect(await getPaymentsEnabled()).toBeNull();
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "");
-    expect(await getPaymentsEnabled()).toBeNull();
+describe("страница мастера без оплаты", () => {
+  it("прямо говорит, что всё бесплатно, без пакетов и способов оплаты", () => {
+    render(<MasterPage />);
+    expect(screen.getByRole("heading", { name: "Сейчас всё бесплатно" })).toBeInTheDocument();
+    expect(screen.queryByText(/переводом/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/100\s*сомони/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/пакет/i)).not.toBeInTheDocument();
   });
 });
 

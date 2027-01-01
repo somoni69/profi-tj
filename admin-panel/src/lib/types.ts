@@ -7,7 +7,6 @@ export const DESK_LISTS = [
   "leads",
   "requests",
   "masters",
-  "purchases",
 ] as const;
 export type DeskListName = (typeof DESK_LISTS)[number];
 
@@ -19,8 +18,6 @@ export type KycStatus = "pending" | "approved" | "rejected";
 export type ReportStatus = "pending" | "resolved" | "dismissed";
 export type LeadStatus = "new" | "contacted";
 export type MasterStatus = "pending" | "approved" | "declined";
-export type PurchaseKind = "chat" | "responses" | "company";
-export type PurchaseStatus = "pending" | "paid" | "rejected";
 
 export interface AdminUser {
   id: string;
@@ -130,23 +127,6 @@ export interface MasterRow {
   createdOn: string;
 }
 
-export interface PurchaseRow {
-  id: string;
-  userName: string;
-  phone: string;
-  kind: PurchaseKind;
-  planCode: string | null;
-  specialistName: string | null;
-  /** null — цену компании ещё не назначили. */
-  amount: string | null;
-  responses: number | null;
-  periodDays: number | null;
-  comment: string;
-  status: PurchaseStatus;
-  reason: string | null;
-  createdOn: string;
-}
-
 export type AdminActionCode =
   | "user.block"
   | "user.unblock"
@@ -203,12 +183,9 @@ export interface AdminData {
   /** Необязательно: бэкенд до этой версии ключей не присылает. */
   requests?: ClientRequestRow[];
   masters?: MasterRow[];
-  purchases?: PurchaseRow[];
 }
 
 export interface DeskStats {
   ordersToday: number;
-  /** Прежний бэкенд ключа не присылает. */
-  paidToday?: string;
   openReports: number;
 }

@@ -28,13 +28,7 @@ void main() {
   }
 
   FakeServer newMaster({String approval = 'pending'}) =>
-      FakeServer(role: 'specialist')
-        ..approval = approval
-        ..responsesLeft = 0
-        ..paymentsEnabled = false;
-
-  VoidCallback? onPressed(WidgetTester tester, String key) =>
-      tester.widget<ButtonStyleButton>(find.byKey(Key(key))).onPressed;
+      FakeServer(role: 'specialist')..approval = approval;
 
   Future<void> toTop(WidgetTester tester, String list) async {
     tester
@@ -107,121 +101,6 @@ void main() {
       expect(find.byType(ErrorView), findsOneWidget);
       expect(find.text(ru.noSpecialists), findsNothing);
     });
-
-    testWidgets('оплата чата выключена: сказано прямо, рядом — бесплатный '
-        'заказ; включили — обновление показывает оплату', (tester) async {
-      final server = FakeServer()
-        ..chatPaid = false
-        ..paymentsEnabled = false;
-      final app = await start(tester, server);
-      await app.open('/chat-payment/spec-1');
-      expect(find.text(ru.paymentsUnavailable), findsOneWidget);
-      expect(find.byKey(const Key('chat_payment_button')), findsNothing);
-
-      await app.tap('chat_payment_create_order');
-      expect(app.location, '/order/create');
-      app.router.pop();
-      await app.settle();
-
-      server.paymentsEnabled = true;
-      await pull(app);
-      expect(find.byKey(const Key('chat_payment_button')), findsOneWidget);
-      expect(find.byKey(const Key('payments_unavailable')), findsNothing);
-      expect(server.count('POST /purchases'), 0);
-    });
-
-    testWidgets('оплату выключили, пока экран открыт: после отказа кнопки '
-        'больше нет', (tester) async {
-      final server = FakeServer()..chatPaid = false;
-      final app = await start(tester, server);
-      await app.open('/chat-payment/spec-1');
-      server.paymentsEnabled = false;
-      await app.tap('chat_payment_button');
-      await app.settle();
-      expect(find.byKey(const Key('payments_unavailable')), findsOneWidget);
-      expect(find.byKey(const Key('chat_payment_button')), findsNothing);
-    });
-  });
-
-  group('Пакеты без оплаты', () {
-    testWidgets('купить нельзя, заявка компании уходит; включили — обычный '
-        'вид', (tester) async {
-      final server = newMaster(approval: 'approved');
-      final app = await start(tester, server);
-      await app.open('/home/third');
-      expect(find.text(ru.paymentsUnavailable), findsOneWidget);
-      expect(onPressed(tester, 'buy_plan_usto'), isNull);
-
-      await app.tap('company_request_button');
-      await app.enter('company_comment_field', 'Ремонт офисов');
-      await app.tap('company_submit_button');
-      expect(find.text(ru.companySent), findsOneWidget);
-      expect(server.purchases.single['kind'], 'company');
-
-      await app.settle(const Duration(seconds: 5));
-      server.paymentsEnabled = true;
-      await toTop(tester, 'responses-list');
-      await pull(app);
-      expect(find.byKey(const Key('payments_unavailable')), findsNothing);
-      expect(onPressed(tester, 'buy_plan_usto'), isNotNull);
-    });
-
-    testWidgets('анкета не одобрена: об этом сказано до покупки', (
-      tester,
-    ) async {
-      final server = newMaster()..paymentsEnabled = true;
-      final app = await start(tester, server);
-      await app.open('/home/third');
-      expect(
-        find.byKey(const Key('responses_approval_notice')),
-        findsOneWidget,
-      );
-      await app.scrollTo('buy_plan_usto', 'responses-list');
-      expect(onPressed(tester, 'buy_plan_usto'), isNull);
-      await app.scrollTo('company_request_button', 'responses-list');
-      expect(onPressed(tester, 'company_request_button'), isNotNull);
-
-      server.approval = 'approved';
-      await toTop(tester, 'responses-list');
-      await pull(app);
-      await app.scrollTo('buy_plan_usto', 'responses-list');
-      expect(onPressed(tester, 'buy_plan_usto'), isNotNull);
-    });
-
-    testWidgets('шторка отклика: откликов нет, купить нельзя, отправить '
-        'нечего', (tester) async {
-      final server = newMaster(approval: 'approved');
-      final app = await start(tester, server);
-      await app.tap(respond);
-      expect(find.text(ru.packsUnavailable), findsOneWidget);
-      expect(find.text(ru.openPlans), findsNothing);
-      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
-
-      // Тариф компании по-прежнему можно попросить.
-      await app.tap(find.text(ru.companyTitle));
-      expect(app.location, '/responses');
-      server.paymentsEnabled = true;
-      app.router.pop();
-      await app.settle();
-      expect(find.text(ru.packsUnavailable), findsNothing);
-      expect(find.text(ru.openPlans), findsOneWidget);
-      expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
-    });
-
-    testWidgets('отклики кончились при отправке, оплаты нет: пакеты не '
-        'предлагаем, текст цел', (tester) async {
-      final server = newMaster(approval: 'approved')..responsesLeft = 1;
-      final app = await start(tester, server);
-      await app.tap(respond);
-      await app.enter('bid_message_field', 'Приеду сегодня');
-      server.responsesLeft = 0;
-      await app.tap('bid_submit_button');
-      expect(find.text(ru.noResponsesTitle), findsOneWidget);
-      expect(find.text(ru.packsUnavailable), findsWidgets);
-      expect(find.byKey(const Key('bid_plans_button')), findsNothing);
-      await app.tap(find.text(ru.close));
-      expect(find.text('Приеду сегодня'), findsOneWidget);
-    });
   });
 
   group('Анкета не одобрена', () {
@@ -263,8 +142,7 @@ void main() {
     testWidgets('шторка: вместо формы причина и путь в анкету; одобрили — '
         'форма на месте', (tester) async {
       final server = newMaster(approval: 'declined')
-        ..declineReason = 'Нет фото работ'
-        ..responsesLeft = 5;
+        ..declineReason = 'Нет фото работ';
       final app = await start(tester, server);
       await app.tap(respond);
       final sheet = find.byKey(const Key('bid_approval_notice'));
@@ -310,7 +188,7 @@ void main() {
 
     testWidgets('анкету сняли с показа, пока мастер писал: отказ объяснён, '
         'текст не потерян', (tester) async {
-      final server = newMaster(approval: 'approved')..responsesLeft = 5;
+      final server = newMaster(approval: 'approved');
       final app = await start(tester, server);
       await app.tap(respond);
       await app.enter('bid_message_field', 'Приеду сегодня');

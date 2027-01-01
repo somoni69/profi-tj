@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Profi TJ — админка",
-  description: "Мастера, заказы, жалобы и оплаты Profi TJ",
+  description: "Мастера, заказы, заявки и жалобы Profi TJ",
   robots: { index: false, follow: false },
   icons: {
     icon: [

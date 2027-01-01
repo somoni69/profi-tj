@@ -309,12 +309,6 @@ export const adminActions = {
   declineMaster(id: string, reason: string, name = "Мастер") {
     void mutate(`masters:${id}`, `/api/desk/masters/${id}/decline`, "POST", { reason }, `${name}: анкета скрыта от клиентов.`);
   },
-  payPurchase(id: string, terms: { amount_tjs?: string; period_days?: number } = {}) {
-    void mutate(`purchases:${id}`, `/api/desk/purchases/${id}/paid`, "POST", terms, "Оплата подтверждена, доступ открыт.");
-  },
-  rejectPurchase(id: string, reason: string) {
-    void mutate(`purchases:${id}`, `/api/desk/purchases/${id}/reject`, "POST", { reason }, "Заявка на оплату отклонена.");
-  },
   contactLead(id: string, name = "мастером") {
     void mutate(`leads:${id}`, `/api/desk/leads/${id}/contacted`, "POST", {}, `С ${name} связались.`);
   },

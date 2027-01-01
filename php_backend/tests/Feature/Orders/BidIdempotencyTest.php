@@ -52,7 +52,7 @@ it('replays a bid with the same Idempotency-Key and does not charge twice', func
 
     expect($second->json('data.id'))->toBe($first->json('data.id'))
         ->and(OrderBid::query()->count())->toBe(1)
-        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 
     Queue::assertPushed(SendPushJob::class, 1);
 });
@@ -71,7 +71,7 @@ it('rejects the same Idempotency-Key when the bid payload changes', function () 
 
     expect(OrderBid::query()->count())->toBe(1)
         ->and(OrderBid::query()->sole()->status)->toBe(BidStatus::Sent)
-        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 });
 
 it('rejects a malformed Idempotency-Key on a bid', function () {
@@ -118,7 +118,7 @@ it('replays contact open and rejects the same key for another bid', function () 
 
     expect($replay->json('data.id'))->toBe($opened->json('data.id'))
         ->and($replay->json('data.status'))->toBe('contacts_exchanged')
-        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 
     $this->actingAs($this->client, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/open-contact', ['bid_id' => $secondBid], $headers)
@@ -126,5 +126,5 @@ it('replays contact open and rejects the same key for another bid', function () 
         ->assertJsonValidationErrors(['Idempotency-Key']);
 
     expect(OrderBid::query()->find($secondBid)->status)->toBe(BidStatus::Sent)
-        ->and(CreatesMasters::responsesLeft($other))->toBe(9);
+        ->and(CreatesMasters::responsesLeft($other))->toBe(10);
 });

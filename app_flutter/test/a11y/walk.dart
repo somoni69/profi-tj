@@ -24,8 +24,6 @@ import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
 
 import '../helpers/harness.dart';
-import 'package:profi_tj/features/purchases/domain/purchases_repository.dart';
-import '../support/demo/demo_purchases_repository.dart';
 import '../support/demo/demo_chat_repository.dart';
 import '../support/demo/demo_orders_repository.dart';
 import '../support/demo/demo_store.dart';
@@ -144,7 +142,6 @@ class Walk {
     getIt.allowReassignment = true;
     getIt
       ..registerSingleton<OrdersRepository>(_orders)
-      ..registerSingleton<PurchasesRepository>(DemoPurchasesRepository(store))
       ..registerSingleton<ChatRepository>(_Chat(store))
       ..registerSingleton<ImagePickerService>(_Picker());
     final auth = getIt<AuthCubit>();
@@ -464,9 +461,6 @@ class Walk {
     await look('чаты, пусто');
     await open('/notifications');
     await look('уведомления');
-    store.paymentsEnabled = false;
-    await open('/chat-payment/spec-firdavs');
-    await look('оплата чата недоступна');
   }
 
   Future<void> _master() async {
@@ -483,14 +477,6 @@ class Walk {
     await tap('bid_submit_button');
     await look('отклик, ошибка');
     await type('bid_message_field', 'Приеду сегодня');
-    _orders.bidFailure = const PaymentRequiredFailure();
-    await tap('bid_submit_button');
-    await look('отклики закончились');
-    await tap('bid_plans_button');
-    await look('пакеты откликов');
-    // «Назад» возвращает к тому же отклику.
-    await back();
-    _orders.bidFailure = null;
     await tap('bid_submit_button');
     await look('отклик отправлен', whole: false);
     await waitSnackBar();
@@ -501,7 +487,7 @@ class Walk {
     await tab(1);
     await look('мои отклики');
     await tab(2);
-    await look('отклики мастера');
+    await look('чаты мастера');
     await tab(3);
     await look('профиль мастера');
     await tap('specialist_chats_tile');
@@ -534,9 +520,6 @@ class Walk {
           declineReason: reason,
         );
     approval(ApprovalStatus.pending);
-    store
-      ..responsesLeft = 0
-      ..paymentsEnabled = false;
     await tab(1);
     await tab(0);
     await look('лента нового мастера');
@@ -546,7 +529,7 @@ class Walk {
     await open('/order/order-102');
     await look('заказ, анкета на проверке');
     await tab(2);
-    await look('пакеты, оплата недоступна');
+    await look('чаты, пусто');
     await open('/profile/edit');
     await look('анкета на проверке, пустая');
     await tab(0);

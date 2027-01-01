@@ -62,8 +62,8 @@ it('accepts the same idempotency key on different operations', function () {
     expect($bid->refresh()->status)->toBe(BidStatus::ContactsExchanged)
         // Обе операции записаны, каждая своей строкой.
         ->and(IdempotencyRecord::query()->count())->toBe(2)
-        // Списано: лид за отклик (5.00) + открытие контакта (10.00).
-        ->and(CreatesMasters::responsesLeft($this->master))->toBe(9);
+        // Бесплатно: отклики не списываются.
+        ->and(CreatesMasters::responsesLeft($this->master))->toBe(10);
 });
 
 it('stores a separate idempotency record per operation', function () {

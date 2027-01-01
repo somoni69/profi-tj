@@ -22,8 +22,6 @@ import '../../features/orders/presentation/pages/order_details_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/report_page.dart';
 import '../../features/profile/presentation/pages/settings_page.dart';
-import '../../features/purchases/presentation/pages/chat_payment_page.dart';
-import '../../features/purchases/presentation/pages/responses_page.dart';
 import '../../features/specialist/presentation/pages/profile_edit_page.dart';
 import '../../features/specialist/presentation/pages/specialist_page.dart';
 import '../../features/specialist/presentation/pages/specialists_page.dart';
@@ -87,9 +85,7 @@ bool _isProtected(String path) {
   return path.startsWith('/order/') ||
       path.startsWith('/chat/') ||
       path == '/verification' ||
-      path.startsWith('/chat-payment/') ||
       path == '/notifications' ||
-      path == '/responses' ||
       path == '/profile/edit';
 }
 
@@ -179,14 +175,7 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
             routes: [
               GoRoute(
                 path: '/home/third',
-                builder: (_, _) => BlocBuilder<AuthCubit, AuthState>(
-                  bloc: authCubit,
-                  builder: (context, auth) => _RoleContentSwitcher(
-                    child: auth.role == UserRole.specialist
-                        ? const ResponsesPage(key: ValueKey('responses'))
-                        : const ChatsPage(key: ValueKey('chats')),
-                  ),
-                ),
+                builder: (_, _) => const ChatsPage(key: ValueKey('chats')),
               ),
             ],
           ),
@@ -235,18 +224,6 @@ GoRouter buildRouter(AuthCubit authCubit, SettingsCubit settingsCubit) {
           VerificationPage(
             firstStep: state.uri.queryParameters['first'] == '1',
           ),
-        ),
-      ),
-      // Пакеты поверх отклика: вкладка увела бы с заказа.
-      GoRoute(
-        path: '/responses',
-        builder: (_, state) => _private(state, const ResponsesPage()),
-      ),
-      GoRoute(
-        path: '/chat-payment/:id',
-        builder: (_, state) => _private(
-          state,
-          ChatPaymentPage(specialistId: state.pathParameters['id']!),
         ),
       ),
       GoRoute(
@@ -309,9 +286,7 @@ class HomeShell extends StatelessWidget {
             key: const Key('bottom_nav'),
             selectedIndex: navigationShell.currentIndex,
             onTabSelected: (index) {
-              unreadCounters()?.tabOpened(
-                chatList: index == 2 && !isSpecialist,
-              );
+              unreadCounters()?.tabOpened(chatList: index == 2);
               navigationShell.goBranch(
                 index,
                 initialLocation: index == navigationShell.currentIndex,
@@ -336,25 +311,15 @@ class HomeShell extends StatelessWidget {
                 title: isSpecialist ? l10n.tabMyBids : l10n.tabMyOrders,
               ),
               LiquidTabItem(
-                icon: isSpecialist
-                    ? Icons.local_activity_outlined
-                    : Icons.chat_bubble_outline,
-                activeIcon: isSpecialist
-                    ? Icons.local_activity
-                    : Icons.chat_bubble,
-                title: isSpecialist ? l10n.tabResponses : l10n.tabChats,
-                unreadLabel: !isSpecialist && unreadChats
-                    ? l10n.chatsUnread
-                    : null,
+                icon: Icons.chat_bubble_outline,
+                activeIcon: Icons.chat_bubble,
+                title: l10n.tabChats,
+                unreadLabel: unreadChats ? l10n.chatsUnread : null,
               ),
               LiquidTabItem(
                 icon: Icons.person_outline,
                 activeIcon: Icons.person,
                 title: l10n.tabProfile,
-                // У мастера вход в чаты в профиле.
-                unreadLabel: isSpecialist && unreadChats
-                    ? l10n.chatsUnread
-                    : null,
               ),
             ],
           ),

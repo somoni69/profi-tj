@@ -21,16 +21,11 @@ export function newMastersCount(data: AdminData): string | number {
   return freshCount(data.masters ?? [], data.totals?.masters, "pending");
 }
 
-export function newPurchasesCount(data: AdminData): string | number {
-  return freshCount(data.purchases ?? [], data.totals?.purchases, "pending");
-}
-
 export function queueCounts(data: AdminData, stats: DeskStats): Partial<Record<string, string | number>> {
   return {
     "/requests": newRequestsCount(data),
     "/reports": stats.openReports,
     "/leads": newLeadsCount(data),
     "/masters": newMastersCount(data),
-    "/purchases": newPurchasesCount(data),
   };
 }

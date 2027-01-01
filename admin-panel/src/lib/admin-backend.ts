@@ -13,7 +13,6 @@ const POST_ACTIONS: Record<string, readonly string[]> = {
   verifications: ["approve", "reject"],
   reports: ["resolve", "dismiss", "hide-review"],
   masters: ["approve", "decline"],
-  purchases: ["paid", "reject"],
   leads: ["contacted"],
   requests: ["contacted"],
 };

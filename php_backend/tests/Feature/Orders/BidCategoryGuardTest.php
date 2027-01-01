@@ -98,7 +98,7 @@ it('allows a bid when the order category matches the master service', function (
         ->postJson('/api/v1/orders/'.$order->id.'/bids', ['message' => 'Готов помочь'])
         ->assertCreated();
 
-    expect($this->ledger->spent)->toHaveCount(1)
+    expect($this->ledger->spent)->toBe([])
         ->and(OrderBid::query()->count())->toBe(1);
 });
 

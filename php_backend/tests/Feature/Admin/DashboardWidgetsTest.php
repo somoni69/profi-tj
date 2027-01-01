@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Filament\Widgets\StatsOverview;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Purchase;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Reviews\Models\Report;
 use Filament\Facades\Filament;
@@ -12,7 +11,7 @@ use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 /*
-| Дашборд: счётчики заказов, пополнений и жалоб.
+| Дашборд: счётчики заказов и жалоб (оплаты временно отключены).
 */
 
 beforeEach(function () {
@@ -22,12 +21,6 @@ beforeEach(function () {
     Order::factory()->count(2)->create(['status' => 'published']);
     Order::factory()->create(['status' => 'published', 'created_at' => now()->subDay()]);
     Order::factory()->create(['status' => 'cancelled']);
-
-    // Оплачено сегодня 50 + 70 = 120; вчера 999 и pending 100 не считаются.
-    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '50.00', 'decided_at' => now()]);
-    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '70.00', 'decided_at' => now()]);
-    Purchase::factory()->create(['status' => 'paid', 'amount_tjs' => '999.00', 'decided_at' => now()->subDay()]);
-    Purchase::factory()->create(['status' => 'pending', 'amount_tjs' => '100.00']);
 
     // 4 открытые жалобы + 1 закрытая.
     Report::factory()->count(4)->create();
@@ -44,17 +37,16 @@ it('computes dashboard stats correctly', function () {
         return $this->getStats();
     })->call($widget);
 
-    expect($stats)->toHaveCount(3)
+    expect($stats)->toHaveCount(2)
         ->and($stats[0]->getValue())->toBe('3')   // заказы за сегодня
-        ->and($stats[1]->getValue())->toBe('120.00 TJS') // пополнения за сегодня
-        ->and($stats[2]->getValue())->toBe('4');  // открытые жалобы
+        ->and($stats[1]->getValue())->toBe('4');  // открытые жалобы
 });
 
 it('renders the stats widget on the dashboard', function () {
     Livewire::test(StatsOverview::class)
         ->assertOk()
         ->assertSee('Заказы за сегодня')
-        ->assertSee('120.00 TJS')
+        ->assertDontSee('Оплачено за сегодня')
         ->assertSee('Открытые жалобы');
 
     $this->get('/admin')->assertOk();

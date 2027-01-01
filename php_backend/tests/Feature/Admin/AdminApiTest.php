@@ -108,8 +108,10 @@ it('returns totals for every desk collection beyond the limit', function (): voi
     $desk = $this->getJson('/api/v1/admin/desk')->assertOk();
 
     expect($desk->json('data.totals'))->toHaveKeys([
-        'users', 'categories', 'orders', 'verifications', 'reports', 'leads', 'requests', 'masters', 'purchases',
+        'users', 'categories', 'orders', 'verifications', 'reports', 'leads', 'requests', 'masters',
     ])
+        ->and($desk->json('data.totals'))->not->toHaveKey('purchases')
+        ->and($desk->json('data.stats'))->not->toHaveKey('paidToday')
         ->and($desk->json('data.totals.users'))->toBe($before + 51)
         ->and(count($desk->json('data.users')))->toBe(50);
 });

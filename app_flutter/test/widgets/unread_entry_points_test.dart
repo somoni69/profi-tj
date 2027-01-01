@@ -215,8 +215,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(bell, findsOneWidget);
       expect(dotIn(bar), findsOneWidget);
-      expect(label(2), 'Отклики');
-      expect(label(3), 'Профиль, есть новые сообщения');
+      expect(label(2), 'Чаты, есть новые сообщения');
+      expect(label(3), 'Профиль');
 
       await tester.tap(find.byKey(const Key('nav_tab_3')));
       await tester.pumpAndSettle();
@@ -230,7 +230,7 @@ void main() {
 
       getIt<UnreadCubit>().chatMessageArrived('chat-new');
       await tester.pumpAndSettle();
-      expect(label(3), 'Профиль, есть новые сообщения');
+      expect(label(2), 'Чаты, есть новые сообщения');
       await auth.switchRole(UserRole.client);
       await tester.pumpAndSettle();
       expect(label(2), 'Чаты, есть новые сообщения');

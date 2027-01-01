@@ -57,17 +57,13 @@ it('hides a declined master and queues the profile again after an edit', functio
         ->assertJsonPath('data.approval_status', 'pending');
 });
 
-it('confirms purchases for admins only', function (): void {
+it('disables admin purchase routes while service is free', function (): void {
     $purchase = Purchase::factory()->create(['user_id' => CreatesMasters::make()->user_id]);
 
-    Sanctum::actingAs(User::factory()->create(['role' => 'moderator']), ['panel']);
-    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/paid")->assertForbidden();
-
     Sanctum::actingAs(User::factory()->admin()->create(), ['panel']);
-    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/paid")->assertOk();
-    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/paid")->assertStatus(422);
-
-    expect(CreatesMasters::responsesLeft($purchase->user_id))->toBe(10);
+    $this->getJson('/api/v1/admin/purchases')->assertNotFound();
+    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/paid")->assertNotFound();
+    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/reject", ['reason' => 'Бесплатно'])->assertNotFound();
 });
 
 it('hides a reported review and removes it from the rating', function (): void {

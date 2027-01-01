@@ -4,7 +4,6 @@ import 'package:profi_tj/features/chat/domain/entities.dart';
 import 'package:profi_tj/features/orders/domain/entities.dart';
 import 'package:profi_tj/features/specialist/domain/entities.dart';
 import 'package:profi_tj/features/verification/domain/entities.dart';
-import 'package:profi_tj/features/purchases/domain/entities.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'demo_data.dart';
 
@@ -31,11 +30,6 @@ class DemoStore {
             b,
       ];
 
-  int responsesLeft = 10;
-
-  /// Реквизиты заданы: без них `POST /purchases` отвечает 503.
-  bool paymentsEnabled = true;
-  List<Purchase> purchases = [];
   SocialLinks socials = const SocialLinks();
   SpecialistProfile? mySpecialistProfile;
   final List<Map<String, String>> reports = [];
@@ -165,7 +159,7 @@ class DemoStore {
     return order;
   }
 
-  /// Один отклик из пакета, без откликов — 402.
+  /// Бесплатный отклик (оплата временно отключена).
   Bid createBid(String orderId, {double? proposedPrice, required String message}) {
     final user = currentUser;
     if (user == null) throw const UnauthorizedFailure();
@@ -173,8 +167,6 @@ class DemoStore {
     if (bids.any((b) => b.orderId == orderId && b.specialist?.id == user.id)) {
       throw const ValidationFailure(message: 'duplicate bid');
     }
-    if (responsesLeft < 1) throw const PaymentRequiredFailure();
-    responsesLeft--;
     final bid = Bid(
       id: _nextId('bid'),
       orderId: orderId,

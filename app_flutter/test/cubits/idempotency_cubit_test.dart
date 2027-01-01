@@ -1,6 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../support/demo/demo_purchases_repository.dart';
-import '../support/demo/demo_store.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/errors/failures.dart';
 import 'package:profi_tj/core/network/paged.dart';
@@ -149,11 +147,8 @@ final _order = Order(
   createdAt: DateTime(2026, 1, 1),
 );
 
-/// Отклик отправляется только с известным остатком.
 Future<BidCubit> _bidCubit(OrdersRepository repo) async {
-  final cubit = BidCubit(repo, DemoPurchasesRepository(DemoStore()), _order);
-  await cubit.loadResponses();
-  return cubit;
+  return BidCubit(repo, _order);
 }
 
 void main() {

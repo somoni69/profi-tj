@@ -278,14 +278,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('bid_cost_notice')), findsOneWidget);
-      expect(
-        find.text('Спишется 1 отклик из пакета. Он не возвращается.'),
-        findsOneWidget,
-      );
-      expect(find.text('Осталось откликов: 10'), findsOneWidget);
       expect(find.byKey(const Key('bid_price_field')), findsOneWidget);
       expect(find.byKey(const Key('bid_message_field')), findsOneWidget);
+      expect(find.byKey(const Key('bid_cost_notice')), findsNothing);
     });
   });
 }

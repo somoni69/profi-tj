@@ -5,13 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\OrderStatus;
-use App\Enums\PurchaseKind;
-use App\Enums\PurchaseStatus;
 use App\Enums\ReportStatus;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Purchase;
-use App\Modules\Billing\Services\PurchaseService;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
@@ -59,8 +55,7 @@ class AdminDeskController
         $admin = $request->user()->isAdmin();
         [$todayStart, $todayEnd] = AdminTime::today();
 
-        // Модератору админ-коллекции не отдаём — их totals не светим (0),
-        // как paidToday в stats ниже.
+        // Модератору админ-коллекции не отдаём — их totals не светим (0).
         $this->totals = [
             'users' => 0,
             'categories' => 0,
@@ -70,7 +65,6 @@ class AdminDeskController
             'leads' => 0,
             'requests' => 0,
             'masters' => 0,
-            'purchases' => 0,
         ];
 
         return response()->json([
@@ -81,13 +75,6 @@ class AdminDeskController
                         ->where('created_at', '>=', $todayStart)
                         ->where('created_at', '<', $todayEnd)
                         ->count(),
-                    'paidToday' => $admin
-                        ? number_format((float) Purchase::query()
-                            ->where('status', PurchaseStatus::Paid)
-                            ->where('decided_at', '>=', $todayStart)
-                            ->where('decided_at', '<', $todayEnd)
-                            ->sum('amount_tjs'), 2, '.', '')
-                        : '0.00',
                     'openReports' => Report::query()->where('status', ReportStatus::Pending)->count(),
                 ],
                 'users' => $admin ? $this->users() : [],
@@ -98,7 +85,6 @@ class AdminDeskController
                 'leads' => $admin ? $this->leads() : [],
                 'requests' => $admin ? $this->clientRequests() : [],
                 'masters' => $this->masters($admin),
-                'purchases' => $admin ? $this->purchases() : [],
                 'totals' => $this->totals,
             ],
         ]);
@@ -332,28 +318,6 @@ class AdminDeskController
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    public static function purchaseRow(Purchase $row): array
-    {
-        return [
-            'id' => $row->id,
-            'userName' => $row->user?->name ?? 'Удалённый аккаунт',
-            'phone' => $row->user?->phone ?? '',
-            'kind' => $row->kind->value,
-            'planCode' => $row->plan_code,
-            'specialistName' => $row->specialist?->name,
-            'amount' => $row->amount_tjs,
-            'responses' => $row->responses,
-            'periodDays' => $row->period_days,
-            'comment' => $row->comment ?? '',
-            'status' => $row->status->value,
-            'reason' => $row->reject_reason,
-            'createdOn' => AdminTime::date($row->created_at) ?? '',
-        ];
-    }
-
-    /**
      * Ждущие решения — первыми: иначе старая заявка выпадает за limit деска.
      * Порядок общий с поиском: его вторая страница продолжает деск.
      *
@@ -479,42 +443,6 @@ class AdminDeskController
         }
 
         $this->actions->record($this->actor($request), 'master.decline', 'user', $user->id, ['reason' => $data['reason']]);
-
-        return response()->json(['data' => ['ok' => true]]);
-    }
-
-    /**
-     * Перевод пришёл. Цена и срок нужны только для тарифа компании.
-     */
-    public function payPurchase(Request $request, Purchase $purchase, PurchaseService $purchases): JsonResponse
-    {
-        $company = $purchase->kind === PurchaseKind::Company;
-        $data = $request->validate([
-            'amount_tjs' => [$company ? 'required' : 'prohibited', 'numeric', 'decimal:0,2', 'min:1', 'max:1000000'],
-            'period_days' => [$company ? 'required' : 'prohibited', 'integer', 'min:1', 'max:3660'],
-        ]);
-
-        $paid = $purchases->markPaid(
-            $purchase,
-            $request->user(),
-            isset($data['amount_tjs']) ? number_format((float) $data['amount_tjs'], 2, '.', '') : null,
-            isset($data['period_days']) ? (int) $data['period_days'] : null,
-        );
-
-        $this->actions->record($this->actor($request), 'purchase.paid', 'purchase', $paid->id, [
-            'kind' => $paid->kind->value,
-            'amount' => (string) $paid->amount_tjs,
-        ]);
-
-        return response()->json(['data' => ['ok' => true]]);
-    }
-
-    public function rejectPurchase(Request $request, Purchase $purchase, PurchaseService $purchases): JsonResponse
-    {
-        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
-        $purchases->reject($purchase, $request->user(), $data['reason']);
-
-        $this->actions->record($this->actor($request), 'purchase.reject', 'purchase', $purchase->id, ['reason' => $data['reason']]);
 
         return response()->json(['data' => ['ok' => true]]);
     }
@@ -734,19 +662,5 @@ class AdminDeskController
         $this->totals['masters'] = (clone $query)->count();
 
         return self::masterRows($query->limit(50)->get(), $admin);
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function purchases(): array
-    {
-        $query = self::waitingFirst(Purchase::query()->with(['user', 'specialist']), 'pending');
-
-        $this->totals['purchases'] = (clone $query)->count();
-
-        return $query->limit(50)->get()
-            ->map(fn (Purchase $row): array => self::purchaseRow($row))
-            ->all();
     }
 }

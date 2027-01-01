@@ -8,7 +8,6 @@ use App\Enums\BidStatus;
 use App\Enums\OrderStatus;
 use App\Enums\UserStatus;
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Contracts\ResponseLedgerInterface;
 use App\Modules\Catalog\Contracts\CatalogReader;
 use App\Modules\Chat\Contracts\ChatServiceInterface;
 use App\Modules\Chat\DTOs\BidChat;
@@ -28,16 +27,14 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Бизнес-ядро заказов: публикация, платные отклики, выбор мастера,
+ * Бизнес-ядро заказов: публикация, отклики (временно бесплатные), выбор мастера,
  * открытие контактов, завершение и отмена со статусными переходами.
  *
- * Отклик списывается через ResponseLedgerInterface (модуль Billing);
- * чат — через ChatServiceInterface; уведомления — лента и SendPushJob (notify).
+ * Чат — через ChatServiceInterface; уведомления — лента и SendPushJob (notify).
  */
 class OrderService
 {
     public function __construct(
-        private readonly ResponseLedgerInterface $responses,
         private readonly ChatServiceInterface $chat,
         private readonly GeoMatching $geo,
         private readonly CatalogReader $catalog,
@@ -153,7 +150,7 @@ class OrderService
     }
 
     /**
-     * Отклик мастера: списывает один отклик из пакета, открывает чат, пуш клиенту.
+     * Отклик мастера (бесплатно): создаёт отклик, открывает чат, пуш клиенту.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -167,7 +164,7 @@ class OrderService
     }
 
     /**
-     * Списание и строка отклика. Чат и пуш — снаружи, после коммита.
+     * Строка отклика. Чат и пуш — снаружи, после коммита.
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -187,9 +184,6 @@ class OrderService
             if (! $this->catalog->acceptsOrders($locked->category_id)) {
                 throw ValidationException::withMessages(['category_id' => 'Категория заказа недоступна.']);
             }
-
-            // Откликов нет → NoResponsesLeftException (402), транзакция откатится.
-            $this->responses->spendForOrder($specialist->id, $locked->id);
 
             $bid = OrderBid::query()->create([
                 'order_id' => $locked->id,

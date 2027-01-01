@@ -104,7 +104,7 @@ it('runs the full flow from a bid to a review', function (): void {
 
     $bid = OrderBid::query()->where('order_id', $order->id)->firstOrFail();
 
-    expect(CreatesMasters::responsesLeft($specialist))->toBe(9)
+    expect(CreatesMasters::responsesLeft($specialist))->toBe(10)
         ->and(Chat::query()->where('order_id', $order->id)->where('specialist_id', $specialist->id)->exists())->toBeTrue()
         ->and($order->fresh()->bids_count)->toBe(1);
 
@@ -121,19 +121,19 @@ it('runs the full flow from a bid to a review', function (): void {
 
     expect($order->fresh()->status)->toBe(OrderStatus::Completed)
         ->and(SpecialistProfile::query()->findOrFail($specialist->id)->rating_avg)->toBe('5.00')
-        ->and(CreatesMasters::responsesLeft($specialist))->toBe(9);
+        ->and(CreatesMasters::responsesLeft($specialist))->toBe(10);
 });
 
-it('returns 402 and creates nothing when no responses are left', function (): void {
+it('lets a master bid for free even with zero responses left', function (): void {
     $client = User::factory()->create();
     $specialist = makeSpecialist(0);
     $order = publishOrder($client);
 
     test()->actingAs($specialist, 'sanctum')
         ->postJson("/api/v1/orders/{$order->id}/bids", ['message' => 'Готов'])
-        ->assertStatus(402);
+        ->assertCreated();
 
-    expect(OrderBid::query()->where('order_id', $order->id)->count())->toBe(0)
+    expect(OrderBid::query()->where('order_id', $order->id)->count())->toBe(1)
         ->and(ResponseEntry::query()->where('user_id', $specialist->id)->count())->toBe(0);
 });
 

@@ -22,8 +22,6 @@ import 'package:profi_tj/features/specialist/data/repositories/remote_specialist
 import 'package:profi_tj/features/specialist/domain/specialist_repository.dart';
 import 'package:profi_tj/features/verification/data/repositories/remote_verification_repository.dart';
 import 'package:profi_tj/features/verification/domain/verification_repository.dart';
-import 'package:profi_tj/features/purchases/data/remote_purchases_repository.dart';
-import 'package:profi_tj/features/purchases/domain/purchases_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fake_http.dart';
@@ -151,26 +149,21 @@ class FakeServer {
       notifications.where((item) => item['read_at'] == null).length;
   String bio = 'Опыт десять лет';
 
-  /// Решение по анкете; до `approved` отклик — 403, а пакет не продаётся.
+  /// Решение по анкете; до `approved` отклик — 403.
   String approval = 'approved';
   String? declineReason;
 
-  /// Реквизиты заданы: иначе `POST /purchases` отвечает 503, кроме `company`.
-  bool paymentsEnabled = true;
-
   /// Одобренные мастера каталога: город и карточка.
   late List<Json> masters = [_card];
-  int responsesLeft = 20;
   int reports = 0;
   int reviews = 0;
 
-  /// Чат из анкеты оплачен: иначе `POST /chats` отвечает 402.
+  /// Чат из анкеты бесплатный (оплата временно отключена).
   bool chatPaid = true;
   int chatsOpened = 0;
 
   /// По заказу уже есть переписка, то есть и отклик.
   bool hasOrderChat = true;
-  final List<Map<String, dynamic>> purchases = [];
   int otpSent = 0;
   int logins = 0;
   final Map<String, dynamic> _replays = {};
@@ -471,10 +464,6 @@ class FakeServer {
         if (bids.any((bid) => bid['mine'] == true && bid['order_id'] == id)) {
           return invalid('bid', 'Вы уже откликнулись.');
         }
-        if (responsesLeft < 1) {
-          return (402, {'message': 'Отклики закончились.'});
-        }
-        responsesLeft--;
         bids.add({
           ...bids.first,
           'id': 'b-${bids.length + 1}',
@@ -523,54 +512,6 @@ class FakeServer {
         reviews++;
         order()['has_review'] = true;
         return (201, {'data': _review('r-9')});
-      case 'GET /plans':
-        return (200, {
-          'data': {
-            'chat_price_tjs': '5.00',
-            'payments_enabled': paymentsEnabled,
-            'plans': [
-              {
-                'code': 'usto',
-                'name_ru': 'Усто',
-                'name_tg': 'Усто',
-                'responses': 10,
-                'price_tjs': '100.00',
-              },
-            ],
-          },
-        });
-      case 'GET /purchases':
-        return (200, {
-          'data': {
-            'responses_left': responsesLeft,
-            'company_until': null,
-            'payment_details': paymentsEnabled ? 'Карта 1234' : null,
-            'purchases': purchases,
-          },
-        });
-      case 'POST /purchases':
-        if (!paymentsEnabled && data['kind'] != 'company') {
-          return (503, {
-            'message': 'Оплата пока не настроена. Попробуйте позже.',
-          });
-        }
-        if (data['kind'] == 'responses' && approval != 'approved') {
-          return invalid(
-            'plan_code',
-            'Пакет можно купить после одобрения анкеты.',
-          );
-        }
-        final purchase = <String, dynamic>{
-          'id': 'purchase-${purchases.length + 1}',
-          'kind': data['kind'],
-          'plan_code': data['plan_code'],
-          'specialist_id': data['specialist_id'],
-          'amount_tjs': data['kind'] == 'chat' ? '5.00' : '100.00',
-          'status': 'pending',
-        };
-        // Как на сервере: повтор неразобранной заявки возвращает прежнюю.
-        if (purchases.isEmpty) purchases.add(purchase);
-        return (201, {'data': purchases.first});
       case 'GET /chats':
         return (200, _page([
           if (hasOrderChat) {
@@ -729,7 +670,6 @@ void registerRemoteRepositories(GetIt getIt, FakeServer server) {
     ..registerSingleton<OrdersRepository>(
       RemoteOrdersRepository(api, cache),
     )
-    ..registerSingleton<PurchasesRepository>(RemotePurchasesRepository(api))
     ..registerSingleton<ChatRepository>(RemoteChatRepository(api))
     ..registerSingleton<VerificationRepository>(
       RemoteVerificationRepository(api),

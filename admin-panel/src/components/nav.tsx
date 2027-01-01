@@ -36,12 +36,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    title: "Деньги",
-    items: [
-      { href: "/purchases", label: "Оплаты", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" },
-    ],
-  },
-  {
     title: "Контроль",
     items: [{ href: "/journal", label: "Журнал действий", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2" }],
   },

@@ -38,9 +38,6 @@ Route::prefix('admin')->group(function (): void {
             Route::get('verifications', [AdminSearchController::class, 'verifications']);
             Route::get('leads', [AdminSearchController::class, 'leads']);
             Route::get('requests', [AdminSearchController::class, 'requests']);
-            Route::get('purchases', [AdminSearchController::class, 'purchases']);
-            Route::post('purchases/{purchase}/paid', [AdminDeskController::class, 'payPurchase'])->whereUuid('purchase');
-            Route::post('purchases/{purchase}/reject', [AdminDeskController::class, 'rejectPurchase'])->whereUuid('purchase');
             Route::post('reports/{report}/hide-review', [AdminDeskController::class, 'hideReview'])->whereUuid('report');
 
             // whereUuid: не-UUID в параметре → 404 до похода в БД. На PostgreSQL

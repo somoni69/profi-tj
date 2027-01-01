@@ -101,7 +101,7 @@ class UnreadCubit extends Cubit<UnreadState> {
     _chatsAt = null;
     emit(const UnreadState());
     _loadCount();
-    if (!chatTabBuilt || auth.role != UserRole.client) _loadChats();
+    if (!chatTabBuilt) _loadChats();
   }
 
   /// Возврат в приложение.

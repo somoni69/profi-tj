@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Modules\Auth\Models\User;
-use App\Modules\Billing\Models\Purchase;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Orders\Models\ClientRequest;
@@ -203,26 +202,6 @@ class AdminSearchController
         $page = $query->paginate(self::PER_PAGE);
 
         return $this->respondRows($page, AdminDeskController::masterRows($page->getCollection(), $admin));
-    }
-
-    /**
-     * GET /api/v1/admin/purchases — только admin.
-     */
-    public function purchases(Request $request): JsonResponse
-    {
-        $query = Purchase::query()->with(['user', 'specialist']);
-        $term = $this->term($request);
-
-        if ($term !== null) {
-            $query->where(fn (Builder $match) => $match
-                ->whereLike('comment', $this->like($term), caseSensitive: false)
-                ->orWhereHas('user', fn (Builder $user) => $this->matchPerson($user, $term)));
-        }
-
-        return $this->respond(
-            AdminDeskController::waitingFirst($query, 'pending')->paginate(self::PER_PAGE),
-            fn (Purchase $row): array => AdminDeskController::purchaseRow($row),
-        );
     }
 
     /**

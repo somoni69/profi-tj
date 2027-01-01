@@ -5,7 +5,6 @@ import type {
   LeadStatus,
   MasterStatus,
   OrderStatus,
-  PurchaseStatus,
   ReportStatus,
   UserRole,
   UserStatus,
@@ -50,12 +49,6 @@ export const masterStatusLabel: Record<MasterStatus, string> = {
   pending: "Ждёт проверки",
   approved: "Одобрен",
   declined: "Отклонён",
-};
-
-export const purchaseStatusLabel: Record<PurchaseStatus, string> = {
-  pending: "Ждёт оплаты",
-  paid: "Оплачено",
-  rejected: "Отклонено",
 };
 
 export const planLabel: Record<string, string> = {

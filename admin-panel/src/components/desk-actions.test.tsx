@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,6 @@ import { CategoriesView } from "./categories-view";
 import { LeadsView } from "./leads-view";
 import { MastersView } from "./masters-view";
 import { OrdersView } from "./orders-view";
-import { PurchasesView } from "./purchases-view";
 import { ReportsView } from "./reports-view";
 import { RequestsView } from "./requests-view";
 import { UsersView } from "./users-view";
@@ -21,7 +20,6 @@ const rows = {
   verifications: [{ id: "v1", userName: "Фаррух", phone: PHONE, instagram: "farrukh.usto", telegram: "farrukh_usto", status: "approved", submittedOn: "2026-12-28", reason: null }],
   reports: [{ id: "p1", target: "Мастер Образцов", reason: "fraud", status: "pending", comment: "Просит предоплату", createdOn: "2026-12-28" }],
   masters: [{ id: "m1", name: "Далер", phone: PHONE, city: "Душанбе", services: ["Сантехники"], experienceYears: 5, bio: "Чиню краны", status: "pending", reason: null, createdOn: "2026-12-28" }],
-  purchases: [{ id: "b1", userName: "Нигина", phone: PHONE, kind: "chat", planCode: null, specialistName: "Далер", amount: "5.00", responses: null, periodDays: null, comment: "", status: "pending", reason: null, createdOn: "2026-12-28" }],
   leads: [{ id: "l1", name: "Рустам", phone: PHONE, city: "dushanbe", category: "plumbing", status: "new", createdOn: "2026-12-28" }],
   requests: [{ id: "r1", phone: PHONE, description: "Течёт кран", city: "Душанбе", category: "Сантехника", status: "new", createdOn: "2026-12-28" }],
 };
@@ -46,7 +44,7 @@ beforeEach(async () => {
     return Response.json({
       data: {
         role,
-        stats: { ordersToday: 1, paidToday: "0.00", openReports: 1 },
+        stats: { ordersToday: 1, openReports: 1 },
         ...rows,
         totals: { reports: 120 },
       },
@@ -65,7 +63,6 @@ describe("действия, которые нельзя вернуть, спра
     ["решить жалобу", <ReportsView key="1" />, "Решить", "Мастер Образцов", "POST /api/desk/reports/p1/resolve {}"],
     ["отклонить жалобу", <ReportsView key="2" />, "Отклонить", "Мастер Образцов", "POST /api/desk/reports/p1/dismiss {}"],
     ["одобрить мастера", <MastersView key="8" />, "Одобрить", "Далер", "POST /api/desk/masters/m1/approve {}"],
-    ["подтвердить оплату", <PurchasesView key="9" />, "Оплачено", "Нигина", "POST /api/desk/purchases/b1/paid {}"],
     ["отметить заявку", <RequestsView key="3" />, "Связались", PHONE, "POST /api/desk/requests/r1/contacted {}"],
     ["отметить лид", <LeadsView key="4" />, "Связались", "Рустам", "POST /api/desk/leads/l1/contacted {}"],
     ["скрыть категорию", <CategoriesView key="5" />, "Скрыть", "Сантехника", 'PATCH /api/desk/categories/c1 {"active":false}'],
@@ -104,36 +101,6 @@ describe("жалоба на отзыв", () => {
   it("у скрытого отзыва и закрытой жалобы действий нет", async () => {
     await show({ status: "resolved", canHideReview: false });
     expect(screen.queryByRole("button", { name: /Решить|Отклонить|Скрыть отзыв/ })).not.toBeInTheDocument();
-  });
-});
-
-describe("оплата", () => {
-  it("второе нажатие, пока идёт первое, не подтверждает оплату дважды", async () => {
-    render(<PurchasesView />);
-    const button = screen.getByRole("button", { name: "Оплачено" });
-    act(() => {
-      button.click();
-      button.click();
-    });
-    await vi.waitFor(() => expect(button).toBeEnabled());
-    expect(calls).toEqual(["POST /api/desk/purchases/b1/paid {}"]);
-  });
-
-  it("тариф компании без цены не подтверждает и говорит почему", async () => {
-    const row = { ...rows.purchases[0], userName: "Стройка", kind: "company", amount: null };
-    search = () => Response.json({ data: [row], meta: { last_page: 1, total: 1 } });
-    render(<PurchasesView />);
-    await userEvent.type(screen.getByRole("searchbox"), "Стройка");
-    await screen.findByText("Стройка");
-
-    await userEvent.click(screen.getByRole("button", { name: "Оплачено" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Цена — от 1");
-    expect(confirm).not.toHaveBeenCalled();
-    expect(calls).toEqual([]);
-
-    await userEvent.type(screen.getByRole("textbox", { name: "Цена, сомони" }), "1500,50");
-    await userEvent.click(screen.getByRole("button", { name: "Оплачено" }));
-    expect(calls).toEqual(['POST /api/desk/purchases/b1/paid {"amount_tjs":"1500.50","period_days":30}']);
   });
 });
 

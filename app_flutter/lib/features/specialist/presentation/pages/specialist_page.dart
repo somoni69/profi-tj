@@ -79,10 +79,6 @@ class _SpecialistViewState extends State<_SpecialistView> {
           '/chat/$chatId?title=${Uri.encodeComponent(name)}',
         );
       }
-    } on PaymentRequiredFailure {
-      if (context.mounted) {
-        context.push('/chat-payment/${widget.specialistId}');
-      }
     } on Failure catch (failure) {
       if (context.mounted) {
         showAppSnackBar(context, failure.localized(l10n));

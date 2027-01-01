@@ -233,28 +233,6 @@ final _cases = <_Case>[
     once: (server) => server.chatsOpened >= 1,
   ),
   _Case(
-    'GET /plans',
-    tag: 'цена чата',
-    act: (app) => app.open('/chat-payment/spec-1'),
-    shown: [ru.chatPaymentAction(formatSomoni(5))],
-  ),
-  _Case(
-    'POST /purchases',
-    tag: 'оплата чата',
-    setup: (server) => server.chatPaid = false,
-    before: (app) async {
-      await app.open('/specialist/spec-1');
-      await app.scrollTo('write_message_button', 'specialist-content');
-      // 402 ведёт на оплату, а не показывает ошибку.
-      await app.tap('write_message_button');
-      expect(app.location, '/chat-payment/spec-1');
-    },
-    act: (app) => app.tap('chat_payment_button'),
-    shown: [ru.chatPaymentPending],
-    retry: (app) => app.tap('chat_payment_button'),
-    once: (server) => server.purchases.length == 1,
-  ),
-  _Case(
     'GET /specialist/profile',
     role: 'specialist',
     act: _openEdit,
@@ -353,12 +331,6 @@ final _cases = <_Case>[
     role: 'specialist',
     act: (app) => app.open('/home/second'),
     shown: ['Сделаю сегодня', ru.loginRequiredTitle],
-  ),
-  _Case(
-    'GET /purchases',
-    role: 'specialist',
-    act: (app) => app.open('/home/third'),
-    shown: [ru.responsesLeft(20), ru.loginRequiredTitle],
   ),
   _Case(
     'GET /chats',
@@ -491,7 +463,8 @@ final _cases = <_Case>[
     act: (app) => app.tap('bid_submit_button'),
     kept: (app) => _field(app, 'bid_message_field') == 'Приеду завтра',
     retry: (app) => app.tap('bid_submit_button'),
-    once: (server) => server.responsesLeft == 19,
+    once: (server) =>
+        server.bids.where((bid) => bid['mine'] == true).length == 1,
   ),
   _Case(
     'GET /chats/:id/messages',

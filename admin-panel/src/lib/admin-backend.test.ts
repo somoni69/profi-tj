@@ -25,8 +25,6 @@ describe("isAllowedDeskAction", () => {
       ["POST", ["reports", UUID, "hide-review"]],
       ["POST", ["masters", UUID, "approve"]],
       ["POST", ["masters", UUID, "decline"]],
-      ["POST", ["purchases", UUID, "paid"]],
-      ["POST", ["purchases", UUID, "reject"]],
       ["POST", ["leads", UUID, "contacted"]],
       ["POST", ["requests", UUID, "contacted"]],
       ["PATCH", ["categories", UUID]],
@@ -38,6 +36,7 @@ describe("isAllowedDeskAction", () => {
 
   it("отклоняет неизвестные ресурсы и действия", () => {
     expect(isAllowedDeskAction("POST", ["wallets", UUID, "credit"])).toBe(false);
+    expect(isAllowedDeskAction("POST", ["purchases", UUID, "paid"])).toBe(false);
     expect(isAllowedDeskAction("POST", ["users", UUID, "delete"])).toBe(false);
     expect(isAllowedDeskAction("POST", ["users", UUID, "make-admin"])).toBe(false);
     expect(isAllowedDeskAction("POST", ["categories", UUID, "delete"])).toBe(false);

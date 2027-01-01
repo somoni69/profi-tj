@@ -460,28 +460,6 @@ void main() {
       );
       expect(find.byType(SnackBar), findsNothing);
     });
-
-    testWidgets('«назад» с пакетов возвращает к отклику на заказ', (tester) async {
-      final router = await openSheet(
-        tester,
-        const PaymentRequiredFailure(),
-      );
-      await tester.enterText(
-        find.byKey(const Key('bid_message_field')),
-        'Приеду сегодня',
-      );
-      await tester.tap(find.byKey(const Key('bid_submit_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('bid_plans_button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('buy_plan_usto')), findsOneWidget);
-
-      expect(router.canPop(), isTrue);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('Приеду сегодня'), findsOneWidget);
-      expect(find.byKey(const ValueKey('order-content')), findsOneWidget);
-    });
   });
 
   for (final locale in ['ru', 'tg']) {

@@ -64,17 +64,10 @@ return [
     ],
 
     'billing' => [
-        // Один раз за чат с одним мастером, платит клиент.
-        'chat_price_tjs' => '5.00',
-        // Пакеты откликов для мастеров.
-        'plans' => [
-            ['code' => 'usto', 'name_ru' => 'Усто', 'name_tg' => 'Усто', 'responses' => 10, 'price_tjs' => '100.00'],
-            ['code' => 'usto_plus', 'name_ru' => 'Усто+', 'name_tg' => 'Усто+', 'responses' => 15, 'price_tjs' => '150.00'],
-            ['code' => 'usto_pro', 'name_ru' => 'Усто Про', 'name_tg' => 'Усто Про', 'responses' => 30, 'price_tjs' => '250.00'],
-        ],
-        // Куда переводить деньги: карта или номер кошелька и имя получателя.
-        // Пусто — заявки на оплату не принимаются.
-        'payment_details' => env('PAYMENT_DETAILS'),
+        // Временно всё бесплатно: ни отклики, ни чаты не требуют оплаты.
+        'chat_price_tjs' => '0.00',
+        'plans' => [],
+        'payment_details' => null,
     ],
 
     'orders' => [

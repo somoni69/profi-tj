@@ -18,8 +18,6 @@ import '../../features/orders/data/repositories/remote_orders_repository.dart';
 import '../../features/orders/domain/orders_repository.dart';
 import '../../features/profile/data/repositories/remote_reports_repository.dart';
 import '../../features/profile/domain/reports_repository.dart';
-import '../../features/purchases/data/remote_purchases_repository.dart';
-import '../../features/purchases/domain/purchases_repository.dart';
 import '../../features/specialist/data/repositories/remote_specialist_repository.dart';
 import '../../features/specialist/domain/specialist_repository.dart';
 import '../../features/verification/data/repositories/remote_verification_repository.dart';
@@ -108,9 +106,6 @@ Future<void> configureDependencies({
         },
       ),
       dispose: (s) => s.dispose(),
-    );
-    getIt.registerSingleton<PurchasesRepository>(
-      RemotePurchasesRepository(api),
     );
     getIt.registerSingleton<ChatRepository>(RemoteChatRepository(api));
     getIt.registerSingleton<VerificationRepository>(

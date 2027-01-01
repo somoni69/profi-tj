@@ -20,14 +20,13 @@ const EMPTY_DESK = {
   reports: [],
   leads: [],
   masters: [],
-  purchases: [],
 };
 
 function deskPayload(role: "admin" | "moderator" = "admin") {
   return {
     data: {
       role,
-      stats: { ordersToday: 3, paidToday: "15.00", openReports: 1 },
+      stats: { ordersToday: 3, openReports: 1 },
       ...EMPTY_DESK,
       users: [{ id: "u1", name: "Далер", phone: "+992900000001", city: "Душанбе", role: "client", status: "active", verified: false, panel: false, isAdmin: false }],
       orders: [{ id: "o1", title: "Ремонт", clientName: "Клиент", city: "Душанбе", category: "Сантехника", budget: null, status: "published" }],

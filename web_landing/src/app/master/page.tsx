@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import MasterLeadForm from "@/components/MasterLeadForm";
 import MasterPath from "@/components/MasterPath";
-import MasterPlans from "@/components/MasterPlans";
 import MasterScene from "@/components/MasterScene";
-import { getPaymentsEnabled } from "@/lib/api";
 import { getSiteUrl } from "@/lib/config";
 import { buildStaticMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildStaticMetadata({
   title: "Мастерам — заказы рядом с домом | Profi TJ",
   description:
-    "Предрегистрация мастеров в Profi TJ: сантехники, электрики, ремонт техники, клининг, репетиторы. 10 откликов на заказы за 100 сомони.",
+    "Предрегистрация мастеров в Profi TJ: сантехники, электрики, ремонт техники, клининг, репетиторы. Сейчас сервис бесплатный для мастеров и клиентов.",
   path: "/master",
   siteUrl: getSiteUrl(),
   ogTitle: "Вы мастер? Заказы найдут вас",
@@ -18,12 +16,7 @@ export const metadata: Metadata = buildStaticMetadata({
     "Анкета займёт минуту и ничего не стоит. Мы вам позвоним.",
 });
 
-// Приём оплаты включают на бэкенде: страница узнаёт об этом без редеплоя.
-export const revalidate = 3600;
-
-export default async function MasterPage() {
-  const paymentsEnabled = await getPaymentsEnabled();
-
+export default function MasterPage() {
   return (
     <>
       {/* Небо заходит под плавающую шапку, как на главной. */}
@@ -57,10 +50,15 @@ export default async function MasterPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
         <h2 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-6xl">
-          Сколько стоят отклики
+          Сейчас всё бесплатно
         </h2>
-        <div className="mt-8 sm:mt-10">
-          <MasterPlans paymentsEnabled={paymentsEnabled} />
+        <div className="mt-8 rounded-3xl bg-navy p-5 text-white sm:mt-10 sm:p-8">
+          <p className="text-lg leading-snug text-white/90 sm:text-xl">
+            Размещение анкеты, отклики на заказы, контакты клиентов и чаты сейчас бесплатные для мастеров, компаний и клиентов.
+          </p>
+          <p className="mt-3 leading-snug text-white/75">
+            Оплачивать ничего не нужно: оставьте анкету, и мы позвоним.
+          </p>
         </div>
       </section>
     </>

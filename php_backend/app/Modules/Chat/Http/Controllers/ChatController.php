@@ -9,14 +9,17 @@ use App\Modules\Chat\Http\Resources\ChatMessageResource;
 use App\Modules\Chat\Http\Resources\ChatResource;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Services\ChatService;
+use App\Modules\Specialist\Contracts\SpecialistDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 
 class ChatController
 {
     public function __construct(
         private readonly ChatService $chats,
+        private readonly SpecialistDirectory $specialists,
     ) {}
 
     /**
@@ -42,19 +45,25 @@ class ChatController
     }
 
     /**
-     * POST /chats — написать мастеру из анкеты. Первый раз — платно: 402,
-     * пока оператор не подтвердит оплату (POST /purchases, kind=chat).
+     * POST /chats — написать мастеру из анкеты (временно бесплатно).
      */
     public function open(Request $request): JsonResponse
     {
         $data = $request->validate(['specialist_id' => ['required', 'uuid']]);
-        $chat = $this->chats->findBetween($request->user()->id, $data['specialist_id']);
+        $userId = $request->user()->id;
+        $specialistId = (string) $data['specialist_id'];
+
+        if ($specialistId === $userId) {
+            throw ValidationException::withMessages([
+                'specialist_id' => 'Нельзя написать самому себе.',
+            ]);
+        }
+
+        $chat = $this->chats->findBetween($userId, $specialistId);
 
         if ($chat === null) {
-            return response()->json([
-                'message' => 'Чтобы написать мастеру, оплатите чат один раз.',
-                'errors' => ['chat' => ['Чат с этим мастером ещё не оплачен.']],
-            ], 402);
+            abort_unless($this->specialists->isPublished($specialistId), 404, 'Мастер не найден.');
+            $chat = $this->chats->openDirect($userId, $specialistId);
         }
 
         return response()->json(['data' => ['id' => $chat->id, 'order_id' => $chat->order_id]]);

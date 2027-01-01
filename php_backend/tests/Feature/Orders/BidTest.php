@@ -18,8 +18,8 @@ use Tests\Feature\Orders\Support\FakeResponseLedger;
 use Tests\Feature\Specialist\Support\CreatesMasters;
 
 /*
-| POST /orders/{id}/bids: списание отклика (фейк), чат (фейк),
-| push клиенту, 402 без откликов, 422 при повторе.
+| POST /orders/{id}/bids: бесплатный отклик, чат (фейк),
+| push клиенту, 422 при повторе.
 */
 
 beforeEach(function () {
@@ -46,7 +46,7 @@ beforeEach(function () {
     ]);
 });
 
-it('places a bid for one response, opens chat and pushes the client', function () {
+it('places a bid for free, opens chat and pushes the client', function () {
     $response = $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', [
             'proposed_price_tjs' => '150.00',
@@ -63,8 +63,8 @@ it('places a bid for one response, opens chat and pushes the client', function (
     expect($bid->specialist_id)->toBe($this->master->id)
         ->and($bid->status)->toBe(BidStatus::Sent);
 
-    // Списан один отклик этого мастера за этот заказ.
-    expect($this->ledger->spent)->toBe([[$this->master->id, $this->order->id]]);
+    // Временно бесплатно: отклик не списывается.
+    expect($this->ledger->spent)->toBe([]);
 
     // bids_count увеличен.
     expect($this->order->refresh()->bids_count)->toBe(1);
@@ -81,19 +81,19 @@ it('places a bid for one response, opens chat and pushes the client', function (
     });
 });
 
-it('returns 402 when no responses are left and creates nothing', function () {
+it('places a bid for free even when the ledger is empty', function () {
     $this->ledger->empty = true;
 
     $this->actingAs($this->master, 'sanctum')
         ->postJson('/api/v1/orders/'.$this->order->id.'/bids', ['message' => 'Готов помочь'])
-        ->assertStatus(402)
-        ->assertJsonPath('message', 'Отклики закончились. Купите пакет, чтобы откликнуться.');
+        ->assertCreated();
 
-    expect(OrderBid::query()->count())->toBe(0)
-        ->and($this->order->refresh()->bids_count)->toBe(0)
-        ->and($this->chat->openedFor)->toBe([]);
+    expect(OrderBid::query()->count())->toBe(1)
+        ->and($this->order->refresh()->bids_count)->toBe(1)
+        ->and($this->chat->openedFor)->toBe([$this->master->id])
+        ->and($this->ledger->spent)->toBe([]);
 
-    Queue::assertNotPushed(SendPushJob::class);
+    Queue::assertPushed(SendPushJob::class);
 });
 
 it('rejects duplicate bid with 422', function () {

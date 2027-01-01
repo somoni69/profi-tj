@@ -89,7 +89,7 @@ it('rejects every action on an order that was cancelled in the meantime', functi
         'bid' => $this->orders->createBid($newcomer, $stale, ['message' => 'Могу завтра']),
     });
 
-    expect(($this->leftOf)($bid))->toBe(9);
+    expect(($this->leftOf)($bid))->toBe(10);
     ($this->assertLedgerIsSound)();
 })->with(['choose', 'open-contact', 'cancel', 'bid']);
 
@@ -102,8 +102,8 @@ it('rejects completing an order that was cancelled in the meantime', function ()
     ($this->assertRejected)(fn () => $this->orders->complete($this->client, $stale));
 
     expect(SpecialistProfile::query()->findOrFail($bid->specialist_id)->completed_orders_count)->toBe(0)
-        // Отмена отклик не возвращает.
-        ->and(($this->leftOf)($bid))->toBe(9);
+        // Бесплатно: отклики не списываются.
+        ->and(($this->leftOf)($bid))->toBe(10);
     ($this->assertLedgerIsSound)();
 });
 
@@ -118,8 +118,8 @@ it('rejects a second choice made from a stale screen', function (bool $sameBid):
     );
 
     expect($this->order->fresh()->chosen_specialist_id)->toBe($first->specialist_id)
-        ->and(($this->leftOf)($first))->toBe(9)
-        ->and(($this->leftOf)($second))->toBe(9);
+        ->and(($this->leftOf)($first))->toBe(10)
+        ->and(($this->leftOf)($second))->toBe(10);
     ($this->assertLedgerIsSound)();
 })->with([true, false]);
 
@@ -156,6 +156,6 @@ it('charges thirty bids exactly once', function (): void {
     ($this->assertLedgerIsSound)();
 
     foreach ($bids as $bid) {
-        expect(($this->leftOf)($bid))->toBe(9);
+        expect(($this->leftOf)($bid))->toBe(10);
     }
 });

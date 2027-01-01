@@ -46,8 +46,8 @@ it('keeps contacts and choosing available after the category is disabled', funct
         ->assertOk()
         ->assertJsonPath('data.status', $status);
 
-    // Один отклик за заказ, контакт бесплатный.
-    expect(CreatesMasters::responsesLeft($master))->toBe(9);
+    // Бесплатно: отклики не списываются.
+    expect(CreatesMasters::responsesLeft($master))->toBe(10);
 })->with([
     ['choose', 'accepted'],
     ['open-contact', 'contacts_exchanged'],

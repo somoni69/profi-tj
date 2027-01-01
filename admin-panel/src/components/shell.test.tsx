@@ -50,8 +50,8 @@ describe("DeskShell: проверка сессии", () => {
 
 describe("DeskShell: свежесть данных", () => {
   const desk = {
-    role: "admin", stats: { ordersToday: 0, paidToday: "0.00", openReports: 0 },
-    users: [], categories: [], orders: [], verifications: [], reports: [], leads: [], masters: [], purchases: [],
+    role: "admin", stats: { ordersToday: 0, openReports: 0 },
+    users: [], categories: [], orders: [], verifications: [], reports: [], leads: [], masters: [],
   };
 
   /** Управляемый стол: код ответа меняется по ходу теста. */
