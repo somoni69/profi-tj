@@ -261,7 +261,7 @@ void main() {
   });
 
   group('Модалка отклика', () {
-    testWidgets('до отправки показывает списание одного отклика и остаток', (
+    testWidgets('до отправки нет уведомления о списании отклика', (
       tester,
     ) async {
       await setupDemoDependencies();

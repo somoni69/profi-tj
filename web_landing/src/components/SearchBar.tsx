@@ -15,6 +15,7 @@ export default function SearchBar() {
   const citySlug = useCity();
   const listboxId = useId();
   const inputId = useId();
+  const hintId = useId();
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -43,7 +44,14 @@ export default function SearchBar() {
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!showList) return;
+    if (!showList) {
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && suggestions.length > 0) {
+        event.preventDefault();
+        setOpen(true);
+        setActiveIndex(event.key === "ArrowDown" ? 0 : suggestions.length - 1);
+      }
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActiveIndex((index) => (index + 1) % suggestions.length);
@@ -82,6 +90,7 @@ export default function SearchBar() {
             aria-expanded={showList}
             aria-controls={listboxId}
             aria-autocomplete="list"
+            aria-describedby={hint ? hintId : undefined}
             aria-activedescendant={
               showList && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
             }
@@ -145,7 +154,7 @@ export default function SearchBar() {
         </Button>
       </form>
       {hint && (
-        <p role="status" className="mt-2 text-sm text-accent-text">
+        <p id={hintId} role="status" className="mt-2 text-sm text-accent-text">
           {hint}
         </p>
       )}

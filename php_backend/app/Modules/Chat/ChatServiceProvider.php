@@ -33,6 +33,11 @@ class ChatServiceProvider extends ServiceProvider
     {
         Event::listen(AccountDeleted::class, AnonymizeMessagesOnAccountDeleted::class);
 
+        // Лимит открытия прямых чатов: 10/мин на пользователя (IP для гостя).
+        RateLimiter::for('chat-open', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('profi.rate_limits.chat_open_per_minute', 10)
+        )->by($request->user()?->id ?: $request->ip()));
+
         // Лимит отправки сообщений: 20/мин на пользователя (IP для гостя).
         RateLimiter::for('chat-messages', fn (Request $request): Limit => Limit::perMinute(
             (int) config('profi.rate_limits.chat_messages_per_minute', 20)

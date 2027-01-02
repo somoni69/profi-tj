@@ -4,7 +4,6 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
-import '../../../auth/domain/entities.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../chat/domain/chat_repository.dart';
 import '../../../chat/domain/entities.dart';
@@ -87,8 +86,8 @@ class UnreadCubit extends Cubit<UnreadState> {
   /// сообщит в [chatsLoaded]: второй такой же запрос не нужен.
   bool chatListVisible = false;
 
-  /// Третью вкладку уже открывали, и она живёт дальше. У клиента это «Чаты»:
-  /// после входа она загрузит список сама, даже спрятанная.
+  /// Третью вкладку уже открывали, и она живёт дальше. Это «Чаты» для обеих
+  /// ролей: после входа вкладка загрузит список сама, даже спрятанная.
   bool chatTabBuilt = false;
 
   void _onAuth(AuthState auth) {

@@ -58,6 +58,11 @@ class OrdersServiceProvider extends ServiceProvider
             (int) config('profi.rate_limits.orders_per_minute', 10)
         )->by($request->user()?->id ?: $request->ip()));
 
+        // Лимит бесплатных откликов: 10/мин на пользователя (IP для гостя).
+        RateLimiter::for('order-bids', fn (Request $request): Limit => Limit::perMinute(
+            (int) config('profi.rate_limits.order_bids_per_minute', 10)
+        )->by($request->user()?->id ?: $request->ip()));
+
         Event::listen(OrderPublished::class, function (OrderPublished $event): void {
             // afterCommit: джоба встаёт в очередь только после коммита
             // внешней транзакции. Создание заказа с Idempotency-Key идёт

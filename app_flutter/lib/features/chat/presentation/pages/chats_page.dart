@@ -184,6 +184,17 @@ class _ChatsListState extends State<_ChatsList> with WidgetsBindingObserver {
         key: const ValueKey('chats-empty'),
         message: l10n.noChats,
         icon: Icons.chat_bubble_outline,
+        action: Column(
+          children: [
+            // Пустой экран не тянется вниз: без кнопки обновить его нечем.
+            TextButton(
+              key: const Key('chats_refresh'),
+              onPressed: () => context.read<ChatListCubit>().load(),
+              child: Text(l10n.refresh),
+            ),
+            SizedBox(height: LiquidGlassInsets.bottom(context)),
+          ],
+        ),
       );
     }
     return RefreshIndicator(

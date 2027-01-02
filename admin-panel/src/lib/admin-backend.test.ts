@@ -40,6 +40,9 @@ describe("isAllowedDeskAction", () => {
     expect(isAllowedDeskAction("POST", ["users", UUID, "delete"])).toBe(false);
     expect(isAllowedDeskAction("POST", ["users", UUID, "make-admin"])).toBe(false);
     expect(isAllowedDeskAction("POST", ["categories", UUID, "delete"])).toBe(false);
+    expect(isAllowedDeskAction("POST", ["constructor", UUID, "call"])).toBe(false);
+    expect(isAllowedDeskAction("POST", ["toString", UUID, "valueOf"])).toBe(false);
+    expect(isAllowedDeskAction("POST", ["__proto__", UUID, "pollute"])).toBe(false);
   });
 
   it("отклоняет не-UUID идентификатор", () => {

@@ -86,6 +86,9 @@ describe("страница услуги", () => {
     const section = within(screen.getByRole("region", { name: "Анкеты мастеров" }));
 
     expect(section.getByText("Далер")).toBeInTheDocument();
+    // Цена самой работы мастера остаётся на месте.
+    expect(section.getByText(/от 50 сомони/)).toBeInTheDocument();
+    expect(section.getByText("за работу")).toBeInTheDocument();
     // Без явной колонки длинное имя распирает сетку, и телефон листает страницу вбок.
     expect(section.getByText("Далер").closest("article")!.parentElement).toHaveClass("grid-cols-1");
     expect(section.queryByText(/пока нет\./)).not.toBeInTheDocument();
@@ -97,10 +100,17 @@ describe("страница услуги", () => {
 describe("страница мастера без оплаты", () => {
   it("прямо говорит, что всё бесплатно, без пакетов и способов оплаты", () => {
     render(<MasterPage />);
-    expect(screen.getByRole("heading", { name: "Сейчас всё бесплатно" })).toBeInTheDocument();
+    const freeSection = within(screen.getByRole("region", { name: "Сейчас всё бесплатно" }));
+    expect(freeSection.getByRole("heading", { name: "Сейчас всё бесплатно" })).toBeInTheDocument();
+    expect(freeSection.getByRole("heading", { name: "Анкета" })).toBeInTheDocument();
+    expect(freeSection.getByRole("heading", { name: "Отклики" })).toBeInTheDocument();
+    expect(freeSection.getByRole("heading", { name: "Контакты и чаты" })).toBeInTheDocument();
     expect(screen.queryByText(/переводом/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/100\s*сомони/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/пакет/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/тариф/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/кошел/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\b402\b/)).not.toBeInTheDocument();
   });
 });
 

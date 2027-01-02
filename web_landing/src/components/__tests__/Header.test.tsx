@@ -40,6 +40,7 @@ describe("Header: мобильное меню", () => {
     await user.click(screen.getByRole("button", { name: "Открыть меню" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("navigation", { name: "Мобильная навигация" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Открыть меню" }));
   });
 
   it("клик по ссылке закрывает меню", async () => {

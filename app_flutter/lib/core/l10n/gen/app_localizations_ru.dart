@@ -289,7 +289,7 @@ class AppL10nRu extends AppL10n {
 
   @override
   String get specialistOrderHint =>
-      'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.';
+      'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру напрямую — чат бесплатный.';
 
   @override
   String get chatOpensAfterBid =>
@@ -735,7 +735,8 @@ class AppL10nRu extends AppL10n {
   String get chatsTitle => 'Чаты';
 
   @override
-  String get noChats => 'Чатов пока нет. Чат появляется после отклика на заказ';
+  String get noChats =>
+      'Чатов пока нет. Переписка появляется после отклика или сообщения из анкеты';
 
   @override
   String get chatEmpty => 'Сообщений пока нет. Напишите первым.';
@@ -1231,8 +1232,7 @@ class AppL10nRu extends AppL10n {
       'Спишется 1 отклик из пакета. Он не возвращается.';
 
   @override
-  String get bidHintRejected =>
-      'Клиент выбрал другого мастера. Отклик не возвращается';
+  String get bidHintRejected => 'Клиент выбрал другого мастера.';
 
   @override
   String get bidHintRefunded => 'Оплата за отклик возвращена';

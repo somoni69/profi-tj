@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "./ui";
 
 /** Отказ с обязательной причиной: её увидит человек, которому отказали. */
@@ -19,6 +19,7 @@ export function ReasonAction({
 }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
 
   return (
@@ -26,6 +27,7 @@ export function ReasonAction({
       <label className="block w-full text-left text-xs text-muted md:max-w-xs">
         {label}
         <input
+          ref={inputRef}
           value={reason}
           maxLength={500}
           aria-invalid={missing || undefined}
@@ -44,6 +46,7 @@ export function ReasonAction({
           const trimmed = reason.trim();
           if (!trimmed) {
             setMissing(true);
+            inputRef.current?.focus();
             return;
           }
           if (window.confirm(question)) onSubmit(trimmed);

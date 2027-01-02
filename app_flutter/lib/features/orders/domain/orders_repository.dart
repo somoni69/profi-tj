@@ -25,11 +25,12 @@ abstract interface class OrdersRepository {
   Future<Page<Order>> feed({String? categoryId, String? cityId, String? districtId, int page = 1});
   Future<Order> byId(String orderId);
 
-  /// 402 → [PaymentRequiredFailure]; повторный отклик → ValidationFailure.
+  /// Повторный отклик → ValidationFailure. Во временном бесплатном режиме
+  /// отклики бесплатные.
   ///
   /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`):
   /// его генерирует вызывающий (кубит), чтобы повтор после обрыва связи
-  /// не списал цену отклика дважды.
+  /// не создал дубликат отклика.
   Future<Bid> createBid(
     String orderId, {
     double? proposedPrice,
@@ -50,8 +51,8 @@ abstract interface class OrdersRepository {
 
   Future<Order> choose(String orderId, String bidId);
 
-  /// Клиент открывает контакты отклика: списывает contact_open_price с мастера,
-  /// bid → contactsExchanged, возвращает отклик с specialistPhone. Идемпотентно.
+  /// Клиент открывает контакты отклика (бесплатно, идемпотентно):
+  /// bid → contactsExchanged, возвращает отклик с specialistPhone.
   ///
   /// [idempotencyKey] — ключ идемпотентности операции (`Idempotency-Key`).
   Future<Bid> openContact(

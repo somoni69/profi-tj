@@ -50,7 +50,7 @@ export async function handleSubmission<T>(
   let payload: unknown;
   try {
     const raw = await request.text();
-    if (raw.length > maxBytes) return fail(tooLarge, 413);
+    if (Buffer.byteLength(raw, "utf8") > maxBytes) return fail(tooLarge, 413);
     payload = isHtmlForm ? fromForm(Object.fromEntries(new URLSearchParams(raw))) : JSON.parse(raw);
   } catch {
     return fail("Некорректный JSON", 400);

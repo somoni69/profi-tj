@@ -249,7 +249,7 @@ class OrderService
      * Клиент выбрал мастера: заказ in_progress, bid accepted (контакты открыты),
      * остальные rejected, пуши выбранному и отклонённым мастерам.
      *
-     * Мастер уже заплатил откликом: выбор и контакты для него бесплатны.
+     * Выбор и контакты бесплатны.
      */
     public function choose(User $client, Order $order, string $bidId): OrderBid
     {
@@ -475,7 +475,6 @@ class OrderService
 
     /**
      * Отмена заказа клиентом-владельцем (published|in_progress).
-     * Потраченные отклики не возвращаются.
      */
     public function cancel(User $client, Order $order): Order
     {
@@ -625,7 +624,7 @@ class OrderService
      *
      * Единый источник правды для ленты (OrderController::feed),
      * показа заказа (OrderController::show) и проверки отклика (B-L6):
-     * иначе появится заказ, который мастер не видит, но может оплатить.
+     * иначе появится заказ, который мастер не видит, но может на него откликнуться.
      *
      * @return array<int, string>
      */
@@ -652,14 +651,13 @@ class OrderService
         }
 
         // Заказ заблокированного или удалённого клиента скрыт из ленты:
-        // платный отклик на него тоже не принимаем.
+        // отклик на него тоже не принимаем.
         if ($order->client?->status !== UserStatus::Active) {
             throw ValidationException::withMessages(['order' => 'Заказ не принимает отклики.']);
         }
 
         // Заказ вне категорий услуг мастера не виден в его ленте и не открывается
-        // в GET /orders/{id}, но отклик на него раньше списывал деньги вслепую (B-L6).
-        // Проверяем ДО списания средств — внутри той же транзакции, что и заказ.
+        // в GET /orders/{id}: отклик на него также отклоняем (B-L6).
         if (! in_array($order->category_id, $this->matchingCategoryIds($specialist->id), true)) {
             throw ValidationException::withMessages([
                 'order' => 'Отклик доступен только по категориям ваших услуг.',

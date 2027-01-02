@@ -359,7 +359,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
 
   Future<bool> openContact(String bidId) async {
     // Открытие контактов уже идёт: повтор не нужен — Idempotency-Key и так
-    // защищает списание, а второй запрос только путает.
+    // защищает от дубликата, а второй запрос только путает.
     if (state.busy) return false;
     _lastFailure = null;
     emit(state.copyWith(busy: true));
@@ -379,10 +379,10 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
             bids.any((bid) => bid.id == bidId && bid.specialistPhone != null),
       );
     }
-    // Списание прошло — это успех операции. Добирающие GET — best-effort:
+    // Открытие прошло — это успех операции. Добирающие GET — best-effort:
     // их сбой не превращаем в ошибку действия и ключ не сбрасываем, чтобы
     // повторный тап ушёл тем же ключом (бэкенд вернёт закэшированный
-    // успешный ответ без повторного списания).
+    // успешный ответ).
     try {
       final order = await _repository.byId(orderId);
       final bids = await _repository.bidsForOrder(orderId);

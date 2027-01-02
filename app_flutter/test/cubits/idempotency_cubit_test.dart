@@ -14,6 +14,7 @@ import 'package:profi_tj/features/orders/presentation/cubit/order_draft_cubit.da
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/harness.dart';
+import '../support/demo/demo_store.dart';
 
 /// Репозиторий-заглушка: записывает ключи идемпотентности и по флагу
 /// падает (сбой сети — как после обрыва связи).
@@ -138,7 +139,7 @@ class _RecordingOrdersRepository implements OrdersRepository {
   }) => throw UnimplementedError();
 }
 
-/// Заказ для отклика: тестовый, без списания.
+/// Заказ для отклика: тестовый, бесплатный.
 final _order = Order(
   id: 'order-1',
   title: 'Течёт кран',
@@ -164,7 +165,7 @@ void main() {
 
       await cubit.submit();
       expect(repo.bidKeys, hasLength(2));
-      // Тот же отклик — тот же ключ: сервер не спишет цену дважды.
+      // Тот же отклик — тот же ключ: сервер не создаст дубликат.
       expect(repo.bidKeys.last, repo.bidKeys.first);
     });
 
@@ -225,19 +226,19 @@ void main() {
     });
 
     test(
-      'сбой refetch после списания — успех операции, ключ сохранён',
+      'сбой refetch после открытия — успех операции, ключ сохранён',
       () async {
         final repo = _RecordingOrdersRepository()..failById = true;
         final cubit = OrderDetailsCubit(repo, 'order-1');
         addTearDown(cubit.close);
 
-        // Списание прошло, упал только добирающий GET.
+        // Открытие прошло, упал только добирающий GET.
         expect(await cubit.openContact('bid-1'), isTrue);
         expect(cubit.state.actionError, isNull);
         expect(cubit.state.busy, isFalse);
 
         // Повторный тап уходит тем же ключом: бэкенд вернёт закэшированный
-        // успешный ответ без второго списания.
+        // успешный ответ.
         expect(await cubit.openContact('bid-1'), isTrue);
 
         expect(repo.contactKeys, hasLength(2));

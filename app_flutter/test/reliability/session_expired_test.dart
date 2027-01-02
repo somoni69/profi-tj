@@ -112,7 +112,7 @@ void main() {
     expect(find.text(ru.profileSaved), findsOneWidget);
   });
 
-  testWidgets('отклик из ленты: вход из шторки, текст и списание одно', (
+  testWidgets('отклик из ленты: вход из шторки, текст и отклик один', (
     tester,
   ) async {
     final app = await start(tester, role: 'specialist');

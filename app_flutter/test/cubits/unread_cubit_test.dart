@@ -176,10 +176,11 @@ void main() {
     await pumpEventQueue();
     expect((counts(), chats.calls), (2, 0));
 
-    // У мастера на этом месте кошелёк, он чатов не грузит.
+    // В бесплатном режиме у мастера третья вкладка — тоже «Чаты», поэтому
+    // она грузит список сама, и счётчик его не дублирует.
     await auth().logout();
     await login(role: UserRole.specialist);
-    expect(chats.calls, 1);
+    expect(chats.calls, 0);
   });
 
   test('push: счётчик сразу, сообщение чата — без запроса', () async {

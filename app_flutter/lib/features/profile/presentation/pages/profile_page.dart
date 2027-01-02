@@ -25,8 +25,7 @@ import '../widgets/account_dialogs.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  /// У мастера третья вкладка — отклики, и списка чатов в панели нет: без
-  /// этого входа ответ клиента он нашёл бы, только открыв нужный заказ.
+  /// Быстрый вход в чаты из профиля мастера (основной — третья вкладка).
   void _openChats(BuildContext context) =>
       Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(builder: (_) => const ChatsPage()),

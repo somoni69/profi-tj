@@ -21,7 +21,10 @@ export async function POST(request: Request): Promise<Response> {
 
   if (!response.ok) return passthrough(response);
 
-  const payload = (await response.json()) as { data?: { token?: string } };
+  const payload = (await response.json().catch(() => null)) as { data?: { token?: string } } | null;
+  if (!payload || typeof payload !== "object") {
+    return Response.json({ message: "Сервер вернул непонятный ответ." }, { status: 502 });
+  }
   const token = payload.data?.token;
   if (!token) {
     return Response.json({ message: "Сервер не выдал сессию." }, { status: 502 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useDeskList } from "@/lib/desk-list";
 import { kycStatusLabel } from "@/lib/labels";
 import { adminActions, loadDesk, useAdminData, useAdminPending, useAdminRole, useAdminStatus } from "@/lib/store";
@@ -31,6 +31,7 @@ function SocialLink({ network, username }: { network: "Instagram" | "Telegram"; 
 function RemoveBadge({ id, name, busy }: { id: string; name: string; busy: boolean }) {
   const [reason, setReason] = useState("");
   const [missing, setMissing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const errorId = useId();
 
   return (
@@ -38,6 +39,7 @@ function RemoveBadge({ id, name, busy }: { id: string; name: string; busy: boole
       <label className="block w-full text-left text-xs text-muted md:max-w-xs">
         Причина снятия
         <input
+          ref={inputRef}
           value={reason}
           maxLength={500}
           aria-invalid={missing || undefined}
@@ -55,6 +57,7 @@ function RemoveBadge({ id, name, busy }: { id: string; name: string; busy: boole
         onClick={() => {
           if (!reason.trim()) {
             setMissing(true);
+            inputRef.current?.focus();
             return;
           }
           if (window.confirm(`Снять «Проверено» у «${name}»? Отметка пропадёт из анкеты.`)) {

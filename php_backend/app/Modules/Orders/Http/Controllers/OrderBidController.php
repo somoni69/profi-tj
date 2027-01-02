@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Отклики мастеров: создание (платное), список владельцу, мои отклики.
+ * Отклики мастеров: создание (бесплатно), список владельцу, мои отклики.
  */
 class OrderBidController
 {

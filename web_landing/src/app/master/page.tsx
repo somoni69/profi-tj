@@ -13,8 +13,23 @@ export const metadata: Metadata = buildStaticMetadata({
   siteUrl: getSiteUrl(),
   ogTitle: "Вы мастер? Заказы найдут вас",
   ogDescription:
-    "Анкета займёт минуту и ничего не стоит. Мы вам позвоним.",
+    "Анкета займёт минуту. Размещение, отклики и чаты сейчас бесплатные.",
 });
+
+const FREE_ITEMS = [
+  {
+    title: "Анкета",
+    text: "Размещение и публикация профиля после проверки.",
+  },
+  {
+    title: "Отклики",
+    text: "Откликайтесь на заказы своего города без оплаты и лимитов.",
+  },
+  {
+    title: "Контакты и чаты",
+    text: "Прямые чаты и контакты с клиентами ничего не стоят.",
+  },
+] as const;
 
 export default function MasterPage() {
   return (
@@ -48,16 +63,31 @@ export default function MasterPage() {
         <MasterPath />
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
-        <h2 className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-6xl">
+      <section
+        aria-labelledby="free-heading"
+        className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20"
+      >
+        <h2
+          id="free-heading"
+          className="text-balance text-4xl font-bold leading-[1.02] tracking-[-0.035em] text-navy sm:text-6xl"
+        >
           Сейчас всё бесплатно
         </h2>
         <div className="mt-8 rounded-3xl bg-navy p-5 text-white sm:mt-10 sm:p-8">
-          <p className="text-lg leading-snug text-white/90 sm:text-xl">
-            Размещение анкеты, отклики на заказы, контакты клиентов и чаты сейчас бесплатные для мастеров, компаний и клиентов.
+          <p className="max-w-3xl text-lg leading-snug text-white/90 sm:text-xl">
+            Сейчас сервис бесплатный для мастеров, компаний и клиентов.
           </p>
-          <p className="mt-3 leading-snug text-white/75">
-            Оплачивать ничего не нужно: оставьте анкету, и мы позвоним.
+          <ul className="mt-6 grid gap-5 border-t border-white/15 pt-6 sm:grid-cols-3 sm:gap-8">
+            {FREE_ITEMS.map((item) => (
+              <li key={item.title}>
+                <h3 className="text-lg font-bold tracking-tight text-white">{item.title}</h3>
+                <p className="mt-1.5 text-sm leading-snug text-white/75">{item.text}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6 border-t border-white/15 pt-5 text-sm leading-snug text-white/75">
+            Оплачивать ничего не нужно: оставьте анкету, и мы позвоним. За работу клиент платит
+            напрямую вам.
           </p>
         </div>
       </section>

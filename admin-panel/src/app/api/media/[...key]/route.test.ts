@@ -45,7 +45,9 @@ describe("GET /api/media", () => {
       expect((await get(key)).status).toBe(404);
     }
     jar.clear();
-    expect((await get(KEY)).status).toBe(401);
+    const unauthorized = await get(KEY);
+    expect(unauthorized.status).toBe(401);
+    expect(unauthorized.headers.get("Cache-Control")).toBe("no-store");
     expect(mock).not.toHaveBeenCalled();
   });
 

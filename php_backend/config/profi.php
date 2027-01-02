@@ -54,6 +54,8 @@ return [
         'health_per_minute' => (int) env('HEALTH_RATE_LIMIT', 60),
         'otp_send_per_minute' => (int) env('OTP_SEND_RATE_LIMIT', 5),
         'orders_per_minute' => (int) env('ORDERS_RATE_LIMIT', 10),
+        'order_bids_per_minute' => (int) env('ORDER_BIDS_RATE_LIMIT', 10),
+        'chat_open_per_minute' => (int) env('CHAT_OPEN_RATE_LIMIT', 10),
         'chat_messages_per_minute' => (int) env('CHAT_MESSAGES_RATE_LIMIT', 20),
         // PATCH /auth/* (смена активной роли, FCM-токен) — по пользователю.
         'auth_update_per_minute' => (int) env('AUTH_UPDATE_RATE_LIMIT', 20),

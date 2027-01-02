@@ -119,6 +119,7 @@ export function resetDesk(): void {
   latestLoad = Promise.resolve();
   clearRows();
   notice = null;
+  loadNotice = null;
   status = "loading";
   pending = emptyPending;
   freshness = emptyFreshness;
@@ -307,7 +308,9 @@ export const adminActions = {
     void mutate(`masters:${id}`, `/api/desk/masters/${id}/approve`, "POST", {}, `${name}: анкета одобрена.`);
   },
   declineMaster(id: string, reason: string, name = "Мастер") {
-    void mutate(`masters:${id}`, `/api/desk/masters/${id}/decline`, "POST", { reason }, `${name}: анкета скрыта от клиентов.`);
+    const trimmed = reason.trim();
+    if (!trimmed) return;
+    void mutate(`masters:${id}`, `/api/desk/masters/${id}/decline`, "POST", { reason: trimmed }, `${name}: анкета скрыта от клиентов.`);
   },
   contactLead(id: string, name = "мастером") {
     void mutate(`leads:${id}`, `/api/desk/leads/${id}/contacted`, "POST", {}, `С ${name} связались.`);

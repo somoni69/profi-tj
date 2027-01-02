@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { findCategory, findCity } from "@/lib/catalog";
 import { DEMO_SPECIALISTS, getDemoSpecialists } from "@/lib/demo-data";
 import {
@@ -35,7 +35,7 @@ describe("SEO metadata builder: /dushanbe/santekhniki", () => {
     expect(buildSeoTitle(city, findCategory("matematika")!)).toContain("Репетиторы по математике в Душанбе");
   });
 
-  it("description называет услугу, город и задачи, без цены отклика для мастеров", () => {
+  it("description называет услугу, город и задачи, без цен и устаревших платёжных условий", () => {
     const description = buildSeoDescription(city, category);
     expect(description).toContain("Сантехники в Душанбе");
     expect(description).toContain("течёт кран");
@@ -80,6 +80,7 @@ describe("JSON-LD главной", () => {
     const blocks = buildHomeJsonLd(SITE, [{ q: "Сколько стоит?", a: "Бесплатно." }]);
     expect(blocks.map((block) => block["@type"])).toEqual(["Organization", "WebSite", "FAQPage"]);
     expect(blocks[0].logo).toBe(`${SITE}/brand/icon_512x512.png`);
+    expect(blocks[0].description).toMatch(/бесплатный для клиентов и мастеров/i);
     expect(blocks[1]).toMatchObject({ name: "Profi TJ", inLanguage: "ru-RU", url: SITE });
     expect(JSON.stringify(blocks)).not.toContain("SearchAction");
     const questions = (blocks[2].mainEntity as { name: string }[]);
@@ -310,6 +311,21 @@ describe("SEO анкеты мастера: /specialists/[id]", () => {
       name: "Далер Рахимов",
       item: `${SITE}/specialists/${profile.id}`,
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("в Person.image попадает только URL с разрешённого медиа-хоста", () => {
+    vi.stubEnv("NEXT_PUBLIC_MEDIA_URL", "https://media.profi.tj");
+    const foreign = { ...profile, avatar_url: "https://evil.example/a.jpg" };
+    expect(buildSpecialistJsonLd({ profile: foreign, siteUrl: SITE })[0].image).toBeUndefined();
+
+    const allowed = { ...profile, avatar_url: "https://media.profi.tj/avatars/1.jpg" };
+    expect(buildSpecialistJsonLd({ profile: allowed, siteUrl: SITE })[0].image).toBe(
+      "https://media.profi.tj/avatars/1.jpg",
+    );
   });
 
   it("без отзывов нет aggregateRating и review, крошки из двух уровней", () => {

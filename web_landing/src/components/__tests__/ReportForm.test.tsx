@@ -50,6 +50,16 @@ describe("ReportForm: клиентская валидация", () => {
 });
 
 describe("ReportForm: отправка", () => {
+  it("редактирование идентификатора снимает ошибку", async () => {
+    const user = userEvent.setup();
+    render(<ReportForm />);
+    await user.click(screen.getByRole("button", { name: "Отправить жалобу" }));
+    expect(screen.getByText("Укажите объект жалобы")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Идентификатор/), "a");
+    expect(screen.queryByText("Укажите объект жалобы")).not.toBeInTheDocument();
+  });
+
   it("валидная жалоба уходит на /api/report и показывается подтверждение", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
@@ -66,6 +76,7 @@ describe("ReportForm: отправка", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/report");
     expect(init.method).toBe("POST");
+    expect(init.signal).toBeDefined();
     expect(JSON.parse(init.body)).toMatchObject({
       reportable_type: "user",
       reportable_id: REPORTABLE_ID,

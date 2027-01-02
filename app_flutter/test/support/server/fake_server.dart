@@ -53,7 +53,7 @@ enum Fault {
 
 typedef Json = Map<String, dynamic>;
 
-/// Сервер с памятью: заказы, отклики, сообщения, кошелёк, ключи повтора.
+/// Сервер с памятью: заказы, отклики, сообщения, ключи повтора.
 ///
 /// Отвечает по docs/api-contract.md настоящим репозиториям приложения, поэтому
 /// ошибки разбора, сети и сессии проходят тем же путём, что в бою.
@@ -158,8 +158,6 @@ class FakeServer {
   int reports = 0;
   int reviews = 0;
 
-  /// Чат из анкеты бесплатный (оплата временно отключена).
-  bool chatPaid = true;
   int chatsOpened = 0;
 
   /// По заказу уже есть переписка, то есть и отклик.
@@ -523,14 +521,6 @@ class FakeServer {
           },
         ]));
       case 'POST /chats':
-        if (!chatPaid) {
-          return (402, {
-            'message': 'Чтобы написать мастеру, оплатите чат один раз.',
-            'errors': {
-              'chat': ['Чат с этим мастером ещё не оплачен.'],
-            },
-          });
-        }
         chatsOpened++;
         return (200, {'data': {'id': 'chat-1', 'order_id': null}});
       case 'GET /chats/:id/messages':

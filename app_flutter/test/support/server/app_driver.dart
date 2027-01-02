@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:profi_tj/core/di/injection.dart';
 import 'package:profi_tj/core/glass/liquid_glass.dart';
-import 'package:profi_tj/core/l10n/gen/app_localizations.dart';
 import 'package:profi_tj/core/l10n/l10n.dart';
 import 'package:profi_tj/core/router/app_router.dart';
 import 'package:profi_tj/core/settings/settings_cubit.dart';

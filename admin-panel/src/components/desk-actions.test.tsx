@@ -173,7 +173,9 @@ describe("проверка мастера", () => {
     await userEvent.click(screen.getByRole("button", { name: "Снять" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Напишите причину снятия.");
-    expect(screen.getByRole("textbox", { name: "Причина снятия" })).toHaveAccessibleDescription("Напишите причину снятия.");
+    const input = screen.getByRole("textbox", { name: "Причина снятия" });
+    expect(input).toHaveAccessibleDescription("Напишите причину снятия.");
+    expect(input).toHaveFocus();
     expect(confirm).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
   });
@@ -239,5 +241,6 @@ describe("телефон", () => {
       expect(within(table).queryByRole("button")).not.toBeInTheDocument();
       expect(within(table).queryByRole("link")).not.toBeInTheDocument();
     }
+    expect(screen.queryByText(/потраченные отклики/i)).not.toBeInTheDocument();
   });
 });

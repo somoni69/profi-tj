@@ -338,8 +338,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(getIt<AuthCubit>().state.role, UserRole.specialist);
       expect(currentLocation(router), '/home/third');
-      // Начисленные отклики сразу на экране.
-      expect(find.text('Осталось откликов: 10'), findsOneWidget);
+      // В бесплатном режиме третья вкладка мастера — «Чаты».
+      expect(find.text('Чаты'), findsWidgets);
+      expect(find.text('Осталось откликов: 10'), findsNothing);
       await tester.pump(const Duration(seconds: 5));
     });
   });

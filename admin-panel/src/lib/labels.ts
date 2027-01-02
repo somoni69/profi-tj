@@ -51,12 +51,6 @@ export const masterStatusLabel: Record<MasterStatus, string> = {
   declined: "Отклонён",
 };
 
-export const planLabel: Record<string, string> = {
-  usto: "Усто",
-  usto_plus: "Усто+",
-  usto_pro: "Усто Про",
-};
-
 /** Неизвестная единица даёт пустую строку, а не «undefined». */
 export const priceUnitLabel: Record<string, string> = {
   project: "за работу",

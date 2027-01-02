@@ -12,10 +12,15 @@ import {
   REPORTABLE_TYPES,
   REPORT_REASON_LABELS,
   REPORT_REASONS,
+  isReportReason,
+  isReportableType,
   type ReportableType,
   type ReportReason,
 } from "@/lib/report";
 import { useTypedBeforeLoad } from "@/lib/use-typed-before-load";
+
+/** Дольше ждать бессмысленно: на обрыве связи запрос иначе висит минутами. */
+const SUBMIT_TIMEOUT_MS = 25_000;
 
 interface ReportFormProps {
   /** На что жалоба (по умолчанию — анкета мастера). */
@@ -45,10 +50,12 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
   const known = isUuid(initialId);
   const formRef = useTypedBeforeLoad((value) => {
     if (!known) {
-      setType(value("type") as ReportableType);
+      const nextType = value("type");
+      if (isReportableType(nextType)) setType(nextType);
       setReportableId(value("id"));
     }
-    setReason(value("reason") as ReportReason);
+    const nextReason = value("reason");
+    if (isReportReason(nextReason)) setReason(nextReason);
     setComment(value("comment"));
     setTrap(value("trap_field"));
   });
@@ -86,6 +93,7 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
           comment: comment.trim() || undefined,
           trap_field: trap,
         }),
+        signal: AbortSignal.timeout?.(SUBMIT_TIMEOUT_MS),
       });
       const result = (await response.json().catch(() => null)) as {
         status?: string;
@@ -175,7 +183,10 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
             required
             name="id"
             value={reportableId}
-            onChange={(event) => setReportableId(event.target.value)}
+            onChange={(event) => {
+              setReportableId(event.target.value);
+              setErrors((prev) => ({ ...prev, id: undefined }));
+            }}
             error={errors.id}
             hint="Проще открыть анкету мастера и нажать «Пожаловаться»: номер подставится сам"
             placeholder="00000000-0000-7000-8000-000000000000"
@@ -203,7 +214,10 @@ export default function ReportForm({ initialType = "user", initialId = "" }: Rep
         label="Комментарий"
         name="comment"
         value={comment}
-        onChange={(event) => setComment(event.target.value)}
+        onChange={(event) => {
+          setComment(event.target.value);
+          setErrors((prev) => ({ ...prev, comment: undefined }));
+        }}
         error={errors.comment}
         hint={`Необязательно: что именно не так (до ${MAX_REPORT_COMMENT_LENGTH} символов)`}
         maxLength={MAX_REPORT_COMMENT_LENGTH}

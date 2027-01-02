@@ -8,7 +8,7 @@ import 'package:profi_tj/core/errors/failures.dart';
 import 'demo_data.dart';
 
 /// Мутабельное in-memory состояние demo-режима: имитирует бэкенд
-/// (счётчик откликов, отклики, чаты, соцсети мастера).
+/// (заказы, отклики, чаты, соцсети мастера).
 class DemoStore {
   final List<Category> categories = DemoData.categories;
   final List<City> cities = DemoData.cities;
@@ -238,8 +238,7 @@ class DemoStore {
     return updated;
   }
 
-  /// Клиент открывает контакты отклика (идемпотентно). Demo-кошелёк принадлежит
-  /// текущему пользователю, поэтому списание с мастера не имитируется — только
+  /// Клиент открывает контакты отклика (бесплатно, идемпотентно):
   /// статус contacts_exchanged и раскрытие телефонов.
   Bid openContact(String orderId, String bidId) {
     final order = orderById(orderId);

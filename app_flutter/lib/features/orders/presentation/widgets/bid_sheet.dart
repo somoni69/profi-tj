@@ -9,6 +9,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/glass/liquid_glass.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/motion/app_motion.dart';
+import '../../../../core/router/session_gate.dart';
 import '../../../../core/widgets/common_widgets.dart';
 import '../../../specialist/presentation/master_approval.dart';
 import '../../../specialist/presentation/widgets/approval_notice.dart';

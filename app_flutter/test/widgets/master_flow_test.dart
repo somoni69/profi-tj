@@ -216,16 +216,17 @@ void main() {
   });
   tearDown(tearDownDependencies);
 
-  group('Платный отклик из ленты', () {
+  group('Отклик из ленты', () {
     testWidgets('кнопку отправки не закрывает панель, '
-        'отклик и списание сразу видны на других вкладках', (tester) async {
+        'отклик сразу виден на других вкладках', (tester) async {
       final router = await _pumpMaster(tester, arrange: _singleOrder);
       getIt<DemoStore>().bids = [];
       // Вкладки уже открывали: они живут и помнят старое.
       await _go(tester, router, '/home/second');
       expect(find.byKey(const Key('my_bids_open_feed')), findsOneWidget);
       await _go(tester, router, '/home/third');
-      expect(find.text('Осталось откликов: 10'), findsOneWidget);
+      expect(find.text('Чаты'), findsWidgets);
+      expect(find.text('Осталось откликов: 10'), findsNothing);
       await _go(tester, router, '/home/main');
 
       await _openSheet(tester);
@@ -234,7 +235,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Отклик отправлен!'), findsOneWidget);
-      // Второй раз заплатить за этот заказ нечем: кнопки больше нет.
+      // Второй раз откликнуться на этот заказ нельзя: кнопки больше нет.
       expect(_respond, findsNothing);
       expect(
         find.byKey(const Key('responded_order_$_orderId')),
@@ -244,7 +245,7 @@ void main() {
       await _go(tester, router, '/home/second');
       expect(find.text('Клиент ещё не смотрел отклик'), findsOneWidget);
       await _go(tester, router, '/home/third');
-      expect(find.text('Осталось откликов: 9'), findsOneWidget);
+      expect(find.text('Чаты'), findsWidgets);
     });
 
     testWidgets('после обрыва связи текст и ключ идемпотентности целы', (
@@ -383,7 +384,7 @@ void main() {
   });
 
   group('Экран заказа', () {
-    testWidgets('об отклике сообщил сервер — платной кнопки нет нигде', (
+    testWidgets('об отклике сообщил сервер — кнопки отклика нет нигде', (
       tester,
     ) async {
       final router = await _pumpMaster(
@@ -404,7 +405,7 @@ void main() {
       expect(find.byKey(const Key('order_already_responded')), findsOneWidget);
     });
 
-    testWidgets('отклик уже есть — вместо платной кнопки пояснение и чат', (
+    testWidgets('отклик уже есть — вместо кнопки отклика пояснение и чат', (
       tester,
     ) async {
       final router = await _pumpMaster(
@@ -435,16 +436,16 @@ void main() {
       expect(_respond, findsNothing);
     });
 
-    testWidgets('цена отклика и остаток видны до отправки', (tester) async {
+    testWidgets('форма отклика бесплатная: уведомления о списании нет', (tester) async {
       final router = await _pumpMaster(tester, arrange: _singleOrder);
       await _push(tester, router, '/order/$_orderId');
       await tester.tap(find.byKey(const Key('feed_order_bid_button')));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Спишется 1 отклик из пакета. Он не возвращается.'),
-        findsOneWidget,
-      );
-      expect(find.text('Осталось откликов: 10'), findsOneWidget);
+      expect(find.byKey(const Key('bid_price_field')), findsOneWidget);
+      expect(find.byKey(const Key('bid_message_field')), findsOneWidget);
+      expect(find.byKey(const Key('bid_cost_notice')), findsNothing);
+      expect(find.textContaining('Спишется 1 отклик'), findsNothing);
+      expect(find.textContaining('Осталось откликов'), findsNothing);
     });
   });
 
@@ -549,9 +550,10 @@ void main() {
           .data!;
       expect(hints, contains(l10n.bidHintRefunded));
       await _reveal(tester, find.byKey(const Key('my_bid_hint_rejected')));
+      expect(hint(BidStatus.rejected), l10n.bidHintRejected);
       expect(
         hint(BidStatus.rejected),
-        contains(locale == 'ru' ? 'не возвращается' : 'барнамегардад'),
+        isNot(contains(locale == 'ru' ? 'не возвращается' : 'барнамегардад')),
       );
     });
   }

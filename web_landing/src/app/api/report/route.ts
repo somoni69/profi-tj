@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   let payload: unknown;
   try {
     const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) {
+    if (Buffer.byteLength(raw, "utf8") > MAX_BODY_BYTES) {
       return NextResponse.json(
         { status: "error", message: "Жалоба слишком большая. Сократите комментарий." },
         { status: 413 },

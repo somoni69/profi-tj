@@ -105,7 +105,7 @@ class ChatService implements ChatServiceInterface
                     ->where('sender_id', '!=', $user->id)
                     ->whereNull('read_at'),
             ])
-            // last_message_at NULL у чатов, открытых платным откликом, до первого
+            // last_message_at NULL у чатов, открытых откликом, до первого
             // сообщения. Драйверы сортируют NULL по-разному: SQLite — в конец
             // при DESC, PostgreSQL — в начало (аудит H2), из-за чего пустые чаты
             // в проде навсегда залипали наверху списка. NULLS LAST поддерживают

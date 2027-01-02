@@ -95,13 +95,33 @@ export function DashboardView() {
     .slice(0, PREVIEW)
     .map((row) => ({ id: row.id, title: row.name || "Без имени", meta: [row.services.join(", "), row.city].filter(Boolean).join(" · ") }));
   const orders = data.orders.slice(0, RECENT_ORDERS);
+  const metrics: Array<{ href: string; label: string; value: number }> = [
+    { href: "/orders", label: "Заказов сегодня", value: stats.ordersToday },
+  ];
+  if (typeof data.totals?.orders === "number") {
+    metrics.push({ href: "/orders", label: "Всего заказов", value: data.totals.orders });
+  }
+  if (typeof data.totals?.masters === "number") {
+    metrics.push({ href: "/masters", label: "Анкет мастеров", value: data.totals.masters });
+  }
+  if (isAdmin && typeof data.totals?.users === "number") {
+    metrics.push({ href: "/users", label: "Пользователей", value: data.totals.users });
+  }
+  const metricsGrid =
+    metrics.length === 1
+      ? "sm:max-w-xs"
+      : metrics.length === 2
+        ? "sm:grid-cols-2 xl:max-w-2xl"
+        : metrics.length === 3
+          ? "sm:grid-cols-3 xl:max-w-4xl"
+          : "sm:grid-cols-2 xl:grid-cols-4";
 
   return (
     <>
-      <PageHeader title="Обзор" hint="Что ждёт решения и что произошло сегодня." />
+      <PageHeader title="Обзор" hint="Что ждёт решения и текущие показатели сервиса." />
       <DeskState status={status} onRetry={() => void loadDesk()}>
         <h2 className="mb-3 text-base font-semibold text-navy">Ждут решения</h2>
-        <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-3" : "max-w-xl"}`}>
+        <div className={`grid grid-cols-1 gap-4 ${isAdmin ? "md:grid-cols-2 2xl:grid-cols-4" : "md:grid-cols-2 xl:max-w-3xl"}`}>
           {isAdmin ? (
             <QueueCard href="/requests" title="Заявки клиентов" count={newRequestsCount(data)} rows={requests} empty="Новых заявок нет." />
           ) : null}
@@ -112,9 +132,11 @@ export function DashboardView() {
           ) : null}
         </div>
 
-        <h2 className="mt-8 mb-3 text-base font-semibold text-navy">Сегодня</h2>
-        <div className="grid gap-4 sm:grid-cols-2 xl:max-w-2xl">
-          <Metric href="/orders" label="Новые заказы" value={stats.ordersToday} />
+        <h2 className="mt-8 mb-3 text-base font-semibold text-navy">Показатели</h2>
+        <div className={`grid grid-cols-1 gap-4 ${metricsGrid}`}>
+          {metrics.map((metric) => (
+            <Metric key={metric.label} href={metric.href} label={metric.label} value={metric.value} />
+          ))}
         </div>
 
         <div className="mt-8 mb-3 flex items-center justify-between gap-3">

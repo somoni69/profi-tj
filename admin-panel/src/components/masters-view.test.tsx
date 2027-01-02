@@ -74,6 +74,14 @@ describe("анкета мастера", () => {
     expect(screen.getByText("Анкета пустая: нет услуг и описания")).toBeInTheDocument();
   });
 
+  it("без причины отказа не отклоняет и переводит фокус в поле", async () => {
+    await show({});
+    await userEvent.click(screen.getByRole("button", { name: "Отклонить" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Напишите причину.");
+    expect(screen.getByRole("textbox", { name: "Причина отказа" })).toHaveFocus();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it.each([{ bio: "Чиню" }, { services: ["Маляры"] }, { portfolio: [photo(1)] }])("анкета с %o не пустая", async (filled) => {
     await show({ services: [], prices: [], bio: "", portfolio: [], ...filled });
     expect(screen.queryByText(/Анкета пустая/)).not.toBeInTheDocument();

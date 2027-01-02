@@ -89,7 +89,7 @@ class MyBidsCubit extends Cubit<MyBidsState> {
   }
 
   /// Новый отклик сдвигает страницы: последний из прошлой пришёл бы дважды и
-  /// выглядел как второе списание.
+  /// выглядел как дубликат отклика.
   static List<Bid> _appendNew(List<Bid> shown, List<Bid> next) {
     final ids = {for (final bid in shown) bid.id};
     return [...shown, ...next.where((bid) => !ids.contains(bid.id))];

@@ -5,8 +5,8 @@ import 'package:profi_tj/core/widgets/common_widgets.dart';
 import '../support/server/app_driver.dart';
 import '../support/server/fake_server.dart';
 
-/// Приложение в день запуска: мастеров в каталоге нет, оплата не включена,
-/// анкета каждого нового мастера ждёт проверки, откликов у него ноль.
+/// Приложение в день запуска: мастеров в каталоге нет, бесплатный режим,
+/// анкета каждого нового мастера ждёт проверки.
 void main() {
   final submit = find.byKey(const Key('bid_submit_button'));
   final message = find.byKey(const Key('bid_message_field'));

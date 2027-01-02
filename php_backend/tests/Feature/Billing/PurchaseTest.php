@@ -42,6 +42,12 @@ it('disables public billing API endpoints while service is free', function (): v
 
     Sanctum::actingAs($this->client);
     $this->postJson('/api/v1/purchases', ['kind' => 'chat', 'specialist_id' => $this->master->id])->assertNotFound();
+
+    $purchase = Purchase::factory()->create(['user_id' => $this->master->id]);
+    Sanctum::actingAs($this->operator);
+    $this->getJson('/api/v1/admin/purchases')->assertNotFound();
+    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/paid")->assertNotFound();
+    $this->postJson("/api/v1/admin/purchases/{$purchase->id}/reject", ['reason' => 'Тест'])->assertNotFound();
 });
 
 it('opens a direct chat with a published master for free', function (): void {
@@ -63,7 +69,59 @@ it('opens a direct chat with a published master for free', function (): void {
         ->assertJsonPath('data.id', $chatId);
 
     $this->postJson("/api/v1/chats/{$chatId}/messages", ['body' => 'Мой номер 900 12 34 56'])->assertCreated();
+
+    expect(Chat::query()->count())->toBe(1)
+        ->and(ResponseAccount::query()->count())->toBe(0)
+        ->and(ResponseEntry::query()->count())->toBe(0)
+        ->and(Purchase::query()->count())->toBe(0);
 });
+
+it('limits opening direct chats to the configured rate limit', function (): void {
+    Sanctum::actingAs($this->client);
+
+    $limit = (int) config('profi.rate_limits.chat_open_per_minute', 10);
+
+    for ($i = 0; $i < $limit; $i++) {
+        $this->postJson('/api/v1/chats', ['specialist_id' => $this->master->id])
+            ->assertOk();
+    }
+
+    $this->postJson('/api/v1/chats', ['specialist_id' => $this->master->id])
+        ->assertStatus(429);
+});
+
+it('requires authentication and validates specialist_id when opening a direct chat', function (): void {
+    $this->postJson('/api/v1/chats', ['specialist_id' => $this->master->id])->assertUnauthorized();
+
+    Sanctum::actingAs($this->client);
+
+    $this->postJson('/api/v1/chats', [])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['specialist_id']);
+
+    $this->postJson('/api/v1/chats', ['specialist_id' => 'not-a-uuid'])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['specialist_id']);
+
+    $this->postJson('/api/v1/chats', ['specialist_id' => '00000000-0000-4000-8000-000000000000'])
+        ->assertNotFound();
+
+    expect(Chat::query()->count())->toBe(0);
+});
+
+it('rejects opening a direct chat with a blocked, declined or deleted master', function (Closure $hide): void {
+    $hide($this->master);
+
+    Sanctum::actingAs($this->client);
+
+    $this->postJson('/api/v1/chats', ['specialist_id' => $this->master->id])->assertNotFound();
+
+    expect(Chat::query()->count())->toBe(0);
+})->with([
+    'заблокирован' => [fn (User $master) => $master->update(['status' => UserStatus::Blocked])],
+    'анкета отклонена' => [fn (User $master) => app(SpecialistApprovalService::class)->decline($master->id, 'Жалобы')],
+    'аккаунт удалён' => [fn (User $master) => app(AccountService::class)->deleteAccount($master)],
+]);
 
 it('rejects opening a direct chat with a hidden master or yourself', function (): void {
     Sanctum::actingAs($this->client);

@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Чат клиент ↔ мастер по заказу. UNIQUE(order_id, specialist_id).
+ * Чат клиент ↔ мастер (по заказу или прямой при order_id = null).
+ * UNIQUE(order_id, specialist_id); для прямых чатов — chats_direct_unique.
  */
 class Chat extends Model
 {

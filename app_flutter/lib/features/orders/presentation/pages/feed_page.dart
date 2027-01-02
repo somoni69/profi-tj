@@ -314,8 +314,7 @@ class _FeedView extends StatelessWidget {
   }
 }
 
-/// Действие на карточке. Там, где отклик уже есть, платной кнопки нет;
-/// цену и остаток откликов показывает шторка до отправки.
+/// Действие на карточке. Там, где отклик уже есть, кнопки отклика нет.
 class _RespondAction extends StatelessWidget {
   const _RespondAction({required this.order});
 

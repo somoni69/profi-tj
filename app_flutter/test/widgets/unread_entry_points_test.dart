@@ -197,7 +197,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('роль переносит точку между «Чатами» и «Профилем»', (
+    testWidgets('точка остаётся на «Чатах» при смене роли', (
       tester,
     ) async {
       await configure(unreadInChat: 1);

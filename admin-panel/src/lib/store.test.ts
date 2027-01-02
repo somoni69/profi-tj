@@ -233,13 +233,14 @@ describe("mutate", () => {
     await vi.waitFor(() => expect(result.current.has("users:u1")).toBe(false));
   });
 
-  it("rejectKyc с пустой причиной не уходит на сервер", async () => {
+  it("rejectKyc и declineMaster с пустой причиной не уходят на сервер", async () => {
     const fetchMock = vi.fn(async () => jsonResponse(deskPayload(), 200));
     vi.stubGlobal("fetch", fetchMock);
 
     await loadDesk();
     const before = fetchMock.mock.calls.length;
     adminActions.rejectKyc("v1", "   ");
+    adminActions.declineMaster("m1", "   ");
     await Promise.resolve();
 
     expect(fetchMock.mock.calls.length).toBe(before);

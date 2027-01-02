@@ -19,8 +19,8 @@ abstract interface class ChatRepository {
     String? attachmentPath,
   });
 
-  /// Чат с мастером из анкеты, id чата. Пока чат не оплачен и мастер не
-  /// откликался, сервер отвечает 402 → PaymentRequiredFailure.
+  /// Прямой чат с мастером из анкеты, id чата. Во временном бесплатном режиме
+  /// открывается сразу, без оплаты.
   Future<String> openWithSpecialist(String specialistId);
 
   /// Тред по заказу для текущего пользователя.

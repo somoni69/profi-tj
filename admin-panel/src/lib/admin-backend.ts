@@ -82,7 +82,7 @@ export function isAllowedDeskAction(method: "POST" | "PATCH", path: string[]): b
   if (!id || !UUID_PATTERN.test(id)) return false;
   if (method === "PATCH") return path.length === 2 && resource === "categories";
   if (path.length !== 3 || !action) return false;
-  return POST_ACTIONS[resource]?.includes(action) ?? false;
+  return Object.hasOwn(POST_ACTIONS, resource) && POST_ACTIONS[resource].includes(action);
 }
 
 const LIST_RESOURCES: readonly string[] = DESK_LISTS;

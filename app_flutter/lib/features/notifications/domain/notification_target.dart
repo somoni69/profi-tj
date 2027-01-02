@@ -34,7 +34,7 @@ class NotificationTarget extends Equatable {
         '/profile/edit',
         role: UserRole.specialist,
       ),
-      // Чат оплачивает клиент: открытый чат он найдёт в своих чатах.
+      // Исторические уведомления об оплате ведут в раздел чатов (вкладка 2).
       'purchase_paid' ||
       'purchase_rejected' when data['kind'] == 'chat' =>
         const NotificationTarget('/home/third', role: UserRole.client),

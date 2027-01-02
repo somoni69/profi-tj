@@ -13,7 +13,8 @@ class UnauthorizedFailure extends Failure {
   const UnauthorizedFailure();
 }
 
-/// HTTP 402 — сначала нужна оплата: пакет откликов или чат с мастером.
+/// HTTP 402 — устаревший код оплаты (во временном бесплатном режиме сервер его
+/// не возвращает; класс оставлен для совместимости с клиентом и тестами).
 class PaymentRequiredFailure extends Failure {
   const PaymentRequiredFailure();
 }

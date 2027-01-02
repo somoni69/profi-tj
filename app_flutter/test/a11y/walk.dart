@@ -513,7 +513,7 @@ class Walk {
 
   Future<void> _newMaster() async {
     // Так приложение встречает каждого нового мастера: анкета на проверке,
-    // откликов нет, оплата ещё не включена.
+    // режим бесплатный.
     void approval(ApprovalStatus status, {String? reason}) =>
         store.mySpecialistProfile = store.ensureMyProfile().copyWith(
           approval: status,
@@ -545,7 +545,7 @@ class Walk {
     await tab(1);
     await tab(0);
     await tap('respond_order_order-101');
-    await look('отклик, пакет купить нельзя');
+    await look('отклик, бесплатный режим');
     await open('/verification?first=1');
     await look('знак, первый шаг');
     await tap('socials_save_button');

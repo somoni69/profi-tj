@@ -24,7 +24,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     // Ограничение маршрута отсекает такой сегмент до БД и отдаёт 404.
     Route::get('orders/{order}', [OrderController::class, 'show'])->whereUuid('order');
 
-    Route::post('orders/{order}/bids', [OrderBidController::class, 'store'])->whereUuid('order');
+    Route::post('orders/{order}/bids', [OrderBidController::class, 'store'])
+        ->whereUuid('order')
+        ->middleware('throttle:order-bids');
     Route::get('orders/{order}/bids', [OrderBidController::class, 'index'])->whereUuid('order');
     // GET /bids больше не меняет статус: отметка «просмотрено» — отдельный POST.
     Route::post('orders/{order}/bids/viewed', [OrderBidController::class, 'markViewed'])->whereUuid('order');

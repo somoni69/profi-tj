@@ -67,7 +67,7 @@ class _SpecialistViewState extends State<_SpecialistView> {
 
   Future<void> _writeMessage(BuildContext context, String name) async {
     if (_openingChat || !_requireAuth(context)) return;
-    _openingChat = true;
+    setState(() => _openingChat = true);
     final l10n = context.l10n;
     try {
       final chatId = await dependencyOr<ChatRepository>(
@@ -84,7 +84,11 @@ class _SpecialistViewState extends State<_SpecialistView> {
         showAppSnackBar(context, failure.localized(l10n));
       }
     } finally {
-      _openingChat = false;
+      if (mounted) {
+        setState(() => _openingChat = false);
+      } else {
+        _openingChat = false;
+      }
     }
   }
 
@@ -392,8 +396,12 @@ class _SpecialistViewState extends State<_SpecialistView> {
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   key: const Key('write_message_button'),
-                  onPressed: () => _writeMessage(context, card.name),
-                  icon: const Icon(Icons.chat_bubble_outline),
+                  onPressed: _openingChat
+                      ? null
+                      : () => _writeMessage(context, card.name),
+                  icon: _openingChat
+                      ? const BusyIndicator(size: 18)
+                      : const Icon(Icons.chat_bubble_outline),
                   label: Text(l10n.writeMessage),
                 ),
                 const SizedBox(height: 8),

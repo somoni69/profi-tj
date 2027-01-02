@@ -50,7 +50,7 @@ export function buildSeoTitle(city: CatalogCity, category: CatalogCategory): str
   return `${serviceHeading(city, category)} — бесплатная заявка | ${SITE_NAME}`;
 }
 
-/** Цены отклика здесь нет: её платит мастер, а страницу читает заказчик. */
+/** Без выдуманных цен и устаревших платёжных условий: сейчас сервис бесплатный. */
 export function buildSeoDescription(city: CatalogCity, category: CatalogCategory): string {
   const { jobs } = serviceContent(category);
   const topics = jobs.length > 0 ? jobs : category.children.map((child) => child.name.ru);
@@ -349,7 +349,7 @@ export function buildHomeJsonLd(siteUrl: string, faq: FaqItem[]): Record<string,
       "@context": "https://schema.org",
       ...organizationRef(siteUrl),
       description:
-        "Сервис поиска мастеров и репетиторов в Таджикистане. Человек описывает задачу, Profi TJ подбирает мастера и звонит. Заявка бесплатная.",
+        "Сервис поиска мастеров и репетиторов в Таджикистане. Человек описывает задачу, Profi TJ подбирает мастера и звонит. Сейчас сервис бесплатный для клиентов и мастеров.",
       logo: `${siteUrl}/brand/icon_512x512.png`,
       areaServed: CITIES.map((city) => ({ "@type": "City", name: city.name.ru })),
       ...(telegramUrl && { sameAs: [telegramUrl] }),
@@ -458,7 +458,7 @@ export function buildSpecialistJsonLd(params: {
   if (profile.city?.name_ru) {
     person.address = { "@type": "PostalAddress", addressLocality: profile.city.name_ru };
   }
-  if (profile.avatar_url) person.image = profile.avatar_url;
+  if (isAllowedMediaUrl(profile.avatar_url)) person.image = profile.avatar_url;
   if (profile.reviews_count > 0) {
     person.aggregateRating = {
       "@type": "AggregateRating",

@@ -283,7 +283,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get specialistOrderHint =>
-      'Фармоиши ройгон эҷод кунед, усто худаш посух медиҳад. Ё ба ин усто нависед: чат як бор пардохт мешавад.';
+      'Фармоиши ройгон эҷод кунед, усто худаш посух медиҳад. Ё мустақиман ба ин усто нависед — чат ройгон аст.';
 
   @override
   String get chatOpensAfterBid =>
@@ -730,7 +730,7 @@ class AppL10nTg extends AppL10n {
 
   @override
   String get noChats =>
-      'Ҳоло чат нест. Чат пас аз посух ба фармоиш пайдо мешавад';
+      'Ҳоло чат нест. Мукотиба пас аз посух ё паём аз анкета пайдо мешавад';
 
   @override
   String get chatEmpty => 'Ҳоло паём нест. Аввалин шуда нависед.';
@@ -1228,8 +1228,7 @@ class AppL10nTg extends AppL10n {
       'Аз баста 1 посух хориҷ мешавад. Он барнамегардад.';
 
   @override
-  String get bidHintRejected =>
-      'Мизоҷ устои дигарро интихоб кард. Посух барнамегардад';
+  String get bidHintRejected => 'Мизоҷ устои дигарро интихоб кард.';
 
   @override
   String get bidHintRefunded => 'Маблағи посух баргашт';

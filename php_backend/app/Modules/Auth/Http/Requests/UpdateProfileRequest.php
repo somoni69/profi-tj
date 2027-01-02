@@ -19,8 +19,7 @@ class UpdateProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Имя видно всем до обмена контактами: телефон в нём обходил бы
-            // платное открытие контакта.
+            // Имя видно всем до обмена контактами: указывать в нём номер телефона нельзя.
             'name' => ['required', 'string', 'min:2', 'max:120', 'not_regex:/(\d\D*){5,}/u'],
         ];
     }

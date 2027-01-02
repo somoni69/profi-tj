@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\AdminDeskController;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Models\City;
 use App\Modules\Catalog\Models\District;
 use App\Modules\Chat\Models\Chat;
 use App\Modules\Chat\Models\ChatMessage;
 use App\Support\Push\DeliverPushJob;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
+use Tests\Feature\Specialist\Support\CreatesMasters;
 
 it('lets clients revalidate the public catalog by ETag', function (string $url): void {
     City::factory()->create();
@@ -70,4 +73,31 @@ it('queues the chat push instead of sending it inside the request', function ():
     $this->postJson('/api/v1/chats/'.$chat->id.'/messages', ['body' => 'Здравствуйте'])->assertCreated();
 
     Queue::assertPushed(DeliverPushJob::class, 1);
+});
+
+it('skips order_bids lookup when the feed page is empty', function (): void {
+    $master = CreatesMasters::make()->user;
+    Sanctum::actingAs($master);
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    $this->getJson('/api/v1/orders/feed')
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    expect(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'order_bids')))->toBeEmpty();
+});
+
+it('runs no queries for empty admin desk helper collections', function (): void {
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    expect(AdminDeskController::requestRows(collect()))->toBe([])
+        ->and(AdminDeskController::masterRows(collect(), true))->toBe([])
+        ->and($queries)->toBeEmpty();
 });

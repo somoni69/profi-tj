@@ -253,7 +253,7 @@ export default function MasterLeadForm() {
         {submitting ? t.common.sending : "Отправить анкету"}
       </Button>
       <p className="text-xs text-muted">
-        Отправляя анкету, вы соглашаетесь с{" "}
+        Бесплатно. Отправляя анкету, вы соглашаетесь с{" "}
         <Link href="/privacy" className="text-primary underline">
           политикой конфиденциальности
         </Link>

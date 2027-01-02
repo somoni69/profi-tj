@@ -26,6 +26,7 @@ export default function Header() {
   const [hovered, setHovered] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   const links = [
     { id: "how-it-works", label: t.nav.howItWorks, href: "/#how-it-works" },
@@ -79,7 +80,10 @@ export default function Header() {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        toggleRef.current?.focus({ preventScroll: true });
+      }
     };
     // Меню закрывается само, если экран стал широким: иначе страница осталась бы
     // без прокрутки, а кнопка закрытия уже скрыта.
@@ -166,6 +170,7 @@ export default function Header() {
           </div>
 
           <button
+            ref={toggleRef}
             type="button"
             className="relative h-11 w-11 shrink-0 rounded-xl bg-navy text-white lg:hidden"
             aria-expanded={open}

@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Заказы: просмотр + отмена админом. Создание/редактирование — через API
- * клиента; возвраты откликов при отмене обрабатывает модуль Orders/Billing.
+ * клиента.
  */
 class OrderResource extends Resource
 {
@@ -221,7 +221,7 @@ class OrderResource extends Resource
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading('Отменить заказ админом?')
-            ->modalDescription('Заказ перейдёт в статус «Отменён». Возвраты платных откликов обрабатывает биллинг.')
+            ->modalDescription('Заказ перейдёт в статус «Отменён».')
             ->visible(fn (Order $record): bool => AdminAccess::isAdmin()
                 && ! in_array($record->status, [OrderStatus::Cancelled, OrderStatus::Completed], true))
             ->action(function (Order $record): void {
@@ -255,7 +255,7 @@ class OrderResource extends Resource
                 Notification::make()
                     ->success()
                     ->title('Заказ отменён')
-                    ->body('Платные отклики без открытых контактов возвращены мастерам.')
+                    ->body('Откликнувшиеся мастера получат уведомление.')
                     ->send();
             });
     }

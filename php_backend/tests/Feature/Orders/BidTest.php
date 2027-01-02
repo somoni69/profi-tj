@@ -265,3 +265,24 @@ it('denies bids until the profile is approved', function () {
     expect($this->ledger->spent)->toBe([])
         ->and(OrderBid::query()->count())->toBe(0);
 });
+
+it('limits placing bids to the configured rate limit', function () {
+    $limit = (int) config('profi.rate_limits.order_bids_per_minute', 10);
+    $orders = Order::factory()->count($limit + 1)->create([
+        'client_id' => $this->client->id,
+        'category_id' => $this->category->id,
+        'city_id' => $this->order->city_id,
+    ]);
+
+    for ($i = 0; $i < $limit; $i++) {
+        $this->actingAs($this->master, 'sanctum')
+            ->postJson('/api/v1/orders/'.$orders->get($i)->id.'/bids', ['message' => "Отклик {$i}"])
+            ->assertCreated();
+    }
+
+    $this->actingAs($this->master, 'sanctum')
+        ->postJson('/api/v1/orders/'.$orders->get($limit)->id.'/bids', ['message' => 'Лишний отклик'])
+        ->assertStatus(429);
+
+    expect(OrderBid::query()->count())->toBe($limit);
+});

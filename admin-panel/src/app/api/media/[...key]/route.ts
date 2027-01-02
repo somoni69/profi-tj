@@ -16,7 +16,9 @@ export async function GET(
   context: { params: Promise<{ key: string[] }> },
 ): Promise<Response> {
   const jar = await cookies();
-  if (!jar.get(ADMIN_COOKIE)?.value) return new Response(null, { status: 401 });
+  if (!jar.get(ADMIN_COOKIE)?.value) {
+    return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
 
   const key = (await context.params).key.join("/");
   const base = apiBase();

@@ -145,17 +145,29 @@ it('rejects cancelling an order that was completed in the meantime', function ()
     expect($loser->fresh()->status)->toBe(BidStatus::Rejected);
 });
 
-it('charges thirty bids exactly once', function (): void {
+it('places thirty bids without charging responses', function (): void {
     $bids = collect(range(1, 30))->map(fn (): OrderBid => ($this->bidder)());
 
     $this->orders->choose($this->client, $this->order->fresh(), $bids->get(7)->id);
     $this->orders->cancel($this->client, $this->order->fresh());
 
     expect($this->order->fresh()->bids_count)->toBe(30)
-        ->and(ResponseEntry::query()->where('delta', -1)->count())->toBe(30);
+        ->and(ResponseEntry::query()->where('delta', -1)->count())->toBe(0);
     ($this->assertLedgerIsSound)();
 
     foreach ($bids as $bid) {
         expect(($this->leftOf)($bid))->toBe(10);
     }
+});
+
+it('places a bid with zero responses left using the real ledger', function (): void {
+    $master = CreatesMasters::make()->user;
+    SpecialistService::factory()->create(['user_id' => $master->id, 'category_id' => $this->category->id]);
+
+    $bid = $this->orders->placeBid($master, $this->order, ['message' => 'Готов без оплаты']);
+
+    expect($bid->exists)->toBeTrue()
+        ->and($this->order->fresh()->bids_count)->toBe(1)
+        ->and(ResponseAccount::query()->count())->toBe(0)
+        ->and(ResponseEntry::query()->count())->toBe(0);
 });

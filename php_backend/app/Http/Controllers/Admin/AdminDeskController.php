@@ -225,6 +225,10 @@ class AdminDeskController
      */
     public static function requestRows(Collection $rows): array
     {
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
         $categories = Category::query()->whereIn('slug', $rows->pluck('category_slug'))->pluck('name_ru', 'slug');
         $cities = City::query()->whereIn('slug', $rows->pluck('city_slug'))->pluck('name_ru', 'slug');
 
@@ -266,6 +270,10 @@ class AdminDeskController
      */
     public static function masterRows(Collection $rows, bool $admin): array
     {
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
         $services = SpecialistService::query()
             ->with('category')
             ->whereIn('user_id', $rows->pluck('user_id'))

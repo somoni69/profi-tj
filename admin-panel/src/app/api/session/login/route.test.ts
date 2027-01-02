@@ -74,4 +74,22 @@ describe("POST /api/session/login", () => {
     expect(jar.has("profi_admin_token")).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("returns 502 instead of crashing when the backend returns non-JSON 200", async () => {
+    process.env.API_URL = "http://api.test";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("<html>bad gateway</html>", { status: 200 })),
+    );
+
+    const response = await POST(
+      new Request("http://panel.test/api/session/login", {
+        method: "POST",
+        body: JSON.stringify({ login: "operator", password: "test-password" }),
+      }),
+    );
+
+    expect(response.status).toBe(502);
+    expect(jar.has("profi_admin_token")).toBe(false);
+  });
 });

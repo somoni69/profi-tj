@@ -46,12 +46,14 @@ describe("SearchBar: автокомплит услуг", () => {
     expect(pushMock).toHaveBeenCalledWith("/khujand/uborka-kvartir");
   });
 
-  it("клавиатура: ArrowDown + Enter выбирает подсказку", async () => {
+  it("клавиатура: Escape закрывает, ArrowDown снова открывает и Enter выбирает", async () => {
     const user = userEvent.setup();
     render(<SearchBar />);
     const input = screen.getByRole("combobox", { name: "Найти услугу" });
     await user.type(input, "кондиционер");
     await screen.findByRole("listbox");
+    await user.keyboard("{Escape}");
+    expect(input).toHaveAttribute("aria-expanded", "false");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(pushMock).toHaveBeenCalledWith("/dushanbe/konditsionery");
     expect(input).toHaveAttribute("aria-expanded", "false");
@@ -60,10 +62,13 @@ describe("SearchBar: автокомплит услуг", () => {
   it("submit без совпадений показывает подсказку и не навигирует", async () => {
     const user = userEvent.setup();
     render(<SearchBar />);
-    await user.type(screen.getByRole("combobox", { name: "Найти услугу" }), "квантовый телепорт");
+    const input = screen.getByRole("combobox", { name: "Найти услугу" });
+    await user.type(input, "квантовый телепорт");
     await user.click(screen.getByRole("button", { name: "Найти услугу" }));
     expect(pushMock).not.toHaveBeenCalled();
-    expect(screen.getByRole("status")).toHaveTextContent("Не нашли такую услугу");
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Не нашли такую услугу");
+    expect(input).toHaveAttribute("aria-describedby", status.id);
   });
 
   it("доступность: у инпута есть label, у списка — role listbox", () => {

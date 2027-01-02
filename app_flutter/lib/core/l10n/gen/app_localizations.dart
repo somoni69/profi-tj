@@ -574,7 +574,7 @@ abstract class AppL10n {
   /// No description provided for @specialistOrderHint.
   ///
   /// In ru, this message translates to:
-  /// **'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру: чат оплачивается один раз.'**
+  /// **'Создайте заказ бесплатно, и мастера откликнутся сами. Или напишите этому мастеру напрямую — чат бесплатный.'**
   String get specialistOrderHint;
 
   /// No description provided for @chatOpensAfterBid.
@@ -1348,7 +1348,7 @@ abstract class AppL10n {
   /// No description provided for @noChats.
   ///
   /// In ru, this message translates to:
-  /// **'Чатов пока нет. Чат появляется после отклика на заказ'**
+  /// **'Чатов пока нет. Переписка появляется после отклика или сообщения из анкеты'**
   String get noChats;
 
   /// No description provided for @chatEmpty.
@@ -2218,7 +2218,7 @@ abstract class AppL10n {
   /// No description provided for @bidHintRejected.
   ///
   /// In ru, this message translates to:
-  /// **'Клиент выбрал другого мастера. Отклик не возвращается'**
+  /// **'Клиент выбрал другого мастера.'**
   String get bidHintRejected;
 
   /// No description provided for @bidHintRefunded.

@@ -254,7 +254,7 @@ class _OrderDetailsViewState extends State<_OrderDetailsView>
 
   Future<void> _choose(BuildContext context, Bid bid) async {
     final l10n = context.l10n;
-    // Выбор необратим: остальные отклики закрываются, с мастера идёт списание.
+    // Выбор необратим: остальные отклики закрываются.
     final confirmed = await _confirm(
       context,
       title: l10n.chooseSpecialist,
@@ -771,9 +771,9 @@ class _InfoRow extends StatelessWidget {
 /// заказа не должен падать из-за второстепенной переписки.
 ///
 /// Тот же ответ говорит, есть ли у мастера отклик: чат по заказу сервер
-/// заводит только вместе с ним. Тогда вместо платной кнопки [respond] — что
+/// заводит только вместе с ним. Тогда вместо кнопки [respond] — что
 /// отклик уже отправлен. Не узнали (сбой) — кнопка остаётся: повтор сервер
-/// отклонит без списания.
+/// отклонит.
 class _OrderChatAction extends StatefulWidget {
   const _OrderChatAction({super.key, required this.orderId, this.respond});
 
@@ -831,7 +831,7 @@ class _OrderChatActionState extends State<_OrderChatAction> {
     if (!_resolved) {
       final respond = widget.respond;
       if (respond == null) return const SizedBox.shrink();
-      // Ещё не знаем, есть ли отклик: платное действие видно, но не жмётся.
+      // Ещё не знаем, есть ли отклик: кнопка видна, но не жмётся.
       return IgnorePointer(child: Opacity(opacity: 0.5, child: respond));
     }
     if (thread == null) {

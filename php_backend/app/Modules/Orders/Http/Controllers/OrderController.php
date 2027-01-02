@@ -183,12 +183,15 @@ class OrderController
 
         $paginator = $query->latest()->paginate(20)->withQueryString();
 
-        // Статус своего отклика — одним запросом на страницу.
-        $myStatuses = OrderBid::query()
-            ->where('specialist_id', $user->id)
-            ->whereIn('order_id', $paginator->getCollection()->pluck('id'))
-            ->toBase()
-            ->pluck('status', 'order_id');
+        // Статус своего отклика — одним запросом на страницу (пропускаем для пустой).
+        $orderIds = $paginator->getCollection()->pluck('id');
+        $myStatuses = $orderIds->isEmpty()
+            ? collect()
+            : OrderBid::query()
+                ->where('specialist_id', $user->id)
+                ->whereIn('order_id', $orderIds)
+                ->toBase()
+                ->pluck('status', 'order_id');
 
         $paginator->getCollection()->each(
             fn (Order $order) => $order->setAttribute('my_bid_status', $myStatuses->get($order->id))

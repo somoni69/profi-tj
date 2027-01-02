@@ -179,8 +179,9 @@ describe("POST /api/report: валидация и защита от мусора
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
+    // 9000 кириллических символов меньше лимита в UTF-16, но > 16384 байт в UTF-8.
     const response = await POST(
-      makeRequest({ ...VALID_REPORT, comment: "я".repeat(20000) }, { "x-test-ip": nextIp() }),
+      makeRequest({ ...VALID_REPORT, comment: "я".repeat(9000) }, { "x-test-ip": nextIp() }),
     );
 
     expect(response.status).toBe(413);
